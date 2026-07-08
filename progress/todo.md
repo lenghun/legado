@@ -72,7 +72,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 & "E:\soft\DevEco Studio\tools\hvigor\bin\hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
 
 # 安装
-& "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe" install "E:\workspace\阅读\app\entry\build\default\outputs\default\entry-default-signed.hap"
+& "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe" install "E:\workspace\read-listen\app\entry\build\default\outputs\default\entry-default-signed.hap"
 
 # 查看日志
 & "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe" shell "hilog -x 2>/dev/null | grep 'A09901' | tail -30"

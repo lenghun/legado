@@ -14,7 +14,7 @@ HarmonyOS NEXT 6.1+ 小说听书应用。导入 Legado 书源 → 搜索小说 �
 ## 目录结构
 
 ```
-阅读/
+read-listen/
 ├── app/          # HarmonyOS 工程
 ├── docs/         # 设计文档 + 技术约束
 │   ├── LISTENBOOK-DESIGN.md     # 完整设计与使用文档

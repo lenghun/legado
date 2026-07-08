@@ -12,7 +12,7 @@
 ## 目录结构
 
 ```
-阅读/
+read-listen/
 ├── app/          # HarmonyOS 工程（DevEco Studio 项目）
 ├── docs/         # 设计文档 + 技术约束
 ├── reviews/      # 代码检视报告
