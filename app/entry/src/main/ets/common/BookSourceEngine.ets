@@ -55,11 +55,11 @@ export class BridgeObject {
   }
 
   resolveResult(result: string): void {
-    this.engine.onExecuteResult(result);
+    this.engine.onExecuteResult(0, result);
   }
 
   resolveError(errorMsg: string): void {
-    this.engine.onExecuteError(errorMsg);
+    this.engine.onExecuteError(0, errorMsg);
   }
 }
 
@@ -86,7 +86,7 @@ export class BookSourceEngine {
   }
 
   private init(): Promise<void> {
-    return new Promise<void>((resolve) => {
+    return new Promise<void>((resolve, reject) => {
       const check = setInterval(() => {
         if (this.ready) {
           clearInterval(check);
@@ -97,10 +97,9 @@ export class BookSourceEngine {
       }, 100);
       const fallback = setTimeout(() => {
         if (!this.ready) {
-          this.ready = true;
           clearInterval(check);
-          hilog.warn(DOMAIN, TAG, 'Engine ready (fallback)');
-          resolve();
+          hilog.error(DOMAIN, TAG, 'Engine init TIMEOUT (3s) — bridge not loaded');
+          reject(new Error('Bridge not initialized'));
         }
       }, 3000);
     });
@@ -129,18 +128,32 @@ export class BookSourceEngine {
     }
 
     if (url.startsWith('bridge://result?')) {
-      const payload = decodeURIComponent(url.substring('bridge://result?'.length));
-      this.onExecuteResult(payload);
+      const query = url.substring('bridge://result?'.length);
+      const id = this.parseBridgeId(query);
+      const data = this.parseBridgeData(query);
+      this.onExecuteResult(id, data);
       return true;
     }
 
     if (url.startsWith('bridge://error?')) {
-      const payload = decodeURIComponent(url.substring('bridge://error?'.length));
-      this.onExecuteError(payload);
+      const query = url.substring('bridge://error?'.length);
+      const id = this.parseBridgeId(query);
+      const data = this.parseBridgeData(query);
+      this.onExecuteError(id, data);
       return true;
     }
 
     return false;
+  }
+
+  private parseBridgeId(query: string): number {
+    const match = query.match(/(?:^|&)id=(\d+)/);
+    return match ? parseInt(match[1], 10) : 0;
+  }
+
+  private parseBridgeData(query: string): string {
+    const match = query.match(/(?:^|&)data=(.*)$/);
+    return match ? decodeURIComponent(match[1]) : '';
   }
 
   handleBridgeRequest(payload: string): void {
@@ -210,24 +223,25 @@ export class BookSourceEngine {
     }
   }
 
-  onExecuteResult(result: string): void {
-    hilog.info(DOMAIN, TAG, 'onExecuteResult: len=%d', result.length);
-    // Resolve the oldest pending request (FIFO — requests complete in order for single-source flow)
-    const oldestId = Math.min(...Array.from(this.pendingRequests.keys()));
-    const pending = this.pendingRequests.get(oldestId);
+  onExecuteResult(id: number, result: string): void {
+    hilog.info(DOMAIN, TAG, 'onExecuteResult: id=%d, len=%d', id, result.length);
+    const pending = this.pendingRequests.get(id);
     if (pending) {
       pending.resolve(result);
-      this.pendingRequests.delete(oldestId);
+      this.pendingRequests.delete(id);
+    } else {
+      hilog.warn(DOMAIN, TAG, 'onExecuteResult: no pending request for id=%d', id);
     }
   }
 
-  onExecuteError(errorMsg: string): void {
-    hilog.error(DOMAIN, TAG, 'onExecuteError: %s', errorMsg);
-    const oldestId = Math.min(...Array.from(this.pendingRequests.keys()));
-    const pending = this.pendingRequests.get(oldestId);
+  onExecuteError(id: number, errorMsg: string): void {
+    hilog.error(DOMAIN, TAG, 'onExecuteError: id=%d, msg=%s', id, errorMsg);
+    const pending = this.pendingRequests.get(id);
     if (pending) {
       pending.reject(new Error(errorMsg));
-      this.pendingRequests.delete(oldestId);
+      this.pendingRequests.delete(id);
+    } else {
+      hilog.warn(DOMAIN, TAG, 'onExecuteError: no pending request for id=%d', id);
     }
   }
 
@@ -309,8 +323,8 @@ export class BookSourceEngine {
 
       const js = [
         'window._executeSource(' + JSON.stringify(sourceCode) + ',' + JSON.stringify(functionName) + ',' + JSON.stringify(argsJson) + ')',
-        '.then(function(r){var i=document.createElement("iframe");i.style.display="none";i.src="bridge://result?"+encodeURIComponent(r);document.body.appendChild(i);setTimeout(function(){if(i.parentNode)i.parentNode.removeChild(i);},500);})',
-        '.catch(function(e){var i=document.createElement("iframe");i.style.display="none";i.src="bridge://error?"+encodeURIComponent(e.message||String(e));document.body.appendChild(i);setTimeout(function(){if(i.parentNode)i.parentNode.removeChild(i);},500);});',
+        '.then(function(r){var i=document.createElement("iframe");i.style.display="none";i.src="bridge://result?id=' + id + '&data="+encodeURIComponent(r);document.body.appendChild(i);setTimeout(function(){if(i.parentNode)i.parentNode.removeChild(i);},500);})',
+        '.catch(function(e){var i=document.createElement("iframe");i.style.display="none";i.src="bridge://error?id=' + id + '&data="+encodeURIComponent(e.message||String(e));document.body.appendChild(i);setTimeout(function(){if(i.parentNode)i.parentNode.removeChild(i);},500);});',
       ].join('');
 
       this.controller.runJavaScript(js).catch((e: Error) => {

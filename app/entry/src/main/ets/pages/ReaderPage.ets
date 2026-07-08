@@ -52,6 +52,9 @@ struct ReaderPage {
 
   aboutToDisappear() {
     this.stopSleepTimer();
+    // Clear TTS callbacks to prevent fires on destroyed page
+    this.tts.onChapterComplete(() => {});
+    this.tts.onStateChange(() => {});
     if (this.params.bookUrl && this.params.chapterList && this.params.chapterList.length > 0) {
       const chapterName = this.params.chapterList[this.currentIdx]?.name || '';
       BookshelfManager.getInstance().updatePosition(
@@ -77,6 +80,10 @@ struct ReaderPage {
       }
       if (this.autoContinue && this.content) {
         this.tts.speak(this.content);
+      } else if (this.autoContinue && !this.content) {
+        // Empty content — auto-advance to next chapter
+        hilog.warn(0x9901, TAG, 'Empty content, auto-advancing to next chapter');
+        this.handleChapterComplete();
       }
     } catch (e) {
       this.errorMsg = '加载失败: ' + (e as Error).message;

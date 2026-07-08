@@ -71,7 +71,7 @@ struct SearchPage {
         })
         .onUrlLoadIntercept((e) => {
           if (!e) { return false; }
-          const url: string = `${e.data}`;
+          const url: string = typeof e.data === 'string' ? e.data : '';
           if (url.startsWith('bridge://')) {
             return this.engine.handleUrl(url);
           }
@@ -198,6 +198,7 @@ struct SearchPage {
     if (!this.keyword || this.sources.length === 0) return;
     this.searching = true;
     this.results = [];
+    this.resultSourceMap.clear();
     this.statusMsg = `正在搜索 ${this.sources.length} 个书源...`;
 
     // Search all sources in parallel with 10s timeout each

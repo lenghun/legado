@@ -25,6 +25,9 @@ struct ChapterListPage {
     if (args) {
       this.params = args;
       this.loadChapters();
+    } else {
+      this.loading = false;
+      this.errorMsg = '参数错误：无法加载章节';
     }
   }
 

@@ -103,6 +103,14 @@ export class TTSManager {
           if (reqId === this.requestId) {
             this.isPlaying = false;
             this.notifyState();
+            // Skip to next chunk — don't stall forever on error
+            this.currentChunkIndex++;
+            if (this.currentChunkIndex < this.chunks.length) {
+              this.isPlaying = true;
+              this.speakCurrentChunk();
+            } else if (this.chapterCompleteCallback) {
+              this.chapterCompleteCallback();
+            }
           }
         },
       });
@@ -142,13 +150,32 @@ export class TTSManager {
       const segment = para.trim() + '[p300]';
       if (current.length + segment.length > MAX_CHUNK_LENGTH) {
         if (current) chunks.push(current);
-        current = segment;
+        // Hard-split if a single paragraph exceeds the limit
+        if (segment.length > MAX_CHUNK_LENGTH) {
+          for (const sc of this.hardSplit(segment)) {
+            chunks.push(sc);
+          }
+          current = '';
+        } else {
+          current = segment;
+        }
       } else {
         current += segment;
       }
     }
     if (current) chunks.push(current);
     return chunks;
+  }
+
+  // ponytail: char-boundary split — simplest guarantee no chunk exceeds limit
+  private hardSplit(text: string): string[] {
+    const chunks: string[] = [];
+    let pos = 0;
+    while (pos < text.length) {
+      chunks.push(text.substring(pos, Math.min(pos + MAX_CHUNK_LENGTH, text.length)));
+      pos += MAX_CHUNK_LENGTH;
+    }
+    return chunks.length > 0 ? chunks : [text];
   }
 
   private speakCurrentChunk(): void {
