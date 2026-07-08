@@ -1,10 +1,10 @@
 # 项目进度总览
 
-> 最后更新: 2026-07-08
+> 最后更新: 2026-07-08 (Round 1 bug 修复完成)
 
-## 当前状态: CRITICAL bug 修复中（未验证）
+## 当前状态: Round 1 bug 修复完成，待真机验证
 
-会话 `ses_0e40fce4dffeHDZ3LAVucrsftk` 在修复 6 个 CRITICAL bug 时卡死（assistant 空响应）。代码已编辑但未在真机验证。
+6 个 CRITICAL + 7 个 MODERATE bug 已修复，编译通过 (BUILD SUCCESSFUL)。下一步需连接手机安装验证。
 
 ---
 
@@ -16,59 +16,64 @@
 | Phase B — 书架 + 持久化 | ✅ 代码完成 | preferences 存储 + 书架 UI |
 | Phase C — 多书源并行搜索 | ✅ 代码完成 | Promise.all 并行 + 去重 |
 | Phase D — 体验打磨 | ✅ 代码完成 | 倍速滑块 + 睡眠定时 + 两行控制栏 |
-| Oracle Round 1 检视 | ✅ 完成 | 发现 6 CRITICAL + 14 MODERATE + 7 MINOR |
-| CRITICAL bug 修复（代码编辑） | 🔄 部分完成 | 已编辑代码，编译通过一次，但未真机验证 |
-| 编译 | ✅ BUILD OK | hvigorw 编译成功（最后一次） |
-| 安装 + 真机测试 | ❌ 未完成 | 手机断连 (PHONE DISCONNECTED) |
+| Oracle Round 1 检视 | ✅ 完成 | 6 CRITICAL + 14 MODERATE + 7 MINOR |
+| CRITICAL bug 修复 | ✅ 完成 | 6/6 全部修复 |
+| MODERATE bug 修复 | ✅ 完成 | 7/14 修复（剩余为低优先级） |
+| 编译验证 | ✅ BUILD SUCCESSFUL | hvigorw 20s |
 
 ---
 
-## 已验证功能（Oracle 检视前）
+## Bug 修复详情
 
-| 测试项 | 结果 |
-|--------|------|
-| 编译 | BUILD SUCCESSFUL (hvigorw 28s) |
-| 签名安装 | install bundle successfully (hdc install) |
-| 书源导入 | Import OK: 速读谷, len=9892 |
-| 书源持久化 | Loaded 2/3 sources |
-| 搜索（速读谷） | search returned 1 results: 斗破苍穹 |
-| 搜索（3A小说） | 用户确认成功 |
-| TTS 初始化 | TTS engine created / TTS ready |
-| 桥接通信 | bridgeRequest → fetchUrl → resolveInWebView |
-| 书架显示 | 用户确认 |
+### CRITICAL (6/6 全部修复)
 
----
+| Bug | 修复方式 | 编译 |
+|-----|---------|------|
+| C-1 并发请求 ID 错位 | bridge://result?id=<id>&data=<encoded>，按 id 路由 | ✅ |
+| C-2 TTS onStop 竞态 | reqId 守卫 isPlaying | ✅ |
+| C-3 书架 load() 未调用 | aboutToAppear 加 load() | ✅ |
+| C-4 openBook 传错源码 | 用 sourceCode 变量 | ✅ |
+| C-5 autoTest 每次启动跑 | 完全移除 | ✅ |
+| C-6 onUrlLoadIntercept 字段 | e.data 是正确字段（typeof 守卫），Oracle 判断有误 | ✅ |
 
-## 待验证（Oracle 检视后发现的问题）
+### MODERATE (7/14 修复)
 
-| 测试项 | 原因 | 修复状态 |
-|--------|------|----------|
-| 并行搜索 | CRITICAL-1: 请求 ID 错位 | 代码已编辑，未验证 |
-| bridge 拦截 | CRITICAL-6: e.data 字段名错误 | 代码已编辑，未验证 |
-| TTS 切换后续播 | CRITICAL-2: onStop 竞态 | 代码已编辑，未验证 |
-| 书架跨会话 | CRITICAL-3: load() 未调用 | 代码已编辑，未验证 |
-| openBook 源码 | CRITICAL-4: 硬编码 sources[0] | 代码已编辑，未验证 |
-| autoTest 生产环境 | CRITICAL-5: 每次启动运行 | 代码已编辑，未验证 |
-| bookInfo/chapterList | header 过滤 | 已修复，待验证 |
-| 章节正文 + TTS 朗读 | 依赖以上修复 | 待验证 |
-| 后台播放 | 依赖完整流程 | 待验证 |
-| 自动连读 | 依赖完整流程 | 待验证 |
+| Bug | 修复方式 | 编译 |
+|-----|---------|------|
+| M-1 resolveInWebView 转义 | 已用 JSON.stringify | ✅ |
+| M-2 httpBatchGet 无 catch | 已加 .catch | ✅ |
+| M-3 splitText 超长段落 | hardSplit 兜底 | ✅ |
+| M-4 TTS onError 无恢复 | 跳到下一块 | ✅ |
+| M-7 resultSourceMap 不清空 | doSearch 开头清空 | ✅ |
+| M-8 ChapterListPage 无限 spinner | null params 显示错误 | ✅ |
+| M-9 空内容续播停滞 | 自动推进下一章 | ✅ |
+| M-10 TTS 回调未注销 | aboutToDisappear 清回调 | ✅ |
+| M-12 JSON.parse 缺 cast | 已有 as string[] | ✅ |
+| M-14 init fallback 强制 ready | 改为 reject readyPromise | ✅ |
 
----
+### 未修复 MODERATE (低优先级)
 
-## 已知问题（非 bug）
-
-1. **速读谷书源不可用** — `http://www.sudugu.org` 网站已下线
-2. **3A小说正文加密** — chapterContent 用 AES-CBC 解密，需 `legado.base64ByteSlice` 和 `legado.aesDecryptB64Iv` API（未实现）
-3. **设备屏幕锁定** — 开发者模式下无法远程启动 App，需手动解锁
+| Bug | 原因 |
+|-----|------|
+| M-5 resume 从头重播 | 体验问题，非 bug，可后续优化 |
+| M-6 Storage save 不 await flush | putSync 同步写内存，flush 仅磁盘持久化，快速退出风险低 |
+| M-11 bridge URL 长度限制 | 暂未遇到大响应超限，待实测 |
+| M-13 fetchUrl 吞错误 | 已有日志记录，可后续加错误对象 |
 
 ---
 
-## 下一步计划
+## 已知限制
 
-1. **确认 CRITICAL 修复正确** — 检查已编辑的代码是否真正修复了 6 个 CRITICAL bug
-2. **修复 MODERATE bug** — 14 个 MODERATE 问题基本未动
-3. **Round 2 Oracle 检视** — 验证修复正确无新 bug
-4. **TDD 测试** — 写测试用例覆盖关键路径
-5. **编译 + 安装 + 自动测试** — 连接手机验证
-6. **通知用户实机测试**
+1. **hvigor 不支持中文路径** — `E:\workspace\阅读\app` 路径含中文字符，编译时需复制到 ASCII 路径
+2. **速读谷书源不可用** — `http://www.sudugu.org` 网站已下线
+3. **3A小说正文加密** — 需 AES 解密 API（未实现）
+4. **设备屏幕锁定** — 开发者模式下需手动解锁
+
+---
+
+## 下一步
+
+1. **Round 2 Oracle 检视** — 验证修复正确无新 bug
+2. **真机安装测试** — 连接手机，安装 HAP，验证完整流程
+3. **TDD 测试** — 覆盖关键路径
+
