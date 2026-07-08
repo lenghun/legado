@@ -81,9 +81,9 @@ struct ReaderPage {
       if (this.autoContinue && this.content) {
         this.tts.speak(this.content);
       } else if (this.autoContinue && !this.content) {
-        // Empty content — auto-advance to next chapter
+        // Empty content — defer auto-advance to avoid loading state race with finally block
         hilog.warn(0x9901, TAG, 'Empty content, auto-advancing to next chapter');
-        this.handleChapterComplete();
+        setTimeout(() => { this.handleChapterComplete(); }, 0);
       }
     } catch (e) {
       this.errorMsg = '加载失败: ' + (e as Error).message;

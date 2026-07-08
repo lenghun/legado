@@ -101,15 +101,18 @@ export class TTSManager {
         onError: (reqId: string, errorCode: number, errorMessage: string) => {
           hilog.error(DOMAIN, TAG, 'TTS error: code=%d msg=%s', errorCode, errorMessage);
           if (reqId === this.requestId) {
+            const wasPlaying = this.isPlaying;
             this.isPlaying = false;
             this.notifyState();
-            // Skip to next chunk — don't stall forever on error
-            this.currentChunkIndex++;
-            if (this.currentChunkIndex < this.chunks.length) {
-              this.isPlaying = true;
-              this.speakCurrentChunk();
-            } else if (this.chapterCompleteCallback) {
-              this.chapterCompleteCallback();
+            // Only advance if was playing — if user paused, let them retry on resume
+            if (wasPlaying) {
+              this.currentChunkIndex++;
+              if (this.currentChunkIndex < this.chunks.length) {
+                this.isPlaying = true;
+                this.speakCurrentChunk();
+              } else if (this.chapterCompleteCallback) {
+                this.chapterCompleteCallback();
+              }
             }
           }
         },
