@@ -1,0 +1,269 @@
+import { textToSpeech } from '@kit.CoreSpeechKit';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+
+const TAG = 'TTSManager';
+const DOMAIN = 0x9902;
+const MAX_CHUNK_LENGTH = 8000; // Leave buffer below 10k limit
+
+export interface TTSState {
+  isPlaying: boolean;
+  currentChunk: number;
+  totalChunks: number;
+  speed: number;
+}
+
+export type TTSStateCallback = (state: TTSState) => void;
+
+/**
+ * TTSManager — singleton wrapping HarmonyOS Core Speech Kit.
+ * Handles text chunking, sequential playback, and state management.
+ */
+export class TTSManager {
+  private static instance: TTSManager | null = null;
+  private engine: textToSpeech.TextToSpeechEngine | null = null;
+  private chunks: string[] = [];
+  private currentChunkIndex: number = 0;
+  private speed: number = 1.0;
+  private pitch: number = 1.0;
+  private volume: number = 0.8;
+  private isPlaying: boolean = false;
+  private stateCallback: TTSStateCallback | null = null;
+  private chapterCompleteCallback: (() => void) | null = null;
+  private requestId: string = '';
+
+  private constructor() {}
+
+  static getInstance(): TTSManager {
+    if (!TTSManager.instance) {
+      TTSManager.instance = new TTSManager();
+    }
+    return TTSManager.instance;
+  }
+
+  onStateChange(callback: TTSStateCallback): void {
+    this.stateCallback = callback;
+  }
+
+  onChapterComplete(callback: () => void): void {
+    this.chapterCompleteCallback = callback;
+  }
+
+  private notifyState(): void {
+    if (this.stateCallback) {
+      this.stateCallback({
+        isPlaying: this.isPlaying,
+        currentChunk: this.currentChunkIndex,
+        totalChunks: this.chunks.length,
+        speed: this.speed,
+      });
+    }
+  }
+
+  async init(): Promise<void> {
+    if (this.engine) return;
+
+    const extraParam: Record<string, Object> = {
+      'style': 'interaction-broadcast',
+      'locate': 'CN',
+      'name': 'EngineName',
+    };
+
+    const initParams: textToSpeech.CreateEngineParams = {
+      language: 'zh-CN',
+      person: 0,
+      online: 1, // 1 = offline mode
+      extraParams: extraParam,
+    };
+
+    try {
+      this.engine = await textToSpeech.createEngine(initParams);
+      this.engine.setListener({
+        onStart: (reqId: string, response: textToSpeech.StartResponse) => {
+          hilog.info(DOMAIN, TAG, 'TTS onStart: %s', reqId);
+        },
+        onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
+          hilog.info(DOMAIN, TAG, 'TTS onComplete: %s', reqId);
+          if (reqId === this.requestId) {
+            this.onChunkComplete();
+          }
+        },
+        onStop: (reqId: string, response: textToSpeech.StopResponse) => {
+          hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
+          if (reqId === this.requestId) {
+            this.isPlaying = false;
+            this.notifyState();
+          }
+        },
+        onData: (reqId: string, audio: ArrayBuffer, response: textToSpeech.SynthesisResponse) => {
+          // PCM audio data — not used (engine plays internally)
+        },
+        onError: (reqId: string, errorCode: number, errorMessage: string) => {
+          hilog.error(DOMAIN, TAG, 'TTS error: code=%d msg=%s', errorCode, errorMessage);
+          if (reqId === this.requestId) {
+            this.isPlaying = false;
+            this.notifyState();
+          }
+        },
+      });
+      hilog.info(DOMAIN, TAG, 'TTS engine created');
+    } catch (e) {
+      const err = e as BusinessError;
+      hilog.error(DOMAIN, TAG, 'TTS init failed: code=%d msg=%s', err.code, err.message);
+      throw new Error(err.message);
+    }
+  }
+
+  /**
+   * Start speaking text. Long text is split into chunks.
+   */
+  speak(text: string): void {
+    if (!this.engine) {
+      hilog.error(DOMAIN, TAG, 'Engine not initialized');
+      return;
+    }
+
+    this.chunks = this.splitText(text);
+    this.currentChunkIndex = 0;
+    this.isPlaying = true;
+    this.speakCurrentChunk();
+  }
+
+  /**
+   * Split text into chunks by paragraphs, keeping each chunk under MAX_CHUNK_LENGTH.
+   * Inserts [p300] pause tags between paragraphs for natural rhythm.
+   */
+  private splitText(text: string): string[] {
+    const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 0);
+    const chunks: string[] = [];
+    let current = '';
+
+    for (const para of paragraphs) {
+      const segment = para.trim() + '[p300]';
+      if (current.length + segment.length > MAX_CHUNK_LENGTH) {
+        if (current) chunks.push(current);
+        current = segment;
+      } else {
+        current += segment;
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks;
+  }
+
+  private speakCurrentChunk(): void {
+    if (!this.engine || this.currentChunkIndex >= this.chunks.length) {
+      this.isPlaying = false;
+      this.notifyState();
+      return;
+    }
+
+    const chunk = this.chunks[this.currentChunkIndex];
+    this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
+
+    const extraParam: Record<string, Object> = {
+      'queueMode': 0,
+      'speed': this.speed,
+      'volume': this.volume,
+      'pitch': this.pitch,
+      'languageContext': 'zh-CN',
+      'audioType': 'pcm',
+      'soundChannel': 3,
+      'playType': 1,
+    };
+
+    const params: textToSpeech.SpeakParams = {
+      requestId: this.requestId,
+      extraParams: extraParam,
+    };
+
+    this.notifyState();
+    this.engine.speak(chunk, params);
+  }
+
+  private onChunkComplete(): void {
+    this.currentChunkIndex++;
+    if (this.isPlaying && this.currentChunkIndex < this.chunks.length) {
+      this.speakCurrentChunk();
+    } else {
+      this.isPlaying = false;
+      this.notifyState();
+      if (this.chapterCompleteCallback) {
+        this.chapterCompleteCallback();
+      }
+    }
+  }
+
+  /** Pause = stop and remember position */
+  pause(): void {
+    if (this.engine) {
+      this.isPlaying = false;
+      this.engine.stop();
+      this.notifyState();
+    }
+  }
+
+  /** Resume = re-speak current chunk */
+  resume(): void {
+    if (!this.engine || this.currentChunkIndex >= this.chunks.length) return;
+    this.isPlaying = true;
+    this.speakCurrentChunk();
+  }
+
+  /** Skip to next chunk */
+  next(): void {
+    if (this.currentChunkIndex < this.chunks.length - 1) {
+      const wasPlaying = this.isPlaying;
+      if (this.engine) this.engine.stop();
+      this.currentChunkIndex++;
+      if (wasPlaying) {
+        this.speakCurrentChunk();
+      } else {
+        this.notifyState();
+      }
+    }
+  }
+
+  /** Go back to previous chunk */
+  previous(): void {
+    if (this.currentChunkIndex > 0) {
+      const wasPlaying = this.isPlaying;
+      if (this.engine) this.engine.stop();
+      this.currentChunkIndex--;
+      if (wasPlaying) {
+        this.speakCurrentChunk();
+      } else {
+        this.notifyState();
+      }
+    }
+  }
+
+  setSpeed(speed: number): void {
+    this.speed = Math.max(0.5, Math.min(2.0, speed));
+    if (this.isPlaying) {
+      const wasPlaying = this.isPlaying;
+      this.engine?.stop();
+      if (wasPlaying) {
+        this.speakCurrentChunk();
+      }
+    }
+    this.notifyState();
+  }
+
+  getSpeed(): number {
+    return this.speed;
+  }
+
+  isEngineReady(): boolean {
+    return this.engine !== null;
+  }
+
+  shutdown(): void {
+    if (this.engine) {
+      this.engine.shutdown();
+      this.engine = null;
+    }
+    this.isPlaying = false;
+    this.chunks = [];
+  }
+}

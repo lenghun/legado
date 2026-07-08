@@ -1,0 +1,26 @@
+# HarmonyOS generated
+node_modules/
+oh_modules/
+.hvigor/
+.appanalyzer/
+.cxx/
+.clangd/
+.clang-format/
+.clang-tidy
+**/.preview/
+**/build/
+**/.test/
+
+# IDE
+.idea/
+
+# Local config
+local.properties
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Build artifacts
+*.hap
+*.app

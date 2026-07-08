@@ -1,0 +1,28 @@
+{
+    "version-name": "2.0.0",
+    "version-code": 2,
+    "uuid": "20ca83e3-5883-4c3e-9203-a0ca59362b08",
+    "validity": {
+        "not-before": 1782851891,
+        "not-after": 1814387891
+    },
+    "type": "debug",
+    "bundle-info": {
+        "developer-id": "OpenHarmony",
+        "development-certificate": "-----BEGIN CERTIFICATE-----\nMIICNjCCAbygAwIBAgIFALayjUswCgYIKoZIzj0EAwIwYzELMAkGA1UEBhMCQ04x\nFDASBgNVBAoMC09wZW5IYXJtb255MRkwFwYDVQQLDBBPcGVuSGFybW9ueSBUZWFt\nMSMwIQYDVQQDDBpPcGVuSGFybW9ueSBBcHBsaWNhdGlvbiBDQTAeFw0yNjA3MDEw\nNDQ0NDNaFw0yNzA3MDEwNDQ0NDNaMFUxCzAJBgNVBAYTAkNOMRQwEgYDVQQKDAtP\ncGVuSGFybW9ueTEZMBcGA1UECwwQT3Blbkhhcm1vbnkgVGVhbTEVMBMGA1UEAwwM\nTGVnYWRvIERlYnVnMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBzlQ9cPGNA2x\nHUn8Uz+UexDE/ODm3s/fb9ZreZcOMtsMuqOt0UixfnQVJV13s0iDfX+03g0Clf2T\n/mtPepflFKNrMGkwHQYDVR0OBBYEFKiyVj4CKP6g8j3KuyKEDLckBM/QMAkGA1Ud\nEwQCMAAwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMDMBgGDCsG\nAQQBj1sCgngBAwQIMAYCAQEKAQAwCgYIKoZIzj0EAwIDaAAwZQIxAPaXDKI9HiIn\nNvTJo7CO+V9EN7dfVzVu7QumhC+lVUN8n91UNMl4g5IXJc7XuErvqwIwd30R68vD\n4KFWw0Qntqcveeu3Fih3mwQNoPQoCp7ya883ozDIq/f0oMZqFkb4z0VQ\n-----END CERTIFICATE-----",
+        "bundle-name": "com.legadoTeam.app",
+        "apl": "normal",
+        "app-feature": "hos_normal_app"
+    },
+    "acls": {
+        "allowed-acls": []
+    },
+    "permissions": {
+        "restricted-permissions": []
+    },
+    "debug-info": {
+        "device-ids": ["8E4E178BB49245FCB0F731E65ACD7B9781CEAD2AC3117BC3FEF75BCEA3D06507"],
+        "device-id-type": "udid"
+    },
+    "issuer": "pki_internal"
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script>
+window.legado = (function() {
+  var _pending = {};
+  var _rid = 0;
+
+  function _bridge(action, args) {
+    return new Promise(function(resolve, reject) {
+      var id = ++_rid;
+      _pending[id] = { resolve: resolve, reject: reject };
+      var payload = JSON.stringify({ id: id, action: action, args: args });
+      // Use iframe URL interception — ArkTS intercepts onUrlLoadIntercept
+      var iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.src = 'bridge://req?' + encodeURIComponent(payload);
+      document.body.appendChild(iframe);
+      setTimeout(function() { if (iframe.parentNode) iframe.parentNode.removeChild(iframe); }, 500);
+    });
+  }
+
+  // ArkTS calls this via runJavaScript to deliver async results
+  window._resolveRequest = function(id, result) {
+    if (_pending[id]) {
+      var p = _pending[id];
+      delete _pending[id];
+      p.resolve(result);
+    }
+  };
+
+  return {
+    log: function(msg) { console.log('[source] ' + msg); },
+
+    http: {
+      get: function(url, headers) {
+        return _bridge('httpGet', [url, JSON.stringify(headers || {})]);
+      },
+      post: function(url, body, headers) {
+        return _bridge('httpPost', [url, body, JSON.stringify(headers || {})]);
+      },
+      batchGet: function(urls) {
+        return _bridge('httpBatchGet', [JSON.stringify(urls)]).then(function(r) {
+          return JSON.parse(r);
+        });
+      }
+    },
+
+    dom: {
+      parse: function(html) { return new DOMParser().parseFromString(html, 'text/html'); },
+      select: function(root, sel) { return root ? (root.querySelector ? root.querySelector(sel) : null) : null; },
+      selectText: function(root, sel) { var el = this.select(root, sel); return el ? (el.textContent || '').trim() : ''; },
+      selectAttr: function(root, sel, attr) { var el = this.select(root, sel); return el ? (el.getAttribute(attr) || '') : ''; },
+      selectAll: function(root, sel) { if (!root) return []; return Array.prototype.slice.call(root.querySelectorAll(sel)); },
+      selectAllTexts: function(root, sel) { return this.selectAll(root, sel).map(function(el) { return (el.textContent || '').trim(); }); },
+      selectAllAttrs: function(root, sel, attr) { return this.selectAll(root, sel).map(function(el) { return el.getAttribute(attr) || ''; }); },
+      text: function(el) { return el ? (el.textContent || '').trim() : ''; },
+      attr: function(el, name) { return el ? (el.getAttribute(name) || '') : ''; },
+      remove: function(root, sel) { if (!root) return ''; root.querySelectorAll(sel).forEach(function(el) { el.remove(); }); return root.innerHTML || ''; },
+      free: function(doc) {}
+    },
+
+    browser: {
+      run: function() { return Promise.resolve(''); },
+      acquire: function() { return Promise.resolve(''); },
+      navigate: function() { return Promise.resolve(); },
+      html: function() { return Promise.resolve(''); },
+      eval: function() { return Promise.resolve(''); },
+      show: function() {}, hide: function() {}, cookies: function() { return Promise.resolve(''); }
+    },
+
+    urlEncodeCharset: function(str) { return Promise.resolve(encodeURIComponent(str)); },
+    sleep: function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); },
+    toast: function(msg) {},
+    installSource: function(url) {}
+  };
+})();
+
+window._executeSource = function(sourceCode, functionName, argsJson) {
+  return new Promise(function(resolve, reject) {
+    try {
+      (0, eval)(sourceCode);
+      var args = JSON.parse(argsJson);
+      var fn = window[functionName];
+      if (typeof fn !== 'function') { reject(new Error('Not found: ' + functionName)); return; }
+      var result = fn.apply(null, args);
+      if (result && typeof result.then === 'function') {
+        result.then(function(r) { resolve(JSON.stringify(r)); }).catch(function(e) { reject(e); });
+      } else {
+        resolve(JSON.stringify(result));
+      }
+    } catch (e) { reject(e); }
+  });
+};
+
+// Signal ready via URL interception
+var iframe = document.createElement('iframe');
+iframe.style.display = 'none';
+iframe.src = 'bridge://ready';
+document.body.appendChild(iframe);
+setTimeout(function() { if (iframe.parentNode) iframe.parentNode.removeChild(iframe); }, 500);
+</script>
+</body>
+</html>

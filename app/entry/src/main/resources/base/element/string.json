@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "听书模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "听书"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "听书"
+    }
+  ]
+}
