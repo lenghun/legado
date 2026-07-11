@@ -1,4 +1,4 @@
-import { webview } from '@kit.ArkWeb';
+﻿import { webview } from '@kit.ArkWeb';
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
@@ -211,13 +211,13 @@ struct SearchPage {
                       })
                   }
                   .width('100%').padding({ left: 12, right: 12, top: 8, bottom: 8 })
-                  .backgroundColor('#1e1e1e')
+                  .backgroundColor('#121212')
                 }
               })
             }
             .width('100%')
             .height(Math.min(this.allSources.length * 52, 208))
-            .divider({ strokeWidth: 0.5, color: '#333', startMargin: 12, endMargin: 12 })
+            .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
           }
 
           // Import input
@@ -241,7 +241,7 @@ struct SearchPage {
             ForEach(this.recommendedSources, (src: RecSource) => {
               Button(src.name)
                 .fontSize(12).height(30).margin(4)
-                .backgroundColor(this.isSourceImported(src.url) ? '#333' : '#1a3a5c')
+                .backgroundColor(this.isSourceImported(src.url) ? '#1A1A1A' : '#0D2840')
                 .fontColor(this.isSourceImported(src.url) ? '#666' : '#64b5f6')
                 .onClick(() => { this.importRecommended(src); })
             })
@@ -250,8 +250,8 @@ struct SearchPage {
           .padding({ left: 8, right: 8, bottom: 8 })
         }
         .width('100%')
-        .backgroundColor('#1a1a1a')
-        .border({ width: { bottom: 0.5 }, color: '#333' })
+        .backgroundColor('#0A0A0A')
+        .border({ width: { bottom: 0.5 }, color: '#1A1A1A' })
       }
 
       Text(this.statusMsg)
@@ -283,7 +283,7 @@ struct SearchPage {
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
               .width('100%').padding(12).borderRadius(8)
-              .backgroundColor('#1e2a1e')
+              .backgroundColor('#0D1F0D')
               .onClick(() => { this.openBookshelfItem(item); })
               .gesture(
                 LongPressGesture()
@@ -332,7 +332,7 @@ struct SearchPage {
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
               .width('100%').padding(12).borderRadius(8)
-              .backgroundColor('#1e1e1e')
+              .backgroundColor('#121212')
               .onClick(() => { this.openBook(item); })
             }
           })
@@ -354,7 +354,7 @@ struct SearchPage {
         LoadingProgress().width(32).height(32).margin({ bottom: 12 })
       }
     }
-    .width('100%').height('100%').backgroundColor('#121212')
+    .width('100%').height('100%').backgroundColor('#000000')
   }
 
   private async doImport(): Promise<void> {

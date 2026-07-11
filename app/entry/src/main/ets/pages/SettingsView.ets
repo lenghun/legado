@@ -1,4 +1,4 @@
-import { ContentCache } from '../common/ContentCache';
+﻿import { ContentCache } from '../common/ContentCache';
 
 @Component
 export struct SettingsView {
@@ -32,7 +32,7 @@ export struct SettingsView {
 
         Button('清除', { type: ButtonType.Normal })
           .height(32).fontSize(13)
-          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .margin({ left: 8 })
           .enabled(this.cacheSize > 0)
           .onClick(() => {
@@ -51,7 +51,7 @@ export struct SettingsView {
           })
       }
       .width('100%').padding(16)
-      .backgroundColor('#1e1e1e')
+      .backgroundColor('#121212')
       .borderRadius(8).margin({ left: 12, right: 12, top: 16 })
 
       // About
@@ -69,7 +69,7 @@ export struct SettingsView {
         .width('100%').padding({ bottom: 14 })
       }
       .width('100%').padding({ left: 16, right: 16 })
-      .backgroundColor('#1e1e1e')
+      .backgroundColor('#121212')
       .borderRadius(8).margin({ left: 12, right: 12, top: 8 })
     }
     .width('100%').height('100%')

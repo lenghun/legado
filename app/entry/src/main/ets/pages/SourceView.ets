@@ -1,5 +1,6 @@
-import { BookSourceManager, BookSource } from '../common/BookSourceManager';
+﻿import { BookSourceManager, BookSource } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';
+import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'SourceView';
@@ -37,18 +38,18 @@ export struct SourceView {
       Row({ space: 8 }) {
         TextInput({ placeholder: '搜索书源...', text: this.filterKeyword })
           .layoutWeight(1)
-          .backgroundColor('#2a2a2a').borderRadius(8).fontColor('#e0e0e0')
+          .backgroundColor('#1E1E1E').borderRadius(8).fontColor('#e0e0e0')
           .onChange((v: string) => {
             this.filterKeyword = v;
             this.applyFilter();
           })
         Button('搜索', { type: ButtonType.Normal })
           .width(60).height(40)
-          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .onClick(() => { this.applyFilter(); })
         Button('⋮', { type: ButtonType.Normal })
           .width(36).height(40).fontSize(18)
-          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding(8)
@@ -58,7 +59,7 @@ export struct SourceView {
         Flex({ wrap: FlexWrap.Wrap }) {
           Button('网络导入', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               this.networkImportUrl = '';
@@ -77,19 +78,14 @@ export struct SourceView {
             })
           Button('二维码导入', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
-              AlertDialog.show({
-                title: '二维码导入',
-                message: '即将支持扫码导入书源\n\n请使用 Legado 书源分享二维码',
-                primaryButton: { value: '知道了', action: () => {} },
-                secondaryButton: { value: '', action: () => {} }
-              });
+              this.scanQRCode();
             })
           Button('连接检测', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               this.srcMgr.checkAllSources().then(() => {
@@ -105,7 +101,7 @@ export struct SourceView {
             })
           Button('批量编辑', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               this.batchMode = true;
@@ -113,7 +109,7 @@ export struct SourceView {
             })
           Button('帮助 ⓘ', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#2a2a2a').fontColor('#888').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#888').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               AlertDialog.show({
@@ -134,7 +130,7 @@ export struct SourceView {
             .fontSize(13).fontColor('#888').layoutWeight(1)
           Button('全选', { type: ButtonType.Normal })
             .height(28).fontSize(12)
-            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               const all: string[] = [];
               for (const s of this.filteredSources) { all.push(s.url); }
@@ -167,7 +163,7 @@ export struct SourceView {
             })
           Button('完成', { type: ButtonType.Normal })
             .height(28).fontSize(12)
-            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.batchMode = false;
               this.selectedUrls = [];
@@ -222,7 +218,7 @@ export struct SourceView {
                 }
               }
               .width('100%').padding({ left: 12, right: 12, top: 14, bottom: 14 })
-              .backgroundColor('#1e1e1e')
+              .backgroundColor('#121212')
               .gesture(
                 LongPressGesture().onAction(() => {
                   if (!this.batchMode) {
@@ -247,7 +243,7 @@ export struct SourceView {
           })
         }
         .width('100%').layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: '#333', startMargin: 12, endMargin: 12 })
+        .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
       }
     }
     .width('100%').height('100%')
@@ -281,6 +277,36 @@ export struct SourceView {
     } catch (e) {
       AlertDialog.show({
         title: '导入失败',
+        message: (e as Error).message,
+        primaryButton: { value: '知道了', action: () => {} },
+        secondaryButton: { value: '', action: () => {} }
+      });
+    }
+  }
+
+  private async scanQRCode(): Promise<void> {
+    try {
+      const options: scanBarcode.ScanOptions = {
+        scanTypes: [scanCore.ScanType.ALL],
+        enableMultiMode: false,
+        enableAlbum: true,
+      };
+      const result = await scanBarcode.startScanForResult(getContext(this), options);
+      const url = result.originalValue;
+      if (!url) {
+        AlertDialog.show({
+          title: '扫描结果', message: '未识别到内容',
+          primaryButton: { value: '知道了', action: () => {} },
+          secondaryButton: { value: '', action: () => {} }
+        });
+        return;
+      }
+      this.networkImportUrl = url;
+      this.doNetworkImport();
+    } catch (e) {
+      hilog.error(0x9901, TAG, 'scanQRCode failed: %s', (e as Error).message);
+      AlertDialog.show({
+        title: '扫描失败',
         message: (e as Error).message,
         primaryButton: { value: '知道了', action: () => {} },
         secondaryButton: { value: '', action: () => {} }

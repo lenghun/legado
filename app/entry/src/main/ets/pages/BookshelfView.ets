@@ -1,7 +1,9 @@
-import { router } from '@kit.ArkUI';
+﻿import { router } from '@kit.ArkUI';
+import { picker, fileIo } from '@kit.CoreFileKit';
 import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
+import { LocalBookManager } from '../common/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfView';
@@ -36,7 +38,7 @@ export struct BookshelfView {
         if (this.results.length > 0) {
           Button('←', { type: ButtonType.Normal })
             .width(40).height(40)
-            .backgroundColor('#2a2a2a').fontColor('#e0e0e0').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#e0e0e0').borderRadius(8)
             .onClick(() => {
               this.results = [];
               this.keyword = '';
@@ -44,17 +46,17 @@ export struct BookshelfView {
         }
         TextInput({ placeholder: '搜索小说...', text: this.keyword })
           .layoutWeight(1)
-          .backgroundColor('#2a2a2a').borderRadius(8).fontColor('#e0e0e0')
+          .backgroundColor('#1E1E1E').borderRadius(8).fontColor('#e0e0e0')
           .onChange((v: string) => { this.keyword = v; })
           .onSubmit(() => { this.doSearch(); })
         Button('搜索', { type: ButtonType.Normal })
           .width(60).height(40)
-          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .enabled(!this.searching && this.sources.length > 0)
           .onClick(() => { this.doSearch(); })
         Button('⋮', { type: ButtonType.Normal })
           .width(36).height(40).fontSize(18)
-          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding(8)
@@ -64,15 +66,10 @@ export struct BookshelfView {
         Row({ space: 8 }) {
           Button('导入本地', { type: ButtonType.Normal })
             .height(32)
-            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
-              AlertDialog.show({
-                title: '导入本地书籍',
-                message: '即将支持导入本地 TXT 小说文件\n\n• 自动识别章节\n• 离线阅读\n• 支持TTS朗读',
-                primaryButton: { value: '知道了', action: () => {} },
-                secondaryButton: { value: '', action: () => {} }
-              });
+              this.pickLocalFile();
             })
         }
         .width('100%').padding({ left: 8, right: 8, bottom: 4 })
@@ -102,13 +99,13 @@ export struct BookshelfView {
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
               .width('100%').padding(14)
-              .backgroundColor('#1e1e1e')
+              .backgroundColor('#121212')
               .onClick(() => { this.openBook(item); })
             }
           })
         }
         .width('100%').layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: '#333', startMargin: 12, endMargin: 12 })
+        .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
       } else if (this.bookshelf.length > 0) {
         // Bookshelf list with dividers
         List({ space: 1 }) {
@@ -130,7 +127,7 @@ export struct BookshelfView {
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
               .width('100%').padding(14)
-              .backgroundColor('#1e1e1e')
+              .backgroundColor('#121212')
               .onClick(() => { this.openBookshelfItem(item); })
               .gesture(
                 LongPressGesture().onAction(() => {
@@ -152,7 +149,7 @@ export struct BookshelfView {
           })
         }
         .width('100%').layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: '#333', startMargin: 12, endMargin: 12 })
+        .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
       } else if (!this.searching) {
         // Empty state — no icon, just text
         Column() {
@@ -167,6 +164,66 @@ export struct BookshelfView {
       }
     }
     .width('100%').height('100%')
+  }
+
+  private async pickLocalFile(): Promise<void> {
+    try {
+      const options = new picker.DocumentSelectOptions();
+      options.maxSelectNumber = 1;
+      options.fileSuffixFilters = ['.txt'];
+      const documentPicker = new picker.DocumentViewPicker();
+      const uris: string[] = await documentPicker.select(options);
+      if (uris.length === 0) return;
+
+      const file = fileIo.openSync(uris[0], fileIo.OpenMode.READ_ONLY);
+      const content = fileIo.readTextSync(uris[0]);
+      fileIo.closeSync(file);
+
+      // Derive book name from filename
+      const parts = uris[0].split('/');
+      const fileName = parts.length > 0 ? parts[parts.length - 1] : '未知';
+      const bookName = fileName.replace(/\.txt$/i, '');
+
+      const result = await LocalBookManager.getInstance().importBook(bookName, content);
+      const bookKey = result.bookKey;
+      const chapters = result.chapters;
+      if (chapters.length === 0) {
+        AlertDialog.show({
+          title: '导入失败', message: '未解析到章节内容',
+          primaryButton: { value: '知道了', action: () => {} },
+          secondaryButton: { value: '', action: () => {} }
+        });
+        return;
+      }
+
+      BookshelfManager.getInstance().addBook(bookName, '本地导入', 'local', bookKey, '');
+      this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+
+      AlertDialog.show({
+        title: '导入成功',
+        message: `「${bookName}」\n共 ${chapters.length} 章`,
+        primaryButton: {
+          value: '阅读',
+          action: () => {
+            const params: Record<string, Object> = {
+              'bookUrl': bookKey, 'bookName': bookName, 'author': '本地导入',
+              'bookKey': BookshelfManager.makeBookKey(bookName, '本地导入'),
+              'sourceCode': 'local', 'lastChapterIndex': 0, 'lastChapterName': '',
+              'lastChunkIndex': 0, 'autoOpenReader': true, 'startPage': 0,
+            };
+            router.pushUrl({ url: 'pages/ChapterListPage', params: params });
+          }
+        },
+        secondaryButton: { value: '稍后', action: () => {} }
+      });
+    } catch (e) {
+      hilog.error(0x9901, TAG, 'pickLocalFile failed: %s', (e as Error).message);
+      AlertDialog.show({
+        title: '导入失败', message: (e as Error).message,
+        primaryButton: { value: '知道了', action: () => {} },
+        secondaryButton: { value: '', action: () => {} }
+      });
+    }
   }
 
   private async doSearch(): Promise<void> {
@@ -241,8 +298,9 @@ export struct BookshelfView {
   }
 
   private openBookshelfItem(item: BookshelfItem): void {
-    const bookUrl = BookshelfManager.getInstance().getBookUrl(item.bookKey, item.activeSourceUrl);
-    const sourceCode = this.srcMgr.getSourceCode(item.activeSourceUrl);
+    const isLocal = item.activeSourceUrl === 'local';
+    const bookUrl = isLocal ? (item.bookUrls['local'] || item.bookKey) : BookshelfManager.getInstance().getBookUrl(item.bookKey, item.activeSourceUrl);
+    const sourceCode = isLocal ? 'local' : this.srcMgr.getSourceCode(item.activeSourceUrl);
     const params: Record<string, Object> = {
       'bookUrl': bookUrl, 'bookName': item.bookName, 'author': item.author,
       'bookKey': item.bookKey,

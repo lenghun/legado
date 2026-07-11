@@ -1,10 +1,11 @@
-import { router, window } from '@kit.ArkUI';
+﻿import { router } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem, BookItem } from '../common/BookSourceEngine';
 import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { BookSourceManager, BookSource } from '../common/BookSourceManager';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
+import { LocalBookManager } from '../common/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ReaderPage';
@@ -78,13 +79,6 @@ struct ReaderPage {
     const savedSpeed = this.tts.getSpeed();
     this.speedIdx = SPEEDS.indexOf(savedSpeed) >= 0 ? SPEEDS.indexOf(savedSpeed) : 0;
 
-    // Fullscreen only on ReaderPage so bottom bar reaches screen edge
-    window.getLastWindow(getContext(this)).then((win: window.Window) => {
-      win.setWindowLayoutFullScreen(true);
-    }).catch((e: Error) => {
-      hilog.error(0x0000, TAG, 'setWindowLayoutFullScreen failed: %{public}s', e.message);
-    });
-
     this.tts.onStateChange((state: TTSState) => {
       this.isPlaying = state.isPlaying;
       if (state.totalChunks > 0 && state.isPlaying) {
@@ -98,13 +92,6 @@ struct ReaderPage {
   }
 
   aboutToDisappear() {
-    // Revert fullscreen so MainPage stays normal
-    window.getLastWindow(getContext(this)).then((win: window.Window) => {
-      win.setWindowLayoutFullScreen(false);
-    }).catch((e: Error) => {
-      hilog.error(0x0000, TAG, 'setWindowLayoutFullScreen revert failed: %{public}s', e.message);
-    });
-
     this.stopSleepTimer();
     this.tts.onChapterComplete(() => {});
     this.tts.onStateChange(() => {});
@@ -127,16 +114,26 @@ struct ReaderPage {
     this.tts.pause();
     try {
       const url = this.params.chapterList[this.currentIdx].url;
-      const cache = ContentCache.getInstance();
-      let text = cache.getChapterContent(url);
-      if (!text) {
-        text = await this.engine.chapterContent(this.params.sourceCode, url);
-        if (text) cache.putChapterContent(url, text);
+      let text: string = '';
+
+      // Local book — read from LocalBookManager
+      if (this.params.sourceCode === 'local') {
+        const localKey = this.params.bookUrl || this.params.bookKey;
+        text = LocalBookManager.getInstance().getChapterContent(localKey, this.currentIdx);
+      } else {
+        // Remote book — cache first, then fetch
+        const cache = ContentCache.getInstance();
+        text = cache.getChapterContent(url) || '';
+        if (!text) {
+          text = await this.engine.chapterContent(this.params.sourceCode, url) || '';
+          if (text) cache.putChapterContent(url, text);
+        }
       }
       this.content = text;
       this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
       // Prepend chapter title as first paragraph — same format as body text
-      const titleLine = `第${this.currentIdx + 1}章 ${this.params.chapterList[this.currentIdx].name}`;
+      const chName = this.params.chapterList[this.currentIdx].name;
+      const titleLine = this.params.sourceCode === 'local' ? chName : `第${this.currentIdx + 1}章 ${chName}`;
       this.paragraphs.unshift(titleLine);
       this.buildPages();
       this.currentPage = this.savedPage;
@@ -205,6 +202,8 @@ struct ReaderPage {
   }
 
   private async preloadAdjacent(): Promise<void> {
+    // Skip preloading for local books (content is already local)
+    if (this.params.sourceCode === 'local') return;
     // Preload next chapter
     if (this.currentIdx < this.params.totalChapters - 1) {
       const nextUrl = this.params.chapterList[this.currentIdx + 1].url;
@@ -265,7 +264,7 @@ struct ReaderPage {
         this.ReaderContent()
       }
     }
-    .width('100%').height('100%').backgroundColor('#121212')
+    .width('100%').height('100%').backgroundColor('#000000')
   }
 
   @Builder ReaderContent() {
@@ -282,7 +281,7 @@ struct ReaderPage {
           Text(this.errorMsg).fontSize(14).fontColor('#ef5350')
           Button('重试', { type: ButtonType.Normal })
             .height(36)
-            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => { this.loadContent(); })
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center)
@@ -333,17 +332,17 @@ struct ReaderPage {
           Row() {
             Button('返回', { type: ButtonType.Normal })
               .height(36)
-              .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+              .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { router.back({ url: 'pages/MainPage' }); })
 
             Button('目录', { type: ButtonType.Normal })
               .height(36).layoutWeight(1).margin({ left: 8, right: 8 })
-              .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+              .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { this.openChapterList(); })
 
             Button('换源', { type: ButtonType.Normal })
               .height(36)
-              .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+              .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { this.openSwitchPanel(); })
           }
           .width('100%').padding({ left: 8, right: 8, top: 40 })
@@ -364,8 +363,8 @@ struct ReaderPage {
           .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 8 })
         }
         .width('100%')
-        .backgroundColor('#121212')
-        .border({ width: { bottom: 0.5 }, color: '#333' })
+        .backgroundColor('#000000')
+        .border({ width: { bottom: 0.5 }, color: '#1A1A1A' })
         .position({ x: 0, y: 0 })
       }
 
@@ -375,13 +374,13 @@ struct ReaderPage {
             if (this.isPlaying) {
               Button(`${SPEEDS[this.speedIdx]}x`, { type: ButtonType.Normal })
                 .width(72).height(44)
-                .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
                 .fontSize(15)
                 .onClick(() => { this.cycleSpeed(); })
 
               Button('暂停', { type: ButtonType.Normal })
                 .layoutWeight(1).height(48)
-                .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(12)
+                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(12)
                 .fontSize(18).margin({ left: 8, right: 8 })
                 .enabled(!this.isToggling)
                 .onClick(() => { this.togglePlay(); })
@@ -389,25 +388,25 @@ struct ReaderPage {
               if (this.sleepMinutes > 0) {
                 Button(`${this.sleepRemaining}min`, { type: ButtonType.Normal })
                   .width(72).height(44)
-                  .backgroundColor('#2a2a2a').fontColor('#64b5f6').borderRadius(8)
+                  .backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8)
                   .fontSize(13)
                   .onClick(() => { this.toggleSleepTimer(); })
               } else if (this.sleepMinutes === -1) {
                 Button('本节后', { type: ButtonType.Normal })
                   .width(72).height(44)
-                  .backgroundColor('#2a2a2a').fontColor('#64b5f6').borderRadius(8)
+                  .backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8)
                   .fontSize(13)
                   .onClick(() => { this.toggleSleepTimer(); })
               } else {
                 Button('定时', { type: ButtonType.Normal })
                   .width(72).height(44)
-                  .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+                  .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
                   .onClick(() => { this.toggleSleepTimer(); })
               }
             } else {
               Button('听书', { type: ButtonType.Normal })
                 .width('100%').height(48)
-                .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(12)
+                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(12)
                 .fontSize(18)
                 .enabled(!this.isToggling)
                 .onClick(() => { this.togglePlay(); })
@@ -416,8 +415,8 @@ struct ReaderPage {
           .width('100%')
           .justifyContent(FlexAlign.SpaceEvenly)
           .padding({ top: 8, bottom: 32, left: 16, right: 16 })
-          .backgroundColor('#1a1a1a')
-          .border({ width: { top: 0.5 }, color: '#333' })
+          .backgroundColor('#0A0A0A')
+          .border({ width: { top: 0.5 }, color: '#1A1A1A' })
           .position({ x: 0, y: '100%' })
           .markAnchor({ x: 0, y: '100%' })
       }
@@ -426,7 +425,7 @@ struct ReaderPage {
       if (this.statusMsg) {
         Text(this.statusMsg)
           .fontSize(13).fontColor('#888')
-          .backgroundColor('#121212')
+          .backgroundColor('#000000')
           .padding({ left: 12, right: 12, top: 4, bottom: 4 })
           .borderRadius(4)
           .position({ x: '50%', y: '100%' })
@@ -443,7 +442,7 @@ struct ReaderPage {
       Row({ space: 8 }) {
         Button('返回', { type: ButtonType.Normal })
           .height(36)
-          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .onClick(() => { this.showSwitchPanel = false; })
 
         Text('换源 - ' + (this.params.bookName || ''))
@@ -481,7 +480,7 @@ struct ReaderPage {
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
               .width('100%').padding(12).borderRadius(8)
-              .backgroundColor(opt.isCurrent ? '#1a1a1a' : '#1e1e1e')
+              .backgroundColor(opt.isCurrent ? '#0A0A0A' : '#121212')
               .opacity(opt.isCurrent || opt.status === '未找到' ? 0.5 : 1.0)
               .onClick(() => {
                 if (!opt.isCurrent && opt.status !== '未找到') {

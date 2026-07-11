@@ -1,7 +1,8 @@
-import { router } from '@kit.ArkUI';
+﻿import { router } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem, BookInfo } from '../common/BookSourceEngine';
 import { ContentCache } from '../common/ContentCache';
 import { BookshelfManager } from '../common/BookshelfManager';
+import { LocalBookManager } from '../common/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterListPage';
@@ -43,7 +44,25 @@ struct ChapterListPage {
     this.loading = true;
     this.errorMsg = '';
     try {
-      const bookKey = BookshelfManager.makeBookKey(this.params.bookName, '');
+      const bookKey = BookshelfManager.makeBookKey(this.params.bookName, this.params.author);
+
+      // Local book — load from LocalBookManager
+      if (this.params.sourceCode === 'local') {
+        const localKey = this.params.bookUrl || this.params.bookKey;
+        const list = LocalBookManager.getInstance().getChapterList(localKey);
+        if (list.length === 0) {
+          this.errorMsg = '本地书籍数据损坏，请重新导入';
+          return;
+        }
+        this.chapters = list;
+        if (this.params.autoOpenReader) {
+          const idx = Math.min(this.params.lastChapterIndex, this.chapters.length - 1);
+          this.openChapter(idx, this.params.lastChunkIndex);
+        }
+        return;
+      }
+
+      // Remote book — cache first, then fetch
       const cache = ContentCache.getInstance();
       const cached = cache.getChapterList(bookKey);
       if (cached) {
@@ -109,7 +128,7 @@ struct ChapterListPage {
           .width('90%')
           .height(44)
           .fontSize(14)
-          .backgroundColor('#1a3a5c')
+          .backgroundColor('#0D2840')
           .fontColor('#64b5f6')
           .margin({ top: 4, bottom: 4 })
           .onClick(() => { this.openChapter(this.params.lastChapterIndex, this.params.lastChunkIndex); })
@@ -140,17 +159,17 @@ struct ChapterListPage {
               }
               .width('100%')
               .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-              .backgroundColor('#1e1e1e')
+              .backgroundColor('#121212')
               .onClick(() => { this.openChapter(idx); })
             }
           })
         }
         .width('100%')
         .layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: '#333', startMargin: 12, endMargin: 12 })
+        .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
       }
     }
-    .width('100%').height('100%').backgroundColor('#121212')
+    .width('100%').height('100%').backgroundColor('#000000')
   }
 
   private openChapter(index: number, startChunk: number = 0): void {

@@ -1,4 +1,4 @@
-import { webview } from '@kit.ArkWeb';
+﻿import { webview } from '@kit.ArkWeb';
 import { common } from '@kit.AbilityKit';
 import { BookSourceEngine } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
@@ -7,6 +7,7 @@ import { ContentCache } from '../common/ContentCache';
 import { TTSManager } from '../common/TTSManager';
 import { Storage } from '../common/Storage';
 import { AVSessionManager } from '../common/AVSessionManager';
+import { LocalBookManager } from '../common/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BookshelfView } from './BookshelfView';
 import { SourceView } from './SourceView';
@@ -26,6 +27,7 @@ struct MainPage {
   async aboutToAppear() {
     const ctx = getContext(this) as common.UIAbilityContext;
     await Storage.getInstance().init(ctx);
+    LocalBookManager.getInstance().init(ctx);
 
     AVSessionManager.getInstance().init(ctx).catch((e: Error) => {
       hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message);
@@ -98,8 +100,8 @@ struct MainPage {
       })
       .barWidth('100%')
       .barHeight(56)
-      .backgroundColor('#1e1e1e')
+      .backgroundColor('#121212')
     }
-    .width('100%').height('100%').backgroundColor('#121212')
+    .width('100%').height('100%').backgroundColor('#000000').expandSafeArea()
   }
 }
