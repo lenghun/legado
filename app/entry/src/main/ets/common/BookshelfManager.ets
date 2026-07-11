@@ -16,6 +16,7 @@ export interface BookshelfItem {
   lastChapterIndex: number;
   lastChapterName: string;
   lastChunkIndex: number;
+  lastPageIndex: number;
   updatedAt: number;
 }
 
@@ -75,6 +76,7 @@ export class BookshelfManager {
         lastChapterIndex: 0,
         lastChapterName: '',
         lastChunkIndex: 0,
+        lastPageIndex: 0,
         updatedAt: Date.now(),
       };
       item.bookUrls[sourceUrl] = bookUrl;
@@ -92,6 +94,7 @@ export class BookshelfManager {
       item.lastChapterIndex = 0;
       item.lastChapterName = '';
       item.lastChunkIndex = 0;
+      item.lastPageIndex = 0;
       this.save();
       hilog.info(DOMAIN, TAG, 'Switched %s to source %s', item.bookName, sourceUrl);
     }
@@ -117,6 +120,19 @@ export class BookshelfManager {
       item.updatedAt = Date.now();
       this.save();
     }
+  }
+
+  updatePage(bookKey: string, pageIndex: number): void {
+    const item = this.items.find(b => b.bookKey === bookKey);
+    if (item) {
+      item.lastPageIndex = pageIndex;
+      this.save();
+    }
+  }
+
+  getPage(bookKey: string): number {
+    const item = this.items.find(b => b.bookKey === bookKey);
+    return item ? item.lastPageIndex : 0;
   }
 
   getBookshelf(): BookshelfItem[] {

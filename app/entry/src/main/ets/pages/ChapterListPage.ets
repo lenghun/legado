@@ -16,6 +16,7 @@ interface BookParams {
   lastChapterName: string;
   lastChunkIndex: number;
   autoOpenReader: boolean;
+  startPage: number;
 }
 
 @Entry
@@ -25,7 +26,7 @@ struct ChapterListPage {
   @State loading: boolean = true;
   @State errorMsg: string = '';
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
-  private params: BookParams = { bookUrl: '', bookName: '', author: '', bookKey: '', sourceCode: '', lastChapterIndex: 0, lastChapterName: '', lastChunkIndex: 0, autoOpenReader: false };
+  private params: BookParams = { bookUrl: '', bookName: '', author: '', bookKey: '', sourceCode: '', lastChapterIndex: 0, lastChapterName: '', lastChunkIndex: 0, autoOpenReader: false, startPage: 0 };
 
   aboutToAppear(): void {
     const args = router.getParams() as BookParams;
@@ -164,6 +165,7 @@ struct ChapterListPage {
       'totalChapters': this.chapters.length,
       'chapterList': this.chapters,
       'startChunk': startChunk,
+      'startPage': this.params.startPage,
     };
     router.replaceUrl({ url: 'pages/ReaderPage', params: params });
   }

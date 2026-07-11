@@ -28,7 +28,7 @@ export class TTSManager {
   private currentChunkIndex: number = 0;
   private speed: number = 1.0;
   private pitch: number = 1.0;
-  private volume: number = 0;
+  private volume: number = 0.8;
   private isPlaying: boolean = false;
   private stateCallback: TTSStateCallback | null = null;
   private chapterCompleteCallback: (() => void) | null = null;
@@ -99,7 +99,7 @@ export class TTSManager {
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
-          if (reqId === this.requestId) {
+          if (reqId === this.requestId && !this.speedChanging) {
             this.isPlaying = false;
             this.notifyState();
           }
@@ -278,15 +278,16 @@ export class TTSManager {
     }
   }
 
+  private speedChanging: boolean = false;
+
   setSpeed(speed: number): void {
     this.speed = Math.max(0.5, Math.min(2.0, speed));
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
     if (this.isPlaying) {
-      const wasPlaying = this.isPlaying;
+      this.speedChanging = true;
       this.engine?.stop();
-      if (wasPlaying) {
-        this.speakCurrentChunk();
-      }
+      this.speedChanging = false;
+      this.speakCurrentChunk();
     }
     this.notifyState();
   }

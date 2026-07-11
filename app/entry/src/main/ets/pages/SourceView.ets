@@ -8,97 +8,224 @@ const TAG = 'SourceView';
 export struct SourceView {
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
   @State allSources: BookSource[] = [];
-  @State importUrl: string = '';
-  @State statusMsg: string = '';
+  @State filteredSources: BookSource[] = [];
+  @State filterKeyword: string = '';
+  @State showMoreActions: boolean = false;
+  @State batchMode: boolean = false;
+  @State selectedUrls: string[] = [];
+  @State networkImportUrl: string = '';
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
 
   onRefresh(): void {
     this.allSources = this.srcMgr.getAllSources();
+    this.applyFilter();
+  }
+
+  private applyFilter(): void {
+    if (!this.filterKeyword) {
+      this.filteredSources = this.allSources;
+    } else {
+      this.filteredSources = this.allSources.filter((s: BookSource) =>
+        s.name.toLowerCase().includes(this.filterKeyword.toLowerCase())
+      );
+    }
   }
 
   build() {
     Column() {
-      // Import bar — top
+      // Search bar — filter existing sources + search button
       Row({ space: 8 }) {
-        TextInput({ placeholder: '书源URL 或 合集链接', text: this.importUrl })
+        TextInput({ placeholder: '搜索书源...', text: this.filterKeyword })
           .layoutWeight(1)
           .backgroundColor('#2a2a2a').borderRadius(8).fontColor('#e0e0e0')
-          .onChange((v: string) => { this.importUrl = v; })
-        Button('导入', { type: ButtonType.Normal })
-          .width(70).height(40)
+          .onChange((v: string) => {
+            this.filterKeyword = v;
+            this.applyFilter();
+          })
+        Button('搜索', { type: ButtonType.Normal })
+          .width(60).height(40)
           .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
-          .onClick(() => { this.doImport(); })
-          .gesture(
-            LongPressGesture().onAction(() => {
+          .onClick(() => { this.applyFilter(); })
+        Button('⋮', { type: ButtonType.Normal })
+          .width(36).height(40).fontSize(18)
+          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .onClick(() => { this.showMoreActions = !this.showMoreActions; })
+      }
+      .width('100%').padding(8)
+
+      // More actions — wrap to multiple rows if needed
+      if (this.showMoreActions && !this.batchMode) {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          Button('网络导入', { type: ButtonType.Normal })
+            .height(32).margin(4)
+            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => {
+              this.showMoreActions = false;
+              this.networkImportUrl = '';
+              // Direct dialog input instead of inline panel
               AlertDialog.show({
-                title: '导入说明',
-                message: '粘贴 Legado 书源 JSON 链接或合集链接。\n支持单个书源和批量合集导入。\n导入后自动检测可用性。',
+                title: '网络导入',
+                message: '请输入书源URL或合集链接：',
+                primaryButton: {
+                  value: '导入',
+                  action: () => {
+                    if (this.networkImportUrl) { this.doNetworkImport(); }
+                  }
+                },
+                secondaryButton: { value: '取消', action: () => {} }
+              });
+            })
+          Button('二维码导入', { type: ButtonType.Normal })
+            .height(32).margin(4)
+            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => {
+              this.showMoreActions = false;
+              AlertDialog.show({
+                title: '二维码导入',
+                message: '即将支持扫码导入书源\n\n请使用 Legado 书源分享二维码',
                 primaryButton: { value: '知道了', action: () => {} },
                 secondaryButton: { value: '', action: () => {} }
               });
             })
-          )
-        Button('⋮', { type: ButtonType.Normal })
-          .width(36).height(40).fontSize(18)
-          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
-          .onClick(() => {
-            AlertDialog.show({
-              title: '更多操作',
-              message: '选择要执行的操作',
-              primaryButton: {
-                value: '检测书源',
-                action: () => {
-                  this.statusMsg = '正在检测书源...';
-                  this.srcMgr.checkAllSources().then(() => {
+          Button('连接检测', { type: ButtonType.Normal })
+            .height(32).margin(4)
+            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => {
+              this.showMoreActions = false;
+              this.srcMgr.checkAllSources().then(() => {
+                this.allSources = this.srcMgr.getAllSources();
+                this.applyFilter();
+                AlertDialog.show({
+                  title: '检测完成',
+                  message: `共 ${this.allSources.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${this.allSources.length - this.srcMgr.getEnabledCount()} 个`,
+                  primaryButton: { value: '知道了', action: () => {} },
+                  secondaryButton: { value: '', action: () => {} }
+                });
+              });
+            })
+          Button('批量编辑', { type: ButtonType.Normal })
+            .height(32).margin(4)
+            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => {
+              this.showMoreActions = false;
+              this.batchMode = true;
+              this.selectedUrls = [];
+            })
+          Button('帮助 ⓘ', { type: ButtonType.Normal })
+            .height(32).margin(4)
+            .backgroundColor('#2a2a2a').fontColor('#888').borderRadius(8)
+            .onClick(() => {
+              this.showMoreActions = false;
+              AlertDialog.show({
+                title: '书源管理说明',
+                message: '• 搜索框：过滤当前已有书源\n\n• 网络导入：从URL导入书源\n• 二维码导入：扫码导入\n• 连接检测：检测书源可用性\n• 批量编辑：勾选删除\n\n• 开关：启用/禁用书源\n• 长按书源：删除单个',
+                primaryButton: { value: '知道了', action: () => {} },
+                secondaryButton: { value: '', action: () => {} }
+              });
+            })
+        }
+        .width('100%').padding({ left: 4, right: 4, bottom: 4 })
+      }
+
+      // Batch edit bar
+      if (this.batchMode) {
+        Row({ space: 8 }) {
+          Text(`已选 ${this.selectedUrls.length} 项`)
+            .fontSize(13).fontColor('#888').layoutWeight(1)
+          Button('全选', { type: ButtonType.Normal })
+            .height(28).fontSize(12)
+            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => {
+              const all: string[] = [];
+              for (const s of this.filteredSources) { all.push(s.url); }
+              this.selectedUrls = all;
+            })
+          Button('删除', { type: ButtonType.Normal })
+            .height(28).fontSize(12)
+            .backgroundColor('#ef5350').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => {
+              if (this.selectedUrls.length === 0) return;
+              const count = this.selectedUrls.length;
+              AlertDialog.show({
+                title: '批量删除',
+                message: `确定删除选中的 ${count} 个书源？`,
+                primaryButton: {
+                  value: '删除', fontColor: '#ef5350',
+                  action: () => {
+                    for (const url of this.selectedUrls) {
+                      this.srcMgr.removeSource(url);
+                      BookshelfManager.getInstance().removeSourceFromBooks(url);
+                    }
                     this.allSources = this.srcMgr.getAllSources();
-                    this.statusMsg = `检测完成，${this.srcMgr.getEnabledCount()} 个可用`;
-                  });
-                }
-              },
-              secondaryButton: { value: '取消', action: () => {} }
-            });
-          })
+                    this.applyFilter();
+                    this.batchMode = false;
+                    this.selectedUrls = [];
+                  }
+                },
+                secondaryButton: { value: '取消', action: () => {} }
+              });
+            })
+          Button('完成', { type: ButtonType.Normal })
+            .height(28).fontSize(12)
+            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => {
+              this.batchMode = false;
+              this.selectedUrls = [];
+            })
+        }
+        .width('100%').padding({ left: 8, right: 8, top: 4, bottom: 4 })
       }
-      .width('100%').padding(8)
 
-      // Stats
-      Row() {
-        Text(`书源 (${this.allSources.length}个，${this.srcMgr.getEnabledCount()}个可用)`)
-          .fontSize(13).fontColor('#888').layoutWeight(1)
-      }
-      .width('100%').padding({ left: 12, right: 12, bottom: 4 })
-
-      if (this.statusMsg) {
-        Text(this.statusMsg)
-          .width('100%').fontSize(13).fontColor('#888')
-          .padding({ left: 12, bottom: 4 })
+      // Status line
+      if (!this.batchMode) {
+        Text(`${this.allSources.length}个书源 · ${this.srcMgr.getEnabledCount()}个可用 · 长按删除`)
+          .width('100%').fontSize(12).fontColor('#888')
+          .padding({ left: 12, top: 4, bottom: 4 })
       }
 
       // Source list
-      if (this.allSources.length === 0) {
-        Column({ space: 8 }) {
-          Text('📋').fontSize(48)
-          Text('暂无书源，请在上方导入').fontSize(14).fontColor('#666')
+      if (this.filteredSources.length === 0) {
+        Column() {
+          Text('暂无书源').fontSize(15).fontColor('#666')
+          Text('点击右上角 ⋮ 导入书源').fontSize(13).fontColor('#555').margin({ top: 4 })
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
         List({ space: 1 }) {
-          ForEach(this.allSources, (source: BookSource) => {
+          ForEach(this.filteredSources, (source: BookSource) => {
             ListItem() {
               Row() {
-                Text(source.available ? '●' : '○')
-                  .fontSize(12).fontColor(source.available ? '#64b5f6' : '#555').width(16)
+                if (this.batchMode) {
+                  Checkbox()
+                    .select(this.selectedUrls.indexOf(source.url) >= 0)
+                    .onChange((checked: boolean) => {
+                      if (checked) {
+                        this.selectedUrls = [...this.selectedUrls, source.url];
+                      } else {
+                        this.selectedUrls = this.selectedUrls.filter((u: string) => u !== source.url);
+                      }
+                    })
+                    .margin({ right: 8 })
+                } else {
+                  Text(source.available ? '●' : '○')
+                    .fontSize(10).fontColor(source.available ? '#888' : '#555').width(12)
+                }
                 Text(source.name)
                   .fontSize(15).fontColor('#e0e0e0').layoutWeight(1).maxLines(1)
-                Toggle({ type: ToggleType.Switch, isOn: source.enabled })
-                  .onChange((on: boolean) => {
-                    this.srcMgr.toggleSource(source.url);
-                    this.allSources = this.srcMgr.getAllSources();
-                  })
-                Button('删除', { type: ButtonType.Normal })
-                  .fontSize(13).height(28).margin({ left: 8 })
-                  .backgroundColor('#ef5350').fontColor('#e0e0e0').borderRadius(8)
-                  .onClick(() => {
+                if (!this.batchMode) {
+                  Toggle({ type: ToggleType.Switch, isOn: source.enabled })
+                    .onChange((on: boolean) => {
+                      this.srcMgr.toggleSource(source.url);
+                      this.allSources = this.srcMgr.getAllSources();
+                      this.applyFilter();
+                    })
+                }
+              }
+              .width('100%').padding({ left: 12, right: 12, top: 14, bottom: 14 })
+              .backgroundColor('#1e1e1e')
+              .gesture(
+                LongPressGesture().onAction(() => {
+                  if (!this.batchMode) {
                     AlertDialog.show({
                       title: '删除书源',
                       message: `确定删除「${source.name}」？`,
@@ -108,15 +235,14 @@ export struct SourceView {
                           this.srcMgr.removeSource(source.url);
                           BookshelfManager.getInstance().removeSourceFromBooks(source.url);
                           this.allSources = this.srcMgr.getAllSources();
-                          this.statusMsg = `已删除「${source.name}」`;
+                          this.applyFilter();
                         }
                       },
                       secondaryButton: { value: '取消', action: () => {} }
                     });
-                  })
-              }
-              .width('100%').padding({ left: 12, right: 12, top: 10, bottom: 10 })
-              .backgroundColor('#1e1e1e')
+                  }
+                })
+              )
             }
           })
         }
@@ -127,24 +253,38 @@ export struct SourceView {
     .width('100%').height('100%')
   }
 
-  private async doImport(): Promise<void> {
-    if (!this.importUrl) return;
-    this.statusMsg = '正在导入书源...';
+  private async doNetworkImport(): Promise<void> {
+    if (!this.networkImportUrl) return;
     try {
-      const imported = await this.srcMgr.importFromUrl(this.importUrl);
+      const imported = await this.srcMgr.importFromUrl(this.networkImportUrl);
       this.allSources = this.srcMgr.getAllSources();
+      this.applyFilter();
       if (imported.length > 0) {
-        this.statusMsg = `已导入 ${imported.length} 个，正在检测...`;
         this.srcMgr.checkAllSources().then(() => {
           this.allSources = this.srcMgr.getAllSources();
-          this.statusMsg = `${imported.length} 个已导入，${this.srcMgr.getEnabledCount()} 个可用`;
+          this.applyFilter();
+          AlertDialog.show({
+            title: '导入成功',
+            message: `已导入 ${imported.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${imported.length - this.srcMgr.getEnabledCount()} 个`,
+            primaryButton: { value: '知道了', action: () => {} },
+            secondaryButton: { value: '', action: () => {} }
+          });
         });
-        this.importUrl = '';
       } else {
-        this.statusMsg = '导入失败，请检查URL';
+        AlertDialog.show({
+          title: '导入失败',
+          message: '请检查URL是否正确',
+          primaryButton: { value: '知道了', action: () => {} },
+          secondaryButton: { value: '', action: () => {} }
+        });
       }
     } catch (e) {
-      this.statusMsg = '导入失败: ' + (e as Error).message;
+      AlertDialog.show({
+        title: '导入失败',
+        message: (e as Error).message,
+        primaryButton: { value: '知道了', action: () => {} },
+        secondaryButton: { value: '', action: () => {} }
+      });
     }
   }
 }

@@ -11,52 +11,66 @@ export struct SettingsView {
 
   build() {
     Column() {
-      Text('设置').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#e0e0e0')
-        .width('100%').padding({ left: 16, top: 16, bottom: 12 })
-
-      // Cache section
-      Text('缓存').fontSize(13).fontColor('#888')
-        .width('100%').padding({ left: 16, bottom: 4 })
-
+      // Cache row — no sub-title, inline with help
       Row() {
         Column() {
-          Text('章节缓存').fontSize(14).fontColor('#e0e0e0')
-          Text(`${this.cacheSize} 条`).fontSize(12).fontColor('#666')
+          Text('章节缓存').fontSize(15).fontColor('#e0e0e0')
+          Text(`${this.cacheSize} 条已缓存`).fontSize(12).fontColor('#888').margin({ top: 2 })
         }
         .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
-        Button('清除缓存', { type: ButtonType.Normal })
-          .height(36)
-          .backgroundColor('#2a2a2a').fontColor('#e0e0e0').borderRadius(8)
+        Text('ⓘ')
+          .fontSize(16).fontColor('#666').width(28).textAlign(TextAlign.Center)
           .onClick(() => {
-            ContentCache.getInstance().clearAll();
-            this.cacheSize = 0;
+            AlertDialog.show({
+              title: '章节缓存',
+              message: '已阅读过的章节内容会自动缓存到本地。\n\n• 离线时可阅读已缓存章节\n• 最多缓存 100 章\n• 清除后需重新联网加载',
+              primaryButton: { value: '知道了', action: () => {} },
+              secondaryButton: { value: '', action: () => {} }
+            });
+          })
+
+        Button('清除', { type: ButtonType.Normal })
+          .height(32).fontSize(13)
+          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .margin({ left: 8 })
+          .enabled(this.cacheSize > 0)
+          .onClick(() => {
+            AlertDialog.show({
+              title: '清除缓存',
+              message: `确定清除 ${this.cacheSize} 条缓存？\n离线阅读将不可用。`,
+              primaryButton: {
+                value: '清除', fontColor: '#ef5350',
+                action: () => {
+                  ContentCache.getInstance().clearAll();
+                  this.cacheSize = 0;
+                }
+              },
+              secondaryButton: { value: '取消', action: () => {} }
+            });
           })
       }
       .width('100%').padding(16)
       .backgroundColor('#1e1e1e')
-      .borderRadius(8).margin({ left: 12, right: 12, bottom: 8 })
+      .borderRadius(8).margin({ left: 12, right: 12, top: 16 })
 
-      // About section
-      Text('关于').fontSize(13).fontColor('#888')
-        .width('100%').padding({ left: 16, top: 8, bottom: 4 })
-
+      // About
       Column() {
         Row() {
           Text('版本').fontSize(14).fontColor('#e0e0e0').layoutWeight(1)
-          Text('1.0.1').fontSize(14).fontColor('#666')
+          Text('1.0.1').fontSize(14).fontColor('#888')
         }
-        .width('100%').padding({ top: 12, bottom: 8 })
+        .width('100%').padding({ top: 14, bottom: 10 })
 
         Row() {
           Text('Bundle').fontSize(14).fontColor('#e0e0e0').layoutWeight(1)
-          Text('com.legadoTeam.app').fontSize(12).fontColor('#666')
+          Text('com.legadoTeam.app').fontSize(12).fontColor('#888')
         }
-        .width('100%').padding({ bottom: 12 })
+        .width('100%').padding({ bottom: 14 })
       }
-      .width('90%').padding({ left: 16, right: 16 })
+      .width('100%').padding({ left: 16, right: 16 })
       .backgroundColor('#1e1e1e')
-      .borderRadius(8).margin({ left: 12, right: 12 })
+      .borderRadius(8).margin({ left: 12, right: 12, top: 8 })
     }
     .width('100%').height('100%')
   }

@@ -1,4 +1,4 @@
-import { router } from '@kit.ArkUI';
+import { router, window } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem, BookItem } from '../common/BookSourceEngine';
 import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
@@ -21,6 +21,7 @@ interface ReaderParams {
   totalChapters: number;
   chapterList: ChapterItem[];
   startChunk: number;
+  startPage: number;
 }
 
 interface SourceOption {
@@ -56,6 +57,14 @@ struct ReaderPage {
   private autoContinue: boolean = false;
   private resumeChunkIndex: number = 0;
   @State isToggling: boolean = false;
+  @State currentPage: number = 0;
+  @State totalPages: number = 1;
+  private pageContent: string[] = [];
+  private readonly CHARS_PER_PAGE: number = 250;
+  private nextChapterContent: string = '';
+  private prevChapterContent: string = '';
+  private isSwipping: boolean = false;
+  private savedPage: number = 0;
 
   aboutToAppear() {
     const args = router.getParams() as ReaderParams;
@@ -63,10 +72,18 @@ struct ReaderPage {
       this.params = args;
       this.currentIdx = args.chapterIndex;
       this.resumeChunkIndex = args.startChunk || 0;
+      this.savedPage = args.startPage || 0;
       this.loadContent();
     }
     const savedSpeed = this.tts.getSpeed();
     this.speedIdx = SPEEDS.indexOf(savedSpeed) >= 0 ? SPEEDS.indexOf(savedSpeed) : 0;
+
+    // Fullscreen only on ReaderPage so bottom bar reaches screen edge
+    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+      win.setWindowLayoutFullScreen(true);
+    }).catch((e: Error) => {
+      hilog.error(0x0000, TAG, 'setWindowLayoutFullScreen failed: %{public}s', e.message);
+    });
 
     this.tts.onStateChange((state: TTSState) => {
       this.isPlaying = state.isPlaying;
@@ -81,6 +98,13 @@ struct ReaderPage {
   }
 
   aboutToDisappear() {
+    // Revert fullscreen so MainPage stays normal
+    window.getLastWindow(getContext(this)).then((win: window.Window) => {
+      win.setWindowLayoutFullScreen(false);
+    }).catch((e: Error) => {
+      hilog.error(0x0000, TAG, 'setWindowLayoutFullScreen revert failed: %{public}s', e.message);
+    });
+
     this.stopSleepTimer();
     this.tts.onChapterComplete(() => {});
     this.tts.onStateChange(() => {});
@@ -89,6 +113,8 @@ struct ReaderPage {
       BookshelfManager.getInstance().updatePosition(
         this.params.bookKey, this.currentIdx, chapterName, this.tts.getCurrentChunk()
       );
+      // Save current page
+      BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
     }
     this.tts.pause();
     AVSessionManager.getInstance().setPlaying(false);
@@ -109,6 +135,14 @@ struct ReaderPage {
       }
       this.content = text;
       this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
+      // Prepend chapter title as first paragraph — same format as body text
+      const titleLine = `第${this.currentIdx + 1}章 ${this.params.chapterList[this.currentIdx].name}`;
+      this.paragraphs.unshift(titleLine);
+      this.buildPages();
+      this.currentPage = this.savedPage;
+      this.savedPage = 0;
+      // Preload adjacent chapters
+      this.preloadAdjacent();
       if (this.params.bookKey) {
         BookshelfManager.getInstance().updatePosition(
           this.params.bookKey, this.currentIdx,
@@ -151,6 +185,78 @@ struct ReaderPage {
     }
   }
 
+  private buildPages(): void {
+    this.pageContent = [];
+    if (!this.paragraphs || this.paragraphs.length === 0) return;
+    let page = '';
+    let charCount = 0;
+    for (const para of this.paragraphs) {
+      if (charCount + para.length > this.CHARS_PER_PAGE && page) {
+        this.pageContent.push(page);
+        page = para + '\n';
+        charCount = para.length;
+      } else {
+        page += para + '\n';
+        charCount += para.length;
+      }
+    }
+    if (page) this.pageContent.push(page);
+    this.totalPages = this.pageContent.length;
+  }
+
+  private async preloadAdjacent(): Promise<void> {
+    // Preload next chapter
+    if (this.currentIdx < this.params.totalChapters - 1) {
+      const nextUrl = this.params.chapterList[this.currentIdx + 1].url;
+      const cache = ContentCache.getInstance();
+      let text = cache.getChapterContent(nextUrl);
+      if (!text) {
+        try {
+          text = await this.engine.chapterContent(this.params.sourceCode, nextUrl);
+          if (text) cache.putChapterContent(nextUrl, text);
+        } catch (e) { /* ignore preload errors */ }
+      }
+      this.nextChapterContent = text || '';
+    }
+    // Preload previous chapter
+    if (this.currentIdx > 0) {
+      const prevUrl = this.params.chapterList[this.currentIdx - 1].url;
+      const cache = ContentCache.getInstance();
+      let text = cache.getChapterContent(prevUrl);
+      if (!text) {
+        try {
+          text = await this.engine.chapterContent(this.params.sourceCode, prevUrl);
+          if (text) cache.putChapterContent(prevUrl, text);
+        } catch (e) { /* ignore preload errors */ }
+      }
+      this.prevChapterContent = text || '';
+    }
+  }
+
+  private flipLeft(): void {
+    if (this.currentPage > 0) {
+      this.currentPage--;
+    } else if (this.currentIdx > 0) {
+      this.currentIdx--;
+      this.autoContinue = false;
+      this.loadContent().then(() => {
+        this.currentPage = this.totalPages - 1;
+      });
+    }
+  }
+
+  private flipRight(): void {
+    if (this.currentPage < this.totalPages - 1) {
+      this.currentPage++;
+    } else if (this.currentIdx < this.params.totalChapters - 1) {
+      this.currentIdx++;
+      this.autoContinue = false;
+      this.loadContent().then(() => {
+        this.currentPage = 0;
+      });
+    }
+  }
+
   build() {
     Column() {
       if (this.showSwitchPanel) {
@@ -181,21 +287,44 @@ struct ReaderPage {
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else {
-        Scroll() {
-          Column() {
-            ForEach(this.paragraphs, (para: string, idx: number) => {
-              Text(para)
-                .fontSize(22)
-                .lineHeight(40)
-                .fontColor(idx === this.currentParagraph ? '#64b5f6' : '#e0e0e0')
-                .padding({ left: 16, right: 16, top: 2, bottom: 2 })
-                .width('100%')
-            })
+        // Paged content — single Text, title merged into body
+        Column() {
+          Text(this.pageContent[this.currentPage] || '')
+            .fontSize(22)
+            .lineHeight(40)
+            .fontColor('#e0e0e0')
+            .textAlign(TextAlign.Start)
+            .textIndent(24)
+            .padding({ left: 16, right: 16, top: 50, bottom: 8 })
+            .width('100%')
+            .layoutWeight(1)
+            .clip(true)
+
+          // Page indicator — in content flow, pushed to bottom by layoutWeight
+          if (this.totalPages > 1) {
+            Text(`${this.currentPage + 1}/${this.totalPages}`)
+              .fontSize(11).fontColor('#555')
+              .margin({ bottom: 16 })
           }
-          .padding({ top: 60, bottom: 80 })
         }
         .width('100%').height('100%')
-        .onClick(() => { this.showControls = !this.showControls; })
+        .alignItems(HorizontalAlign.Center)
+        .onClick(() => {
+          if (!this.isSwipping) { this.showControls = !this.showControls; }
+        })
+        .parallelGesture(
+          SwipeGesture({ direction: SwipeDirection.Horizontal })
+            .onAction((e: GestureEvent) => {
+              this.isSwipping = true;
+              this.showControls = false;
+              if (Math.abs(e.angle) < 90) {
+                this.flipLeft();
+              } else {
+                this.flipRight();
+              }
+              setTimeout(() => { this.isSwipping = false; }, 500);
+            })
+        )
       }
 
       // Top bar overlay — floats on top, doesn't push content
@@ -207,19 +336,17 @@ struct ReaderPage {
               .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { router.back({ url: 'pages/MainPage' }); })
 
-            Blank()
-
             Button('目录', { type: ButtonType.Normal })
-              .height(36)
+              .height(36).layoutWeight(1).margin({ left: 8, right: 8 })
               .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { this.openChapterList(); })
 
             Button('换源', { type: ButtonType.Normal })
-              .height(36).margin({ left: 8 })
+              .height(36)
               .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { this.openSwitchPanel(); })
           }
-          .width('100%').padding({ left: 8, right: 8, top: 8 })
+          .width('100%').padding({ left: 8, right: 8, top: 40 })
 
           Row() {
             Column() {
@@ -242,57 +369,57 @@ struct ReaderPage {
         .position({ x: 0, y: 0 })
       }
 
-      // Bottom control bar overlay — floats on top, doesn't push content
+      // Bottom control bar overlay — position:100% = screen bottom (full screen layout)
       if (this.showControls && this.content && !this.loading) {
         Row() {
-          if (this.isPlaying) {
-            Button(`${SPEEDS[this.speedIdx]}x`, { type: ButtonType.Normal })
-              .width(72).height(44)
-              .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
-              .fontSize(15)
-              .onClick(() => { this.cycleSpeed(); })
-
-            Button('暂停', { type: ButtonType.Normal })
-              .layoutWeight(1).height(48)
-              .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(12)
-              .fontSize(18).margin({ left: 8, right: 8 })
-              .enabled(!this.isToggling)
-              .onClick(() => { this.togglePlay(); })
-
-            if (this.sleepMinutes > 0) {
-              Button(`${this.sleepRemaining}min`, { type: ButtonType.Normal })
-                .width(72).height(44)
-                .backgroundColor('#2a2a2a').fontColor('#64b5f6').borderRadius(8)
-                .fontSize(13)
-                .onClick(() => { this.toggleSleepTimer(); })
-            } else if (this.sleepMinutes === -1) {
-              Button('本节后', { type: ButtonType.Normal })
-                .width(72).height(44)
-                .backgroundColor('#2a2a2a').fontColor('#64b5f6').borderRadius(8)
-                .fontSize(13)
-                .onClick(() => { this.toggleSleepTimer(); })
-            } else {
-              Button('定时', { type: ButtonType.Normal })
+            if (this.isPlaying) {
+              Button(`${SPEEDS[this.speedIdx]}x`, { type: ButtonType.Normal })
                 .width(72).height(44)
                 .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
-                .onClick(() => { this.toggleSleepTimer(); })
+                .fontSize(15)
+                .onClick(() => { this.cycleSpeed(); })
+
+              Button('暂停', { type: ButtonType.Normal })
+                .layoutWeight(1).height(48)
+                .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(12)
+                .fontSize(18).margin({ left: 8, right: 8 })
+                .enabled(!this.isToggling)
+                .onClick(() => { this.togglePlay(); })
+
+              if (this.sleepMinutes > 0) {
+                Button(`${this.sleepRemaining}min`, { type: ButtonType.Normal })
+                  .width(72).height(44)
+                  .backgroundColor('#2a2a2a').fontColor('#64b5f6').borderRadius(8)
+                  .fontSize(13)
+                  .onClick(() => { this.toggleSleepTimer(); })
+              } else if (this.sleepMinutes === -1) {
+                Button('本节后', { type: ButtonType.Normal })
+                  .width(72).height(44)
+                  .backgroundColor('#2a2a2a').fontColor('#64b5f6').borderRadius(8)
+                  .fontSize(13)
+                  .onClick(() => { this.toggleSleepTimer(); })
+              } else {
+                Button('定时', { type: ButtonType.Normal })
+                  .width(72).height(44)
+                  .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+                  .onClick(() => { this.toggleSleepTimer(); })
+              }
+            } else {
+              Button('听书', { type: ButtonType.Normal })
+                .width('100%').height(48)
+                .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(12)
+                .fontSize(18)
+                .enabled(!this.isToggling)
+                .onClick(() => { this.togglePlay(); })
             }
-          } else {
-            Button('听书', { type: ButtonType.Normal })
-              .width('100%').height(48)
-              .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(12)
-              .fontSize(18)
-              .enabled(!this.isToggling)
-              .onClick(() => { this.togglePlay(); })
           }
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.SpaceEvenly)
-        .padding({ top: 8, bottom: 8, left: 16, right: 16 })
-        .backgroundColor('#1a1a1a')
-        .border({ width: { top: 0.5 }, color: '#333' })
-        .position({ x: 0, y: '100%' })
-        .markAnchor({ x: 0, y: '100%' })
+          .width('100%')
+          .justifyContent(FlexAlign.SpaceEvenly)
+          .padding({ top: 8, bottom: 32, left: 16, right: 16 })
+          .backgroundColor('#1a1a1a')
+          .border({ width: { top: 0.5 }, color: '#333' })
+          .position({ x: 0, y: '100%' })
+          .markAnchor({ x: 0, y: '100%' })
       }
 
       // Status message overlay
@@ -307,7 +434,7 @@ struct ReaderPage {
           .offset({ y: -70 })
       }
     }
-    .width('100%').height('100%')
+    .width('100%').height('100%').expandSafeArea()
   }
 
   @Builder SwitchSourcePanel() {

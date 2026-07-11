@@ -19,7 +19,7 @@ export struct BookshelfView {
   @State searching: boolean = false;
   @State sources: BookSource[] = [];
   @State bookshelf: BookshelfItem[] = [];
-  @State statusMsg: string = '请导入书源后搜索';
+  @State showMoreActions: boolean = false;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
   private resultSourceMap: Map<string, SourceInfo> = new Map();
@@ -27,14 +27,11 @@ export struct BookshelfView {
   onRefresh(): void {
     this.sources = this.srcMgr.getSources();
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
-    if (this.sources.length > 0 && this.statusMsg === '请导入书源后搜索') {
-      this.statusMsg = `已加载 ${this.sources.length} 个可用书源`;
-    }
   }
 
   build() {
     Column() {
-      // Search bar — borderless filled style
+      // Search bar
       Row({ space: 8 }) {
         if (this.results.length > 0) {
           Button('←', { type: ButtonType.Normal })
@@ -43,37 +40,78 @@ export struct BookshelfView {
             .onClick(() => {
               this.results = [];
               this.keyword = '';
-              this.statusMsg = this.sources.length > 0 ? `已加载 ${this.sources.length} 个可用书源` : '请导入书源后搜索';
             })
         }
         TextInput({ placeholder: '搜索小说...', text: this.keyword })
           .layoutWeight(1)
-          .backgroundColor('#2a2a2a')
-          .borderRadius(8)
-          .fontColor('#e0e0e0')
+          .backgroundColor('#2a2a2a').borderRadius(8).fontColor('#e0e0e0')
           .onChange((v: string) => { this.keyword = v; })
           .onSubmit(() => { this.doSearch(); })
         Button('搜索', { type: ButtonType.Normal })
           .width(60).height(40)
-          .backgroundColor('#2a2a2a')
-          .fontColor('#e0e0e0')
-          .borderRadius(8)
+          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
           .enabled(!this.searching && this.sources.length > 0)
           .onClick(() => { this.doSearch(); })
+        Button('⋮', { type: ButtonType.Normal })
+          .width(36).height(40).fontSize(18)
+          .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+          .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding(8)
 
-      Text(this.statusMsg)
-        .width('100%').fontSize(13).fontColor('#888')
-        .padding({ left: 12, bottom: 4 })
+      // More actions
+      if (this.showMoreActions) {
+        Row({ space: 8 }) {
+          Button('导入本地', { type: ButtonType.Normal })
+            .height(32)
+            .backgroundColor('#2a2a2a').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => {
+              this.showMoreActions = false;
+              AlertDialog.show({
+                title: '导入本地书籍',
+                message: '即将支持导入本地 TXT 小说文件\n\n• 自动识别章节\n• 离线阅读\n• 支持TTS朗读',
+                primaryButton: { value: '知道了', action: () => {} },
+                secondaryButton: { value: '', action: () => {} }
+              });
+            })
+        }
+        .width('100%').padding({ left: 8, right: 8, bottom: 4 })
+      }
 
-      // Bookshelf
-      if (this.bookshelf.length > 0 && this.results.length === 0) {
-        Text(`书架 (${this.bookshelf.length}本)`)
-          .fontSize(15).fontWeight(FontWeight.Medium).fontColor('#e0e0e0')
-          .width('100%').padding({ left: 12, top: 4, bottom: 4 })
+      // Status line — merged, simple
+      if (this.results.length === 0) {
+        Text(`${this.bookshelf.length}本书 · ${this.sources.length}个书源 · 长按删除`)
+          .width('100%').fontSize(12).fontColor('#888')
+          .padding({ left: 12, top: 4, bottom: 4 })
+      }
 
-        List({ space: 4 }) {
+      // Bookshelf or search results
+      if (this.results.length > 0) {
+        // Search results
+        List({ space: 1 }) {
+          ForEach(this.results, (item: BookItem) => {
+            ListItem() {
+              Row({ space: 12 }) {
+                Column() {
+                  Text(item.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
+                  Text(item.author).fontSize(13).fontColor('#888').maxLines(1)
+                  if (item.lastChapter) {
+                    Text(item.lastChapter).fontSize(12).fontColor('#666').maxLines(1)
+                  }
+                }
+                .alignItems(HorizontalAlign.Start).layoutWeight(1)
+              }
+              .width('100%').padding(14)
+              .backgroundColor('#1e1e1e')
+              .onClick(() => { this.openBook(item); })
+            }
+          })
+        }
+        .width('100%').layoutWeight(1)
+        .divider({ strokeWidth: 0.5, color: '#333', startMargin: 12, endMargin: 12 })
+      } else if (this.bookshelf.length > 0) {
+        // Bookshelf list with dividers
+        List({ space: 1 }) {
           ForEach(this.bookshelf, (item: BookshelfItem) => {
             ListItem() {
               Row({ space: 12 }) {
@@ -82,7 +120,7 @@ export struct BookshelfView {
                   Row({ space: 6 }) {
                     Text(item.author).fontSize(13).fontColor('#888').maxLines(1).layoutWeight(1)
                     if (item.sourceUrls.length > 1) {
-                      Text(`${item.sourceUrls.length}源`).fontSize(11).fontColor('#64b5f6')
+                      Text(`${item.sourceUrls.length}源`).fontSize(11).fontColor('#888')
                     }
                   }
                   if (item.lastChapterName) {
@@ -91,8 +129,8 @@ export struct BookshelfView {
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
-              .width('100%').padding(12).borderRadius(8)
-              .backgroundColor('#1e2a1e')
+              .width('100%').padding(14)
+              .backgroundColor('#1e1e1e')
               .onClick(() => { this.openBookshelfItem(item); })
               .gesture(
                 LongPressGesture().onAction(() => {
@@ -113,42 +151,13 @@ export struct BookshelfView {
             }
           })
         }
-        .width('100%').layoutWeight(1).padding({ left: 8, right: 8 })
-      }
-
-      // Search results
-      if (this.results.length > 0) {
-        Text(`搜索结果 (${this.results.length}本)`)
-          .fontSize(15).fontWeight(FontWeight.Medium).fontColor('#e0e0e0')
-          .width('100%').padding({ left: 12, top: 4, bottom: 4 })
-
-        List({ space: 4 }) {
-          ForEach(this.results, (item: BookItem) => {
-            ListItem() {
-              Row({ space: 12 }) {
-                Column() {
-                  Text(item.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
-                  Text(item.author).fontSize(13).fontColor('#888').maxLines(1)
-                  if (item.lastChapter) {
-                    Text(item.lastChapter).fontSize(12).fontColor('#666').maxLines(1)
-                  }
-                }
-                .alignItems(HorizontalAlign.Start).layoutWeight(1)
-              }
-              .width('100%').padding(12).borderRadius(8)
-              .backgroundColor('#1e1e1e')
-              .onClick(() => { this.openBook(item); })
-            }
-          })
-        }
-        .width('100%').layoutWeight(1).padding({ left: 8, right: 8 })
-      }
-
-      // Empty state
-      if (this.bookshelf.length === 0 && this.results.length === 0 && !this.searching) {
-        Column({ space: 8 }) {
-          Text('📚').fontSize(48)
-          Text('导入书源后搜索小说').fontSize(14).fontColor('#666')
+        .width('100%').layoutWeight(1)
+        .divider({ strokeWidth: 0.5, color: '#333', startMargin: 12, endMargin: 12 })
+      } else if (!this.searching) {
+        // Empty state — no icon, just text
+        Column() {
+          Text('暂无书籍').fontSize(15).fontColor('#666')
+          Text('搜索小说或导入本地书籍').fontSize(13).fontColor('#555').margin({ top: 4 })
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       }
@@ -161,11 +170,25 @@ export struct BookshelfView {
   }
 
   private async doSearch(): Promise<void> {
-    if (!this.keyword || this.sources.length === 0) return;
+    if (!this.keyword) return;
+    // First filter local bookshelf
+    const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
+      b.bookName.includes(this.keyword) || b.author.includes(this.keyword)
+    );
+    if (this.sources.length === 0) {
+      const localResults: BookItem[] = localMatch.map((b: BookshelfItem) => {
+        const item: BookItem = {
+          name: b.bookName, author: b.author, bookUrl: '', coverUrl: b.coverUrl,
+          intro: '', lastChapter: b.lastChapterName, kind: '',
+        };
+        return item;
+      });
+      this.results = localResults;
+      return;
+    }
     this.searching = true;
     this.results = [];
     this.resultSourceMap.clear();
-    this.statusMsg = `正在搜索 ${this.sources.length} 个书源...`;
 
     const searchPromises = this.sources.map(async (source: BookSource) => {
       try {
@@ -193,9 +216,8 @@ export struct BookshelfView {
         }
       }
       this.results = merged;
-      this.statusMsg = merged.length > 0 ? `找到 ${merged.length} 本` : '未找到结果';
     } catch (e) {
-      this.statusMsg = '搜索失败: ' + (e as Error).message;
+      // ignore
     } finally {
       this.searching = false;
     }
@@ -213,7 +235,7 @@ export struct BookshelfView {
       'bookUrl': item.bookUrl, 'bookName': item.name, 'author': item.author,
       'bookKey': bookKey,
       'sourceCode': sourceCode, 'lastChapterIndex': 0, 'lastChapterName': '',
-      'lastChunkIndex': 0, 'autoOpenReader': true,
+      'lastChunkIndex': 0, 'autoOpenReader': true, 'startPage': 0,
     };
     router.pushUrl({ url: 'pages/ChapterListPage', params: params });
   }
@@ -226,7 +248,7 @@ export struct BookshelfView {
       'bookKey': item.bookKey,
       'sourceCode': sourceCode, 'lastChapterIndex': item.lastChapterIndex,
       'lastChapterName': item.lastChapterName, 'lastChunkIndex': item.lastChunkIndex,
-      'autoOpenReader': true,
+      'autoOpenReader': true, 'startPage': item.lastPageIndex || 0,
     };
     router.pushUrl({ url: 'pages/ChapterListPage', params: params });
   }
