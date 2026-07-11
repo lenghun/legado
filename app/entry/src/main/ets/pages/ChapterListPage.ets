@@ -1,5 +1,7 @@
 import { router } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem, BookInfo } from '../common/BookSourceEngine';
+import { ContentCache } from '../common/ContentCache';
+import { BookshelfManager } from '../common/BookshelfManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterListPage';
@@ -8,7 +10,12 @@ interface BookParams {
   bookUrl: string;
   bookName: string;
   author: string;
+  bookKey: string;
   sourceCode: string;
+  lastChapterIndex: number;
+  lastChapterName: string;
+  lastChunkIndex: number;
+  autoOpenReader: boolean;
 }
 
 @Entry
@@ -18,7 +25,7 @@ struct ChapterListPage {
   @State loading: boolean = true;
   @State errorMsg: string = '';
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
-  private params: BookParams = { bookUrl: '', bookName: '', author: '', sourceCode: '' };
+  private params: BookParams = { bookUrl: '', bookName: '', author: '', bookKey: '', sourceCode: '', lastChapterIndex: 0, lastChapterName: '', lastChunkIndex: 0, autoOpenReader: false };
 
   aboutToAppear(): void {
     const args = router.getParams() as BookParams;
@@ -35,10 +42,33 @@ struct ChapterListPage {
     this.loading = true;
     this.errorMsg = '';
     try {
+      const bookKey = BookshelfManager.makeBookKey(this.params.bookName, '');
+      const cache = ContentCache.getInstance();
+      const cached = cache.getChapterList(bookKey);
+      if (cached) {
+        const list = JSON.parse(cached) as ChapterItem[];
+        if (list.length > 0) {
+          this.chapters = list;
+          if (this.params.autoOpenReader) {
+            const idx = Math.min(this.params.lastChapterIndex, this.chapters.length - 1);
+            this.openChapter(idx, this.params.lastChunkIndex);
+          }
+          return;
+        }
+      }
       const info: BookInfo = await this.engine.bookInfo(this.params.sourceCode, this.params.bookUrl);
-      const tocUrl: string = info.tocUrl || this.params.bookUrl;
+      const tocUrl: string = (info && info.tocUrl) ? info.tocUrl : this.params.bookUrl;
       const list = await this.engine.chapterList(this.params.sourceCode, tocUrl);
+      if (list.length === 0) {
+        this.errorMsg = '未获取到章节，该书源可能不可用或网络异常';
+        return;
+      }
       this.chapters = list;
+      cache.putChapterList(bookKey, JSON.stringify(list));
+      if (this.params.autoOpenReader) {
+        const idx = Math.min(this.params.lastChapterIndex, this.chapters.length - 1);
+        this.openChapter(idx, this.params.lastChunkIndex);
+      }
     } catch (e) {
       this.errorMsg = '加载目录失败: ' + (e as Error).message;
       hilog.error(0x9901, TAG, 'Load chapters failed: %s', (e as Error).message);
@@ -59,10 +89,11 @@ struct ChapterListPage {
           Text(this.params.bookName || '未知')
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
+            .fontColor('#e0e0e0')
             .maxLines(1)
           Text(this.params.author || '')
             .fontSize(12)
-            .fontColor('#666')
+            .fontColor('#888')
             .maxLines(1)
         }
         .alignItems(HorizontalAlign.Start)
@@ -71,16 +102,28 @@ struct ChapterListPage {
       .width('100%')
       .padding(8)
 
+      // Continue reading button (only when NOT auto-opening — manual browse mode)
+      if (!this.loading && !this.errorMsg && !this.params.autoOpenReader && this.params.lastChapterIndex > 0 && this.params.lastChapterIndex < this.chapters.length) {
+        Button(`继续阅读: ${this.params.lastChapterName || '第' + (this.params.lastChapterIndex + 1) + '章'}`)
+          .width('90%')
+          .height(44)
+          .fontSize(14)
+          .backgroundColor('#1a3a5c')
+          .fontColor('#64b5f6')
+          .margin({ top: 4, bottom: 4 })
+          .onClick(() => { this.openChapter(this.params.lastChapterIndex, this.params.lastChunkIndex); })
+      }
+
       if (this.loading) {
         Column({ space: 8 }) {
           LoadingProgress().width(40).height(40)
-          Text('正在加载目录...')
-            .fontSize(14).fontColor('#666')
+          Text(this.params.autoOpenReader ? '正在打开...' : '正在加载目录...')
+            .fontSize(14).fontColor('#888')
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else if (this.errorMsg) {
         Column({ space: 8 }) {
-          Text(this.errorMsg).fontSize(14).fontColor('#f00')
+          Text(this.errorMsg).fontSize(14).fontColor('#ef5350')
           Button('重试').onClick(() => { this.loadChapters(); })
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
@@ -90,36 +133,38 @@ struct ChapterListPage {
             ListItem() {
               Row() {
                 Text(`${idx + 1}.`)
-                  .fontSize(12).fontColor('#999').width(40)
+                  .fontSize(12).fontColor('#666').width(40)
                 Text(item.name)
-                  .fontSize(14).maxLines(1).layoutWeight(1)
+                  .fontSize(14).fontColor('#e0e0e0').maxLines(1).layoutWeight(1)
               }
               .width('100%')
               .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-              .backgroundColor('#fff')
+              .backgroundColor('#1e1e1e')
               .onClick(() => { this.openChapter(idx); })
             }
           })
         }
         .width('100%')
         .layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: '#eee', startMargin: 12, endMargin: 12 })
+        .divider({ strokeWidth: 0.5, color: '#333', startMargin: 12, endMargin: 12 })
       }
     }
-    .width('100%').height('100%').backgroundColor('#fafafa')
+    .width('100%').height('100%').backgroundColor('#121212')
   }
 
-  private openChapter(index: number): void {
+  private openChapter(index: number, startChunk: number = 0): void {
     const params: Record<string, Object> = {
       'chapterIndex': index,
       'chapterName': this.chapters[index].name,
       'chapterUrl': this.chapters[index].url,
       'bookUrl': this.params.bookUrl,
       'bookName': this.params.bookName,
+      'bookKey': this.params.bookKey,
       'sourceCode': this.params.sourceCode,
       'totalChapters': this.chapters.length,
       'chapterList': this.chapters,
+      'startChunk': startChunk,
     };
-    router.pushUrl({ url: 'pages/ReaderPage', params: params });
+    router.replaceUrl({ url: 'pages/ReaderPage', params: params });
   }
 }

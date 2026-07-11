@@ -1,6 +1,6 @@
 {
   "src": [
-    "pages/SearchPage",
+    "pages/MainPage",
     "pages/ChapterListPage",
     "pages/ReaderPage"
   ]

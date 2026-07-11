@@ -100,6 +100,356 @@ iframe.style.display = 'none';
 iframe.src = 'bridge://ready';
 document.body.appendChild(iframe);
 setTimeout(function() { if (iframe.parentNode) iframe.parentNode.removeChild(iframe); }, 500);
+
+// ===== Legado Rule Engine =====
+// Supports standard Legado (开源阅读) JSON book sources.
+window._legadoEngine = (function() {
+  var V = {}; // @put/@get variable store
+
+  // Apply a rule to a root element/object. Returns string or array.
+  function applyRule(root, rule) {
+    if (!rule) return '';
+    if (Array.isArray(root) && root.length === 0) return '';
+
+    // || OR: try each, return first non-empty
+    if (rule.indexOf('||') >= 0) {
+      var ors = rule.split('||');
+      for (var i = 0; i < ors.length; i++) {
+        var r = applyRule(root, ors[i].trim());
+        if (r && String(r).trim()) return r;
+      }
+      return '';
+    }
+    // && AND: concat all with \n
+    if (rule.indexOf('&&') >= 0) {
+      var ands = rule.split('&&');
+      var parts = [];
+      for (var i = 0; i < ands.length; i++) {
+        parts.push(applyRule(root, ands[i].trim()));
+      }
+      return parts.join('\n');
+    }
+
+    // Split ##regex##replacement (can chain)
+    var segs = splitRegex(rule);
+    var selector = segs[0];
+    var result;
+
+    if (selector.startsWith('@js:')) {
+      result = (function() { return eval(selector.substring(4)); })();
+    } else if (selector.startsWith('{{') && selector.endsWith('}}')) {
+      result = applyTemplate(root, selector);
+    } else if (selector.startsWith('$.')) {
+      result = applyJsonPath(root, selector);
+    } else if (typeof root === 'string') {
+      result = root; // raw text, just apply regex
+    } else {
+      result = applyCssRule(root, selector);
+    }
+
+    // Apply regex chain
+    for (var i = 1; i < segs.length; i += 2) {
+      var pat = segs[i], rep = i + 1 < segs.length ? segs[i + 1] : '';
+      if (result && pat) {
+        try { result = String(result).replace(new RegExp(pat, 'g'), rep || ''); } catch(e) {}
+      }
+    }
+    return result || '';
+  }
+
+  // Split "a##regex##replacement##regex2##rep2" → ["a","regex","replacement","regex2","rep2"]
+  function splitRegex(rule) {
+    var out = [rule];
+    var idx = 0;
+    while (out[idx].indexOf('##') >= 0) {
+      var s = out[idx];
+      var pos = s.indexOf('##');
+      out[idx] = s.substring(0, pos);
+      var rest = s.substring(pos + 2);
+      var nextPos = rest.indexOf('##');
+      if (nextPos >= 0) {
+        out.push(rest.substring(0, nextPos));
+        out.push(rest.substring(nextPos + 2));
+      } else {
+        out.push(rest);
+        out.push('');
+        break;
+      }
+      idx += 2;
+    }
+    return out;
+  }
+
+  // Legado CSS-like rule: .class@tag.0@attr  or  [prop="x"]@content  or  #id@text
+  function applyCssRule(root, rule) {
+    if (!root) return '';
+    var steps = rule.split('@');
+    var current = [root];
+
+    for (var s = 0; s < steps.length; s++) {
+      var step = steps[s].trim();
+      if (!step) continue;
+      var attr = null;
+
+      // Last step might be an attribute extraction
+      if (s === steps.length - 1) {
+        if (step === 'text' || step === 'textNodes') { attr = step; step = ''; }
+        else if (step === 'html') { attr = 'html'; step = ''; }
+        else if (['href','src','content','title','alt','value','data-original','data-src'].indexOf(step) >= 0) { attr = step; step = ''; }
+      }
+
+      if (step) {
+        var next = [];
+        // Handle index filter: .class!0 or tag.2
+        var filterMatch = step.match(/^(.+?)\.(\d+)$/);
+        var skipMatch = step.match(/^(.+?)!(\d+)$/);
+        var css = step;
+
+        if (skipMatch) {
+          css = skipMatch[1];
+          var skipN = parseInt(skipMatch[2]);
+          for (var n of current) {
+            var els = selectEls(n, css);
+            els = els.slice(skipN);
+            next = next.concat(els);
+          }
+        } else if (filterMatch) {
+          css = filterMatch[1];
+          var idx = parseInt(filterMatch[2]);
+          for (var n of current) {
+            var els2 = selectEls(n, css);
+            if (idx < els2.length) next.push(els2[idx]);
+          }
+        } else {
+          for (var n2 of current) {
+            next = next.concat(selectEls(n2, css));
+          }
+        }
+        current = next;
+      }
+
+      if (attr) {
+        return current.map(function(el) {
+          if (attr === 'text') return (el.textContent || '').trim();
+          if (attr === 'textNodes') return getTextNodes(el);
+          if (attr === 'html') return el.innerHTML || '';
+          return el.getAttribute ? (el.getAttribute(attr) || '') : '';
+        }).join('\n');
+      }
+    }
+    // No explicit attr → return text
+    return current.map(function(el) {
+      return (el.textContent || '').trim();
+    }).join('\n');
+  }
+
+  function selectEls(root, css) {
+    if (!root) return [];
+    // Legado shorthand: class.xxx → .xxx, id.xxx → #xxx
+    if (css.startsWith('class.')) css = '.' + css.substring(6);
+    else if (css.startsWith('id.')) css = '#' + css.substring(3);
+    else if (css.startsWith('tag.')) css = css.substring(4);
+    try {
+      if (root.querySelectorAll) {
+        return Array.prototype.slice.call(root.querySelectorAll(css));
+      }
+    } catch(e) {}
+    return [];
+  }
+
+  function getTextNodes(el) {
+    if (!el) return '';
+    var walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+    var texts = [];
+    while (walk.nextNode()) {
+      var t = walk.currentNode.textContent.trim();
+      if (t) texts.push(t);
+    }
+    return texts.join('\n');
+  }
+
+  function applyJsonPath(obj, path) {
+    if (!obj || !path) return '';
+    // Simple $.field.subfield support
+    var parts = path.replace(/^\$\./, '').split('.');
+    var cur = obj;
+    for (var p of parts) {
+      if (cur == null) return '';
+      cur = cur[p];
+    }
+    return cur != null ? String(cur) : '';
+  }
+
+  function applyTemplate(root, tpl) {
+    // {{$.field}} or {{xxx@text}} templates
+    return tpl.replace(/\{\{(.+?)\}\}/g, function(_, expr) {
+      var v = applyRule(root, expr.trim());
+      return v || '';
+    });
+  }
+
+  // Build full URL from relative + base
+  function fullUrl(base, relative) {
+    if (!relative) return '';
+    if (relative.startsWith('http')) return relative;
+    var b = new URL(base);
+    if (relative.startsWith('//')) return b.protocol + relative;
+    if (relative.startsWith('/')) return b.origin + relative;
+    return b.origin + '/' + relative;
+  }
+
+  // Parse searchUrl: "url,{json}" or just "url"
+  function parseSearchUrl(searchUrl, key, page, baseUrl) {
+    var url = searchUrl, options = {};
+    var commaIdx = searchUrl.indexOf(',{');
+    if (commaIdx >= 0) {
+      url = searchUrl.substring(0, commaIdx);
+      try {
+        options = JSON.parse(searchUrl.substring(commaIdx + 1));
+      } catch(e) {}
+    }
+    // Replace {{key}} and {{page}}
+    url = url.replace(/\{\{key\}\}/g, encodeURIComponent(key))
+             .replace(/\{\{page\}\}/g, String(page));
+    if (options.body) {
+      options.body = options.body.replace(/\{\{key\}\}/g, key).replace(/\{\{page\}\}/g, String(page));
+    }
+    // Make absolute URL
+    if (!url.startsWith('http')) url = fullUrl(baseUrl, url);
+    return { url: url, options: options };
+  }
+
+  // Parse header string to object
+  function parseHeader(headerStr) {
+    if (!headerStr) return {};
+    try {
+      // @js: prefix → eval
+      if (headerStr.startsWith('@js:')) {
+        return JSON.parse(eval(headerStr.substring(4)));
+      }
+      return JSON.parse(headerStr);
+    } catch(e) { return {}; }
+  }
+
+  // Execute a Legado source function
+  async function execute(source, fnName, args) {
+    var baseUrl = source.bookSourceUrl;
+    var header = parseHeader(source.header);
+
+    if (fnName === 'search') {
+      var key = args[0], page = args[1] || 1;
+      var parsed = parseSearchUrl(source.searchUrl, key, page, baseUrl);
+      var httpResult;
+      if (parsed.options.method === 'POST') {
+        httpResult = await legado.http.post(parsed.url, parsed.options.body, header);
+      } else {
+        httpResult = await legado.http.get(parsed.url, header);
+      }
+      var rs = source.ruleSearch;
+      var isJson = httpResult.trimStart().startsWith('{') || httpResult.trimStart().startsWith('[');
+      var root = isJson ? JSON.parse(httpResult) : legado.dom.parse(httpResult);
+      var list = applyRule(root, rs.bookList);
+      if (!Array.isArray(list)) {
+        // bookList returned elements, need to extract them
+        if (typeof root === 'object' && !root.querySelector) {
+          // JSON response, list is already parsed
+          list = Array.isArray(list) ? list : (list ? [list] : []);
+        } else {
+          // HTML, need to re-select
+          var els = selectEls(root, rs.bookList.split('@')[0].replace('class.', '.').replace('id.', '#'));
+          list = els;
+        }
+      }
+      var books = [];
+      for (var item of list) {
+        try {
+          var book = {
+            name: applyRule(item, rs.name) || '',
+            author: applyRule(item, rs.author) || '',
+            bookUrl: fullUrl(baseUrl, applyRule(item, rs.bookUrl) || ''),
+            coverUrl: fullUrl(baseUrl, applyRule(item, rs.coverUrl) || ''),
+            intro: applyRule(item, rs.intro) || '',
+            lastChapter: applyRule(item, rs.lastChapter) || '',
+            kind: applyRule(item, rs.kind) || '',
+            tocUrl: ''
+          };
+          if (book.name && book.bookUrl) books.push(book);
+        } catch(e) {}
+      }
+      return books;
+    }
+
+    if (fnName === 'bookInfo') {
+      var bookUrl = args[0];
+      var html = await legado.http.get(bookUrl, header);
+      var doc = legado.dom.parse(html);
+      var rb = source.ruleBookInfo;
+      var info = {
+        name: applyRule(doc, rb.name) || '',
+        author: applyRule(doc, rb.author) || '',
+        bookUrl: bookUrl,
+        coverUrl: fullUrl(baseUrl, applyRule(doc, rb.coverUrl) || ''),
+        intro: applyRule(doc, rb.intro) || '',
+        kind: applyRule(doc, rb.kind) || '',
+        lastChapter: applyRule(doc, rb.lastChapter) || '',
+        tocUrl: rb.tocUrl ? fullUrl(baseUrl, applyRule(doc, rb.tocUrl) || bookUrl) : bookUrl
+      };
+      return info;
+    }
+
+    if (fnName === 'chapterList') {
+      var tocUrl = args[0];
+      var tocHtml = await legado.http.get(tocUrl, header);
+      var tocDoc = legado.dom.parse(tocHtml);
+      var rt = source.ruleToc;
+      var chapEls = applyRule(tocDoc, rt.chapterList);
+      if (!Array.isArray(chapEls)) {
+        var chapCss = rt.chapterList.split('@')[0].replace('class.', '.').replace('id.', '#');
+        chapEls = selectEls(tocDoc, chapCss);
+      }
+      var chapters = [];
+      for (var el of chapEls) {
+        try {
+          var ch = {
+            name: applyRule(el, rt.chapterName) || '',
+            url: fullUrl(baseUrl, applyRule(el, rt.chapterUrl) || '')
+          };
+          if (ch.name && ch.url) chapters.push(ch);
+        } catch(e) {}
+      }
+      return chapters;
+    }
+
+    if (fnName === 'chapterContent') {
+      var chapUrl = args[0];
+      var cHtml = await legado.http.get(chapUrl, header);
+      var cDoc = legado.dom.parse(cHtml);
+      var content = applyRule(cDoc, source.ruleContent.content) || '';
+      // Apply replaceRegex if present
+      if (source.ruleContent.replaceRegex) {
+        try { content = content.replace(new RegExp(source.ruleContent.replaceRegex, 'g'), ''); } catch(e) {}
+      }
+      return content;
+    }
+
+    throw new Error('Unknown function: ' + fnName);
+  }
+
+  return { execute: execute, applyRule: applyRule, fullUrl: fullUrl };
+})();
+
+// Execute Legado standard source (JSON format)
+window._executeLegadoSource = function(sourceJson, functionName, argsJson) {
+  return new Promise(function(resolve, reject) {
+    try {
+      var source = (typeof sourceJson === 'string') ? JSON.parse(sourceJson) : sourceJson;
+      var args = JSON.parse(argsJson);
+      window._legadoEngine.execute(source, functionName, args)
+        .then(function(r) { resolve(JSON.stringify(r)); })
+        .catch(function(e) { reject(e); });
+    } catch (e) { reject(e); }
+  });
+};
 </script>
 </body>
 </html>

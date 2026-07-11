@@ -1,0 +1,115 @@
+import { Storage } from './Storage';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+
+const TAG = 'ContentCache';
+const DOMAIN = 0x9901;
+const KEY_CHAPTERS = 'cache_chapters';
+const KEY_TOCS = 'cache_tocs';
+const MAX_CHAPTERS = 100;
+
+interface CacheEntry {
+  key: string;
+  data: string;
+  timestamp: number;
+}
+
+/**
+ * ContentCache — 章节内容 + 章节列表缓存。
+ * LRU 淘汰，最多 100 章内容。章节列表不淘汰。
+ * 离线时可读缓存。
+ */
+export class ContentCache {
+  private static instance: ContentCache | null = null;
+  private chapters: CacheEntry[] = [];
+  private tocs: CacheEntry[] = [];
+
+  private constructor() {}
+
+  static getInstance(): ContentCache {
+    if (!ContentCache.instance) {
+      ContentCache.instance = new ContentCache();
+    }
+    return ContentCache.instance;
+  }
+
+  load(): void {
+    try {
+      const chJson = Storage.getInstance().get(KEY_CHAPTERS, '[]');
+      this.chapters = JSON.parse(chJson) as CacheEntry[];
+      const tocJson = Storage.getInstance().get(KEY_TOCS, '[]');
+      this.tocs = JSON.parse(tocJson) as CacheEntry[];
+      hilog.info(DOMAIN, TAG, 'Loaded: %d chapters, %d tocs', this.chapters.length, this.tocs.length);
+    } catch (e) {
+      this.chapters = [];
+      this.tocs = [];
+    }
+  }
+
+  getChapterContent(chapterUrl: string): string | null {
+    const entry = this.chapters.find(e => e.key === chapterUrl);
+    if (entry) {
+      entry.timestamp = Date.now(); // LRU touch
+      return entry.data;
+    }
+    return null;
+  }
+
+  putChapterContent(chapterUrl: string, data: string): void {
+    const idx = this.chapters.findIndex(e => e.key === chapterUrl);
+    if (idx >= 0) {
+      this.chapters[idx].data = data;
+      this.chapters[idx].timestamp = Date.now();
+    } else {
+      this.chapters.push({ key: chapterUrl, data: data, timestamp: Date.now() });
+      // LRU eviction
+      if (this.chapters.length > MAX_CHAPTERS) {
+        this.chapters.sort((a, b) => a.timestamp - b.timestamp);
+        this.chapters = this.chapters.slice(-MAX_CHAPTERS);
+      }
+    }
+    this.saveChapters();
+  }
+
+  getChapterList(bookKey: string): string | null {
+    const entry = this.tocs.find(e => e.key === bookKey);
+    return entry ? entry.data : null;
+  }
+
+  putChapterList(bookKey: string, data: string): void {
+    const idx = this.tocs.findIndex(e => e.key === bookKey);
+    if (idx >= 0) {
+      this.tocs[idx].data = data;
+    } else {
+      this.tocs.push({ key: bookKey, data: data, timestamp: Date.now() });
+    }
+    this.saveTocs();
+  }
+
+  clearBook(bookKey: string): void {
+    // Clear chapter list
+    this.tocs = this.tocs.filter(e => e.key !== bookKey);
+    this.saveTocs();
+    // Note: chapter content is keyed by chapterUrl, not bookKey
+    // Can't easily clear by book without mapping — skip for simplicity
+  }
+
+  clearAll(): void {
+    this.chapters = [];
+    this.tocs = [];
+    this.saveChapters();
+    this.saveTocs();
+    hilog.info(DOMAIN, TAG, 'All cache cleared');
+  }
+
+  getCacheSize(): number {
+    return this.chapters.length + this.tocs.length;
+  }
+
+  private saveChapters(): void {
+    Storage.getInstance().put(KEY_CHAPTERS, JSON.stringify(this.chapters));
+  }
+
+  private saveTocs(): void {
+    Storage.getInstance().put(KEY_TOCS, JSON.stringify(this.tocs));
+  }
+}

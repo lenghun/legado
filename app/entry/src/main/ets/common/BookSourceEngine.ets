@@ -5,6 +5,7 @@ import { Storage } from './Storage';
 
 const TAG = 'BookSourceEngine';
 const DOMAIN = 0x9901;
+const DEFAULT_UA = 'Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
 export interface BookItem {
   name: string;
@@ -30,6 +31,8 @@ export interface BookSource {
   url: string;
   code: string;
   enabled: boolean;
+  available: boolean;
+  lastCheckTime: number;
 }
 
 interface PendingRequest {
@@ -70,7 +73,6 @@ export class BookSourceEngine {
   private readyPromise: Promise<void>;
   private pendingRequests: Map<number, PendingRequest> = new Map();
   private requestId: number = 0;
-  private sources: BookSource[] = [];
   bridgeObj: BridgeObject;
 
   private constructor() {
@@ -267,6 +269,10 @@ export class BookSourceEngine {
           }
         } catch {}
       }
+      // Default User-Agent — some servers reject requests without it
+      if (!headers['User-Agent'] && !headers['user-agent']) {
+        headers['User-Agent'] = DEFAULT_UA;
+      }
       const options: http.HttpRequestOptions = {
         method: method === 'POST' ? http.RequestMethod.POST : http.RequestMethod.GET,
         header: headers,
@@ -294,7 +300,11 @@ export class BookSourceEngine {
   async execute(sourceCode: string, functionName: string, args: Object[]): Promise<Object> {
     await this.readyPromise;
     const argsJson = JSON.stringify(args);
-    hilog.info(DOMAIN, TAG, 'execute: %s, args=%s', functionName, argsJson);
+    const isLegado = sourceCode.trimStart().startsWith('{');
+    const jsFunc = isLegado
+      ? `window._executeLegadoSource(${JSON.stringify(sourceCode)},${JSON.stringify(functionName)},${JSON.stringify(argsJson)})`
+      : `window._executeSource(${JSON.stringify(sourceCode)},${JSON.stringify(functionName)},${JSON.stringify(argsJson)})`;
+    hilog.info(DOMAIN, TAG, 'execute: %s (%s), args=%s', functionName, isLegado ? 'Legado' : 'Tauri', argsJson);
 
     return new Promise<Object>((resolve, reject) => {
       const id = ++this.requestId;
@@ -322,8 +332,7 @@ export class BookSourceEngine {
       });
 
       const js = [
-        'window._executeSource(' + JSON.stringify(sourceCode) + ',' + JSON.stringify(functionName) + ',' + JSON.stringify(argsJson) + ')',
-        '.then(function(r){var i=document.createElement("iframe");i.style.display="none";i.src="bridge://result?id=' + id + '&data="+encodeURIComponent(r);document.body.appendChild(i);setTimeout(function(){if(i.parentNode)i.parentNode.removeChild(i);},500);})',
+        jsFunc + '.then(function(r){var i=document.createElement("iframe");i.style.display="none";i.src="bridge://result?id=' + id + '&data="+encodeURIComponent(r);document.body.appendChild(i);setTimeout(function(){if(i.parentNode)i.parentNode.removeChild(i);},500);})',
         '.catch(function(e){var i=document.createElement("iframe");i.style.display="none";i.src="bridge://error?id=' + id + '&data="+encodeURIComponent(e.message||String(e));document.body.appendChild(i);setTimeout(function(){if(i.parentNode)i.parentNode.removeChild(i);},500);});',
       ].join('');
 
@@ -353,59 +362,5 @@ export class BookSourceEngine {
   async chapterContent(sourceCode: string, chapterUrl: string): Promise<string> {
     const result = await this.execute(sourceCode, 'chapterContent', [chapterUrl]);
     return typeof result === 'string' ? result : String(result);
-  }
-
-  getSources(): BookSource[] {
-    return this.sources.filter(s => s.enabled);
-  }
-
-  addSource(source: BookSource): void {
-    this.sources.push(source);
-    this.saveSources();
-  }
-
-  saveSources(): void {
-    const json = JSON.stringify(this.sources);
-    Storage.getInstance().put('sources', json);
-    hilog.info(DOMAIN, TAG, 'Saved %d sources', this.sources.length);
-  }
-
-  loadSources(): void {
-    const json = Storage.getInstance().get('sources', '[]');
-    try {
-      this.sources = JSON.parse(json) as BookSource[];
-      hilog.info(DOMAIN, TAG, 'Loaded %d sources', this.sources.length);
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, 'Load sources failed: %s', String(e));
-      this.sources = [];
-    }
-  }
-
-  parseSourceCode(code: string): BookSource {
-    const nameMatch = code.match(/@name\s+(.+)/);
-    const urlMatch = code.match(/@url\s+(.+)/);
-    return {
-      name: nameMatch ? nameMatch[1].trim() : 'Unknown',
-      url: urlMatch ? urlMatch[1].trim() : '',
-      code: code,
-      enabled: true,
-    };
-  }
-
-  async importFromUrl(url: string): Promise<BookSource[]> {
-    try {
-      const code = await this.fetchUrl(url, 'GET', '', '{}');
-      if (!code || code.length < 10) {
-        hilog.error(DOMAIN, TAG, 'Import: empty response');
-        return [];
-      }
-      const source = this.parseSourceCode(code);
-      this.addSource(source);
-      hilog.info(DOMAIN, TAG, 'Import OK: %s, len=%d', source.name, code.length);
-      return [source];
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, 'Import failed: %s', String(e));
-      return [];
-    }
   }
 }

@@ -1,10 +1,12 @@
 import { textToSpeech } from '@kit.CoreSpeechKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { Storage } from './Storage';
 
 const TAG = 'TTSManager';
 const DOMAIN = 0x9902;
-const MAX_CHUNK_LENGTH = 8000; // Leave buffer below 10k limit
+const MAX_CHUNK_LENGTH = 8000;
+const SPEED_KEY = 'tts_speed';
 
 export interface TTSState {
   isPlaying: boolean;
@@ -26,7 +28,7 @@ export class TTSManager {
   private currentChunkIndex: number = 0;
   private speed: number = 1.0;
   private pitch: number = 1.0;
-  private volume: number = 0.8;
+  private volume: number = 0;
   private isPlaying: boolean = false;
   private stateCallback: TTSStateCallback | null = null;
   private chapterCompleteCallback: (() => void) | null = null;
@@ -62,6 +64,13 @@ export class TTSManager {
 
   async init(): Promise<void> {
     if (this.engine) return;
+    // Restore saved speed
+    try {
+      const saved = Storage.getInstance().get(SPEED_KEY, '1.0');
+      this.speed = parseFloat(saved) || 1.0;
+    } catch (e) {
+      this.speed = 1.0;
+    }
 
     const extraParam: Record<string, Object> = {
       'style': 'interaction-broadcast',
@@ -127,15 +136,16 @@ export class TTSManager {
 
   /**
    * Start speaking text. Long text is split into chunks.
+   * startChunk: resume from a specific chunk index (for position restore).
    */
-  speak(text: string): void {
+  speak(text: string, startChunk: number = 0): void {
     if (!this.engine) {
       hilog.error(DOMAIN, TAG, 'Engine not initialized');
       return;
     }
 
     this.chunks = this.splitText(text);
-    this.currentChunkIndex = 0;
+    this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
     this.speakCurrentChunk();
   }
@@ -270,6 +280,7 @@ export class TTSManager {
 
   setSpeed(speed: number): void {
     this.speed = Math.max(0.5, Math.min(2.0, speed));
+    Storage.getInstance().put(SPEED_KEY, String(this.speed));
     if (this.isPlaying) {
       const wasPlaying = this.isPlaying;
       this.engine?.stop();
@@ -282,6 +293,10 @@ export class TTSManager {
 
   getSpeed(): number {
     return this.speed;
+  }
+
+  getCurrentChunk(): number {
+    return this.currentChunkIndex;
   }
 
   isEngineReady(): boolean {

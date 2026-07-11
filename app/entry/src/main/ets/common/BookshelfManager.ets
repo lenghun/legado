@@ -6,11 +6,13 @@ const DOMAIN = 0x9901;
 const KEY = 'bookshelf';
 
 export interface BookshelfItem {
-  bookUrl: string;
+  bookKey: string;
   bookName: string;
   author: string;
-  sourceCode: string;
   coverUrl: string;
+  sourceUrls: string[];
+  activeSourceUrl: string;
+  bookUrls: Record<string, string>;
   lastChapterIndex: number;
   lastChapterName: string;
   lastChunkIndex: number;
@@ -18,9 +20,8 @@ export interface BookshelfItem {
 }
 
 /**
- * BookshelfManager — singleton managing bookshelf persistence.
- * Books are auto-added when opened from search results.
- * Reading position (chapter + chunk) is saved on exit.
+ * BookshelfManager — 书架持久化，多源支持。
+ * 同一本书（name+author）合并多个书源，可切换。
  */
 export class BookshelfManager {
   private static instance: BookshelfManager | null = null;
@@ -47,20 +48,68 @@ export class BookshelfManager {
   }
 
   private save(): void {
-    const json = JSON.stringify(this.items);
-    Storage.getInstance().put(KEY, json);
+    Storage.getInstance().put(KEY, JSON.stringify(this.items));
   }
 
-  addBook(item: BookshelfItem): void {
-    // Remove if exists (by bookUrl), then add at top
-    this.items = this.items.filter(b => b.bookUrl !== item.bookUrl);
-    this.items.unshift(item);
+  static makeBookKey(name: string, author: string): string {
+    return (name + '|' + author).trim().toLowerCase();
+  }
+
+  addBook(name: string, author: string, sourceUrl: string, bookUrl: string, coverUrl: string): BookshelfItem {
+    const key = BookshelfManager.makeBookKey(name, author);
+    let item = this.items.find(b => b.bookKey === key);
+    if (item) {
+      if (!item.sourceUrls.includes(sourceUrl)) {
+        item.sourceUrls.push(sourceUrl);
+        item.bookUrls[sourceUrl] = bookUrl;
+      }
+    } else {
+      item = {
+        bookKey: key,
+        bookName: name,
+        author: author,
+        coverUrl: coverUrl || '',
+        sourceUrls: [sourceUrl],
+        activeSourceUrl: sourceUrl,
+        bookUrls: {},
+        lastChapterIndex: 0,
+        lastChapterName: '',
+        lastChunkIndex: 0,
+        updatedAt: Date.now(),
+      };
+      item.bookUrls[sourceUrl] = bookUrl;
+      this.items.unshift(item);
+    }
     this.save();
-    hilog.info(DOMAIN, TAG, 'Added: %s, total: %d', item.bookName, this.items.length);
+    hilog.info(DOMAIN, TAG, 'Added: %s, sources: %d', name, item.sourceUrls.length);
+    return item;
   }
 
-  updatePosition(bookUrl: string, chapterIndex: number, chapterName: string, chunkIndex: number): void {
-    const item = this.items.find(b => b.bookUrl === bookUrl);
+  switchSource(bookKey: string, sourceUrl: string): void {
+    const item = this.items.find(b => b.bookKey === bookKey);
+    if (item && item.sourceUrls.includes(sourceUrl)) {
+      item.activeSourceUrl = sourceUrl;
+      item.lastChapterIndex = 0;
+      item.lastChapterName = '';
+      item.lastChunkIndex = 0;
+      this.save();
+      hilog.info(DOMAIN, TAG, 'Switched %s to source %s', item.bookName, sourceUrl);
+    }
+  }
+
+  getActiveSourceUrl(bookKey: string): string {
+    const item = this.items.find(b => b.bookKey === bookKey);
+    return item ? item.activeSourceUrl : '';
+  }
+
+  getBookUrl(bookKey: string, sourceUrl: string): string {
+    const item = this.items.find(b => b.bookKey === bookKey);
+    if (!item) return '';
+    return item.bookUrls[sourceUrl] || '';
+  }
+
+  updatePosition(bookKey: string, chapterIndex: number, chapterName: string, chunkIndex: number): void {
+    const item = this.items.find(b => b.bookKey === bookKey);
     if (item) {
       item.lastChapterIndex = chapterIndex;
       item.lastChapterName = chapterName;
@@ -74,12 +123,31 @@ export class BookshelfManager {
     return this.items;
   }
 
-  getItem(bookUrl: string): BookshelfItem | null {
-    return this.items.find(b => b.bookUrl === bookUrl) || null;
+  getItem(bookKey: string): BookshelfItem | null {
+    return this.items.find(b => b.bookKey === bookKey) || null;
   }
 
-  removeBook(bookUrl: string): void {
-    this.items = this.items.filter(b => b.bookUrl !== bookUrl);
+  removeBook(bookKey: string): void {
+    this.items = this.items.filter(b => b.bookKey !== bookKey);
+    this.save();
+  }
+
+  /** 书源被删除时，从所有书中移除该源引用 */
+  removeSourceFromBooks(sourceUrl: string): void {
+    for (const item of this.items) {
+      if (item.sourceUrls.includes(sourceUrl)) {
+        item.sourceUrls = item.sourceUrls.filter(u => u !== sourceUrl);
+        const newBookUrls: Record<string, string> = {};
+        for (const k of Object.keys(item.bookUrls)) {
+          if (k !== sourceUrl) { newBookUrls[k] = item.bookUrls[k]; }
+        }
+        item.bookUrls = newBookUrls;
+        if (item.activeSourceUrl === sourceUrl) {
+          item.activeSourceUrl = item.sourceUrls[0] || '';
+        }
+      }
+    }
+    this.items = this.items.filter(b => b.sourceUrls.length > 0);
     this.save();
   }
 }
