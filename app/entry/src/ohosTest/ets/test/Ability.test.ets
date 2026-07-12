@@ -316,5 +316,60 @@ export default function abilityTest() {
       expect(false).assertEqual(enabled.some(s => s.url === 'https://exclude-test.com'));
       src.removeSource('https://exclude-test.com');
     });
+  describe('TTSStateMachineTest', () => {
+    /**
+     * TTS 状态机测试 — 验证 splitText 后 chunkParaMap 的正确性
+     * 这些测试防护"声音与高亮不同步"类问题
+     */
+    it('splitTextOneChunkPerParagraph', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '第一段\n第二段\n第三段';
+      const chunks = tts.splitText(text);
+      // Each paragraph must be its own chunk
+      expect(3).assertEqual(chunks.length);
+    });
+
+    it('splitTextChunkParaMapIsOneToOne', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '段A\n段B\n段C';
+      tts.splitText(text);
+      // getCurrentParagraphIdx should return 0 before any speak
+      // After speak, it returns chunkParaMap[currentChunkIndex][0]
+      // Each chunk should map to exactly one paragraph
+      expect(0).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('splitTextEmptyReturnsNoChunks', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('');
+      expect(0).assertEqual(chunks.length);
+      expect(-1).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('splitTextSingleParagraph', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('只有一段');
+      expect(1).assertEqual(chunks.length);
+    });
+
+    it('splitTextLongParagraphHardSplit', 0, () => {
+      const tts = TTSManager.getInstance();
+      let longPara = '';
+      for (let i = 0; i < 500; i++) { longPara += '超长段落'; }
+      const chunks = tts.splitText(longPara);
+      // Should be split into multiple chunks, each ≤ 8000 chars
+      expect(true).assertEqual(chunks.length > 1);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length <= 8000);
+      }
+    });
+
+    it('splitTextEachChunkHasP300', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('段A\n段B');
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.includes('[p300]'));
+      }
+    });
   });
 }

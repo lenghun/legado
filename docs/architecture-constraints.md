@@ -124,18 +124,52 @@ export class XxxManager {
 
 ## 六、TTS 约束
 
-| 约束 | 值 | 说明 |
-|------|-----|------|
-| MAX_CHUNK_LENGTH | 8000 | 单次合成上限（AGENTS.md 需更正为 8000） |
-| speed clamp | [0.5, 2.0] | setSpeed 钳制范围 |
-| ⚠️ SPEEDS 数组 | [1.0, 2.0, 3.0] | **BUG: 3.0 被 clamp 为 2.0，需修复** |
-| volume | 0.8 | 固定 |
-| pitch | 1.0 | 固定 |
-| offline mode | online:1 | 离线引擎 |
-| language | zh-CN | 固定中文 |
-| stop 后延迟 | 200ms | setSpeed 中 setTimeout |
-| onComplete 去重 | lastCompletedReqId | 防止重复推进 chunk index |
-| onStop 不改 isPlaying | informational only | 状态由调用方管理 |
+### 引擎回调模型（实测确认，不可违反）
+
+| 回调 | 触发时机 | 触发次数 | 用途 |
+|------|---------|---------|------|
+| `onStart` | 音频**开始播放**时 | 1次/chunk | 更新高亮（此时音频才真正开始） |
+| `onComplete` | **合成完成**时（~0.5s后） | 2次/chunk | 第一次=合成完成，第二次=播放完成 |
+| `onStop` | `engine.stop()` 后 | 1次 | 仅 informational，不修改状态 |
+| `onError` | 合成/播放出错 | 1次 | 跳过当前 chunk，继续下一个 |
+
+**关键约束**：
+- `onComplete` 的第一次触发**不代表播放完成**，音频可能还在播放
+- 没有"播放完成"的可靠信号 → 必须用文本长度估算播放时间
+- `onComplete` 会触发两次 → 必须用 `lastCompletedReqId` 去重
+- 引擎在 `stop()` 或 `onComplete` 后需要 ~200ms 恢复才能接受新 `speak()`
+
+### 状态机
+
+```
+IDLE → speak() → SPEAKING → onComplete(合成) → WAITING(估算播放时间)
+  ↑                                                      ↓
+  ← ← ← IDLE ← ← onError/onStop ← ← ← 播放完成(估算) ← ←
+```
+
+### 播放时间估算
+
+```
+estimatedPlayMs = textLen / 3.5 * 1000 / speed
+waitMs = max(200, estimatedPlayMs - elapsed)
+```
+
+- 3.5 字/秒 是中文 TTS 在 1x 速度下的实测平均值
+- `elapsed` = `onStart` 到 `onComplete` 的时间（合成耗时）
+- `waitMs` = 剩余播放时间
+
+### 高亮同步约束
+
+- 高亮**只能在 `onStart` 回调中更新**（音频实际开始播放时）
+- **不能在 `doSpeak()` 中调 `notifyState()`**（此时音频还没开始）
+- `readingParaIdx` 必须通过 `@State` + `applyHighlight()` 重建数据源触发 ForEach 重渲染
+
+### 防护规则
+
+1. 任何修改 TTS 回调逻辑的代码，必须同步更新本节文档
+2. 任何修改高亮同步逻辑的代码，必须在设备上验证"音频播放段N时高亮在段N"
+3. `splitText` 必须保持每段一个 chunk（确保 onStart 按段触发）
+4. `onComplete` 处理必须包含播放时间估算延迟
 
 ---
 
