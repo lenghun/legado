@@ -153,44 +153,26 @@ export class TTSManager {
   private chunkParaMap: number[][] = []; // chunkIdx -> [startParaIdx, endParaIdx]
 
   /**
-   * Split text into chunks by paragraphs, keeping each chunk under MAX_CHUNK_LENGTH.
-   * Inserts [p300] pause tags between paragraphs for natural rhythm.
-   * Tracks which paragraphs are in each chunk for accurate progress mapping.
+   * Split text into chunks — ONE paragraph per chunk.
+   * Each paragraph gets its own chunk so onStart/onComplete fires per paragraph,
+   * enabling accurate highlight sync. Paragraphs >8000 chars are hard-split.
    */
   splitText(text: string): string[] {
     const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 0);
     const chunks: string[] = [];
     this.chunkParaMap = [];
-    let current = '';
-    let paraCount = 0;
 
     for (let i = 0; i < paragraphs.length; i++) {
       const segment = paragraphs[i].trim() + '[p300]';
-      if (current.length + segment.length > MAX_CHUNK_LENGTH) {
-        if (current) {
-          chunks.push(current);
-          this.chunkParaMap.push([i - paraCount, i - 1]);
-          paraCount = 0;
-        }
-        if (segment.length > MAX_CHUNK_LENGTH) {
-          for (const sc of this.hardSplit(segment)) {
-            chunks.push(sc);
-            this.chunkParaMap.push([i, i]);
-          }
-          current = '';
-        } else {
-          current = segment;
-          paraCount = 1;
+      if (segment.length > MAX_CHUNK_LENGTH) {
+        for (const sc of this.hardSplit(segment)) {
+          chunks.push(sc);
+          this.chunkParaMap.push([i, i]);
         }
       } else {
-        current += segment;
-        paraCount++;
+        chunks.push(segment);
+        this.chunkParaMap.push([i, i]);
       }
-    }
-    if (current) {
-      chunks.push(current);
-      const startIdx = paragraphs.length - paraCount;
-      this.chunkParaMap.push([startIdx, paragraphs.length - 1]);
     }
     return chunks;
   }
