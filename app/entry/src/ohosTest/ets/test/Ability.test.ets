@@ -1,35 +1,320 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
+import { common } from '@kit.AbilityKit';
+import { Storage } from '../../../main/ets/common/Storage';
+import { ContentCache } from '../../../main/ets/common/ContentCache';
+import { BookshelfManager } from '../../../main/ets/common/BookshelfManager';
+import { BookSourceManager, BookSource } from '../../../main/ets/common/BookSourceManager';
+import { TTSManager } from '../../../main/ets/common/TTSManager';
+import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
+
+const DOMAIN = 0x9901;
+const TAG = 'ohosTest';
 
 export default function abilityTest() {
-  describe('ActsAbilityTest', () => {
-    // Defines a test suite. Two parameters are supported: test suite name and test suite function.
-    beforeAll(() => {
-      // Presets an action, which is performed only once before all test cases of the test suite start.
-      // This API supports only one parameter: preset action function.
-    })
+  describe('StorageTest', () => {
+    it('fileWriteReadRoundtrip', 0, async () => {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      await Storage.getInstance().init(ctx);
+      const testData = '测试文件存储内容'.repeat(100);
+      Storage.getInstance().putFile('test_roundtrip.json', testData);
+      const readBack = Storage.getInstance().getFile('test_roundtrip.json', '');
+      expect(testData).assertEqual(readBack);
+    });
+
+    it('fileReadNotExist', 0, () => {
+      const result = Storage.getInstance().getFile('nonexistent_file.json', 'default');
+      expect('default').assertEqual(result);
+    });
+
+    it('preferencesWriteRead', 0, () => {
+      Storage.getInstance().put('test_key', 'test_value');
+      const value = Storage.getInstance().get('test_key', '');
+      expect('test_value').assertEqual(value);
+    });
+  });
+
+  describe('ContentCacheTest', () => {
+    beforeAll(async () => {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      await Storage.getInstance().init(ctx);
+    });
+
     beforeEach(() => {
-      // Presets an action, which is performed before each unit test case starts.
-      // The number of execution times is the same as the number of test cases defined by **it**.
-      // This API supports only one parameter: preset action function.
-    })
-    afterEach(() => {
-      // Presets a clear action, which is performed after each unit test case ends.
-      // The number of execution times is the same as the number of test cases defined by **it**.
-      // This API supports only one parameter: clear action function.
-    })
-    afterAll(() => {
-      // Presets a clear action, which is performed after all test cases of the test suite end.
-      // This API supports only one parameter: clear action function.
-    })
-    it('assertContain', 0, () => {
-      // Defines a test case. This API supports three parameters: test case name, filter parameter, and test case function.
-      hilog.info(0x0000, 'testTag', '%{public}s', 'it begin');
-      let a = 'abc';
-      let b = 'b';
-      // Defines a variety of assertion methods, which are used to declare expected boolean conditions.
-      expect(a).assertContain(b);
-      expect(a).assertEqual(a);
-    })
-  })
+      ContentCache.getInstance().clearAll();
+    });
+
+    it('cacheContentRoundtrip', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('test://ch1', '章节内容1');
+      const result = cache.getChapterContent('test://ch1');
+      expect('章节内容1').assertEqual(result);
+    });
+
+    it('cacheMissReturnsNull', 0, () => {
+      const cache = ContentCache.getInstance();
+      const result = cache.getChapterContent('test://nonexistent');
+      expect(null).assertEqual(result);
+    });
+
+    it('cacheLRUEviction', 0, () => {
+      const cache = ContentCache.getInstance();
+      for (let i = 0; i < 105; i++) {
+        cache.putChapterContent('test://ch_' + i, 'content_' + i);
+      }
+      const evicted = cache.getChapterContent('test://ch_0');
+      const kept = cache.getChapterContent('test://ch_104');
+      expect(null).assertEqual(evicted);
+      expect('content_104').assertEqual(kept);
+    });
+
+    it('cacheTOCNotEvicted', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.putChapterList('toc_key', JSON.stringify([{ name: 'ch1', url: '/u1' }]));
+      for (let i = 0; i < 105; i++) {
+        cache.putChapterContent('test://fill_' + i, 'fill');
+      }
+      const toc = cache.getChapterList('toc_key');
+      expect(true).assertEqual(toc !== null);
+    });
+
+    it('cacheClearAll', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('test://ch', 'content');
+      cache.clearAll();
+      expect(0).assertEqual(cache.getCacheSize());
+    });
+
+    it('cacheFlushPersistsData', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('test://flush_test', 'flush_content');
+      cache.flush();
+      // Force reload from file
+      const cache2 = ContentCache.getInstance();
+      cache2.load();
+      const result = cache2.getChapterContent('test://flush_test');
+      expect('flush_content').assertEqual(result);
+    });
+  });
+
+  describe('BookshelfManagerTest', () => {
+    beforeAll(async () => {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      await Storage.getInstance().init(ctx);
+    });
+
+    it('addBookAndRetrieve', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.removeBook('testbook|testauthor');
+      const item = shelf.addBook('testbook', 'testauthor', 'src1', '/url1', '');
+      expect('testbook|testauthor').assertEqual(item.bookKey);
+      expect(1).assertEqual(item.sourceUrls.length);
+      shelf.removeBook('testbook|testauthor');
+    });
+
+    it('multiSourceMerge', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.removeBook('mergebook|mergeauthor');
+      shelf.addBook('mergebook', 'mergeauthor', 'src1', '/url1', '');
+      const item = shelf.addBook('mergebook', 'mergeauthor', 'src2', '/url2', '');
+      expect(2).assertEqual(item.sourceUrls.length);
+      shelf.removeBook('mergebook|mergeauthor');
+    });
+
+    it('positionSaveRestore', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('posbook', 'posauthor', 'src1', '/url1', '');
+      const key = 'posbook|posauthor';
+      shelf.updatePosition(key, 5, '第五章', 3);
+      shelf.updatePage(key, 2);
+      const item = shelf.getItem(key);
+      expect(5).assertEqual(item?.lastChapterIndex);
+      expect(3).assertEqual(item?.lastChunkIndex);
+      expect(2).assertEqual(item?.lastPageIndex);
+      shelf.removeBook(key);
+    });
+
+    it('switchSourceResetsPosition', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('switchbook', 'switchauthor', 'src1', '/url1', '');
+      shelf.addBook('switchbook', 'switchauthor', 'src2', '/url2', '');
+      const key = 'switchbook|switchauthor';
+      shelf.updatePosition(key, 7, '第七章', 4);
+      shelf.switchSource(key, 'src2');
+      const item = shelf.getItem(key);
+      expect('src2').assertEqual(item?.activeSourceUrl);
+      expect(0).assertEqual(item?.lastChapterIndex);
+      shelf.removeBook(key);
+    });
+
+    it('removeSourceFromBooksOrphan', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('orphanbook', 'orphanauthor', 'orphan_src', '/url1', '');
+      shelf.removeSourceFromBooks('orphan_src');
+      expect(null).assertEqual(shelf.getItem('orphanbook|orphanauthor'));
+    });
+  });
+
+  describe('TTSManagerTest', () => {
+    it('splitTextShort', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('段落A\n段落B');
+      expect(1).assertEqual(chunks.length);
+      expect(true).assertEqual(chunks[0].includes('[p300]'));
+    });
+
+    it('splitTextEmpty', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('');
+      expect(0).assertEqual(chunks.length);
+    });
+
+    it('splitTextLong', 0, () => {
+      const tts = TTSManager.getInstance();
+      let longText = '';
+      for (let i = 0; i < 1000; i++) { longText += '测试段落每段二十字符。\n'; }
+      const chunks = tts.splitText(longText);
+      expect(true).assertEqual(chunks.length > 1);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length <= 8000);
+      }
+    });
+
+    it('setSpeedClamp', 0, () => {
+      const tts = TTSManager.getInstance();
+      const original = tts.getSpeed();
+      tts.setSpeed(0.1);
+      expect(0.5).assertEqual(tts.getSpeed());
+      tts.setSpeed(5.0);
+      expect(2.0).assertEqual(tts.getSpeed());
+      tts.setSpeed(original);
+    });
+
+    it('hasContentAfterClear', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(false).assertEqual(tts.hasContent());
+    });
+
+    it('getCurrentChunkAfterClear', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(0).assertEqual(tts.getCurrentChunk());
+    });
+  });
+
+  describe('LocalBookManagerTest', () => {
+    beforeAll(async () => {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      await Storage.getInstance().init(ctx);
+      LocalBookManager.getInstance().init(ctx);
+    });
+
+    it('parseChaptersWithHeadings', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 开始\n内容1\n第二章 继续\n内容2';
+      const result = await local.importBook('test_headings', txt);
+      expect(2).assertEqual(result.chapters.length);
+      expect('第一章 开始').assertEqual(result.chapters[0].name);
+      local.removeBook(result.bookKey);
+    });
+
+    it('parseChaptersNoHeadings', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '这是一段很长的文本内容。'.repeat(300);
+      const result = await local.importBook('test_nohead', txt);
+      expect(true).assertEqual(result.chapters.length > 1);
+      local.removeBook(result.bookKey);
+    });
+
+    it('parseChaptersEmpty', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('test_empty', '');
+      expect(0).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+
+    it('getChapterContentOOB', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('test_oob', '第一章\n内容');
+      const content = local.getChapterContent(result.bookKey, 999);
+      expect('').assertEqual(content);
+      local.removeBook(result.bookKey);
+    });
+
+    it('parseAllChapterPatterns', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一节 开始\n内容1\n第二回 继续\n内容2\n第三卷 结束\n内容3';
+      const result = await local.importBook('test_patterns', txt);
+      expect(3).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+  });
+
+  describe('BookSourceManagerTest', () => {
+    beforeAll(async () => {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      await Storage.getInstance().init(ctx);
+    });
+
+    it('parseLegadoJSON', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const json = JSON.stringify({
+        bookSourceName: '测试源',
+        bookSourceUrl: 'https://test.com',
+        enabled: true,
+      });
+      const parsed = src.parseSourceCode(json);
+      expect('测试源').assertEqual(parsed.name);
+      expect('https://test.com').assertEqual(parsed.url);
+    });
+
+    it('parseTauriJS', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const js = '// @name 测试Tauri\n// @url https://tauri.test\nfunction search(){}';
+      const parsed = src.parseSourceCode(js);
+      expect('测试Tauri').assertEqual(parsed.name);
+      expect('https://tauri.test').assertEqual(parsed.url);
+    });
+
+    it('addSourceDedup', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const testSrc: BookSource = {
+        url: 'https://dedup-test.com', name: '去重测试', code: 'code',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(testSrc);
+      src.addSource(testSrc);
+      const count = src.getAllSources().filter(s => s.url === 'https://dedup-test.com').length;
+      expect(1).assertEqual(count);
+      src.removeSource('https://dedup-test.com');
+    });
+
+    it('toggleSource', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const testSrc: BookSource = {
+        url: 'https://toggle-test.com', name: '开关测试', code: 'code',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(testSrc);
+      src.toggleSource('https://toggle-test.com');
+      expect(false).assertEqual(src.getSource('https://toggle-test.com')?.enabled);
+      src.toggleSource('https://toggle-test.com');
+      expect(true).assertEqual(src.getSource('https://toggle-test.com')?.enabled);
+      src.removeSource('https://toggle-test.com');
+    });
+
+    it('getSourcesExcludesDisabled', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const testSrc: BookSource = {
+        url: 'https://exclude-test.com', name: '排除测试', code: 'code',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(testSrc);
+      src.toggleSource('https://exclude-test.com'); // disable
+      const enabled = src.getSources();
+      expect(false).assertEqual(enabled.some(s => s.url === 'https://exclude-test.com'));
+      src.removeSource('https://exclude-test.com');
+    });
+  });
 }
