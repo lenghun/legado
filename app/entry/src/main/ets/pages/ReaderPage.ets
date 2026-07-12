@@ -11,6 +11,11 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 const TAG = 'ReaderPage';
 const SPEEDS: number[] = [1.0, 1.5, 2.0];
 
+interface PagePara {
+  text: string;
+  isReading: boolean;
+}
+
 interface ReaderParams {
   chapterIndex: number;
   chapterName: string;
@@ -63,8 +68,10 @@ struct ReaderPage {
   @State statusBarInset: number = 36; // vp, dynamic from system
   private pageContent: string[] = [];
   private pageParaStart: number[] = []; // starting paragraph index per page
-  @State currentPageParas: string[] = []; // current page paragraphs for ForEach
+  @State currentPageParas: PagePara[] = []; // current page paragraphs with highlight state
+  @State readingParaIdx: number = -1;
   private readonly CHARS_PER_PAGE: number = 250;
+  private ttsStartParaIdx: number = 0; // paragraph index where TTS started (full chapter coord)
   private isSwipping: boolean = false;
   private savedPage: number = 0;
 
@@ -92,8 +99,15 @@ struct ReaderPage {
     this.tts.onStateChange((state: TTSState) => {
       this.isPlaying = state.isPlaying;
       if (state.totalChunks > 0 && state.isPlaying) {
-        const progress = state.currentChunk / state.totalChunks;
-        this.currentParagraph = Math.min(Math.floor(progress * this.paragraphs.length), this.paragraphs.length - 1);
+        const parasFromStart = this.paragraphs.length - this.ttsStartParaIdx;
+        const relativeIdx = Math.min(Math.floor((state.currentChunk / state.totalChunks) * parasFromStart), parasFromStart - 1);
+        this.currentParagraph = this.ttsStartParaIdx + relativeIdx;
+        hilog.info(0x9901, TAG, 'TTS progress: chunk=%d/%d para=%d startPara=%d parasFromStart=%d',
+          state.currentChunk, state.totalChunks, this.currentParagraph, this.ttsStartParaIdx, parasFromStart);
+        this.syncPageToParagraph();
+      } else if (!state.isPlaying) {
+        this.readingParaIdx = -1;
+        this.applyHighlight();
       }
     });
     this.tts.onChapterComplete(() => {
@@ -162,6 +176,7 @@ struct ReaderPage {
       }
       if (this.autoContinue && this.content) {
         this.updateAVSession();
+        this.ttsStartParaIdx = 0; // auto-continue starts from chapter beginning
         const ttsText = this.pageContent.slice(this.currentPage).join('\n');
         this.tts.speak(ttsText);
         this.isPlaying = true;
@@ -228,7 +243,23 @@ struct ReaderPage {
 
   private updatePageParas(): void {
     const raw = this.pageContent[this.currentPage] || '';
-    this.currentPageParas = raw.split('\n').filter((s: string) => s.length > 0);
+    const paras = raw.split('\n').filter((s: string) => s.length > 0);
+    this.currentPageParas = paras.map((p: string): PagePara => {
+      return { text: p, isReading: false };
+    });
+    this.applyHighlight();
+  }
+
+  private applyHighlight(): void {
+    if (this.readingParaIdx < 0 || this.readingParaIdx >= this.currentPageParas.length) {
+      this.currentPageParas = this.currentPageParas.map((p: PagePara): PagePara => {
+        return { text: p.text, isReading: false };
+      });
+      return;
+    }
+    this.currentPageParas = this.currentPageParas.map((p: PagePara, idx: number): PagePara => {
+      return { text: p.text, isReading: idx === this.readingParaIdx };
+    });
   }
 
   private async preloadAdjacent(): Promise<void> {
@@ -265,11 +296,23 @@ struct ReaderPage {
     }
   }
 
-  /** Check if paragraph at relative index on current page is being read */
-  private isReadingPara(relativeIdx: number): boolean {
-    if (!this.isPlaying || this.currentParagraph < 0) return false;
-    const pageStart = this.pageParaStart[this.currentPage] || 0;
-    return pageStart + relativeIdx === this.currentParagraph;
+  private syncPageToParagraph(): void {
+    if (this.currentParagraph < 0) return;
+    for (let i = 0; i < this.pageParaStart.length; i++) {
+      const start = this.pageParaStart[i];
+      const end = i + 1 < this.pageParaStart.length ? this.pageParaStart[i + 1] : this.paragraphs.length;
+      if (this.currentParagraph >= start && this.currentParagraph < end) {
+        if (this.currentPage !== i) {
+          this.currentPage = i;
+          this.updatePageParas();
+          hilog.info(0x9901, TAG, 'Auto-flip to page %d (para %d)', i, this.currentParagraph);
+        }
+        this.readingParaIdx = this.currentParagraph - start;
+        hilog.info(0x9901, TAG, 'readingParaIdx=%d (page %d, para %d, start %d)', this.readingParaIdx, i, this.currentParagraph, start);
+        this.applyHighlight();
+        return;
+      }
+    }
   }
 
   private flipRight(): void {
@@ -319,11 +362,11 @@ struct ReaderPage {
         // Paged content — per-paragraph Text, current reading paragraph highlighted
         Column() {
           Column() {
-            ForEach(this.currentPageParas, (para: string, idx: number) => {
-              Text(para)
+            ForEach(this.currentPageParas, (item: PagePara) => {
+              Text(item.text)
                 .fontSize(22)
                 .lineHeight(40)
-                .fontColor(this.isReadingPara(idx) ? '#64b5f6' : '#e0e0e0')
+                .fontColor(item.isReading ? '#64b5f6' : '#e0e0e0')
                 .textAlign(TextAlign.Start)
                 .width('100%')
             })
@@ -665,13 +708,15 @@ struct ReaderPage {
       this.autoContinue = false;
       this.isPlaying = false;
       this.currentParagraph = -1;
+      this.readingParaIdx = -1;
       this.tts.pause();
       AVSessionManager.getInstance().setPlaying(false);
     } else {
       this.autoContinue = true;
       this.isPlaying = true;
       this.updateAVSession();
-      // TTS reads from current page onwards, not chapter beginning
+      // TTS reads from current page onwards — record start paragraph for coordinate mapping
+      this.ttsStartParaIdx = this.pageParaStart[this.currentPage] || 0;
       const ttsText = this.pageContent.length > 0
         ? this.pageContent.slice(this.currentPage).join('\n')
         : this.content;
