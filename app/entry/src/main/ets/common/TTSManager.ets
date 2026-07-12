@@ -285,8 +285,9 @@ export class TTSManager {
   setSpeed(speed: number): void {
     this.speed = Math.max(0.5, Math.min(2.0, speed));
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
-    if (this.isPlaying) {
+    if (this.isPlaying && this.chunks.length > 0 && this.currentChunkIndex < this.chunks.length) {
       this.speedChanging = true;
+      this.lastCompletedReqId = this.requestId; // block onComplete during stop
       this.engine?.stop();
       this.speakCurrentChunk();
       this.speedChanging = false;
