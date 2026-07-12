@@ -154,7 +154,7 @@ export class TTSManager {
    * Split text into chunks by paragraphs, keeping each chunk under MAX_CHUNK_LENGTH.
    * Inserts [p300] pause tags between paragraphs for natural rhythm.
    */
-  private splitText(text: string): string[] {
+  splitText(text: string): string[] {
     const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 0);
     const chunks: string[] = [];
     let current = '';
