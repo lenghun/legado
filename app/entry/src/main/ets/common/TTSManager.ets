@@ -191,7 +191,27 @@ export class TTSManager {
     return chunks.length > 0 ? chunks : [text];
   }
 
+  private lastStopTime: number = 0;
+  private static readonly ENGINE_RECOVERY_MS: number = 200;
+
   private speakCurrentChunk(): void {
+    if (!this.engine || this.currentChunkIndex >= this.chunks.length) {
+      this.isPlaying = false;
+      this.notifyState();
+      return;
+    }
+
+    // Engine needs recovery time after stop() — if recently stopped, delay speak
+    const timeSinceStop = Date.now() - this.lastStopTime;
+    if (timeSinceStop < TTSManager.ENGINE_RECOVERY_MS) {
+      const delay = TTSManager.ENGINE_RECOVERY_MS - timeSinceStop;
+      setTimeout(() => { this.doSpeak(); }, delay);
+    } else {
+      this.doSpeak();
+    }
+  }
+
+  private doSpeak(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) {
       this.isPlaying = false;
       this.notifyState();
@@ -240,7 +260,8 @@ export class TTSManager {
   pause(): void {
     if (this.engine) {
       this.isPlaying = false;
-      this.lastCompletedReqId = this.requestId; // block onComplete during stop
+      this.lastCompletedReqId = this.requestId;
+      this.lastStopTime = Date.now(); // track for speakCurrentChunk recovery delay
       this.engine.stop();
       this.notifyState();
     }
@@ -257,13 +278,7 @@ export class TTSManager {
   next(): void {
     if (this.currentChunkIndex < this.chunks.length - 1) {
       const wasPlaying = this.isPlaying;
-      if (this.engine) this.engine.stop();
-      this.currentChunkIndex++;
-      if (wasPlaying) {
-        this.speakCurrentChunk();
-      } else {
-        this.notifyState();
-      }
+      this.stopAndSpeak(() => { this.currentChunkIndex++; }, wasPlaying);
     }
   }
 
@@ -271,13 +286,7 @@ export class TTSManager {
   previous(): void {
     if (this.currentChunkIndex > 0) {
       const wasPlaying = this.isPlaying;
-      if (this.engine) this.engine.stop();
-      this.currentChunkIndex--;
-      if (wasPlaying) {
-        this.speakCurrentChunk();
-      } else {
-        this.notifyState();
-      }
+      this.stopAndSpeak(() => { this.currentChunkIndex--; }, wasPlaying);
     }
   }
 
@@ -285,13 +294,23 @@ export class TTSManager {
     this.speed = Math.max(0.5, Math.min(2.0, speed));
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
     if (this.isPlaying && this.chunks.length > 0 && this.currentChunkIndex < this.chunks.length) {
-      this.lastCompletedReqId = this.requestId;
-      this.engine?.stop();
-      // Delay — engine needs time to fully stop before accepting new speak
-      setTimeout(() => {
-        this.speakCurrentChunk();
-        this.notifyState();
-      }, 200);
+      this.stopAndSpeak(() => {}, true);
+    } else {
+      this.notifyState();
+    }
+  }
+
+  /**
+   * Centralized stop→speak pattern.
+   * Engine recovery delay is handled by speakCurrentChunk() — callers don't need to delay.
+   */
+  private stopAndSpeak(afterStop: () => void, shouldSpeak: boolean): void {
+    this.lastCompletedReqId = this.requestId;
+    this.lastStopTime = Date.now();
+    if (this.engine) this.engine.stop();
+    afterStop();
+    if (shouldSpeak) {
+      this.speakCurrentChunk(); // speakCurrentChunk handles the delay
     } else {
       this.notifyState();
     }
