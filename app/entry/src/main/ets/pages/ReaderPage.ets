@@ -214,31 +214,20 @@ struct ReaderPage {
   private async preloadAdjacent(): Promise<void> {
     // Skip preloading for local books (content is already local)
     if (this.params.sourceCode === 'local') return;
-    // Preload next chapter
-    if (this.currentIdx < this.params.totalChapters - 1) {
-      const nextUrl = this.params.chapterList[this.currentIdx + 1].url;
-      const cache = ContentCache.getInstance();
-      let text = cache.getChapterContent(nextUrl);
-      if (!text) {
+    const cache = ContentCache.getInstance();
+    const total = this.params.totalChapters;
+    // Preload 5 chapters ahead and 5 behind
+    for (let offset = -5; offset <= 5; offset++) {
+      if (offset === 0) continue; // current chapter already loaded
+      const idx = this.currentIdx + offset;
+      if (idx < 0 || idx >= total) continue;
+      const url = this.params.chapterList[idx].url;
+      if (!cache.getChapterContent(url)) {
         try {
-          text = await this.engine.chapterContent(this.params.sourceCode, nextUrl);
-          if (text) cache.putChapterContent(nextUrl, text);
+          const text = await this.engine.chapterContent(this.params.sourceCode, url);
+          if (text) cache.putChapterContent(url, text);
         } catch (e) { /* ignore preload errors */ }
       }
-      this.nextChapterContent = text || '';
-    }
-    // Preload previous chapter
-    if (this.currentIdx > 0) {
-      const prevUrl = this.params.chapterList[this.currentIdx - 1].url;
-      const cache = ContentCache.getInstance();
-      let text = cache.getChapterContent(prevUrl);
-      if (!text) {
-        try {
-          text = await this.engine.chapterContent(this.params.sourceCode, prevUrl);
-          if (text) cache.putChapterContent(prevUrl, text);
-        } catch (e) { /* ignore preload errors */ }
-      }
-      this.prevChapterContent = text || '';
     }
   }
 

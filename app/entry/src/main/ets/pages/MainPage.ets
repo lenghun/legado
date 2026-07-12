@@ -31,14 +31,19 @@ struct MainPage {
     await Storage.getInstance().init(ctx);
     LocalBookManager.getInstance().init(ctx);
 
-    // Get actual status bar height for universal layout
-    try {
-      const win = await window.getLastWindow(ctx);
+    // Load local data FIRST — bookshelf should appear instantly
+    BookSourceManager.getInstance().load();
+    BookshelfManager.getInstance().load();
+    ContentCache.getInstance().load();
+    this.refreshTrigger++;
+
+    // Get status bar height in background — don't block UI
+    window.getLastWindow(ctx).then((win: window.Window) => {
       const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       this.statusBarInset = px2vp(area.topRect.height);
-    } catch (e) {
-      hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message);
-    }
+    }).catch((e: Error) => {
+      hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', e.message);
+    });
 
     AVSessionManager.getInstance().init(ctx).catch((e: Error) => {
       hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message);

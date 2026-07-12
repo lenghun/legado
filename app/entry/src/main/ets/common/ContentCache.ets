@@ -34,9 +34,9 @@ export class ContentCache {
 
   load(): void {
     try {
-      const chJson = Storage.getInstance().get(KEY_CHAPTERS, '[]');
+      const chJson = Storage.getInstance().getFile('cache_chapters.json', '[]');
       this.chapters = JSON.parse(chJson) as CacheEntry[];
-      const tocJson = Storage.getInstance().get(KEY_TOCS, '[]');
+      const tocJson = Storage.getInstance().getFile('cache_tocs.json', '[]');
       this.tocs = JSON.parse(tocJson) as CacheEntry[];
       hilog.info(DOMAIN, TAG, 'Loaded: %d chapters, %d tocs', this.chapters.length, this.tocs.length);
     } catch (e) {
@@ -106,10 +106,10 @@ export class ContentCache {
   }
 
   private saveChapters(): void {
-    Storage.getInstance().put(KEY_CHAPTERS, JSON.stringify(this.chapters));
+    Storage.getInstance().putFile('cache_chapters.json', JSON.stringify(this.chapters));
   }
 
   private saveTocs(): void {
-    Storage.getInstance().put(KEY_TOCS, JSON.stringify(this.tocs));
+    Storage.getInstance().putFile('cache_tocs.json', JSON.stringify(this.tocs));
   }
 }

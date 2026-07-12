@@ -1,4 +1,4 @@
-﻿import { router } from '@kit.ArkUI';
+﻿import { router, window } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem, BookInfo } from '../common/BookSourceEngine';
 import { ContentCache } from '../common/ContentCache';
 import { BookshelfManager } from '../common/BookshelfManager';
@@ -26,10 +26,11 @@ struct ChapterListPage {
   @State chapters: ChapterItem[] = [];
   @State loading: boolean = true;
   @State errorMsg: string = '';
+  @State statusBarInset: number = 36;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private params: BookParams = { bookUrl: '', bookName: '', author: '', bookKey: '', sourceCode: '', lastChapterIndex: 0, lastChapterName: '', lastChunkIndex: 0, autoOpenReader: false, startPage: 0 };
 
-  aboutToAppear(): void {
+  async aboutToAppear(): Promise<void> {
     const args = router.getParams() as BookParams;
     if (args) {
       this.params = args;
@@ -37,6 +38,13 @@ struct ChapterListPage {
     } else {
       this.loading = false;
       this.errorMsg = '参数错误：无法加载章节';
+    }
+    try {
+      const win = await window.getLastWindow(getContext(this));
+      const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      this.statusBarInset = px2vp(area.topRect.height);
+    } catch (e) {
+      hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message);
     }
   }
 
@@ -120,7 +128,7 @@ struct ChapterListPage {
         .layoutWeight(1)
       }
       .width('100%')
-      .padding(8)
+      .padding({ left: 8, right: 8, top: this.statusBarInset })
 
       // Continue reading button (only when NOT auto-opening — manual browse mode)
       if (!this.loading && !this.errorMsg && !this.params.autoOpenReader && this.params.lastChapterIndex > 0 && this.params.lastChapterIndex < this.chapters.length) {
