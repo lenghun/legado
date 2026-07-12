@@ -287,12 +287,17 @@ export class TTSManager {
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
     if (this.isPlaying && this.chunks.length > 0 && this.currentChunkIndex < this.chunks.length) {
       this.speedChanging = true;
-      this.lastCompletedReqId = this.requestId; // block onComplete during stop
+      this.lastCompletedReqId = this.requestId;
       this.engine?.stop();
-      this.speakCurrentChunk();
-      this.speedChanging = false;
+      // Delay — engine needs time to fully stop before accepting new speak
+      setTimeout(() => {
+        this.speakCurrentChunk();
+        this.speedChanging = false;
+        this.notifyState();
+      }, 200);
+    } else {
+      this.notifyState();
     }
-    this.notifyState();
   }
 
   getSpeed(): number {
