@@ -646,8 +646,12 @@ struct ReaderPage {
       this.isPlaying = true;
       this.updateAVSession();
       if (this.tts.isEngineReady()) {
-        this.tts.speak(this.content, this.resumeChunkIndex);
-        this.resumeChunkIndex = 0;
+        if (this.tts.hasContent()) {
+          this.tts.resume();
+        } else {
+          this.tts.speak(this.content, this.resumeChunkIndex);
+          this.resumeChunkIndex = 0;
+        }
       } else {
         this.tts.init().then(() => {
           this.tts.speak(this.content, this.resumeChunkIndex);
@@ -733,7 +737,8 @@ struct ReaderPage {
         if (this.sleepRemaining <= 0) {
           this.stopSleepTimer();
           this.autoContinue = false;
-          this.tts.pause();
+    this.tts.pause();
+    this.tts.clear();
           this.isPlaying = false;
           this.statusMsg = '定时结束';
         }

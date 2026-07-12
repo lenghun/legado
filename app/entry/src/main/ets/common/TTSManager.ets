@@ -33,6 +33,7 @@ export class TTSManager {
   private stateCallback: TTSStateCallback | null = null;
   private chapterCompleteCallback: (() => void) | null = null;
   private requestId: string = '';
+  private lastCompletedReqId: string = '';
 
   private constructor() {}
 
@@ -93,7 +94,7 @@ export class TTSManager {
         },
         onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onComplete: %s', reqId);
-          if (reqId === this.requestId) {
+          if (reqId === this.requestId && reqId !== this.lastCompletedReqId) {
             this.onChunkComplete();
           }
         },
@@ -222,16 +223,18 @@ export class TTSManager {
   }
 
   private onChunkComplete(): void {
+    this.lastCompletedReqId = this.requestId;
     this.currentChunkIndex++;
     if (this.isPlaying && this.currentChunkIndex < this.chunks.length) {
       this.speakCurrentChunk();
-    } else {
+    } else if (this.currentChunkIndex >= this.chunks.length) {
       this.isPlaying = false;
       this.notifyState();
       if (this.chapterCompleteCallback) {
         this.chapterCompleteCallback();
       }
     }
+    // If paused mid-chunk, just stop — don't advance or trigger callback
   }
 
   /** Pause = stop and remember position */
@@ -286,8 +289,8 @@ export class TTSManager {
     if (this.isPlaying) {
       this.speedChanging = true;
       this.engine?.stop();
-      this.speedChanging = false;
       this.speakCurrentChunk();
+      this.speedChanging = false;
     }
     this.notifyState();
   }
@@ -302,6 +305,16 @@ export class TTSManager {
 
   isEngineReady(): boolean {
     return this.engine !== null;
+  }
+
+  hasContent(): boolean {
+    return this.chunks.length > 0;
+  }
+
+  clear(): void {
+    this.chunks = [];
+    this.currentChunkIndex = 0;
+    this.isPlaying = false;
   }
 
   shutdown(): void {
