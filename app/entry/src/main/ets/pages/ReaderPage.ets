@@ -72,7 +72,6 @@ struct ReaderPage {
   @State readingParaIdx: number = -1;
   private readonly CHARS_PER_LINE: number = 43; // (screenWidth - padding - indent) / fontSize
   private readonly LINES_PER_PAGE: number = 24; // conservative line count per page
-  private ttsStartParaIdx: number = 0; // paragraph index where TTS started (full chapter coord)
   private isSwipping: boolean = false;
   private savedPage: number = 0;
 
@@ -100,19 +99,16 @@ struct ReaderPage {
     this.tts.onStateChange((state: TTSState) => {
       this.isPlaying = state.isPlaying;
       if (state.isPlaying) {
-        // Use TTS's actual paragraph mapping (not progress-based estimate)
-        const ttsParaIdx = this.tts.getCurrentParagraphIdx();
-        if (ttsParaIdx >= 0) {
-          this.currentParagraph = this.ttsStartParaIdx + ttsParaIdx;
-          this.syncPageToParagraph();
-        }
+        // TTS speaks current page only — paragraph index is direct, no offset
+        this.readingParaIdx = this.tts.getCurrentParagraphIdx();
+        this.applyHighlight();
       } else {
         this.readingParaIdx = -1;
         this.applyHighlight();
       }
     });
     this.tts.onChapterComplete(() => {
-      this.handleChapterComplete();
+      this.handlePageComplete();
     });
   }
 
@@ -177,13 +173,11 @@ struct ReaderPage {
       }
       if (this.autoContinue && this.content) {
         this.updateAVSession();
-        this.ttsStartParaIdx = 0; // auto-continue starts from chapter beginning
-        const ttsText = this.pageContent.slice(this.currentPage).join('\n');
-        this.tts.speak(ttsText);
+        this.speakCurrentPage();
         this.isPlaying = true;
         AVSessionManager.getInstance().setPlaying(true);
       } else if (this.autoContinue && !this.content) {
-        setTimeout(() => { this.handleChapterComplete(); }, 0);
+        setTimeout(() => { this.handlePageComplete(); }, 0);
       }
     } catch (e) {
       this.errorMsg = '加载失败: ' + (e as Error).message;
@@ -193,7 +187,8 @@ struct ReaderPage {
     }
   }
 
-  private handleChapterComplete(): void {
+  /** TTS finished current page — flip to next page or next chapter */
+  private handlePageComplete(): void {
     if (this.sleepMinutes === -1) {
       this.autoContinue = false;
       this.stopSleepTimer();
@@ -202,14 +197,38 @@ struct ReaderPage {
       this.statusMsg = '本节已播完，定时停止';
       return;
     }
-    if (this.currentIdx < this.params.totalChapters - 1) {
+    if (this.currentPage < this.totalPages - 1) {
+      // Next page in same chapter
+      this.currentPage++;
+      this.updatePageParas();
+      this.speakCurrentPage();
+    } else if (this.currentIdx < this.params.totalChapters - 1) {
+      // Last page — go to next chapter
       this.autoContinue = true;
       this.currentIdx++;
       this.loadContent();
     } else {
+      // Last page of last chapter
       this.autoContinue = false;
       this.isPlaying = false;
       this.statusMsg = '本书已读完';
+    }
+  }
+
+  /** Speak current page text only */
+  private speakCurrentPage(): void {
+    const pageText = this.pageContent[this.currentPage] || '';
+    if (!pageText) return;
+    this.updateAVSession();
+    if (this.tts.isEngineReady()) {
+      this.tts.speak(pageText);
+    } else {
+      this.tts.init().then(() => {
+        this.tts.speak(pageText);
+      }).catch((e: Error) => {
+        this.errorMsg = 'TTS初始化失败: ' + e.message;
+        this.isPlaying = false;
+      });
     }
   }
 
@@ -289,32 +308,15 @@ struct ReaderPage {
     if (this.currentPage > 0) {
       this.currentPage--;
       this.updatePageParas();
+      if (this.isPlaying) { this.speakCurrentPage(); }
     } else if (this.currentIdx > 0) {
       this.currentIdx--;
       this.autoContinue = false;
       this.loadContent().then(() => {
         this.currentPage = this.totalPages - 1;
         this.updatePageParas();
+        if (this.isPlaying) { this.speakCurrentPage(); }
       });
-    }
-  }
-
-  private syncPageToParagraph(): void {
-    if (this.currentParagraph < 0) return;
-    for (let i = 0; i < this.pageParaStart.length; i++) {
-      const start = this.pageParaStart[i];
-      const end = i + 1 < this.pageParaStart.length ? this.pageParaStart[i + 1] : this.paragraphs.length;
-      if (this.currentParagraph >= start && this.currentParagraph < end) {
-        if (this.currentPage !== i) {
-          this.currentPage = i;
-          this.updatePageParas();
-          hilog.info(0x9901, TAG, 'Auto-flip to page %d (para %d)', i, this.currentParagraph);
-        }
-        this.readingParaIdx = this.currentParagraph - start;
-        hilog.info(0x9901, TAG, 'readingParaIdx=%d (page %d, para %d, start %d)', this.readingParaIdx, i, this.currentParagraph, start);
-        this.applyHighlight();
-        return;
-      }
     }
   }
 
@@ -322,12 +324,14 @@ struct ReaderPage {
     if (this.currentPage < this.totalPages - 1) {
       this.currentPage++;
       this.updatePageParas();
+      if (this.isPlaying) { this.speakCurrentPage(); }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.currentIdx++;
       this.autoContinue = false;
       this.loadContent().then(() => {
         this.currentPage = 0;
         this.updatePageParas();
+        if (this.isPlaying) { this.speakCurrentPage(); }
       });
     }
   }
@@ -718,22 +722,17 @@ struct ReaderPage {
       this.autoContinue = true;
       this.isPlaying = true;
       this.updateAVSession();
-      // TTS reads from current page onwards — record start paragraph for coordinate mapping
-      this.ttsStartParaIdx = this.pageParaStart[this.currentPage] || 0;
-      const ttsText = this.pageContent.length > 0
-        ? this.pageContent.slice(this.currentPage).join('\n')
-        : this.content;
+      // TTS reads current page only — simple, no cross-page mapping
+      const pageText = this.pageContent[this.currentPage] || this.content;
       if (this.tts.isEngineReady()) {
         if (this.tts.hasContent()) {
           this.tts.resume();
         } else {
-          this.tts.speak(ttsText, this.resumeChunkIndex);
-          this.resumeChunkIndex = 0;
+          this.tts.speak(pageText);
         }
       } else {
         this.tts.init().then(() => {
-          this.tts.speak(ttsText, this.resumeChunkIndex);
-          this.resumeChunkIndex = 0;
+          this.tts.speak(pageText);
         }).catch((e: Error) => {
           this.errorMsg = 'TTS初始化失败: ' + e.message;
           this.isPlaying = false;
