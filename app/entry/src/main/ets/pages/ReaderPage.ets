@@ -677,8 +677,11 @@ struct ReaderPage {
         if (this.tts.hasContent()) {
           this.tts.resume();
         } else {
-          this.tts.speak(ttsText, this.resumeChunkIndex);
-          this.resumeChunkIndex = 0;
+          // Delay — engine needs time after previous stop() to accept new speak()
+          setTimeout(() => {
+            this.tts.speak(ttsText, this.resumeChunkIndex);
+            this.resumeChunkIndex = 0;
+          }, 200);
         }
       } else {
         this.tts.init().then(() => {
