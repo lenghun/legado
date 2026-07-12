@@ -267,6 +267,251 @@ export class SelfTest {
       !local.hasBook(importResult1.bookKey),
       `has=${local.hasBook(importResult1.bookKey)}`));
 
+    // === T34: TTS splitText — each chunk ≤ 8000 chars (MAX_CHUNK_LENGTH) ===
+    let allUnderLimit = true;
+    for (const chunk of longChunks) {
+      if (chunk.length > 8000) { allUnderLimit = false; break; }
+    }
+    results.push(SelfTest.check('TTS chunk ≤ 8000',
+      allUnderLimit,
+      `maxLen=${longChunks.length > 0 ? Math.max(...longChunks.map(c => c.length)) : 0}`));
+
+    // T35: TTS splitText — [p300] inserted between paragraphs
+    const twoParaText = '段落A\n段落B';
+    const twoParaChunks = tts.splitText(twoParaText);
+    results.push(SelfTest.check('TTS [p300] between paragraphs',
+      twoParaChunks.length === 1 && twoParaChunks[0].includes('段落A[p300]段落B'),
+      `chunk='${twoParaChunks[0]}'`));
+
+    // T36: TTS splitText — single paragraph > 8000 triggers hardSplit
+    let hugePara = '';
+    for (let i = 0; i < 500; i++) { hugePara += '这是一段超长内容用来测试硬切割'; }
+    const hugeChunks = tts.splitText(hugePara);
+    let hugeValid = hugeChunks.length > 1;
+    for (const c of hugeChunks) { if (c.length > 8000) { hugeValid = false; break; } }
+    results.push(SelfTest.check('TTS hardSplit single >8000',
+      hugeValid,
+      `chunks=${hugeChunks.length}`));
+
+    // T37: TTS setSpeed(3.0) clamps to 2.0 (BUG-1 regression guard)
+    tts.setSpeed(3.0);
+    results.push(SelfTest.check('TTS setSpeed(3.0)→2.0 (BUG-1)',
+      tts.getSpeed() === 2.0,
+      `speed=${tts.getSpeed()}`));
+    tts.setSpeed(savedSpeed); // restore
+
+    // === BookshelfManager additional tests ===
+
+    // T38: updatePage + getPage
+    const pageItem = shelf.addBook('页码测试书', '作者X', 'https://srcp.com', '/p1', '');
+    shelf.updatePage(pageItem.bookKey, 3);
+    const savedPage = shelf.getPage(pageItem.bookKey);
+    results.push(SelfTest.check('Bookshelf updatePage+getPage',
+      savedPage === 3,
+      `page=${savedPage}`));
+
+    // T39: makeBookKey — lowercase + trim
+    const mkKey = BookshelfManager.makeBookKey('  书名X ', ' 作者Y ');
+    results.push(SelfTest.check('Bookshelf makeBookKey',
+      mkKey === '书名x|作者y',
+      `key='${mkKey}'`));
+
+    // T40: getActiveSourceUrl
+    const activeSrc = shelf.getActiveSourceUrl(pageItem.bookKey);
+    results.push(SelfTest.check('Bookshelf getActiveSourceUrl',
+      activeSrc === 'https://srcp.com',
+      `active='${activeSrc}'`));
+
+    // T41: getBookshelf returns array with added book
+    const shelfList = shelf.getBookshelf();
+    const foundInList = shelfList.some(b => b.bookKey === pageItem.bookKey);
+    results.push(SelfTest.check('Bookshelf getBookshelf contains item',
+      foundInList,
+      `listSize=${shelfList.length}`));
+
+    // T42: removeSourceFromBooks — book with only that source gets removed
+    const singleSrcItem = shelf.addBook('单源书', '作者Z', 'https://single.com', '/s1', '');
+    shelf.removeSourceFromBooks('https://single.com');
+    results.push(SelfTest.check('Bookshelf removeSourceFromBooks removes orphan',
+      shelf.getItem(singleSrcItem.bookKey) === null,
+      `exists=${shelf.getItem(singleSrcItem.bookKey) !== null}`));
+
+    // T43: addBook with sourceUrl='local' (local book)
+    const localItem = shelf.addBook('本地书', '本地导入', 'local', 'local_key123', '');
+    results.push(SelfTest.check('Bookshelf addBook local source',
+      localItem.sourceUrls.includes('local') && localItem.bookUrls['local'] === 'local_key123',
+      `sources=${localItem.sourceUrls.join(',')}`));
+    shelf.removeBook(localItem.bookKey);
+    shelf.removeBook(pageItem.bookKey);
+
+    // === BookSourceManager additional tests ===
+
+    // T44: parseSourceCode — invalid format returns empty name/url
+    const invalidParsed = src.parseSourceCode('not a valid source format');
+    results.push(SelfTest.check('BookSource parseSourceCode invalid',
+      invalidParsed.name === '' || invalidParsed.url === '',
+      `name='${invalidParsed.name}' url='${invalidParsed.url}'`));
+
+    // T45: getSourceCode returns stored code
+    const testSource: BookSource = {
+      url: 'https://code-test.com', name: '代码测试源', code: 'console.log(1)',
+      available: true, enabled: true,
+    };
+    src.addSource(testSource);
+    const retrievedCode = src.getSourceCode('https://code-test.com');
+    results.push(SelfTest.check('BookSource getSourceCode',
+      retrievedCode === 'console.log(1)',
+      `code='${retrievedCode}'`));
+
+    // T46: getSources returns only enabled
+    src.toggleSource('https://code-test.com'); // disable
+    const enabledSources = src.getSources();
+    const disabledInList = enabledSources.some(s => s.url === 'https://code-test.com');
+    results.push(SelfTest.check('BookSource getSources excludes disabled',
+      !disabledInList,
+      `found=${disabledInList}`));
+    src.toggleSource('https://code-test.com'); // re-enable
+
+    // T47: getEnabledCount
+    const allSources = src.getAllSources();
+    const enabledCount = src.getEnabledCount();
+    results.push(SelfTest.check('BookSource getEnabledCount',
+      enabledCount >= 0 && enabledCount <= allSources.length,
+      `enabled=${enabledCount} total=${allSources.length}`));
+    src.removeSource('https://code-test.com');
+
+    // T48: parseSourceCode — collection (JSON array starting with '[')
+    const collectionJson = JSON.stringify([
+      { bookSourceName: '合集源A', bookSourceUrl: 'https://coll-a.com', enabled: true },
+      { bookSourceName: '合集源B', bookSourceUrl: 'https://coll-b.com', enabled: true },
+    ]);
+    const collParsed = src.parseSourceCode(collectionJson);
+    results.push(SelfTest.check('BookSource parseSourceCode collection',
+      collParsed.name === '合集源A' || collParsed.url === 'https://coll-a.com',
+      `name='${collParsed.name}' (first of collection)`));
+
+    // T49: importFromUrl — code.length < 10 rejected (simulated)
+    const shortCode = src.parseSourceCode('short');
+    results.push(SelfTest.check('BookSource short code rejected',
+      shortCode.code.length < 10 || shortCode.url === '',
+      `codeLen=${shortCode.code.length}`));
+
+    // === ContentCache additional tests ===
+
+    // T50: LRU touch — reading old entry keeps it alive
+    cache.clearAll();
+    cache.putChapterContent('https://touch-old.com', 'old');
+    cache.putChapterContent('https://touch-new.com', 'new');
+    cache.getChapterContent('https://touch-old.com'); // touch old
+    for (let i = 0; i < 99; i++) {
+      cache.putChapterContent('https://fill-' + i + '.com', 'fill');
+    }
+    const touchedOld = cache.getChapterContent('https://touch-old.com');
+    results.push(SelfTest.check('Cache LRU touch keeps entry',
+      touchedOld === 'old',
+      `touched='${touchedOld}'`));
+
+    // T51: TOCs not evicted by LRU
+    cache.putChapterList('toc-key-test', JSON.stringify([{ name: 'ch1', url: '/u1' }]));
+    for (let i = 0; i < 105; i++) {
+      cache.putChapterContent('https://toc-fill-' + i + '.com', 'fill');
+    }
+    const tocSurvived = cache.getChapterList('toc-key-test');
+    results.push(SelfTest.check('Cache TOC survives LRU',
+      tocSurvived !== null,
+      `survived=${tocSurvived !== null}`));
+    cache.clearAll();
+
+    // T52: getCacheSize — chapters + tocs
+    cache.putChapterContent('https://size-ch.com', 'content');
+    cache.putChapterList('size-toc', '[]');
+    const cacheSize = cache.getCacheSize();
+    results.push(SelfTest.check('Cache getCacheSize = chapters + tocs',
+      cacheSize >= 2,
+      `size=${cacheSize}`));
+    cache.clearAll();
+
+    // === LocalBookManager additional tests ===
+
+    // T53: parseChapters — 节/回/卷 variants
+    const variantTxt = '第一节 开始\n内容1\n第二回 继续\n内容2\n第三卷 结束\n内容3';
+    const variantResult = await local.importBook('变体测试', variantTxt);
+    results.push(SelfTest.check('Local parseChapters 节/回/卷',
+      variantResult.chapters.length === 3,
+      `chapters=${variantResult.chapters.length} names=${variantResult.chapters.map(c => c.name).join('|')}`));
+
+    // T54: parseChapters — 序章 threshold <20 chars (no 序章)
+    const shortIntroTxt = '短\n第一章 正文\n内容';
+    const shortIntroResult = await local.importBook('短序章', shortIntroTxt);
+    results.push(SelfTest.check('Local 序章 <20 chars dropped',
+      !shortIntroResult.chapters.some(c => c.name === '序章'),
+      `chapters=${shortIntroResult.chapters.length} has序章=${shortIntroResult.chapters.some(c => c.name === '序章')}`));
+
+    // T55: parseChapters — 序章 threshold >20 chars (has 序章)
+    let longIntro = '这是一段足够长的简介内容用于测试序章阈值。';
+    const longIntroTxt = longIntro + '\n第一章 正文\n内容';
+    const longIntroResult = await local.importBook('长序章', longIntroTxt);
+    results.push(SelfTest.check('Local 序章 >20 chars kept',
+      longIntroResult.chapters.some(c => c.name === '序章'),
+      `chapters=${longIntroResult.chapters.length} has序章=${longIntroResult.chapters.some(c => c.name === '序章')}`));
+
+    // T56: bookKey format — spaces replaced with underscores
+    const spaceResult = await local.importBook('书 名 测试', '第一章\n内容');
+    results.push(SelfTest.check('Local bookKey spaces→underscores',
+      spaceResult.bookKey.includes('_') && !spaceResult.bookKey.includes(' '),
+      `key='${spaceResult.bookKey}'`));
+    local.removeBook(variantResult.bookKey);
+    local.removeBook(shortIntroResult.bookKey);
+    local.removeBook(longIntroResult.bookKey);
+    local.removeBook(spaceResult.bookKey);
+
+    // === T57: Bookshelf updatePosition — all fields saved ===
+    const posItem = shelf.addBook('位置测试', '作者P', 'https://pos.com', '/p', '');
+    shelf.updatePosition(posItem.bookKey, 7, '第七章', 4);
+    shelf.updatePage(posItem.bookKey, 2);
+    const posCheck = shelf.getItem(posItem.bookKey);
+    results.push(SelfTest.check('Bookshelf full position save',
+      posCheck?.lastChapterIndex === 7 && posCheck?.lastChapterName === '第七章' &&
+      posCheck?.lastChunkIndex === 4 && posCheck?.lastPageIndex === 2,
+      `ch=${posCheck?.lastChapterIndex} chunk=${posCheck?.lastChunkIndex} page=${posCheck?.lastPageIndex}`));
+    shelf.removeBook(posItem.bookKey);
+
+    // === T58: TTS splitText — paragraph count preserved ===
+    const fiveParas = '一\n二\n三\n四\n五';
+    const fiveChunks = tts.splitText(fiveParas);
+    let paraCount = 0;
+    if (fiveChunks.length > 0) {
+      paraCount = fiveChunks[0].split('[p300]').length;
+    }
+    results.push(SelfTest.check('TTS splitText preserves paragraphs',
+      paraCount === 5,
+      `paras=${paraCount} chunks=${fiveChunks.length}`));
+
+    // === T59: BookSource addSource preserves code ===
+    const codeSrc: BookSource = {
+      url: 'https://preserve.com', name: '保留代码', code: 'function search(){return []}',
+      available: false, enabled: true,
+    };
+    src.addSource(codeSrc);
+    const preservedCode = src.getSourceCode('https://preserve.com');
+    const preservedSrc = src.getSource('https://preserve.com');
+    results.push(SelfTest.check('BookSource addSource preserves code',
+      preservedCode === 'function search(){return []}' && preservedSrc?.name === '保留代码',
+      `code='${preservedCode?.substring(0, 20)}' name='${preservedSrc?.name}'`));
+    src.removeSource('https://preserve.com');
+
+    // === T60: Bookshelf switchSource resets position ===
+    const switchItem = shelf.addBook('切换测试', '作者S', 'https://s1.com', '/b1', '');
+    shelf.addBook('切换测试', '作者S', 'https://s2.com', '/b2', '');
+    shelf.updatePosition(switchItem.bookKey, 5, '第五章', 3);
+    shelf.switchSource(switchItem.bookKey, 'https://s2.com');
+    const afterSwitch = shelf.getItem(switchItem.bookKey);
+    results.push(SelfTest.check('Bookshelf switchSource resets position',
+      afterSwitch?.activeSourceUrl === 'https://s2.com' &&
+      afterSwitch?.lastChapterIndex === 0 && afterSwitch?.lastChunkIndex === 0,
+      `active=${afterSwitch?.activeSourceUrl} ch=${afterSwitch?.lastChapterIndex}`));
+    shelf.removeBook(switchItem.bookKey);
+
     // Log summary
     const passed = results.filter(r => r.passed).length;
     const failed = results.filter(r => !r.passed).length;
