@@ -91,12 +91,22 @@ export class TTSManager {
       this.engine.setListener({
         onStart: (reqId: string, response: textToSpeech.StartResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStart: %s', reqId);
+          this.lastStartTime = Date.now();
+          this.notifyState();
         },
         onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onComplete: %s', reqId);
-          if (reqId === this.requestId && reqId !== this.lastCompletedReqId) {
-            this.onChunkComplete();
-          }
+          if (reqId !== this.requestId) return;
+          if (reqId === this.lastCompletedReqId) return;
+          // Engine fires onComplete early (synthesis done). Estimate remaining playback time
+          // and delay chunk advance until playback likely finished.
+          const textLen = this.chunks[this.currentChunkIndex].replace('[p300]', '').length;
+          const estimatedPlayMs = (textLen / 3.5) * 1000 / this.speed; // ~3.5 chars/sec at 1x
+          const elapsed = Date.now() - this.lastStartTime;
+          const waitMs = Math.max(200, estimatedPlayMs - elapsed);
+          hilog.info(DOMAIN, TAG, 'onComplete: textLen=%d elapsed=%dms wait=%dms', textLen, elapsed, waitMs);
+          this.lastCompletedReqId = reqId; // block duplicate onComplete
+          setTimeout(() => { this.onChunkComplete(); }, waitMs);
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
@@ -195,6 +205,7 @@ export class TTSManager {
   }
 
   private lastStopTime: number = 0;
+  private lastStartTime: number = 0;
   private static readonly ENGINE_RECOVERY_MS: number = 200;
 
   private speakCurrentChunk(): void {
@@ -240,7 +251,7 @@ export class TTSManager {
       extraParams: extraParam,
     };
 
-    this.notifyState();
+    // notifyState moved to onStart callback — highlight updates when audio actually plays
     try {
       this.engine.speak(chunk, params);
     } catch (e) {
