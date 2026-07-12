@@ -189,6 +189,8 @@ struct ReaderPage {
 
   /** TTS finished current page — flip to next page or next chapter */
   private handlePageComplete(): void {
+    hilog.info(0x9901, TAG, 'handlePageComplete: page=%d/%d chapter=%d/%d sleep=%d',
+      this.currentPage, this.totalPages, this.currentIdx, this.params.totalChapters, this.sleepMinutes);
     if (this.sleepMinutes === -1) {
       this.autoContinue = false;
       this.stopSleepTimer();
@@ -201,9 +203,12 @@ struct ReaderPage {
       // Next page in same chapter
       this.currentPage++;
       this.updatePageParas();
+      hilog.info(0x9901, TAG, 'Auto-flip to page %d, speaking', this.currentPage);
+      this.isPlaying = true;
       this.speakCurrentPage();
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       // Last page — go to next chapter
+      hilog.info(0x9901, TAG, 'Chapter complete, loading next');
       this.autoContinue = true;
       this.currentIdx++;
       this.loadContent();
@@ -218,6 +223,8 @@ struct ReaderPage {
   /** Speak current page text only */
   private speakCurrentPage(): void {
     const pageText = this.pageContent[this.currentPage] || '';
+    hilog.info(0x9901, TAG, 'speakCurrentPage: page=%d textLen=%d engineReady=%s',
+      this.currentPage, pageText.length, this.tts.isEngineReady());
     if (!pageText) return;
     this.updateAVSession();
     if (this.tts.isEngineReady()) {

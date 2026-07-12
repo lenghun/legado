@@ -272,9 +272,11 @@ export class TTSManager {
     this.lastCompletedReqId = this.requestId;
     this.currentChunkIndex++;
     if (this.isPlaying && this.currentChunkIndex < this.chunks.length) {
+      this.lastStopTime = Date.now(); // engine needs recovery between chunks too
       this.speakCurrentChunk();
     } else if (this.currentChunkIndex >= this.chunks.length) {
       this.isPlaying = false;
+      this.lastStopTime = Date.now(); // engine needs recovery before next page's speak
       this.notifyState();
       if (this.chapterCompleteCallback) {
         this.chapterCompleteCallback();
