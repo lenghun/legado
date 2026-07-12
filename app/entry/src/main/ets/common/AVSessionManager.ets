@@ -36,23 +36,23 @@ export class AVSessionManager {
 
       this.session.on('play', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: play');
-        this.tts.resume();
+        try { this.tts.resume(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession play callback: %s', String(e)); }
       });
       this.session.on('pause', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: pause');
-        this.tts.pause();
+        try { this.tts.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession pause callback: %s', String(e)); }
       });
       this.session.on('playNext', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: next');
-        this.tts.next();
+        try { this.tts.next(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession next callback: %s', String(e)); }
       });
       this.session.on('playPrevious', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: previous');
-        this.tts.previous();
+        try { this.tts.previous(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession previous callback: %s', String(e)); }
       });
       this.session.on('stop', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: stop');
-        this.tts.pause();
+        try { this.tts.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession stop callback: %s', String(e)); }
       });
 
       await this.session.activate();
@@ -86,6 +86,11 @@ export class AVSessionManager {
       await this.session.setAVPlaybackState(state);
       if (isPlaying) {
         await this.startBackground();
+        if (!this.isBgRunning) {
+          hilog.error(DOMAIN, TAG, 'startBackground failed — rolling back to PAUSE');
+          const rollback: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE };
+          await this.session.setAVPlaybackState(rollback);
+        }
       } else {
         await this.stopBackground();
       }

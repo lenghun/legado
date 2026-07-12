@@ -114,7 +114,9 @@ struct ReaderPage {
       BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
     }
     this.tts.pause();
-    AVSessionManager.getInstance().setPlaying(false);
+    AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
+      hilog.error(0x9901, TAG, 'aboutToDisappear setPlaying failed: %s', e.message);
+    });
   }
 
   async loadContent() {

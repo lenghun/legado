@@ -38,49 +38,67 @@ export class Storage {
 
   async put(key: string, value: string): Promise<void> {
     if (!this.prefs) return;
-    await this.prefs.putSync(key, value);
-    await this.prefs.flush();
+    try {
+      await this.prefs.putSync(key, value);
+      await this.prefs.flush();
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'put failed: %s', String(e));
+    }
   }
 
   get(key: string, defaultValue: string): string {
     if (!this.prefs) return defaultValue;
-    return this.prefs.getSync(key, defaultValue) as string;
+    try {
+      return this.prefs.getSync(key, defaultValue) as string;
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'get failed: %s', String(e));
+      return defaultValue;
+    }
   }
 
   has(key: string): boolean {
     if (!this.prefs) return false;
-    return this.prefs.hasSync(key);
+    try {
+      return this.prefs.hasSync(key);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'has failed: %s', String(e));
+      return false;
+    }
   }
 
   // File-based storage for large data (sources, cache)
   putFile(filename: string, data: string): void {
     if (!this.ctx) return;
+    const path = this.ctx.filesDir + '/' + filename;
+    let fd: fileIo.File | null = null;
     try {
-      const path = this.ctx.filesDir + '/' + filename;
-      const fd = fileIo.openSync(path, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+      fd = fileIo.openSync(path, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
       fileIo.writeSync(fd.fd, data);
-      fileIo.closeSync(fd);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'putFile failed: %s', String(e));
+    } finally {
+      if (fd) { try { fileIo.closeSync(fd); } catch (e) { /* ignore */ } }
     }
   }
 
   getFile(filename: string, defaultVal: string): string {
     if (!this.ctx) return defaultVal;
+    const path = this.ctx.filesDir + '/' + filename;
+    let fd: fileIo.File | null = null;
     try {
-      const path = this.ctx.filesDir + '/' + filename;
-      // accessSync throws if file doesn't exist
       fileIo.accessSync(path);
-      const fd = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
+      fd = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
       const stat = fileIo.statSync(path);
-      if (stat.size === 0) { fileIo.closeSync(fd); return defaultVal; }
+      if (stat.size === 0) { return defaultVal; }
       const buf = new ArrayBuffer(stat.size);
       fileIo.readSync(fd.fd, buf);
-      fileIo.closeSync(fd);
       const decoder = util.TextDecoder.create('utf-8');
       return decoder.decodeWithStream(new Uint8Array(buf));
     } catch (e) {
+      hilog.error(DOMAIN, TAG, 'getFile failed: %s', String(e));
       return defaultVal;
+    } finally {
+      if (fd) { try { fileIo.closeSync(fd); } catch (e) { /* ignore */ } }
     }
   }
 }

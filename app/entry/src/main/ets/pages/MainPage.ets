@@ -64,6 +64,8 @@ struct MainPage {
 
   aboutToDisappear() {
     ContentCache.getInstance().flush();
+    this.tts.shutdown();
+    AVSessionManager.getInstance().deactivate();
   }
 
   @Builder tabBuilder(title: string, index: number) {

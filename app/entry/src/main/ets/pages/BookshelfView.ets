@@ -208,10 +208,14 @@ export struct BookshelfView {
       if (uris.length === 0) return;
 
       const file = fileIo.openSync(uris[0], fileIo.OpenMode.READ_ONLY);
-      const stat = fileIo.statSync(uris[0]);
-      const buf = new ArrayBuffer(stat.size);
-      fileIo.readSync(file.fd, buf);
-      fileIo.closeSync(file);
+      let buf: ArrayBuffer;
+      try {
+        const stat = fileIo.statSync(uris[0]);
+        buf = new ArrayBuffer(stat.size);
+        fileIo.readSync(file.fd, buf);
+      } finally {
+        try { fileIo.closeSync(file); } catch (e) { /* ignore */ }
+      }
       const decoder = util.TextDecoder.create('utf-8');
       const content = decoder.decodeWithStream(new Uint8Array(buf));
 

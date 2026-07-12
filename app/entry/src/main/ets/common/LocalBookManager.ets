@@ -53,9 +53,15 @@ export class LocalBookManager {
     const data: LocalBookData = { bookName: bookName, chapters: chapters };
 
     const filePath = this.bookFilePath(bookKey);
-    const file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE);
-    fileIo.writeSync(file.fd, JSON.stringify(data));
-    fileIo.closeSync(file);
+    let file: fileIo.File | null = null;
+    try {
+      file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE);
+      fileIo.writeSync(file.fd, JSON.stringify(data));
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'importBook write failed: %s', String(e));
+    } finally {
+      if (file) { try { fileIo.closeSync(file); } catch (e) { /* ignore */ } }
+    }
 
     hilog.info(DOMAIN, TAG, 'Imported: %s, %d chapters, file: %s', bookName, chapters.length, filePath);
 

@@ -205,7 +205,7 @@ export class TTSManager {
     const timeSinceStop = Date.now() - this.lastStopTime;
     if (timeSinceStop < TTSManager.ENGINE_RECOVERY_MS) {
       const delay = TTSManager.ENGINE_RECOVERY_MS - timeSinceStop;
-      setTimeout(() => { this.doSpeak(); }, delay);
+      this.recoveryTimerId = setTimeout(() => { this.recoveryTimerId = -1; this.doSpeak(); }, delay) as number;
     } else {
       this.doSpeak();
     }
@@ -238,7 +238,13 @@ export class TTSManager {
     };
 
     this.notifyState();
-    this.engine.speak(chunk, params);
+    try {
+      this.engine.speak(chunk, params);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e));
+      this.isPlaying = false;
+      this.notifyState();
+    }
   }
 
   private onChunkComplete(): void {
@@ -332,15 +338,25 @@ export class TTSManager {
     return this.chunks.length > 0;
   }
 
+  private recoveryTimerId: number = -1;
+
   clear(): void {
     this.chunks = [];
     this.currentChunkIndex = 0;
     this.isPlaying = false;
+    if (this.recoveryTimerId !== -1) {
+      clearTimeout(this.recoveryTimerId);
+      this.recoveryTimerId = -1;
+    }
   }
 
   shutdown(): void {
+    if (this.recoveryTimerId !== -1) {
+      clearTimeout(this.recoveryTimerId);
+      this.recoveryTimerId = -1;
+    }
     if (this.engine) {
-      this.engine.shutdown();
+      try { this.engine.shutdown(); } catch (e) { /* ignore */ }
       this.engine = null;
     }
     this.isPlaying = false;
