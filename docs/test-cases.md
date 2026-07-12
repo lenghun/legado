@@ -1,156 +1,274 @@
-# 测试用例清单
-
-## 模块用例
-
-### M-TTS: TTSManager (15 用例)
-
-| ID | 用例 | 步骤 | 预期 | 状态 |
-|----|------|------|------|------|
-| M-TTS-01 | splitText 基本分段 | 短文本（3段，<8000字） | 每段加 [p300]，合并为1 chunk | ✅ SelfTest |
-| M-TTS-02 | splitText 长文本分段 | 10000字文本 | 多 chunk，每 chunk ≤8000字 | ✅ SelfTest |
-| M-TTS-03 | splitText 超长单段 | 单段 10000字 | hardSplit 按 8000 字切割 | ✅ SelfTest |
-| M-TTS-04 | splitText 空文本 | "" | 返回空数组 | ✅ SelfTest |
-| M-TTS-05 | speak 初始化 chunks | speak(text, 0) | chunks 被填充，currentChunkIndex=0，isPlaying=true | ✅ SelfTest |
-| M-TTS-06 | speak 带 startChunk | speak(text, 3) | currentChunkIndex=3 | ✅ SelfTest |
-| M-TTS-07 | pause 停止播放 | pause() | isPlaying=false，engine.stop()，chunks 保留 | ✅ SelfTest |
-| M-TTS-08 | resume 续播 | pause() → resume() | 从 currentChunkIndex 续播，不从头开始 | ✅ SelfTest |
-| M-TTS-09 | hasContent 判断 | speak() → true; clear() → false | 正确反映 chunks 状态 | ✅ SelfTest |
-| M-TTS-10 | setSpeed 不推进 index | setSpeed() 时 isPlaying=true | currentChunkIndex 不变，重新 speakCurrentChunk | ✅ SelfTest |
-| M-TTS-11 | setSpeed 空内容时不崩 | chunks=[] 时 setSpeed() | 不调用 speakCurrentChunk | ✅ SelfTest |
-| M-TTS-12 | onComplete 去重 | 同一 reqId 的 onComplete 触发两次 | onChunkComplete 只执行一次 | ✅ SelfTest |
-| M-TTS-13 | onChunkComplete 最后一段 | currentChunkIndex 到末尾 | isPlaying=false，触发 chapterCompleteCallback | ✅ SelfTest |
-| M-TTS-14 | next/previous 跳转 | next() / previous() | index 正确增减，wasPlaying 时续播 | ✅ SelfTest |
-| M-TTS-15 | getSpeed/setSpeed 持久化 | setSpeed(2.0) → 重新实例化 → getSpeed() | 返回 2.0（从 Storage 读取） | ✅ SelfTest |
-
-### M-LOCAL: LocalBookManager (8 用例)
-
-| ID | 用例 | 步骤 | 预期 | 状态 |
-|----|------|------|------|------|
-| M-LOCAL-01 | parseChapters 有标题 | "第一章 开始\n内容...\n第二章 继续\n内容..." | 2 章，名称="第一章 开始"/"第二章 继续" | ✅ SelfTest |
-| M-LOCAL-02 | parseChapters 无标题 | 纯文本无"第X章" | 按 3000 字分段，名称="第N节" | ✅ SelfTest |
-| M-LOCAL-03 | parseChapters 序章 | "简介内容...\n第一章 开始" | 序章 + 第一章 | ✅ SelfTest |
-| M-LOCAL-04 | parseChapters 空文本 | "" | 返回空数组 | ✅ SelfTest |
-| M-LOCAL-05 | importBook 存取 | importBook("书名", content) → getChapterList() → getChapterContent() | 章节列表和内容正确 | ✅ SelfTest |
-| M-LOCAL-06 | hasBook 判断 | importBook → hasBook=true; removeBook → hasBook=false | 正确反映存在状态 | ✅ SelfTest |
-| M-LOCAL-07 | removeBook 清理 | removeBook(key) | 文件删除，hasBook=false | ✅ SelfTest |
-| M-LOCAL-08 | getChapterContent 越界 | getChapterContent(key, 999) | 返回空字符串，不崩 | ✅ SelfTest |
-
-### M-SHELF: BookshelfManager (12 用例)
-
-| ID | 用例 | 步骤 | 预期 | 状态 |
-|----|------|------|------|------|
-| M-SHELF-01 | addBook 新书 | addBook("书名","作者","src","url","") | bookKey 正确，sourceUrls.length=1 | ✅ SelfTest |
-| M-SHELF-02 | addBook 多源合并 | 同书不同源 addBook 两次 | sourceUrls.length=2，bookUrls 记录两个 | ✅ SelfTest |
-| M-SHELF-03 | switchSource | switchSource(key, src2) | activeSourceUrl 更新，位置重置 | ✅ SelfTest |
-| M-SHELF-04 | getBookUrl | getBookUrl(key, src1) | 返回对应 bookUrl | ✅ SelfTest |
-| M-SHELF-05 | updatePosition | updatePosition(key, 5, "第五章", 3) | lastChapterIndex/Name/Chunk 更新 | ✅ SelfTest |
-| M-SHELF-06 | updatePage/getPage | updatePage(key, 3) → getPage(key) | 返回 3 | ✅ SelfTest |
-| M-SHELF-07 | removeSourceFromBooks | 删除书源 → 检查书籍 | 书籍中移除该源，无源书自动删除 | ✅ SelfTest |
-| M-SHELF-08 | removeBook | removeBook(key) | getItem 返回 null | ✅ SelfTest |
-| M-SHELF-09 | makeBookKey | makeBookKey("书名","作者") | "书名\|作者" 小写 | ✅ SelfTest |
-| M-SHELF-10 | 本地书 addBook | addBook("名","本地导入","local","local_key","") | sourceUrls 含 "local" | ✅ SelfTest |
-| M-SHELF-11 | getActiveSourceUrl | 设置后获取 | 返回 activeSourceUrl | ✅ SelfTest |
-| M-SHELF-12 | getBookshelf | 添加多本后获取 | 返回所有书籍 | ✅ SelfTest |
-
-### M-SRC: BookSourceManager (10 用例)
-
-| ID | 用例 | 步骤 | 预期 | 状态 |
-|----|------|------|------|------|
-| M-SRC-01 | parseSourceCode Legado JSON | 标准 Legado JSON | 正确解析 name/url/rules | ✅ SelfTest |
-| M-SRC-02 | parseSourceCode Tauri JS | Tauri JS 格式 | 从注释解析 name/url | ✅ SelfTest |
-| M-SRC-03 | addSource 去重 | 同源 addSource 两次 | 只保留 1 条 | ✅ SelfTest |
-| M-SRC-04 | toggleSource | toggleSource(url) | enabled 翻转 | ✅ SelfTest |
-| M-SRC-05 | removeSource | removeSource(url) | getSource 返回 null | ✅ SelfTest |
-| M-SRC-06 | getSourceCode | getSourceCode(url) | 返回 source.code | ✅ SelfTest |
-| M-SRC-07 | getSources (仅可用) | 设置 enabled=false | getSources 不含禁用源 | ✅ SelfTest |
-| M-SRC-08 | getAllSources (含禁用) | 设置 enabled=false | getAllSources 包含禁用源 | ✅ SelfTest |
-| M-SRC-09 | getEnabledCount | 混合启用禁用 | 返回启用数 | ✅ SelfTest |
-| M-SRC-10 | importFromUrl | 从 URL 导入 | 返回导入的源数组 | ❌ 需网络 |
-
-### M-CACHE: ContentCache (6 用例)
-
-| ID | 用例 | 步骤 | 预期 | 状态 |
-|----|------|------|------|------|
-| M-CACHE-01 | put+getChapterContent | put → get | 返回存入内容 | ✅ SelfTest |
-| M-CACHE-02 | getChapterContent 未命中 | get 不存在的 key | 返回 null | ✅ SelfTest |
-| M-CACHE-03 | put+getChapterList | put → get | 返回存入列表 | ✅ SelfTest |
-| M-CACHE-04 | LRU 淘汰 | 存 105 条 → 检查第 0 条 | 第 0 条被淘汰 (null) | ✅ SelfTest |
-| M-CACHE-05 | clearAll | clearAll → getCacheSize | 返回 0 | ✅ SelfTest |
-| M-CACHE-06 | getCacheSize | 存 N 条 → getCacheSize | 返回 N | ✅ SelfTest |
-
-### M-READER: ReaderPage (12 用例)
-
-| ID | 用例 | 步骤 | 预期 | 状态 |
-|----|------|------|------|------|
-| M-READER-01 | loadContent 远程 | sourceCode != "local" | 从 ContentCache/Engine 加载 | ❌ 需设备 |
-| M-READER-02 | loadContent 本地 | sourceCode == "local" | 从 LocalBookManager 加载 | ❌ 需设备 |
-| M-READER-03 | buildPages 分页 | 250 字段落 | 正确分页，totalPages 正确 | ❌ 需设备 |
-| M-READER-04 | flipLeft/flipRight | 翻页到末尾 → 下一章 | 正确切换章节 | ❌ 需设备 |
-| M-READER-05 | togglePlay 播放 | 点听书 → isPlaying=true | 按钮→暂停 | ❌ 需设备 |
-| M-READER-06 | togglePlay 暂停 | 点暂停 → isPlaying=false | 按钮→听书 | ❌ 需设备 |
-| M-READER-07 | togglePlay 恢复续播 | 暂停 → 点听书 | resume() 续播，不从头 | ❌ 需设备 |
-| M-READER-08 | cycleSpeed 不变听书 | 播放中点速度 | 按钮保持暂停，速度切换 | ❌ 需设备 |
-| M-READER-09 | 位置保存恢复 | 翻页→退出→重进 | lastPageIndex 恢复 | ❌ 需设备 |
-| M-READER-10 | loadContent 清空旧 chunks | 切换章节 | tts.clear() 被调用 | ❌ 需设备 |
-| M-READER-11 | preloadAdjacent 本地书跳过 | sourceCode=="local" | preloadAdjacent 直接 return | ❌ 需设备 |
-| M-READER-12 | handleChapterComplete 末章 | 最后一章播完 | statusMsg="本书已读完" | ❌ 需设备 |
-
-### M-SHELFVIEW: BookshelfView (8 用例)
-
-| ID | 用例 | 步骤 | 预期 | 状态 |
-|----|------|------|------|------|
-| M-SHELFVIEW-01 | 搜索本地书架 | 输入关键词 | 过滤书架书籍 | ❌ 需设备 |
-| M-SHELFVIEW-02 | 搜索远程 | 输入关键词 | 多源搜索结果去重 | ❌ 需设备 |
-| M-SHELFVIEW-03 | 打开搜索结果 | 点击搜索结果 | 加入书架→跳转章节列表 | ❌ 需设备 |
-| M-SHELFVIEW-04 | 打开书架书籍 | 点击书架项 | 跳转章节列表(带位置) | ❌ 需设备 |
-| M-SHELFVIEW-05 | 长按删除 | 长按书架项 | 弹窗确认→移出书架 | ❌ 需设备 |
-| M-SHELFVIEW-06 | 导入本地 TXT | ⋮→导入本地→选文件 | FilePicker→解析→加入书架 | ❌ 需设备 |
-| M-SHELFVIEW-07 | 本地书打开 | 点击本地书 | sourceCode="local"→ChapterListPage | ❌ 需设备 |
-| M-SHELFVIEW-08 | 空书架状态 | 无书籍 | 显示"暂无书籍" | ❌ 需设备 |
-
-### M-SRCVIEW: SourceView (8 用例)
-
-| ID | 用例 | 步骤 | 预期 | 状态 |
-|----|------|------|------|------|
-| M-SRCVIEW-01 | 搜索过滤 | 输入关键词 | 过滤书源列表 | ❌ 需设备 |
-| M-SRCVIEW-02 | 网络导入 | ⋮→网络导入→输入URL | 导入书源→检测可用性 | ❌ 需设备 |
-| M-SRCVIEW-03 | 二维码导入 | ⋮→二维码导入 | ScanKit 扫码→URL→导入 | ❌ 需设备 |
-| M-SRCVIEW-04 | 开关书源 | 切换 Toggle | enabled 翻转 | ❌ 需设备 |
-| M-SRCVIEW-05 | 长按删除 | 长按书源 | 弹窗→删除+级联清理 | ❌ 需设备 |
-| M-SRCVIEW-06 | 批量编辑 | ⋮→批量编辑→全选→删除 | 批量删除 | ❌ 需设备 |
-| M-SRCVIEW-07 | 连接检测 | ⋮→连接检测 | 检测所有书源可用性 | ❌ 需设备 |
-| M-SRCVIEW-08 | 空书源状态 | 无书源 | 显示"暂无书源" | ❌ 需设备 |
+﻿# 测试用例清单 v2
 
 ---
 
-## 集成用例（主流程端到端）
+## 一、端到端用例（用户从打开 App 开始的完整流程）
 
-| ID | 流程 | 步骤 | 关键验证点 | 状态 |
-|----|------|------|-----------|------|
-| I-01 | 搜索→阅读→TTS全流程 | 搜索小说→点击结果→章节列表→打开章节→点听书→暂停→恢复→翻页 | 播放/暂停/恢复正常，翻页不触发控件 | ❌ 需设备 |
-| I-02 | 位置记忆 | 阅读到第3章第2页→退出→重新打开 | 恢复到第3章第2页 | ❌ 需设备 |
-| I-03 | 速度切换 | 播放中→点速度(1x→2x→3x→1x) | 按钮保持暂停，声音变速，不从听书变回 | ❌ 需设备 |
-| I-04 | 换源 | 阅读→换源→选择新源→内容加载 | 章节列表更新，内容正确 | ❌ 需设备 |
-| I-05 | 本地TXT导入 | 书架⋮→导入本地→选TXT→解析→阅读→TTS | 章节正确解析，TTS可朗读 | ❌ 需设备 |
-| I-06 | 书源导入→搜索 | 书源⋮→网络导入→搜索小说 | 书源可用，搜索有结果 | ❌ 需设备 |
-| I-07 | 后台播放 | 播放中→切后台→锁屏 | 后台继续播放，锁屏可控制 | ❌ 需设备 |
-| I-08 | 多源搜索去重 | 搜索同一小说 | 不同源结果合并，不重复 | ❌ 需设备 |
-| I-09 | 睡眠定时 | 播放中→定时30min→等待 | 到时停止播放 | ❌ 需设备 |
-| I-10 | 自动连读 | 播放完一章 | 自动加载下一章继续播放 | ❌ 需设备 |
+### E01 首次使用
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 打开 App | 进入书架 Tab，空书架，显示"暂无书籍" |
+| 2 | 点 ⋮ → 导入本地 / 或去书源 Tab 导入 | 书源页可导入 |
+| 3 | 书源 Tab → ⋮ → 网络导入 → 输入 URL | 导入成功，显示书源数量 |
+| 4 | 回书架 Tab → 搜索小说名 | 多源搜索，结果去重 |
+| 5 | 点击搜索结果 | 加入书架，跳转章节列表 |
+| 6 | 章节列表加载完成 → 自动进入阅读 | 显示第一页内容 |
+| 7 | 点听书 | TTS 初始化并开始播放 |
+
+### E02 日常听书（核心路径）
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 打开 App | 书架显示上次阅读的书，"读到: 第X章" |
+| 2 | 点击书架书籍 | 跳转章节列表，自动进入阅读页 |
+| 3 | 恢复到上次位置（章节+页码） | 页码正确 |
+| 4 | 点听书 | 从当前章节开始播放 |
+| 5 | 点暂停 | 播放停止，按钮变听书 |
+| 6 | 再点听书 | 从暂停位置续播（不从头） |
+| 7 | 点速度 1x→2x | 按钮保持暂停，语速变快 |
+| 8 | 左滑翻页 | 翻到下一页，控件隐藏 |
+| 9 | 点中间 | 显示控件 |
+| 10 | 点返回 | 回到书架 |
+
+### E03 退出续播
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 播放中 → 点暂停 | 停止播放 |
+| 2 | 点返回 → 回到书架 | 书架显示"读到: 第X章" |
+| 3 | 退出 App（后台或杀进程） | — |
+| 4 | 重新打开 App → 点击该书 | 恢复到上次章节+页码 |
+| 5 | 点听书 | 从当前章节开头续播 |
+
+### E04 后台播放 + 锁屏控制
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 播放中 → 切到后台 | 后台继续播放 |
+| 2 | 锁屏 | 锁屏显示播放控制（标题+章节） |
+| 3 | 锁屏点暂停/播放 | 控制播放状态 |
+| 4 | 解锁 → 回到 App | 播放状态与锁屏一致 |
+
+### E05 自动连读
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 播放当前章节 | 正常播放 |
+| 2 | 章节播完 | 自动加载下一章，继续播放 |
+| 3 | 最后一章播完 | 显示"本书已读完"，停止播放 |
+
+### E06 睡眠定时
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 播放中 → 点定时 | 显示 30min |
+| 2 | 再点 → 60 → 90 → 120 → 本节后 → 关 | 循环切换 |
+| 3 | 定时 30min → 等待 | 倒计时显示剩余分钟 |
+| 4 | 倒计时到 0 | 停止播放，显示"定时结束" |
+| 5 | 选"本节后" → 等当前章播完 | 播完停止，显示"本节已播完，定时停止" |
+
+### E07 换源
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 阅读页 → 显示控件 → 点换源 | 打开换源面板 |
+| 2 | 面板显示当前源 + 已关联源 + 未关联源（搜索中） | 未关联源自动并行搜索 |
+| 3 | 搜索完成 | 显示"已找到"或"未找到" |
+| 4 | 点击已找到的源 | 切换源，重新加载章节列表和内容 |
+| 5 | 内容正常显示 | 章节列表更新 |
+
+### E08 本地 TXT 导入 + 阅读
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 书架 ⋮ → 导入本地 | 打开文件选择器 |
+| 2 | 选择 .txt 文件 | 解析章节（第X章/节/回/卷） |
+| 3 | 弹窗"导入成功，共 N 章" | 点击"阅读" |
+| 4 | 进入章节列表 → 自动打开 | 显示第一页 |
+| 5 | 点听书 | TTS 朗读本地内容 |
+| 6 | 翻页 | 正常翻页 |
+
+### E09 书源二维码导入
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 书源 Tab → ⋮ → 二维码导入 | 打开 ScanKit 扫码 |
+| 2 | 扫描书源二维码 | 获取 URL |
+| 3 | 自动导入 | 导入成功，显示书源数量 |
+
+### E10 翻页跨章
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 阅读到当前章最后一页 | 显示页码 N/N |
+| 2 | 右滑 | 加载下一章，显示第 1 页 |
+| 3 | 左滑 | 回到上一章，显示最后一页 |
+| 4 | 第一章首页左滑 | 不动（已到第一章） |
+| 5 | 最后一章末页右滑 | 不动（已到最后一章） |
+
+### E11 位置记忆（章节 + 页码）
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 打开书 → 翻到第 3 章第 2 页 | 显示 3/X 章节名 + 2/N 页码 |
+| 2 | 点返回 → 退出 App | — |
+| 3 | 重新打开 → 点击该书 | 恢复到第 3 章第 2 页 |
+
+### E12 搜索（多源 + 本地）
+| 步骤 | 操作 | 预期 |
+|------|------|------|
+| 1 | 书架 → 输入小说名 → 搜索 | 先搜本地书架，再搜远程多源 |
+| 2 | 无书源时搜索 | 只搜本地书架 |
+| 3 | 多源返回同一本书 | 结果去重，只显示一条 |
+| 4 | 点击搜索结果 | 加入书架 → 跳转章节列表 |
 
 ---
 
-## 回归测试（已修复的 bug）
+## 二、模块用例
 
-| ID | Bug 描述 | 回归测试 | 状态 |
-|----|---------|----------|------|
-| R-01 | 速度切换后按钮变回听书 | setSpeed 时 isPlaying 保持 true | ✅ SelfTest |
-| R-02 | onComplete 重复触发推进 index | 同 reqId onComplete 只处理一次 | ✅ SelfTest |
-| R-03 | 暂停后恢复从头开始 | resume() 而非 speak(0) | ✅ SelfTest |
-| R-04 | engine.stop 后立即 speak 被忽略 | 200ms 延迟 | ❌ 需设备 |
-| R-05 | 文字溢出页码 | CHARS_PER_PAGE=250 + clip(true) | ❌ 需设备 |
-| R-06 | 第一页标题导致分页不一致 | 标题合并到正文 | ❌ 需设备 |
-| R-07 | 非首页文字被截断 | 统一 top padding | ❌ 需设备 |
-| R-08 | MainPage 状态栏重叠 | 动态 statusBarInset | ❌ 需设备 |
-| R-09 | 底栏不贴屏幕底部 | setWindowLayoutFullScreen | ❌ 需设备 |
-| R-10 | 本地书章节内容为空 | LocalBookManager 正确存取 | ✅ SelfTest |
+### M01 书源管理（SourceView + BookSourceManager）
+
+| ID | 用例 | 步骤 | 预期 |
+|----|------|------|------|
+| M01-01 | 网络导入书源 | ⋮→网络导入→输入URL→导入 | 导入成功，列表更新 |
+| M01-02 | 二维码导入书源 | ⋮→二维码导入→扫码→获取URL | 导入成功 |
+| M01-03 | 连接检测 | ⋮→连接检测 | 检测所有源，显示可用/不可用 |
+| M01-04 | 搜索过滤书源 | 输入关键词 | 列表实时过滤 |
+| M01-05 | 启用/禁用书源 | 切换 Toggle | enabled 翻转，禁用源不参与搜索 |
+| M01-06 | 长按删除书源 | 长按→确认 | 删除 + 书架级联清理 |
+| M01-07 | 批量删除 | ⋮→批量编辑→勾选→删除 | 批量删除 + 级联清理 |
+| M01-08 | 批量全选 | 批量编辑→全选 | 全部勾选 |
+| M01-09 | 退出批量编辑 | 点完成 | 回到正常模式 |
+| M01-10 | 空书源状态 | 无书源 | 显示"暂无书源" |
+| M01-11 | 3秒自动检测 | 导入后等待 | 自动检测可用性 |
+| M01-12 | 解析 Legado JSON | JSON 格式书源 | 正确解析 name/url/rules |
+| M01-13 | 解析 Tauri JS | JS 格式书源 | 从注释解析 name/url |
+| M01-14 | 书源去重 | 同 URL 导入两次 | 只保留一条 |
+
+### M02 书架管理（BookshelfView + BookshelfManager）
+
+| ID | 用例 | 步骤 | 预期 |
+|----|------|------|------|
+| M02-01 | 搜索加入书架 | 搜索→点击结果 | 加入书架，显示在列表 |
+| M02-02 | 多源合并 | 同书不同源加入 | sourceUrls 合并，显示"2源" |
+| M02-03 | 打开书架书籍 | 点击书架项 | 跳转章节列表，带上次位置 |
+| M02-04 | 长按删除 | 长按→确认移出 | 从书架移除 |
+| M02-05 | 导入本地 TXT | ⋮→导入本地→选文件 | 解析章节，加入书架 |
+| M02-06 | 打开本地书 | 点击本地书 | sourceCode="local"，正常打开 |
+| M02-07 | 搜索本地书架 | 输入关键词 | 过滤书架书籍 |
+| M02-08 | 空书架状态 | 无书籍 | 显示"暂无书籍" |
+| M02-09 | 显示阅读进度 | 书架列表 | 每本显示"读到: 第X章" |
+| M02-10 | 显示源数量 | 多源书 | 显示"N源" |
+| M02-11 | 切换书籍源 | 书架层面不可切，阅读页换源 | 换源后 activeSourceUrl 更新 |
+| M02-12 | 删除书源后书架清理 | 书源删除 | 无源书自动移除，有源书移除该源引用 |
+| M02-13 | 位置保存 | 阅读→退出 | lastChapterIndex/Name/Chunk/Page 保存 |
+| M02-14 | 位置恢复 | 重进→打开书 | 恢复到上次章节+页码 |
+
+### M03 阅读界面（ReaderPage）
+
+| ID | 用例 | 步骤 | 预期 |
+|------|------|------|------|
+| M03-01 | 加载章节内容 | 进入阅读页 | 显示正文第一页 |
+| M03-02 | 分页显示 | 内容超过 250 字 | 正确分页，显示 N/M |
+| M03-03 | 章节标题在正文 | 第一页首行 | "第X章 标题"同正文字体 |
+| M03-04 | 左滑翻页 | 左滑 | 下一页，控件隐藏 |
+| M03-05 | 右滑翻页 | 右滑 | 上一页 |
+| M03-06 | 点击切换控件 | 点中间 | 显示/隐藏顶栏+底栏 |
+| M03-07 | 顶栏：返回 | 点返回 | 回到书架/章节列表 |
+| M03-08 | 顶栏：目录 | 点目录 | 打开章节列表 |
+| M03-09 | 顶栏：换源 | 点换源 | 打开换源面板 |
+| M03-10 | 底栏：听书/暂停 | 点听书→播放→点暂停→停止 | 按钮正确切换 |
+| M03-11 | 底栏：速度切换 | 点速度 | 1x→2x→3x→1x 循环 |
+| M03-12 | 底栏：定时 | 点定时 | 30→60→90→120→本节后→关 |
+| M03-13 | 页码位置 | 底部 | 距底 16vp，不贴边 |
+| M03-14 | 文字不溢出 | 任意页 | 文字在页码上方，clip 兜底 |
+| M03-15 | 全屏沉浸 | 进入阅读页 | 状态栏区域被背景覆盖 |
+| M03-16 | 退出全屏 | 返回书架 | MainPage 状态栏正常 |
+| M03-17 | 加载失败 | 网络异常 | 显示错误信息+重试按钮 |
+| M03-18 | 空内容 | 章节无内容 | 不崩，显示空 |
+
+### M04 TTS 朗读（TTSManager + ReaderPage 交互）
+
+| ID | 用例 | 步骤 | 预期 |
+|------|------|------|------|
+| M04-01 | 首次初始化 | 点听书（引擎未初始化） | init()→speak()→正常播放 |
+| M04-02 | 正常播放 | 点听书 | isPlaying=true，按钮变暂停 |
+| M04-03 | 暂停 | 点暂停 | isPlaying=false，按钮变听书 |
+| M04-04 | 恢复续播 | 暂停→点听书 | resume()，从当前 chunk 续播 |
+| M04-05 | 速度切换不闪 | 播放中点速度 | 按钮保持暂停，语速变化 |
+| M04-06 | 速度循环 | 连点 4 次 | 1x→2x→3x→1x |
+| M04-07 | 速度持久化 | 切速度→重启 App | 速度保持 |
+| M04-08 | 自动连读 | 章节播完 | 自动加载下一章 |
+| M04-09 | 最后一章播完 | 末章播完 | "本书已读完"，停止 |
+| M04-10 | 定时停止 | 定时到 0 | 停止播放 |
+| M04-11 | 本节后停止 | 选"本节后"→播完当前章 | 停止 |
+| M04-12 | onComplete 去重 | 引擎重复回调 | chunk index 只推进一次 |
+| M04-13 | setSpeed 不推进 index | 速度切换 | currentChunkIndex 不变 |
+| M04-14 | engine.stop 后延迟 speak | 速度切换 | 200ms 后成功重启 |
+| M04-15 | clear 清空旧章节 | 切换章节 | chunks=[]，hasContent=false |
+| M04-16 | hasContent 判断 | speak→true / clear→false | 正确反映 |
+
+### M05 章节列表（ChapterListPage）
+
+| ID | 用例 | 步骤 | 预期 |
+|----|------|------|------|
+| M05-01 | 加载远程章节列表 | 打开书 | 从 Engine 获取，缓存 |
+| M05-02 | 加载本地章节列表 | 打开本地书 | 从 LocalBookManager 获取 |
+| M05-03 | 缓存命中 | 第二次打开同一书 | 秒开，不从网络获取 |
+| M05-04 | 继续阅读按钮 | 有阅读记录 | 显示"继续阅读: 第X章" |
+| M05-05 | 点击章节 | 点击列表项 | 进入阅读页 |
+| M05-06 | 加载失败 | 网络异常 | 显示错误+重试 |
+| M05-07 | 空章节列表 | 书源返回空 | 显示"未获取到章节" |
+
+### M06 换源面板（ReaderPage SwitchSourcePanel）
+
+| ID | 用例 | 步骤 | 预期 |
+|------|------|------|------|
+| M06-01 | 打开换源面板 | 点换源 | 显示当前源+关联源+未关联源 |
+| M06-02 | 自动搜索未关联源 | 打开面板 | 并行搜索，显示"搜索中..." |
+| M06-03 | 搜索完成 | 等待 | 显示"已找到"或"未找到" |
+| M06-04 | 切换到已关联源 | 点击 | 立即切换，关闭面板 |
+| M06-05 | 切换到新找到的源 | 点击"已找到" | 关联+切换+关闭面板 |
+| M06-06 | 点击未找到的源 | 点击 | 无反应 |
+| M06-07 | 点击当前源 | 点击 | 无反应（置灰） |
+| M06-08 | 返回换源面板 | 点返回 | 关闭面板，回阅读页 |
+
+### M07 设置（SettingsView）
+
+| ID | 用例 | 步骤 | 预期 |
+|------|------|------|------|
+| M07-01 | 查看缓存数量 | 进入设置 | 显示"X 条已缓存" |
+| M07-02 | 清除缓存 | 点清除→确认 | 缓存清空，显示 0 |
+| M07-03 | 查看版本 | 进入设置 | 显示版本号 |
+| M07-04 | 查看 Bundle | 进入设置 | 显示 bundle name |
+
+### M08 本地书管理（LocalBookManager）
+
+| ID | 用例 | 步骤 | 预期 |
+|------|------|------|------|
+| M08-01 | 解析有标题章节 | "第一章 X\n内容" | 正确分章 |
+| M08-02 | 解析无标题文本 | 纯文本 | 按 3000 字分段 |
+| M08-03 | 解析序章 | "简介\n第一章" | 序章+第一章 |
+| M08-04 | 解析空文本 | "" | 返回空数组 |
+| M08-05 | 存取章节 | import→getChapterList→getChapterContent | 数据正确 |
+| M08-06 | 越界访问 | getChapterContent(key, 999) | 返回空字符串 |
+| M08-07 | 删除书籍文件 | removeBook | 文件删除，hasBook=false |
+| M08-08 | 判断书是否存在 | hasBook | 正确反映 |
+
+### M09 书架搜索（BookshelfView 搜索）
+
+| ID | 用例 | 步骤 | 预期 |
+|------|------|------|------|
+| M09-01 | 搜索本地书架 | 输入关键词 | 过滤书架 |
+| M09-02 | 搜索远程 | 有书源时搜索 | 多源并行，10s 超时 |
+| M09-03 | 无书源搜索 | 无书源时搜索 | 只搜本地 |
+| M09-04 | 结果去重 | 多源同书 | 合并为一条 |
+| M09-05 | 退出搜索 | 点← | 回到书架列表 |
+| M09-06 | 搜索中状态 | 搜索进行中 | 显示 LoadingProgress |
+
+---
+
+## 三、回归测试（已修复 bug 的守护）
+
+| ID | Bug | 守护方式 |
+|----|-----|---------|
+| R-01 | 速度切换后按钮变听书 | SelfTest: setSpeed 不推进 index |
+| R-02 | onComplete 重复触发 | SelfTest: lastCompletedReqId 去重 |
+| R-03 | 暂停后恢复从头开始 | SelfTest: resume 而非 speak(0) |
+| R-04 | engine.stop 后 speak 被忽略 | 设备: 200ms 延迟后 onStart |
+| R-05 | 文字溢出页码 | 设备: CHARS_PER_PAGE=250 + clip |
+| R-06 | 第一页标题分页不一致 | 设备: 标题合并到正文 |
+| R-07 | 非首页文字截断 | 设备: 统一 top padding |
+| R-08 | MainPage 状态栏重叠 | 设备: 动态 statusBarInset |
+| R-09 | 底栏不贴底 | 设备: setWindowLayoutFullScreen |
+| R-10 | 本地书章节内容空 | SelfTest: LocalBookManager 存取 |
