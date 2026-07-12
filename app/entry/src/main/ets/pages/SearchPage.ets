@@ -174,7 +174,7 @@ struct SearchPage {
 
           if (this.allSources.length === 0) {
             Text('暂无书源，请在下方导入')
-              .fontSize(12).fontColor('#999')
+              .fontSize(12).fontColor('#888')
               .width('100%').padding(12)
           } else {
             List({ space: 1 }) {
@@ -234,7 +234,7 @@ struct SearchPage {
 
           // Recommended sources — one-tap import
           Text('推荐书源（点击导入）')
-            .fontSize(12).fontColor('#999')
+            .fontSize(12).fontColor('#888')
             .width('100%').padding({ left: 12, bottom: 4 })
 
           Flex({ wrap: FlexWrap.Wrap }) {
@@ -345,7 +345,7 @@ struct SearchPage {
         Column({ space: 8 }) {
           Text('📚').fontSize(48)
           Text('导入书源后搜索小说')
-            .fontSize(14).fontColor('#999')
+            .fontSize(14).fontColor('#888')
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       }

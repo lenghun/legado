@@ -267,7 +267,9 @@ export class BookSourceEngine {
               headers[key] = parsed[key];
             }
           }
-        } catch {}
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'fetchUrl headers parse failed: %s', String(e));
+        }
       }
       // Default User-Agent — some servers reject requests without it
       if (!headers['User-Agent'] && !headers['user-agent']) {

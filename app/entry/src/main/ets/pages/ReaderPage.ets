@@ -9,7 +9,7 @@ import { LocalBookManager } from '../common/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ReaderPage';
-const SPEEDS: number[] = [1.0, 2.0, 3.0];
+const SPEEDS: number[] = [1.0, 1.5, 2.0];
 
 interface ReaderParams {
   chapterIndex: number;
@@ -65,8 +65,6 @@ struct ReaderPage {
   private pageParaStart: number[] = []; // starting paragraph index per page
   @State currentPageParas: string[] = []; // current page paragraphs for ForEach
   private readonly CHARS_PER_PAGE: number = 250;
-  private nextChapterContent: string = '';
-  private prevChapterContent: string = '';
   private isSwipping: boolean = false;
   private savedPage: number = 0;
 
@@ -145,7 +143,9 @@ struct ReaderPage {
       this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
       // Prepend chapter title as first paragraph — same format as body text
       const chName = this.params.chapterList[this.currentIdx].name;
-      const titleLine = this.params.sourceCode === 'local' ? chName : `第${this.currentIdx + 1}章 ${chName}`;
+      const titleLine = (this.params.sourceCode === 'local' || chName.startsWith('第'))
+        ? chName
+        : `第${this.currentIdx + 1}章 ${chName}`;
       this.paragraphs.unshift(titleLine);
       this.buildPages();
       this.currentPage = this.savedPage;
@@ -261,12 +261,6 @@ struct ReaderPage {
         this.updatePageParas();
       });
     }
-  }
-
-  /** Get paragraphs on current page (split by newline, filter empty) */
-  private getPageParas(): string[] {
-    const raw = this.pageContent[this.currentPage] || '';
-    return raw.split('\n').filter((s: string) => s.length > 0);
   }
 
   /** Check if paragraph at relative index on current page is being read */

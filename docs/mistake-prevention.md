@@ -1,0 +1,75 @@
+# 犯错预防清单 — 基于实际踩过的坑
+
+> 每次 AI Agent 修改代码前必读。这些是我们在项目中真实犯过的错误。
+
+## 1. 改代码后必须运行 SelfTest
+
+**犯错经过**：写了 27 个新 SelfTest 用例，只编译通过就声称完成。设备运行后发现 6 个失败，其中 1 个是生产 BUG（makeBookKey 不 trim 单个字段）。
+
+**规则**：
+- 编译通过 ≠ 测试通过
+- 每次修改后必须在设备上运行 SelfTest（61 项全通过）
+- 不能只编译不运行
+
+## 2. TTS engine.stop() 会触发 onComplete
+
+**犯错经过**：修了 setSpeed 的 onComplete 问题，但没同步修 pause()。用户报告暂停不生效。
+
+**规则**：
+- 所有调用 `engine.stop()` 的地方（pause/setSpeed/next/previous）都必须设 `lastCompletedReqId = this.requestId`
+- onComplete 和 onStop 都可能触发，两个都要处理
+
+## 3. ArkTS ForEach 需要 @State 数据源
+
+**犯错经过**：用 `this.getPageParas()` 方法返回数组给 ForEach，ArkTS 不追踪变化，页面空白。
+
+**规则**：
+- ForEach 的数据源必须是 `@State` 变量
+- 方法返回值不触发 UI 更新
+- 改变数据后要显式赋值给 @State 变量
+
+## 4. fileIo API 兼容性
+
+**犯错经过**：`fileIo.readTextSync(uri)` 用于 picker URI 时失败。`fileIo.readTextSync(filePath)` 只接受文件路径。
+
+**规则**：
+- picker URI → 用 `openSync` + `readSync` (二进制) + `TextDecoder`
+- `readTextSync` 只用于 app 内部文件路径
+- 参考 Storage.getFile() 的实现
+
+## 5. 全屏布局状态栏处理
+
+**犯错经过**：`setWindowLayoutFullScreen(true)` 后内容从 y=0 开始，与状态栏重叠。硬编码 `padding({ top: 36 })` 不通用。
+
+**规则**：
+- 用 `window.getWindowAvoidArea(TYPE_SYSTEM)` 动态获取状态栏高度
+- `await window.getLastWindow()` 不要阻塞 UI — 用 `.then()` 后台执行
+- 每个页面（MainPage/ReaderPage/ChapterListPage）都需要 statusBarInset
+
+## 6. ContentCache 大数据存储
+
+**犯错经过**：用 preferences 存 100 章缓存（300KB+ JSON），`putSync` 阻塞主线程，可能超限。
+
+**规则**：
+- 大数据用文件存储（`Storage.putFile/getFile`），不用 preferences
+- 频繁写入用防抖（`scheduleSave` 500ms）
+- App 退出时 `flush()` 确保数据不丢
+
+## 7. 修改后检查兄弟路径
+
+**犯错经过**：修了 BookshelfView 的搜索结果，但忘了改 `onBackPress` 里的 `this.results` 引用（已改名为 `searchResults`），导致编译失败。
+
+**规则**：
+- 改名/重构后 grep 所有引用
+- 修改一个方法时检查所有调用方
+- 不要只测修改的路径，兄弟路径也要验证
+
+## 8. ArkTS 严格模式约束
+
+**犯错经过**：多个测试用例违反 ArkTS 严格模式（对象字面量缺字段、访问 private 成员、变量重名、解构声明）。
+
+**规则**：
+- 对象字面量必须包含 interface 所有字段（包括 lastCheckTime）
+- 不能访问 private 成员（改为 public 或加 getter）
+- 同一作用域内变量不能重名
+- 禁止 `const { a, b } = obj` 解构
