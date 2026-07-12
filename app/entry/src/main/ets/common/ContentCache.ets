@@ -54,6 +54,8 @@ export class ContentCache {
     return null;
   }
 
+  private saveTimerId: number = -1;
+
   putChapterContent(chapterUrl: string, data: string): void {
     const idx = this.chapters.findIndex(e => e.key === chapterUrl);
     if (idx >= 0) {
@@ -61,13 +63,12 @@ export class ContentCache {
       this.chapters[idx].timestamp = Date.now();
     } else {
       this.chapters.push({ key: chapterUrl, data: data, timestamp: Date.now() });
-      // LRU eviction
       if (this.chapters.length > MAX_CHAPTERS) {
         this.chapters.sort((a, b) => a.timestamp - b.timestamp);
         this.chapters = this.chapters.slice(-MAX_CHAPTERS);
       }
     }
-    this.saveChapters();
+    this.scheduleSave();
   }
 
   getChapterList(bookKey: string): string | null {
@@ -111,5 +112,26 @@ export class ContentCache {
 
   private saveTocs(): void {
     Storage.getInstance().putFile('cache_tocs.json', JSON.stringify(this.tocs));
+  }
+
+  /** Debounce file writes — batch multiple putChapterContent calls into one write */
+  private scheduleSave(): void {
+    if (this.saveTimerId !== -1) {
+      clearTimeout(this.saveTimerId);
+    }
+    this.saveTimerId = setTimeout(() => {
+      this.saveChapters();
+      this.saveTimerId = -1;
+    }, 500) as number;
+  }
+
+  /** Flush pending writes immediately — call on app exit */
+  flush(): void {
+    if (this.saveTimerId !== -1) {
+      clearTimeout(this.saveTimerId);
+      this.saveTimerId = -1;
+    }
+    this.saveChapters();
+    this.saveTocs();
   }
 }

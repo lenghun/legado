@@ -49,11 +49,6 @@ struct MainPage {
       hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message);
     });
 
-    BookSourceManager.getInstance().load();
-    BookshelfManager.getInstance().load();
-    ContentCache.getInstance().load();
-    this.refreshTrigger++;
-
     if (BookSourceManager.getInstance().getAllSources().length > 0) {
       BookSourceManager.getInstance().checkAllSources().then(() => {
         this.refreshTrigger++;
@@ -65,6 +60,10 @@ struct MainPage {
     }).catch((e: Error) => {
       hilog.error(0x9901, TAG, 'TTS init failed: %s', e.message);
     });
+  }
+
+  aboutToDisappear() {
+    ContentCache.getInstance().flush();
   }
 
   @Builder tabBuilder(title: string, index: number) {
