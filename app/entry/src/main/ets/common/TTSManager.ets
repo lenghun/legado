@@ -100,10 +100,9 @@ export class TTSManager {
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
-          if (reqId === this.requestId && !this.speedChanging) {
-            this.isPlaying = false;
-            this.notifyState();
-          }
+          // Informational only — state is managed by pause()/setSpeed()/next()/previous()
+          // Removing isPlaying=false here because engine sometimes fires onStop
+          // with the NEW requestId right after onStart during speed changes.
         },
         onData: (reqId: string, audio: ArrayBuffer, response: textToSpeech.SynthesisResponse) => {
           // PCM audio data — not used (engine plays internally)
