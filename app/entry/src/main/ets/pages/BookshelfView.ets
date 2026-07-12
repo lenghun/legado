@@ -1,5 +1,6 @@
 ﻿import { router } from '@kit.ArkUI';
 import { picker, fileIo } from '@kit.CoreFileKit';
+import { util } from '@kit.ArkTS';
 import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
@@ -13,15 +14,25 @@ interface SourceInfo {
   name: string;
 }
 
+interface SearchResult {
+  name: string;
+  author: string;
+  bookUrl: string;
+  coverUrl: string;
+  lastChapter: string;
+  sourceCount: number;
+  isLocal: boolean;
+}
+
 @Component
 export struct BookshelfView {
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
   @State keyword: string = '';
-  @State results: BookItem[] = [];
   @State searching: boolean = false;
   @State sources: BookSource[] = [];
   @State bookshelf: BookshelfItem[] = [];
   @State showMoreActions: boolean = false;
+  @State searchResults: SearchResult[] = [];
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
   private resultSourceMap: Map<string, SourceInfo> = new Map();
@@ -31,16 +42,29 @@ export struct BookshelfView {
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
   }
 
+  onBackPress(): boolean {
+    if (this.searchResults.length > 0) {
+      this.searchResults = [];
+      this.keyword = '';
+      return true;
+    }
+    if (this.showMoreActions) {
+      this.showMoreActions = false;
+      return true;
+    }
+    return false;
+  }
+
   build() {
     Column() {
       // Search bar
       Row({ space: 8 }) {
-        if (this.results.length > 0) {
+        if (this.searchResults.length > 0) {
           Button('←', { type: ButtonType.Normal })
             .width(40).height(40)
             .backgroundColor('#1E1E1E').fontColor('#e0e0e0').borderRadius(8)
             .onClick(() => {
-              this.results = [];
+              this.searchResults = [];
               this.keyword = '';
             })
         }
@@ -76,31 +100,39 @@ export struct BookshelfView {
       }
 
       // Status line — merged, simple
-      if (this.results.length === 0) {
+      if (this.searchResults.length === 0) {
         Text(`${this.bookshelf.length}本书 · ${this.sources.length}个书源 · 长按删除`)
           .width('100%').fontSize(12).fontColor('#888')
           .padding({ left: 12, top: 4, bottom: 4 })
       }
 
       // Bookshelf or search results
-      if (this.results.length > 0) {
-        // Search results
+      if (this.searchResults.length > 0) {
+        // Search results with local/remote separation
         List({ space: 1 }) {
-          ForEach(this.results, (item: BookItem) => {
+          if (this.searchResults.some(r => r.isLocal)) {
             ListItem() {
-              Row({ space: 12 }) {
-                Column() {
-                  Text(item.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
-                  Text(item.author).fontSize(13).fontColor('#888').maxLines(1)
-                  if (item.lastChapter) {
-                    Text(item.lastChapter).fontSize(12).fontColor('#666').maxLines(1)
-                  }
-                }
-                .alignItems(HorizontalAlign.Start).layoutWeight(1)
-              }
-              .width('100%').padding(14)
-              .backgroundColor('#121212')
-              .onClick(() => { this.openBook(item); })
+              Text('本地书籍')
+                .fontSize(12).fontColor('#666')
+                .width('100%').padding({ left: 12, top: 8, bottom: 4 })
+            }
+          }
+          ForEach(this.searchResults.filter((r: SearchResult) => r.isLocal), (item: SearchResult) => {
+            ListItem() {
+              this.SearchResultItem(item)
+            }
+          })
+          
+          if (this.searchResults.some(r => !r.isLocal)) {
+            ListItem() {
+              Text('书源搜索结果')
+                .fontSize(12).fontColor('#666')
+                .width('100%').padding({ left: 12, top: 8, bottom: 4 })
+            }
+          }
+          ForEach(this.searchResults.filter((r: SearchResult) => !r.isLocal), (item: SearchResult) => {
+            ListItem() {
+              this.SearchResultItem(item)
             }
           })
         }
@@ -176,8 +208,12 @@ export struct BookshelfView {
       if (uris.length === 0) return;
 
       const file = fileIo.openSync(uris[0], fileIo.OpenMode.READ_ONLY);
-      const content = fileIo.readTextSync(uris[0]);
+      const stat = fileIo.statSync(uris[0]);
+      const buf = new ArrayBuffer(stat.size);
+      fileIo.readSync(file.fd, buf);
       fileIo.closeSync(file);
+      const decoder = util.TextDecoder.create('utf-8');
+      const content = decoder.decodeWithStream(new Uint8Array(buf));
 
       // Derive book name from filename
       const parts = uris[0].split('/');
@@ -226,25 +262,46 @@ export struct BookshelfView {
     }
   }
 
+  @Builder SearchResultItem(item: SearchResult) {
+    Row({ space: 12 }) {
+      Column() {
+        Text(item.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
+        Row({ space: 6 }) {
+          Text(item.author).fontSize(13).fontColor('#888').maxLines(1).layoutWeight(1)
+          if (item.sourceCount > 1) {
+            Text(`${item.sourceCount}源`).fontSize(11).fontColor('#64b5f6')
+          }
+        }
+        if (item.lastChapter) {
+          Text(item.lastChapter).fontSize(12).fontColor('#666').maxLines(1)
+        }
+      }
+      .alignItems(HorizontalAlign.Start).layoutWeight(1)
+    }
+    .width('100%').padding(14)
+    .backgroundColor('#121212')
+    .onClick(() => { this.openSearchResult(item); })
+  }
+
   private async doSearch(): Promise<void> {
     if (!this.keyword) return;
-    // First filter local bookshelf
     const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
       b.bookName.includes(this.keyword) || b.author.includes(this.keyword)
     );
+    const localResults: SearchResult[] = localMatch.map((b: BookshelfItem): SearchResult => {
+      return {
+        name: b.bookName, author: b.author, bookUrl: b.bookUrls[b.activeSourceUrl] || '',
+        coverUrl: b.coverUrl, lastChapter: b.lastChapterName,
+        sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local',
+      };
+    });
+
     if (this.sources.length === 0) {
-      const localResults: BookItem[] = localMatch.map((b: BookshelfItem) => {
-        const item: BookItem = {
-          name: b.bookName, author: b.author, bookUrl: '', coverUrl: b.coverUrl,
-          intro: '', lastChapter: b.lastChapterName, kind: '',
-        };
-        return item;
-      });
-      this.results = localResults;
+      this.searchResults = localResults;
       return;
     }
     this.searching = true;
-    this.results = [];
+    this.searchResults = [];
     this.resultSourceMap.clear();
 
     const searchPromises = this.sources.map(async (source: BookSource) => {
@@ -264,15 +321,27 @@ export struct BookshelfView {
 
     try {
       const allResults = await Promise.all(searchPromises);
-      const seen = new Set<string>();
-      const merged: BookItem[] = [];
+      // Group by book (name+author) and count sources
+      const bookMap = new Map<string, SearchResult>();
       for (const list of allResults) {
         for (const item of list) {
           const key = BookshelfManager.makeBookKey(item.name, item.author);
-          if (!seen.has(key)) { seen.add(key); merged.push(item); }
+          const existing = bookMap.get(key);
+          if (existing) {
+            existing.sourceCount++;
+          } else {
+            const sr: SearchResult = {
+              name: item.name, author: item.author, bookUrl: item.bookUrl,
+              coverUrl: item.coverUrl, lastChapter: item.lastChapter,
+              sourceCount: 1, isLocal: false,
+            };
+            bookMap.set(key, sr);
+          }
         }
       }
-      this.results = merged;
+      // Sort by source count (more sources first), then local first
+      const remoteSorted = Array.from(bookMap.values()).sort((a: SearchResult, b: SearchResult) => b.sourceCount - a.sourceCount);
+      this.searchResults = [...localResults, ...remoteSorted];
     } catch (e) {
       // ignore
     } finally {
@@ -280,7 +349,7 @@ export struct BookshelfView {
     }
   }
 
-  private openBook(item: BookItem): void {
+  private openSearchResult(item: SearchResult): void {
     const cached = this.resultSourceMap.get(item.bookUrl);
     const sourceUrl = cached ? this.srcMgr.getAllSources().find(s => s.code === cached.code)?.url || '' : '';
     BookshelfManager.getInstance().addBook(item.name, item.author, sourceUrl, item.bookUrl, item.coverUrl);

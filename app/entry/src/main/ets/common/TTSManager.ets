@@ -240,6 +240,7 @@ export class TTSManager {
   pause(): void {
     if (this.engine) {
       this.isPlaying = false;
+      this.lastCompletedReqId = this.requestId; // block onComplete during stop
       this.engine.stop();
       this.notifyState();
     }

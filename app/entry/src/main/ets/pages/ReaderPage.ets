@@ -158,7 +158,8 @@ struct ReaderPage {
       }
       if (this.autoContinue && this.content) {
         this.updateAVSession();
-        this.tts.speak(this.content);
+        const ttsText = this.pageContent.slice(this.currentPage).join('\n');
+        this.tts.speak(ttsText);
         this.isPlaying = true;
         AVSessionManager.getInstance().setPlaying(true);
       } else if (this.autoContinue && !this.content) {
@@ -198,13 +199,14 @@ struct ReaderPage {
     let page = '';
     let charCount = 0;
     for (const para of this.paragraphs) {
-      if (charCount + para.length > this.CHARS_PER_PAGE && page) {
+      const indented = '\u3000\u3000' + para; // two full-width spaces for paragraph indent
+      if (charCount + indented.length > this.CHARS_PER_PAGE && page) {
         this.pageContent.push(page);
-        page = para + '\n';
-        charCount = para.length;
+        page = indented + '\n';
+        charCount = indented.length;
       } else {
-        page += para + '\n';
-        charCount += para.length;
+        page += indented + '\n';
+        charCount += indented.length;
       }
     }
     if (page) this.pageContent.push(page);
@@ -292,7 +294,6 @@ struct ReaderPage {
             .lineHeight(40)
             .fontColor('#e0e0e0')
             .textAlign(TextAlign.Start)
-            .textIndent(24)
             .padding({ left: 16, right: 16, top: this.statusBarInset + 14, bottom: 8 })
             .width('100%')
             .layoutWeight(1)
@@ -306,7 +307,8 @@ struct ReaderPage {
           }
         }
         .width('100%').height('100%')
-        .alignItems(HorizontalAlign.Center)
+        .alignItems(HorizontalAlign.Start)
+        .justifyContent(FlexAlign.Start)
         .onClick(() => {
           if (!this.isSwipping) { this.showControls = !this.showControls; }
         })
@@ -634,16 +636,18 @@ struct ReaderPage {
       this.autoContinue = true;
       this.isPlaying = true;
       this.updateAVSession();
+      // TTS reads from current page onwards, not chapter beginning
+      const ttsText = this.pageContent.slice(this.currentPage).join('\n');
       if (this.tts.isEngineReady()) {
         if (this.tts.hasContent()) {
           this.tts.resume();
         } else {
-          this.tts.speak(this.content, this.resumeChunkIndex);
+          this.tts.speak(ttsText, this.resumeChunkIndex);
           this.resumeChunkIndex = 0;
         }
       } else {
         this.tts.init().then(() => {
-          this.tts.speak(this.content, this.resumeChunkIndex);
+          this.tts.speak(ttsText, this.resumeChunkIndex);
           this.resumeChunkIndex = 0;
         }).catch((e: Error) => {
           this.errorMsg = 'TTS初始化失败: ' + e.message;
