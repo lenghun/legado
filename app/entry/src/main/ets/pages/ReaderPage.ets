@@ -63,6 +63,7 @@ struct ReaderPage {
   @State statusBarInset: number = 36; // vp, dynamic from system
   private pageContent: string[] = [];
   private pageParaStart: number[] = []; // starting paragraph index per page
+  @State currentPageParas: string[] = []; // current page paragraphs for ForEach
   private readonly CHARS_PER_PAGE: number = 250;
   private nextChapterContent: string = '';
   private prevChapterContent: string = '';
@@ -220,6 +221,12 @@ struct ReaderPage {
       this.pageParaStart.push(pageStartIdx);
     }
     this.totalPages = this.pageContent.length;
+    this.updatePageParas();
+  }
+
+  private updatePageParas(): void {
+    const raw = this.pageContent[this.currentPage] || '';
+    this.currentPageParas = raw.split('\n').filter((s: string) => s.length > 0);
   }
 
   private async preloadAdjacent(): Promise<void> {
@@ -245,11 +252,13 @@ struct ReaderPage {
   private flipLeft(): void {
     if (this.currentPage > 0) {
       this.currentPage--;
+      this.updatePageParas();
     } else if (this.currentIdx > 0) {
       this.currentIdx--;
       this.autoContinue = false;
       this.loadContent().then(() => {
         this.currentPage = this.totalPages - 1;
+        this.updatePageParas();
       });
     }
   }
@@ -270,11 +279,13 @@ struct ReaderPage {
   private flipRight(): void {
     if (this.currentPage < this.totalPages - 1) {
       this.currentPage++;
+      this.updatePageParas();
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.currentIdx++;
       this.autoContinue = false;
       this.loadContent().then(() => {
         this.currentPage = 0;
+        this.updatePageParas();
       });
     }
   }
@@ -312,7 +323,7 @@ struct ReaderPage {
         // Paged content — per-paragraph Text, current reading paragraph highlighted
         Column() {
           Column() {
-            ForEach(this.getPageParas(), (para: string, idx: number) => {
+            ForEach(this.currentPageParas, (para: string, idx: number) => {
               Text(para)
                 .fontSize(22)
                 .lineHeight(40)
@@ -665,7 +676,9 @@ struct ReaderPage {
       this.isPlaying = true;
       this.updateAVSession();
       // TTS reads from current page onwards, not chapter beginning
-      const ttsText = this.pageContent.slice(this.currentPage).join('\n');
+      const ttsText = this.pageContent.length > 0
+        ? this.pageContent.slice(this.currentPage).join('\n')
+        : this.content;
       if (this.tts.isEngineReady()) {
         if (this.tts.hasContent()) {
           this.tts.resume();
