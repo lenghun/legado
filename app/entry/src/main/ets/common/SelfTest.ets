@@ -5,9 +5,8 @@
  */
 
 import { BookSourceManager, BookSource } from '../common/BookSourceManager';
-import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
+import { BookshelfManager } from '../common/BookshelfManager';
 import { ContentCache } from '../common/ContentCache';
-import { Storage } from '../common/Storage';
 import { TTSManager } from '../common/TTSManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -192,7 +191,7 @@ export class SelfTest {
     // T23: getSpeed — returns default 1.0 or saved value
     const speed = tts.getSpeed();
     results.push(SelfTest.check('TTS getSpeed',
-      speed >= 0.5 && speed <= 3.0,
+      speed >= 0.5 && speed <= 2.0,
       `speed=${speed}`));
 
     // T24: setSpeed — clamps to [0.5, 2.0]

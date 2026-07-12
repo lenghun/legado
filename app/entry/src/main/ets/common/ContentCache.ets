@@ -3,8 +3,6 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ContentCache';
 const DOMAIN = 0x9901;
-const KEY_CHAPTERS = 'cache_chapters';
-const KEY_TOCS = 'cache_tocs';
 const MAX_CHAPTERS = 100;
 
 interface CacheEntry {

@@ -2,7 +2,7 @@
 import { BookSourceEngine, ChapterItem, BookItem } from '../common/BookSourceEngine';
 import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
-import { BookSourceManager, BookSource } from '../common/BookSourceManager';
+import { BookSourceManager } from '../common/BookSourceManager';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
@@ -86,7 +86,7 @@ struct ReaderPage {
       const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       this.statusBarInset = px2vp(area.topRect.height);
     } catch (e) {
-      hilog.error(0x0000, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message);
+      hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message);
     }
 
     this.tts.onStateChange((state: TTSState) => {

@@ -82,7 +82,7 @@ export class TTSManager {
     const initParams: textToSpeech.CreateEngineParams = {
       language: 'zh-CN',
       person: 0,
-      online: 1, // 1 = offline mode
+      online: 1, // 1 = online mode
       extraParams: extraParam,
     };
 
@@ -281,19 +281,15 @@ export class TTSManager {
     }
   }
 
-  private speedChanging: boolean = false;
-
   setSpeed(speed: number): void {
     this.speed = Math.max(0.5, Math.min(2.0, speed));
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
     if (this.isPlaying && this.chunks.length > 0 && this.currentChunkIndex < this.chunks.length) {
-      this.speedChanging = true;
       this.lastCompletedReqId = this.requestId;
       this.engine?.stop();
       // Delay — engine needs time to fully stop before accepting new speak
       setTimeout(() => {
         this.speakCurrentChunk();
-        this.speedChanging = false;
         this.notifyState();
       }, 200);
     } else {

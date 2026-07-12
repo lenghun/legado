@@ -2,7 +2,7 @@ import { Storage } from './Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfManager';
-const DOMAIN = 0x9901;
+const DOMAIN = 0x9904;
 const KEY = 'bookshelf';
 
 export interface BookshelfItem {
