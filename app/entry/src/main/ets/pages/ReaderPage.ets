@@ -70,7 +70,8 @@ struct ReaderPage {
   private pageParaStart: number[] = []; // starting paragraph index per page
   @State currentPageParas: PagePara[] = []; // current page paragraphs with highlight state
   @State readingParaIdx: number = -1;
-  private readonly CHARS_PER_PAGE: number = 250;
+  private readonly CHARS_PER_LINE: number = 43; // (screenWidth - padding - indent) / fontSize
+  private readonly LINES_PER_PAGE: number = 24; // conservative line count per page
   private ttsStartParaIdx: number = 0; // paragraph index where TTS started (full chapter coord)
   private isSwipping: boolean = false;
   private savedPage: number = 0;
@@ -98,14 +99,14 @@ struct ReaderPage {
 
     this.tts.onStateChange((state: TTSState) => {
       this.isPlaying = state.isPlaying;
-      if (state.totalChunks > 0 && state.isPlaying) {
-        const parasFromStart = this.paragraphs.length - this.ttsStartParaIdx;
-        const relativeIdx = Math.min(Math.floor((state.currentChunk / state.totalChunks) * parasFromStart), parasFromStart - 1);
-        this.currentParagraph = this.ttsStartParaIdx + relativeIdx;
-        hilog.info(0x9901, TAG, 'TTS progress: chunk=%d/%d para=%d startPara=%d parasFromStart=%d',
-          state.currentChunk, state.totalChunks, this.currentParagraph, this.ttsStartParaIdx, parasFromStart);
-        this.syncPageToParagraph();
-      } else if (!state.isPlaying) {
+      if (state.isPlaying) {
+        // Use TTS's actual paragraph mapping (not progress-based estimate)
+        const ttsParaIdx = this.tts.getCurrentParagraphIdx();
+        if (ttsParaIdx >= 0) {
+          this.currentParagraph = this.ttsStartParaIdx + ttsParaIdx;
+          this.syncPageToParagraph();
+        }
+      } else {
         this.readingParaIdx = -1;
         this.applyHighlight();
       }
@@ -164,7 +165,7 @@ struct ReaderPage {
         : `第${this.currentIdx + 1}章 ${chName}`;
       this.paragraphs.unshift(titleLine);
       this.buildPages();
-      this.currentPage = this.savedPage;
+      this.currentPage = Math.min(this.savedPage, Math.max(0, this.totalPages - 1));
       this.savedPage = 0;
       // Preload adjacent chapters
       this.preloadAdjacent();
@@ -217,20 +218,22 @@ struct ReaderPage {
     this.pageParaStart = [];
     if (!this.paragraphs || this.paragraphs.length === 0) return;
     let page = '';
-    let charCount = 0;
+    let pageLines = 0;
     let pageStartIdx = 0;
     for (let i = 0; i < this.paragraphs.length; i++) {
       const indented = '\u3000\u3000' + this.paragraphs[i];
-      if (charCount + indented.length > this.CHARS_PER_PAGE && page) {
+      // Estimate lines: ceil(textLength / charsPerLine) + 1 for paragraph break
+      const paraLines = Math.ceil(indented.length / this.CHARS_PER_LINE) + 1;
+      if (pageLines + paraLines > this.LINES_PER_PAGE && page) {
         this.pageContent.push(page);
         this.pageParaStart.push(pageStartIdx);
         page = indented + '\n';
         pageStartIdx = i;
-        charCount = indented.length;
+        pageLines = paraLines;
       } else {
         if (page === '') pageStartIdx = i;
         page += indented + '\n';
-        charCount += indented.length;
+        pageLines += paraLines;
       }
     }
     if (page) {

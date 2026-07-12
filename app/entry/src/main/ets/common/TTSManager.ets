@@ -150,34 +150,55 @@ export class TTSManager {
     this.speakCurrentChunk();
   }
 
+  private chunkParaMap: number[][] = []; // chunkIdx -> [startParaIdx, endParaIdx]
+
   /**
    * Split text into chunks by paragraphs, keeping each chunk under MAX_CHUNK_LENGTH.
    * Inserts [p300] pause tags between paragraphs for natural rhythm.
+   * Tracks which paragraphs are in each chunk for accurate progress mapping.
    */
   splitText(text: string): string[] {
     const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 0);
     const chunks: string[] = [];
+    this.chunkParaMap = [];
     let current = '';
+    let paraCount = 0;
 
-    for (const para of paragraphs) {
-      const segment = para.trim() + '[p300]';
+    for (let i = 0; i < paragraphs.length; i++) {
+      const segment = paragraphs[i].trim() + '[p300]';
       if (current.length + segment.length > MAX_CHUNK_LENGTH) {
-        if (current) chunks.push(current);
-        // Hard-split if a single paragraph exceeds the limit
+        if (current) {
+          chunks.push(current);
+          this.chunkParaMap.push([i - paraCount, i - 1]);
+          paraCount = 0;
+        }
         if (segment.length > MAX_CHUNK_LENGTH) {
           for (const sc of this.hardSplit(segment)) {
             chunks.push(sc);
+            this.chunkParaMap.push([i, i]);
           }
           current = '';
         } else {
           current = segment;
+          paraCount = 1;
         }
       } else {
         current += segment;
+        paraCount++;
       }
     }
-    if (current) chunks.push(current);
+    if (current) {
+      chunks.push(current);
+      const startIdx = paragraphs.length - paraCount;
+      this.chunkParaMap.push([startIdx, paragraphs.length - 1]);
+    }
     return chunks;
+  }
+
+  /** Returns the paragraph index (relative to TTS text) currently being read */
+  getCurrentParagraphIdx(): number {
+    if (this.currentChunkIndex < 0 || this.currentChunkIndex >= this.chunkParaMap.length) return -1;
+    return this.chunkParaMap[this.currentChunkIndex][0];
   }
 
   // ponytail: char-boundary split — simplest guarantee no chunk exceeds limit
