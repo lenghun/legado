@@ -62,6 +62,7 @@ struct ReaderPage {
   @State totalPages: number = 1;
   @State statusBarInset: number = 36; // vp, dynamic from system
   private pageContent: string[] = [];
+  private pageParaStart: number[] = []; // starting paragraph index per page
   private readonly CHARS_PER_PAGE: number = 250;
   private nextChapterContent: string = '';
   private prevChapterContent: string = '';
@@ -195,21 +196,29 @@ struct ReaderPage {
 
   private buildPages(): void {
     this.pageContent = [];
+    this.pageParaStart = [];
     if (!this.paragraphs || this.paragraphs.length === 0) return;
     let page = '';
     let charCount = 0;
-    for (const para of this.paragraphs) {
-      const indented = '\u3000\u3000' + para; // two full-width spaces for paragraph indent
+    let pageStartIdx = 0;
+    for (let i = 0; i < this.paragraphs.length; i++) {
+      const indented = '\u3000\u3000' + this.paragraphs[i];
       if (charCount + indented.length > this.CHARS_PER_PAGE && page) {
         this.pageContent.push(page);
+        this.pageParaStart.push(pageStartIdx);
         page = indented + '\n';
+        pageStartIdx = i;
         charCount = indented.length;
       } else {
+        if (page === '') pageStartIdx = i;
         page += indented + '\n';
         charCount += indented.length;
       }
     }
-    if (page) this.pageContent.push(page);
+    if (page) {
+      this.pageContent.push(page);
+      this.pageParaStart.push(pageStartIdx);
+    }
     this.totalPages = this.pageContent.length;
   }
 
@@ -243,6 +252,19 @@ struct ReaderPage {
         this.currentPage = this.totalPages - 1;
       });
     }
+  }
+
+  /** Get paragraphs on current page (split by newline, filter empty) */
+  private getPageParas(): string[] {
+    const raw = this.pageContent[this.currentPage] || '';
+    return raw.split('\n').filter((s: string) => s.length > 0);
+  }
+
+  /** Check if paragraph at relative index on current page is being read */
+  private isReadingPara(relativeIdx: number): boolean {
+    if (!this.isPlaying || this.currentParagraph < 0) return false;
+    const pageStart = this.pageParaStart[this.currentPage] || 0;
+    return pageStart + relativeIdx === this.currentParagraph;
   }
 
   private flipRight(): void {
@@ -287,19 +309,25 @@ struct ReaderPage {
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else {
-        // Paged content — single Text, title merged into body
+        // Paged content — per-paragraph Text, current reading paragraph highlighted
         Column() {
-          Text(this.pageContent[this.currentPage] || '')
-            .fontSize(22)
-            .lineHeight(40)
-            .fontColor('#e0e0e0')
-            .textAlign(TextAlign.Start)
-            .padding({ left: 16, right: 16, top: this.statusBarInset + 14, bottom: 8 })
-            .width('100%')
-            .layoutWeight(1)
-            .clip(true)
+          Column() {
+            ForEach(this.getPageParas(), (para: string, idx: number) => {
+              Text(para)
+                .fontSize(22)
+                .lineHeight(40)
+                .fontColor(this.isReadingPara(idx) ? '#64b5f6' : '#e0e0e0')
+                .textAlign(TextAlign.Start)
+                .width('100%')
+            })
+          }
+          .padding({ left: 16, right: 16, top: this.statusBarInset + 14, bottom: 8 })
+          .width('100%')
+          .layoutWeight(1)
+          .clip(true)
+          .alignItems(HorizontalAlign.Start)
 
-          // Page indicator — in content flow, pushed to bottom by layoutWeight
+          // Page indicator
           if (this.totalPages > 1) {
             Text(`${this.currentPage + 1}/${this.totalPages}`)
               .fontSize(11).fontColor('#555')
