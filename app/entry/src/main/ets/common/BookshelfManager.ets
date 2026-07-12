@@ -53,7 +53,7 @@ export class BookshelfManager {
   }
 
   static makeBookKey(name: string, author: string): string {
-    return (name + '|' + author).trim().toLowerCase();
+    return (name.trim() + '|' + author.trim()).toLowerCase();
   }
 
   addBook(name: string, author: string, sourceUrl: string, bookUrl: string, coverUrl: string): BookshelfItem {
