@@ -1,4 +1,4 @@
-﻿import { router } from '@kit.ArkUI';
+﻿import { router, window } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem, BookItem } from '../common/BookSourceEngine';
 import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
@@ -60,6 +60,7 @@ struct ReaderPage {
   @State isToggling: boolean = false;
   @State currentPage: number = 0;
   @State totalPages: number = 1;
+  @State statusBarInset: number = 36; // vp, dynamic from system
   private pageContent: string[] = [];
   private readonly CHARS_PER_PAGE: number = 250;
   private nextChapterContent: string = '';
@@ -67,7 +68,7 @@ struct ReaderPage {
   private isSwipping: boolean = false;
   private savedPage: number = 0;
 
-  aboutToAppear() {
+  async aboutToAppear() {
     const args = router.getParams() as ReaderParams;
     if (args) {
       this.params = args;
@@ -78,6 +79,15 @@ struct ReaderPage {
     }
     const savedSpeed = this.tts.getSpeed();
     this.speedIdx = SPEEDS.indexOf(savedSpeed) >= 0 ? SPEEDS.indexOf(savedSpeed) : 0;
+
+    // Get actual status bar height for universal layout
+    try {
+      const win = await window.getLastWindow(getContext(this));
+      const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      this.statusBarInset = px2vp(area.topRect.height);
+    } catch (e) {
+      hilog.error(0x0000, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message);
+    }
 
     this.tts.onStateChange((state: TTSState) => {
       this.isPlaying = state.isPlaying;
@@ -294,7 +304,7 @@ struct ReaderPage {
             .fontColor('#e0e0e0')
             .textAlign(TextAlign.Start)
             .textIndent(24)
-            .padding({ left: 16, right: 16, top: 50, bottom: 8 })
+            .padding({ left: 16, right: 16, top: this.statusBarInset + 14, bottom: 8 })
             .width('100%')
             .layoutWeight(1)
             .clip(true)
@@ -345,7 +355,7 @@ struct ReaderPage {
               .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { this.openSwitchPanel(); })
           }
-          .width('100%').padding({ left: 8, right: 8, top: 40 })
+          .width('100%').padding({ left: 8, right: 8, top: this.statusBarInset })
 
           Row() {
             Column() {

@@ -1,5 +1,6 @@
 ﻿import { webview } from '@kit.ArkWeb';
 import { common } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
 import { BookSourceEngine } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';
@@ -20,6 +21,7 @@ const TAG = 'MainPage';
 struct MainPage {
   @State currentTab: number = 0;
   @State refreshTrigger: number = 0;
+  @State statusBarInset: number = 36; // vp, dynamic from system
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
   private webController: webview.WebviewController = new webview.WebviewController();
@@ -28,6 +30,15 @@ struct MainPage {
     const ctx = getContext(this) as common.UIAbilityContext;
     await Storage.getInstance().init(ctx);
     LocalBookManager.getInstance().init(ctx);
+
+    // Get actual status bar height for universal layout
+    try {
+      const win = await window.getLastWindow(ctx);
+      const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      this.statusBarInset = px2vp(area.topRect.height);
+    } catch (e) {
+      hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message);
+    }
 
     AVSessionManager.getInstance().init(ctx).catch((e: Error) => {
       hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message);
@@ -102,6 +113,8 @@ struct MainPage {
       .barHeight(56)
       .backgroundColor('#121212')
     }
-    .width('100%').height('100%').backgroundColor('#000000').expandSafeArea()
+    .width('100%').height('100%').backgroundColor('#000000')
+    .padding({ top: this.statusBarInset })
+    .expandSafeArea()
   }
 }
