@@ -194,10 +194,46 @@
 
 ## 待调研清单
 
-以下特性标注"待调研"，需子 Agent 调研业界方案后确定改进方向：
+以下特性已调研完毕，结果见调研报告：
 
-1. **分页排版** — 预渲染测量 vs 数学计算（M03）
-2. **TTS 高亮同步** — 媒体播放进度回调方案（M04）
-3. **TXT 章节解析** — 更多标题格式（M08）
-4. **编码检测** — GBK/UTF-8 自动检测（M08）
-5. **书源格式** — Legado 完整格式支持（M01）
+1. **分页排版** — ✅ 已调研：业界全部用预渲染测量，ArkTS 有 `measureTextSize` + 二分查找 API，不需要估算
+2. **TTS 高亮同步** — ✅ 已调研：read-aloud 双引擎契约 + audiobook.koplugin 估算回退；当前段落级够用，句子级是改进方向
+3. **TXT 章节解析** — ✅ 已调研：Readest 两层正则(标准+fallback)，章卷同 alternation，卷量词必须跟分隔符
+4. **编码检测** — ⏳ 待调研
+5. **书源格式** — ✅ 已调研：Legado BookSource 含 bookSourceType/header/jsLib，当前够用
+
+## 调研结果摘要
+
+### 分页排版（最高优先改进）
+- **业界共识**：全部预渲染测量，没有一家用数学估算
+- **ArkTS API**：`getUIContext().getMeasureUtils().measureTextSize({ textContent, constraintWidth, ... })` 返回多行文本实际高度
+- **推荐方案**：`measureTextSize` + 二分查找定页边界，替换硬编码估算
+- **参考**：Legado TextChapterLayout、epub.ts Canvas measureText、CoolReader lvpagesplitter
+
+### TTS 高亮同步
+- **业界方案**：read-aloud 双引擎统一契约 `(sentenceId, wordIndex)`，audiobook.koplugin 句子级队列 + 估算回退
+- **当前方案**：段落级高亮 + onComplete 第二次(播放完成)推进
+- **改进方向**：句子级分 chunk（按 。！？ 分句）+ 字符比例估算句内高亮位置
+- **参考**：https://github.com/gastonche/read-aloud、https://github.com/stradichenko/audiobook.koplugin
+
+### TXT 章节解析
+- **业界方案**：Readest 两层正则（标准章节 + fallback 分段）
+- **关键**：章和卷在同一 alternation；卷量词必须跟分隔符（防"第一封信"误匹配）；支持楔子/序章/Chapter
+- **改进**：当前正则 `/^第[一二三四五六七八九十百千零\d]+[章节回卷]\s*.+/gm` 缺少序章/楔子/Chapter X 格式
+- **参考**：https://github.com/readest/readest/blob/30727d35/apps/readest-app/src/utils/txt.ts
+
+### 搜索（高优先改进）
+- **Legado 方案**：流式合并(mapParallelSafe) + 四级排序(equal > tags > contains > other) + 进度反馈
+- **当前差距**：Promise.all 等全部完成 + 无排序 + 无进度
+- **参考**：https://github.com/LegadoTeam/legado/blob/master/app/src/main/java/io/legado/app/model/webBook/SearchModel.kt
+
+### 后台播放（需确认）
+- **HarmonyOS 最佳实践**：STREAM_USAGE_AUDIOBOOK + 暂停时取消长时任务 + audioInterrupt 监听
+- **需检查**：当前是否用了 AUDIOBOOK 流类型、暂停时是否取消长时任务
+- **参考**：https://gitcode.com/openharmony/docs/blob/OpenHarmony-6.0-Release/en/application-dev/media/avsession/avsession-background-scene.md
+
+### 睡眠定时（高优先改进）
+- **Audiobookshelf 方案**：章末定时 + 淡出(最低10%) + 摇晃重置
+- **当前差距**：只有固定时长定时，缺章末模式
+- **改进**：在 onChapterComplete 回调中判断"章末模式"则停止
+- **参考**：https://github.com/advplyr/audiobookshelf/issues/2059
