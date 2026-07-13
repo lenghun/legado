@@ -42,6 +42,12 @@ export struct BookshelfView {
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
   }
 
+  aboutToAppear() {
+    // Load bookshelf data immediately on component creation — don't wait for refreshTrigger
+    this.sources = this.srcMgr.getSources();
+    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+  }
+
   onBackPress(): boolean {
     if (this.searchResults.length > 0) {
       this.searchResults = [];

@@ -35,7 +35,8 @@ struct MainPage {
     BookSourceManager.getInstance().load();
     BookshelfManager.getInstance().load();
     ContentCache.getInstance().load();
-    this.refreshTrigger++;
+    // refreshTrigger++ removed — BookshelfView.aboutToAppear loads data directly
+    // refreshTrigger still used for later updates (source check, tab switch)
 
     // Get status bar height in background — don't block UI
     window.getLastWindow(ctx).then((win: window.Window) => {
@@ -49,9 +50,10 @@ struct MainPage {
       hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message);
     });
 
+    // Source check in background — only refresh after it completes
     if (BookSourceManager.getInstance().getAllSources().length > 0) {
       BookSourceManager.getInstance().checkAllSources().then(() => {
-        this.refreshTrigger++;
+        this.refreshTrigger++; // refresh after source availability changes
       });
     }
 
