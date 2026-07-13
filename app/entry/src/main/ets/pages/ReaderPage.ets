@@ -70,8 +70,8 @@ struct ReaderPage {
   private pageParaStart: number[] = []; // starting paragraph index per page
   @State currentPageParas: PagePara[] = []; // current page paragraphs with highlight state
   @State readingParaIdx: number = -1;
-  private readonly CHARS_PER_LINE: number = 41; // (screenWidth - padding*2) / fontSize ≈ (1084-24)/24
-  private readonly LINES_PER_PAGE: number = 22; // line count per page at fontSize 24
+  private readonly CHARS_PER_LINE: number = 38; // conservative: (screenWidth - padding*2) / fontSize, rounded down
+  private readonly LINES_PER_PAGE: number = 20; // conservative line count — better to have empty space than clipped text
   private isSwipping: boolean = false;
   private savedPage: number = 0;
 

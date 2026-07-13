@@ -92,22 +92,35 @@ export class TTSManager {
         onStart: (reqId: string, response: textToSpeech.StartResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStart: %s', reqId);
           this.lastStartTime = Date.now();
+          this.synthesisDone = false; // reset for new chunk
           this.notifyState();
         },
         onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onComplete: %s', reqId);
           if (reqId !== this.requestId) return;
           if (reqId === this.lastCompletedReqId) return;
+          if (!this.synthesisDone) {
+            // First onComplete: synthesis done, NOT playback done. Wait for second.
+            this.synthesisDone = true;
+            hilog.info(DOMAIN, TAG, 'onComplete: synthesis done, waiting for playback');
+            // Fallback: if second onComplete doesn't fire, advance after generous estimate
+            const textLen = this.chunks[this.currentChunkIndex].replace('[p300]', '').replace(/\u3000/g, '').length;
+            const fallbackMs = (textLen / 3.0) * 1000 / this.speed + 3000; // generous upper bound
+            setTimeout(() => {
+              if (this.synthesisDone && reqId === this.requestId && reqId !== this.lastCompletedReqId) {
+                hilog.info(DOMAIN, TAG, 'onComplete: fallback timeout, advancing');
+                this.synthesisDone = false;
+                this.lastCompletedReqId = reqId;
+                this.onChunkComplete();
+              }
+            }, fallbackMs);
+            return;
+          }
+          // Second onComplete: playback actually finished!
+          hilog.info(DOMAIN, TAG, 'onComplete: playback done, advancing');
+          this.synthesisDone = false;
           this.lastCompletedReqId = reqId;
-          // Engine fires onComplete at synthesis completion, not playback completion.
-          // Estimate remaining playback time and delay chunk advance.
-          // Chinese TTS: ~4 chars/sec at 1x speed (measured from device logs)
-          const textLen = this.chunks[this.currentChunkIndex].replace('[p300]', '').replace(/\u3000/g, '').length;
-          const estimatedPlayMs = (textLen / 4.0) * 1000 / this.speed;
-          const elapsed = Date.now() - this.lastStartTime;
-          const waitMs = Math.max(300, estimatedPlayMs - elapsed);
-          hilog.info(DOMAIN, TAG, 'onComplete: textLen=%d elapsed=%dms wait=%dms', textLen, elapsed, waitMs);
-          setTimeout(() => { this.onChunkComplete(); }, waitMs);
+          this.onChunkComplete();
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
@@ -208,6 +221,7 @@ export class TTSManager {
   private lastStopTime: number = 0;
   private lastStartTime: number = 0;
   private static readonly ENGINE_RECOVERY_MS: number = 200;
+  private synthesisDone: boolean = false; // first onComplete = synthesis, second = playback
 
   private speakCurrentChunk(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) {
