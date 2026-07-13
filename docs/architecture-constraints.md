@@ -144,47 +144,57 @@ export class XxxManager {
 | 回调 | 触发时机 | 触发次数 | 用途 |
 |------|---------|---------|------|
 | `onStart` | 音频**开始播放**时 | 1次/chunk | 更新高亮（此时音频才真正开始） |
-| `onComplete` | **合成完成**时（~0.5s后） | 2次/chunk | 第一次=合成完成，第二次=播放完成 |
+| `onComplete` | **第一次**：合成完成（~0.4s）；**第二次**：播放完成（~3-4s） | **2次/chunk** | 第一次忽略（设 `synthesisDone=true`）；第二次处理（推进下一段） |
 | `onStop` | `engine.stop()` 后 | 1次 | 仅 informational，不修改状态 |
 | `onError` | 合成/播放出错 | 1次 | 跳过当前 chunk，继续下一个 |
 
 **关键约束**：
-- `onComplete` 的第一次触发**不代表播放完成**，音频可能还在播放
-- 没有"播放完成"的可靠信号 → 必须用文本长度估算播放时间
-- `onComplete` 会触发两次 → 必须用 `lastCompletedReqId` 去重
-- 引擎在 `stop()` 或 `onComplete` 后需要 ~200ms 恢复才能接受新 `speak()`
+- `onComplete` 触发**两次**：第一次=合成完成（忽略），第二次=播放完成（推进）
+- **有实际回调时不应估算** — 第二次 `onComplete` 就是播放完成信号，不需要估算播放时间
+- 兜底：若第二次 `onComplete` 未触发，3字/秒+3s 超时后强制推进
+- `onComplete` 去重：用 `lastCompletedReqId` 防止同一 reqId 重复处理
+- 引擎在 `stop()` 后需要 ~200ms 恢复才能接受新 `speak()`（`lastStopTime` + `ENGINE_RECOVERY_MS`）
+- `queueMode: 0`（FLUSH）— 每次 speak 替换当前，必须等播放完成才调下一个 speak
 
 ### 状态机
 
 ```
-IDLE → speak() → SPEAKING → onComplete(合成) → WAITING(估算播放时间)
-  ↑                                                      ↓
-  ← ← ← IDLE ← ← onError/onStop ← ← ← 播放完成(估算) ← ←
+IDLE → speak() → SPEAKING → onComplete(第一次,合成完成) → WAITING(等第二次onComplete)
+  ↑                                                        ↓
+  ← ← ← IDLE ← ← onError/onStop ← ← ← onComplete(第二次,播放完成) ← ←
 ```
 
-### 播放时间估算
+### onComplete 处理逻辑
 
 ```
-estimatedPlayMs = textLen / 3.5 * 1000 / speed
-waitMs = max(200, estimatedPlayMs - elapsed)
-```
+第一次 onComplete:
+  → synthesisDone = true
+  → 启动兜底超时 (textLen/3.0*1000/speed + 3000ms)
+  → 不推进，等第二次
 
-- 3.5 字/秒 是中文 TTS 在 1x 速度下的实测平均值
-- `elapsed` = `onStart` 到 `onComplete` 的时间（合成耗时）
-- `waitMs` = 剩余播放时间
+第二次 onComplete:
+  → synthesisDone = false
+  → lastCompletedReqId = reqId
+  → onChunkComplete() — 推进到下一段
+
+兜底超时（若第二次未触发）:
+  → synthesisDone 仍为 true → 强制推进
+```
 
 ### 高亮同步约束
 
 - 高亮**只能在 `onStart` 回调中更新**（音频实际开始播放时）
 - **不能在 `doSpeak()` 中调 `notifyState()`**（此时音频还没开始）
 - `readingParaIdx` 必须通过 `@State` + `applyHighlight()` 重建数据源触发 ForEach 重渲染
+- 每段单独一个 chunk → `onStart` 按段触发 → 高亮逐段移动
 
 ### 防护规则
 
 1. 任何修改 TTS 回调逻辑的代码，必须同步更新本节文档
 2. 任何修改高亮同步逻辑的代码，必须在设备上验证"音频播放段N时高亮在段N"
 3. `splitText` 必须保持每段一个 chunk（确保 onStart 按段触发）
-4. `onComplete` 处理必须包含播放时间估算延迟
+4. **有回调时不估算** — `onComplete` 第二次就是播放完成，不要用 `textLen/speed` 估算
+5. `onComplete` 处理必须区分第一次（合成）和第二次（播放），用 `synthesisDone` 标志
 
 ---
 

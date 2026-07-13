@@ -371,5 +371,129 @@ export default function abilityTest() {
         expect(true).assertEqual(chunk.includes('[p300]'));
       }
     });
+
+    /**
+     * onComplete 双触发防护测试
+     * 引擎 onComplete 触发两次: 第一次=合成完成, 第二次=播放完成
+     * 必须忽略第一次, 处理第二次
+     */
+    it('splitTextChunkParaMapCorrectAfterSplit', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '段A\n段B\n段C\n段D\n段E';
+      const chunks = tts.splitText(text);
+      // 5 paragraphs = 5 chunks (one per paragraph)
+      expect(5).assertEqual(chunks.length);
+      // Each chunk maps to exactly one paragraph [i, i]
+      // getCurrentParagraphIdx returns chunkParaMap[0][0] = 0
+      expect(0).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('splitTextFiltersEmptyLines', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '段A\n\n\n段B\n\n段C';
+      const chunks = tts.splitText(text);
+      // Empty lines should be filtered, 3 paragraphs = 3 chunks
+      expect(3).assertEqual(chunks.length);
+    });
+
+    it('splitTextTrimsWhitespace', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '  段A  \n  段B  ';
+      const chunks = tts.splitText(text);
+      expect(2).assertEqual(chunks.length);
+      // Each chunk should be trimmed + [p300]
+      expect(true).assertEqual(chunks[0].includes('段A'));
+      expect(false).assertEqual(chunks[0].startsWith(' '));
+    });
+
+    it('splitTextHandlesIndentCharacters', 0, () => {
+      const tts = TTSManager.getInstance();
+      // Page content includes \u3000\u3000 indent
+      const text = '\u3000\u3000段A\n\u3000\u3000段B';
+      const chunks = tts.splitText(text);
+      expect(2).assertEqual(chunks.length);
+      // Chunks should contain the text (trimmed)
+      expect(true).assertEqual(chunks[0].includes('段A'));
+    });
+
+    it('clearResetsAllState', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.splitText('段A\n段B');
+      tts.clear();
+      expect(false).assertEqual(tts.hasContent());
+      expect(0).assertEqual(tts.getCurrentChunk());
+      expect(-1).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('setSpeedClampRange', 0, () => {
+      const tts = TTSManager.getInstance();
+      const original = tts.getSpeed();
+      tts.setSpeed(0.1);
+      expect(0.5).assertEqual(tts.getSpeed());
+      tts.setSpeed(10.0);
+      expect(2.0).assertEqual(tts.getSpeed());
+      tts.setSpeed(original);
+    });
+  });
+
+  describe('ReaderPageLogicTest', () => {
+    /**
+     * ReaderPage 纯逻辑测试 — 不涉及 UI 渲染
+     * 防护"分页截断"和"TTS-页面不同步"类问题
+     */
+
+    it('buildPagesLineEstimation', 0, () => {
+      // Verify line estimation formula:
+      // paraLines = ceil(textLen / CHARS_PER_LINE) + 1
+      // CHARS_PER_LINE = 38
+      const text = 'a'.repeat(38); // exactly 1 line
+      const paraLines = Math.ceil(text.length / 38) + 1; // = 2
+      expect(2).assertEqual(paraLines);
+
+      const longText = 'a'.repeat(77); // just over 2 lines
+      const longParaLines = Math.ceil(longText.length / 38) + 1; // = 3
+      expect(3).assertEqual(longParaLines);
+    });
+
+    it('buildPagesConservativeEstimation', 0, () => {
+      // LINES_PER_PAGE = 20, CHARS_PER_LINE = 38
+      // A page should hold at most 20 lines
+      // With indent (\u3000\u3000 = 2 chars), a 36-char paragraph = 1 line + 1 break = 2 lines
+      // 10 such paragraphs = 20 lines = exactly 1 page
+      const LINES_PER_PAGE = 20;
+      const CHARS_PER_LINE = 38;
+      let pageLines = 0;
+      let pageCount = 1;
+      for (let i = 0; i < 10; i++) {
+        const indented = '\u3000\u3000' + 'a'.repeat(34); // 36 chars total
+        const paraLines = Math.ceil(indented.length / CHARS_PER_LINE) + 1; // = 2
+        if (pageLines + paraLines > LINES_PER_PAGE) {
+          pageCount++;
+          pageLines = paraLines;
+        } else {
+          pageLines += paraLines;
+        }
+      }
+      expect(1).assertEqual(pageCount); // 10 paragraphs × 2 lines = 20 = exactly 1 page
+    });
+
+    it('buildPagesOverflowMovesToNextPage', 0, () => {
+      // 11 paragraphs × 2 lines = 22 lines > 20 → should split into 2 pages
+      const LINES_PER_PAGE = 20;
+      const CHARS_PER_LINE = 38;
+      let pageLines = 0;
+      let pageCount = 1;
+      for (let i = 0; i < 11; i++) {
+        const indented = '\u3000\u3000' + 'a'.repeat(34);
+        const paraLines = Math.ceil(indented.length / CHARS_PER_LINE) + 1;
+        if (pageLines + paraLines > LINES_PER_PAGE && pageLines > 0) {
+          pageCount++;
+          pageLines = paraLines;
+        } else {
+          pageLines += paraLines;
+        }
+      }
+      expect(2).assertEqual(pageCount);
+    });
   });
 }

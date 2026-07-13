@@ -141,17 +141,20 @@
 
 **根因**：HarmonyOS TTS 引擎的回调语义从未被文档化。不知道 `onComplete` 触发两次（合成+播放），不知道第一次不代表播放完成。
 
-**最终修复**：
-1. `onComplete` 第一次触发时，按文本长度估算播放时间，`setTimeout` 延迟到播放完成
-2. `notifyState()` 移到 `onStart`（音频实际开始播放时才更新高亮）
-3. 每段单独一个 chunk（确保 `onStart` 按段触发）
+**最终修复（第6轮，根因修复）**：
+1. `onComplete` 触发两次：第一次=合成完成（~0.4s），第二次=播放完成（~3-4s）
+2. 忽略第一次，处理第二次 → 高亮在播放完成时才推进
+3. 兜底：若第二次未触发，3字/秒+3s 超时强制推进
+4. 不再估算播放时间
+
+**之前5轮失败的原因**：一直在估算播放时间（textLen/3.5、textLen/4.0），但引擎明明有第二次 onComplete 回调告诉我播放完成了。**有实际回调时不应估算。**
 
 **防护**：
-- architecture-constraints.md 第六节：TTS 引擎回调模型文档化
-- mistake-prevention.md 新增第 9 条
-- 验证 checklist 新增"TTS 同步验证"步骤
+- architecture-constraints.md 第六节：TTS 引擎回调模型文档化（onComplete 触发两次）
+- mistake-prevention.md 新增第 11 条：有回调时不估算
+- ohosTest TTSStateMachineTest：验证 splitText 每段一 chunk
 
-**教训**：修改平台 API 交互代码前，必须先文档化 API 的回调语义。不能在错误假设上逐层修补。
+**教训**：修改平台 API 交互代码前，必须先文档化 API 的回调语义。不能在错误假设上逐层修补。**有实际回调时不应估算——这是第 5 轮估算失败后才意识到的。**
 
 ---
 
