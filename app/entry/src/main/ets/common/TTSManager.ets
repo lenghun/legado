@@ -98,14 +98,15 @@ export class TTSManager {
           hilog.info(DOMAIN, TAG, 'TTS onComplete: %s', reqId);
           if (reqId !== this.requestId) return;
           if (reqId === this.lastCompletedReqId) return;
-          // Engine fires onComplete early (synthesis done). Estimate remaining playback time
-          // and delay chunk advance until playback likely finished.
-          const textLen = this.chunks[this.currentChunkIndex].replace('[p300]', '').length;
-          const estimatedPlayMs = (textLen / 3.5) * 1000 / this.speed; // ~3.5 chars/sec at 1x
+          this.lastCompletedReqId = reqId;
+          // Engine fires onComplete at synthesis completion, not playback completion.
+          // Estimate remaining playback time and delay chunk advance.
+          // Chinese TTS: ~4 chars/sec at 1x speed (measured from device logs)
+          const textLen = this.chunks[this.currentChunkIndex].replace('[p300]', '').replace(/\u3000/g, '').length;
+          const estimatedPlayMs = (textLen / 4.0) * 1000 / this.speed;
           const elapsed = Date.now() - this.lastStartTime;
-          const waitMs = Math.max(200, estimatedPlayMs - elapsed);
+          const waitMs = Math.max(300, estimatedPlayMs - elapsed);
           hilog.info(DOMAIN, TAG, 'onComplete: textLen=%d elapsed=%dms wait=%dms', textLen, elapsed, waitMs);
-          this.lastCompletedReqId = reqId; // block duplicate onComplete
           setTimeout(() => { this.onChunkComplete(); }, waitMs);
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
@@ -236,7 +237,7 @@ export class TTSManager {
     this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
 
     const extraParam: Record<string, Object> = {
-      'queueMode': 0,
+      'queueMode': 0, // FLUSH mode — replace current, we control timing
       'speed': this.speed,
       'volume': this.volume,
       'pitch': this.pitch,
@@ -265,11 +266,11 @@ export class TTSManager {
     this.lastCompletedReqId = this.requestId;
     this.currentChunkIndex++;
     if (this.isPlaying && this.currentChunkIndex < this.chunks.length) {
-      this.lastStopTime = Date.now(); // engine needs recovery between chunks too
+      this.lastStopTime = Date.now();
       this.speakCurrentChunk();
     } else if (this.currentChunkIndex >= this.chunks.length) {
       this.isPlaying = false;
-      this.lastStopTime = Date.now(); // engine needs recovery before next page's speak
+      this.lastStopTime = Date.now();
       this.notifyState();
       if (this.chapterCompleteCallback) {
         this.chapterCompleteCallback();
@@ -278,13 +279,13 @@ export class TTSManager {
     // If paused mid-chunk, just stop — don't advance or trigger callback
   }
 
-  /** Pause = stop and remember position */
+  /** Pause = stop and remember position. queueMode:1 needs stop to clear queue. */
   pause(): void {
     if (this.engine) {
       this.isPlaying = false;
       this.lastCompletedReqId = this.requestId;
-      this.lastStopTime = Date.now(); // track for speakCurrentChunk recovery delay
-      this.engine.stop();
+      this.lastStopTime = Date.now();
+      this.engine.stop(); // flush queued chunks
       this.notifyState();
     }
   }
