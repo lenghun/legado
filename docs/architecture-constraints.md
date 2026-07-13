@@ -217,6 +217,10 @@ IDLE → speak() → SPEAKING → onComplete(第一次,合成完成) → WAITING
 
 ### 修改代码后必须
 
+0. **业界方案调研**（修改BUG/增加特性前）
+   - 查 `docs/module-features-matrix.md` 确认业界方案
+   - 标注"待调研"的必须先调研再修改
+   - 在 `module-features-matrix.md` 更新对比结果
 1. `hvigorw assembleHap` 编译通过
 2. SelfTest 60 项 0 failed
 3. 受影响模块用例验证（见 docs/test-cases.md）

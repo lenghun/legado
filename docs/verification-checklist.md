@@ -2,6 +2,22 @@
 
 任何代码修改后，子 Agent 必须完成以下全部步骤才能声明完成。
 
+## 0. 业界方案调研（修改BUG/增加特性前必须执行）
+
+**规则**：任何修改 BUG 或增加特性前，必须先查 `docs/module-features-matrix.md` 确认业界方案。
+
+流程：
+1. 查 `module-features-matrix.md` 找到对应模块和特性
+2. 如果标注"待调研"或业界方案与当前方案不同，先调研业界最佳实践
+3. 调研方式：spawn librarian 子 Agent 搜索业界方案
+4. 对比当前方案和业界方案，选择最优实现
+5. 在 `module-features-matrix.md` 更新对比结果
+6. 然后才开始修改代码
+
+**禁止**：凭猜测实现、跳过调研直接编码、忽略业界已有方案。
+
+**例外**：紧急 BUG 修复（线上崩溃）可先修复再补调研，但必须在修复后补齐调研。
+
 ## 1. 编译通过
 ```powershell
 & "E:\soft\DevEco Studio\tools\hvigor\bin\hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
