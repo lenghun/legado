@@ -112,6 +112,22 @@ struct ReaderPage {
     });
   }
 
+  onBackPress(): boolean {
+    if (this.showSwitchPanel) {
+      this.showSwitchPanel = false;
+      return true;
+    }
+    if (this.showControls) {
+      this.showControls = false;
+      return true;
+    }
+    if (this.isPlaying) {
+      this.togglePlay();
+      return true;
+    }
+    return false;
+  }
+
   aboutToDisappear() {
     this.stopSleepTimer();
     this.tts.onChapterComplete(() => {});
@@ -423,8 +439,8 @@ struct ReaderPage {
         )
       }
 
-      // Top bar overlay — floats on top, doesn't push content
-      if (this.showControls && !this.loading) {
+      // Top bar overlay — visible when controls shown OR loading OR error
+      if (this.showControls || this.loading || !!this.errorMsg) {
         Column() {
           Row() {
             Button('返回', { type: ButtonType.Normal })
@@ -432,32 +448,36 @@ struct ReaderPage {
               .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { router.back({ url: 'pages/MainPage' }); })
 
-            Button('目录', { type: ButtonType.Normal })
-              .height(36).layoutWeight(1).margin({ left: 8, right: 8 })
-              .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
-              .onClick(() => { this.openChapterList(); })
+            if (!this.loading && !this.errorMsg) {
+              Button('目录', { type: ButtonType.Normal })
+                .height(36).layoutWeight(1).margin({ left: 8, right: 8 })
+                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+                .onClick(() => { this.openChapterList(); })
 
-            Button('换源', { type: ButtonType.Normal })
-              .height(36)
-              .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
-              .onClick(() => { this.openSwitchPanel(); })
+              Button('换源', { type: ButtonType.Normal })
+                .height(36)
+                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+                .onClick(() => { this.openSwitchPanel(); })
+            }
           }
           .width('100%').padding({ left: 8, right: 8, top: this.statusBarInset })
 
-          Row() {
-            Column() {
-              Text(this.params.chapterList?.[this.currentIdx]?.name || '')
-                .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
-              Row({ space: 8 }) {
-                Text(this.params.bookName || '')
-                  .fontSize(12).fontColor('#666').maxLines(1).layoutWeight(1)
-                Text(`${this.currentIdx + 1}/${this.params.totalChapters}章`)
+          if (!this.loading && !this.errorMsg) {
+            Row() {
+              Column() {
+                Text(this.params.chapterList?.[this.currentIdx]?.name || '')
+                  .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
+                Row({ space: 8 }) {
+                  Text(this.params.bookName || '')
+                    .fontSize(12).fontColor('#666').maxLines(1).layoutWeight(1)
+                  Text(`${this.currentIdx + 1}/${this.params.totalChapters}章`)
                   .fontSize(12).fontColor('#666').maxLines(1)
               }
             }
             .alignItems(HorizontalAlign.Start).layoutWeight(1)
+            }
+            .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 8 })
           }
-          .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 8 })
         }
         .width('100%')
         .backgroundColor('#000000')
