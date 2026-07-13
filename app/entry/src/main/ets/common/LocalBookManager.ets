@@ -43,8 +43,29 @@ export class LocalBookManager {
     hilog.info(DOMAIN, TAG, 'filesDir: %s', this.filesDir);
   }
 
+  private bookCache: Map<string, LocalBookData> = new Map();
+
   private bookFilePath(bookKey: string): string {
     return `${this.filesDir}/local_${bookKey}.json`;
+  }
+
+  /** Load book data from file (with in-memory cache) */
+  private getBookData(bookKey: string): LocalBookData | null {
+    // Check in-memory cache first
+    const cached = this.bookCache.get(bookKey);
+    if (cached) return cached;
+    // Load from file
+    try {
+      const filePath = this.bookFilePath(bookKey);
+      if (!fileIo.accessSync(filePath)) return null;
+      const text = fileIo.readTextSync(filePath);
+      const data = JSON.parse(text) as LocalBookData;
+      this.bookCache.set(bookKey, data); // cache for subsequent calls
+      return data;
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'getBookData failed: %s', (e as Error).message);
+      return null;
+    }
   }
 
   async importBook(bookName: string, content: string): Promise<ImportResult> {
@@ -73,32 +94,17 @@ export class LocalBookManager {
   }
 
   getChapterList(bookKey: string): ChapterItem[] {
-    try {
-      const filePath = this.bookFilePath(bookKey);
-      if (!fileIo.accessSync(filePath)) return [];
-      const text = fileIo.readTextSync(filePath);
-      const data = JSON.parse(text) as LocalBookData;
-      return data.chapters.map((ch: LocalChapter, idx: number): ChapterItem => {
-        return { name: ch.name, url: `local://${bookKey}/${idx}` };
-      });
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, 'getChapterList failed: %s', (e as Error).message);
-      return [];
-    }
+    const data = this.getBookData(bookKey);
+    if (!data) return [];
+    return data.chapters.map((ch: LocalChapter, idx: number): ChapterItem => {
+      return { name: ch.name, url: `local://${bookKey}/${idx}` };
+    });
   }
 
   getChapterContent(bookKey: string, chapterIndex: number): string {
-    try {
-      const filePath = this.bookFilePath(bookKey);
-      if (!fileIo.accessSync(filePath)) return '';
-      const text = fileIo.readTextSync(filePath);
-      const data = JSON.parse(text) as LocalBookData;
-      if (chapterIndex < 0 || chapterIndex >= data.chapters.length) return '';
-      return data.chapters[chapterIndex].content;
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, 'getChapterContent failed: %s', (e as Error).message);
-      return '';
-    }
+    const data = this.getBookData(bookKey);
+    if (!data || chapterIndex < 0 || chapterIndex >= data.chapters.length) return '';
+    return data.chapters[chapterIndex].content;
   }
 
   hasBook(bookKey: string): boolean {
@@ -110,6 +116,7 @@ export class LocalBookManager {
   }
 
   removeBook(bookKey: string): void {
+    this.bookCache.delete(bookKey); // clear in-memory cache
     try {
       const filePath = this.bookFilePath(bookKey);
       if (fileIo.accessSync(filePath)) {

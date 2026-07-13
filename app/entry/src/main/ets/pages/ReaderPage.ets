@@ -70,8 +70,8 @@ struct ReaderPage {
   private pageParaStart: number[] = []; // starting paragraph index per page
   @State currentPageParas: PagePara[] = []; // current page paragraphs with highlight state
   @State readingParaIdx: number = -1;
-  private readonly CHARS_PER_LINE: number = 43; // (screenWidth - padding - indent) / fontSize
-  private readonly LINES_PER_PAGE: number = 24; // conservative line count per page
+  private readonly CHARS_PER_LINE: number = 41; // (screenWidth - padding*2) / fontSize ≈ (1084-24)/24
+  private readonly LINES_PER_PAGE: number = 22; // line count per page at fontSize 24
   private isSwipping: boolean = false;
   private savedPage: number = 0;
 
@@ -378,14 +378,14 @@ struct ReaderPage {
           Column() {
             ForEach(this.currentPageParas, (item: PagePara) => {
               Text(item.text)
-                .fontSize(22)
-                .lineHeight(40)
+                .fontSize(24)
+                .lineHeight(42)
                 .fontColor(item.isReading ? '#64b5f6' : '#e0e0e0')
                 .textAlign(TextAlign.Start)
                 .width('100%')
             })
           }
-          .padding({ left: 16, right: 16, top: this.statusBarInset + 14, bottom: 8 })
+          .padding({ left: 12, right: 12, top: this.statusBarInset + 14, bottom: 8 })
           .width('100%')
           .layoutWeight(1)
           .clip(true)
