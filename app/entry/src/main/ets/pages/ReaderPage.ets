@@ -361,6 +361,10 @@ struct ReaderPage {
         Column({ space: 8 }) {
           LoadingProgress().width(40).height(40)
           Text('正在加载...').fontSize(14).fontColor('#888')
+          Button('返回', { type: ButtonType.Normal })
+            .height(36).margin({ top: 8 })
+            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+            .onClick(() => { router.back({ url: 'pages/MainPage' }); })
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else if (this.errorMsg) {
