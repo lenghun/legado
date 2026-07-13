@@ -88,3 +88,16 @@
 - 修改 TTS 回调后，必须在设备上验证"音频播放段N时高亮在段N"
 - 不能只看 `onStart` 日志是否存在，要看时序是否正确
 - 必须验证：`onStart` → 高亮移动 → 等待播放完成 → `onComplete` → 下一段 `onStart`
+
+## 10. 子组件数据加载不能依赖父组件异步回调
+
+**犯错经过**：书架加载慢反复出现 2 次。BookshelfView 依赖 `@Prop @Watch refreshTrigger` 加载首屏数据，但 `refreshTrigger++` 在 `await Storage.init()` 之后才执行。子组件在 await 期间就 build 了，数据为空。
+
+**规则**：
+- 子组件必须在自身 `aboutToAppear()` 中直接调 Manager 加载数据
+- `@Prop @Watch refreshTrigger` 仅用于后续刷新（书源检测完成、Tab 切换）
+- 新增子组件时，检查是否依赖父组件异步回调加载首屏数据
+
+**验证**：
+- 新增/修改子组件后，冷启动 App 检查首屏数据是否立即显示
+- grep `@Prop @Watch` 确认所有子组件都有 `aboutToAppear` 直接加载

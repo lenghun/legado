@@ -110,6 +110,21 @@ export class XxxManager {
 
 ---
 
+## 四-B、组件数据加载约束
+
+| 约束 | 说明 |
+|------|------|
+| **子组件必须在自身 aboutToAppear 中加载数据** | 不能依赖父组件的 @Prop @Watch 回调作为首次数据加载时机 |
+| @Prop @Watch refreshTrigger 仅用于后续刷新 | 如书源检测完成、Tab 切换后的数据更新 |
+| 子组件 aboutToAppear 中直接调 Manager 加载 | 不经过 refreshTrigger 中转 |
+| 父组件 aboutToAppear 中的 await 不阻塞子组件首屏 | 子组件在 await 期间就创建了，必须能独立加载 |
+
+**违反此约束的症状**：App 启动后书架/书源/设置页空白，等待数秒后数据才出现。
+
+**原因**：ArkTS 组件生命周期是 `aboutToAppear → build`。子组件在父组件 `aboutToAppear` 的 `await` 期间就被创建并 build，此时 `@Prop refreshTrigger` 还没变化，`@Watch` 不会触发，子组件 `@State` 数据为空。
+
+---
+
 ## 五、WebView Bridge 约束
 
 | 约束 | 说明 |

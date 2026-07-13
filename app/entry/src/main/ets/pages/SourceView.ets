@@ -22,6 +22,11 @@ export struct SourceView {
     this.applyFilter();
   }
 
+  aboutToAppear() {
+    this.allSources = this.srcMgr.getAllSources();
+    this.applyFilter();
+  }
+
   private applyFilter(): void {
     if (!this.filterKeyword) {
       this.filteredSources = this.allSources;

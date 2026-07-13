@@ -9,6 +9,10 @@ export struct SettingsView {
     this.cacheSize = ContentCache.getInstance().getCacheSize();
   }
 
+  aboutToAppear() {
+    this.cacheSize = ContentCache.getInstance().getCacheSize();
+  }
+
   build() {
     Column() {
       // Cache row — no sub-title, inline with help

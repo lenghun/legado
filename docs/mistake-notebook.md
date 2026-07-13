@@ -155,6 +155,30 @@
 
 ---
 
+## 错题 #8：子组件依赖父组件异步回调加载首屏数据（反复出现）
+
+**出现次数**：2 次
+
+| 第几次 | 场景 | 当时修复 | 为什么不够 |
+|--------|------|----------|-----------|
+| 1 | MainPage 中 `await window.getLastWindow` 阻塞 refreshTrigger++ | 改成 `.then()` 后台执行 | 只解决了 await 阻塞，没解决子组件依赖 refreshTrigger 的根本架构 |
+| 2 | 用户再次反馈"书架加载慢" | BookshelfView 加 aboutToAppear 直接加载 | ✅ 根因修复 |
+
+**根因**：BookshelfView/SourceView/SettingsView 三个子组件都通过 `@Prop @Watch('onRefresh') refreshTrigger` 加载首屏数据。但 `refreshTrigger` 在 `MainPage.aboutToAppear` 的 `await Storage.init()` 之后才设置。子组件在 await 期间就 build 了，此时 refreshTrigger 还没变，数据为空。
+
+**最终修复**：三个子组件都新增 `aboutToAppear()` 直接加载 Manager 数据。`refreshTrigger` 仅用于后续更新。
+
+**举一反三**：grep 发现 SourceView 和 SettingsView 有完全相同的 `@Prop @Watch refreshTrigger` 模式，一并修复。
+
+**防护**：
+- architecture-constraints.md 新增"四-B、组件数据加载约束"
+- 规则：子组件必须在自身 aboutToAppear 中加载数据，不依赖父组件 @Prop @Watch
+- mistake-prevention.md 第 10 条
+
+**教训**：修一个组件的问题时，必须 grep 所有同类模式（`@Prop @Watch`），不能只修当前反馈的那个。
+
+---
+
 ## 防护规则（新问题出现时必须执行）
 
 当同一个问题第 2 次出现时：
