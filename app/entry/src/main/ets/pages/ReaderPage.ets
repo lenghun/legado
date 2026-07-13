@@ -1,4 +1,4 @@
-﻿import { router, window } from '@kit.ArkUI';
+﻿import { router, window, display } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem, BookItem } from '../common/BookSourceEngine';
 import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
@@ -70,8 +70,15 @@ struct ReaderPage {
   private pageParaStart: number[] = []; // starting paragraph index per page
   @State currentPageParas: PagePara[] = []; // current page paragraphs with highlight state
   @State readingParaIdx: number = -1;
-  private readonly CHARS_PER_LINE: number = 38; // conservative: (screenWidth - padding*2) / fontSize, rounded down
-  private readonly LINES_PER_PAGE: number = 20; // conservative line count — better to have empty space than clipped text
+  private readonly FONT_SIZE: number = 24;
+  private readonly LINE_HEIGHT: number = 42;
+  private readonly PADDING_H: number = 12; // left/right padding
+  private readonly INDENT_CHARS: number = 2; // \u3000\u3000 = 2 full-width spaces
+  private readonly PADDING_TOP: number = 14; // content top padding (beyond statusBarInset)
+  private readonly PADDING_BOTTOM: number = 8; // content bottom padding
+  private readonly PAGE_INDICATOR_HEIGHT: number = 20; // approximate page indicator area
+  private charsPerLine: number = 38; // calculated at runtime
+  private linesPerPage: number = 20; // calculated at runtime
   private isSwipping: boolean = false;
   private savedPage: number = 0;
 
@@ -82,7 +89,11 @@ struct ReaderPage {
       this.currentIdx = args.chapterIndex;
       this.resumeChunkIndex = args.startChunk || 0;
       this.savedPage = args.startPage || 0;
+      this.calcPageLayout();
       this.loadContent();
+    } else {
+      this.loading = false;
+      this.errorMsg = '参数错误：无法加载章节';
     }
     const savedSpeed = this.tts.getSpeed();
     this.speedIdx = SPEEDS.indexOf(savedSpeed) >= 0 ? SPEEDS.indexOf(savedSpeed) : 0;
@@ -92,6 +103,7 @@ struct ReaderPage {
       const win = await window.getLastWindow(getContext(this));
       const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       this.statusBarInset = px2vp(area.topRect.height);
+      this.calcPageLayout(); // recalculate with actual statusBarInset
     } catch (e) {
       hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message);
     }
@@ -255,6 +267,29 @@ struct ReaderPage {
     }
   }
 
+  /** Calculate exact charsPerLine and linesPerPage from actual screen dimensions */
+  private calcPageLayout(): void {
+    try {
+      const disp = display.getDefaultDisplaySync();
+      const screenWidthVp = disp.width / disp.densityPixels;
+      const screenHeightVp = disp.height / disp.densityPixels;
+
+      // Available width for text = screen - left/right padding (indent only affects first line of each paragraph)
+      const availableWidth = screenWidthVp - this.PADDING_H * 2;
+      this.charsPerLine = Math.floor(availableWidth / this.FONT_SIZE);
+
+      // Available height = screen - statusBar - top padding - bottom padding - page indicator
+      const availableHeight = screenHeightVp - this.statusBarInset - this.PADDING_TOP - this.PADDING_BOTTOM - this.PAGE_INDICATOR_HEIGHT;
+      this.linesPerPage = Math.floor(availableHeight / this.LINE_HEIGHT);
+
+      hilog.info(0x9901, TAG, 'calcPageLayout: screen=%dx%dvp charsPerLine=%d linesPerPage=%d',
+        screenWidthVp, screenHeightVp, this.charsPerLine, this.linesPerPage);
+    } catch (e) {
+      hilog.error(0x9901, TAG, 'calcPageLayout failed: %s', (e as Error).message);
+      // Keep default values
+    }
+  }
+
   private buildPages(): void {
     this.pageContent = [];
     this.pageParaStart = [];
@@ -264,9 +299,17 @@ struct ReaderPage {
     let pageStartIdx = 0;
     for (let i = 0; i < this.paragraphs.length; i++) {
       const indented = '\u3000\u3000' + this.paragraphs[i];
-      // Estimate lines: ceil(textLength / charsPerLine) + 1 for paragraph break
-      const paraLines = Math.ceil(indented.length / this.CHARS_PER_LINE) + 1;
-      if (pageLines + paraLines > this.LINES_PER_PAGE && page) {
+      // Calculate lines: first line has indent (fewer chars), subsequent lines are full width
+      const firstLineCapacity = this.charsPerLine - this.INDENT_CHARS;
+      const textLen = this.paragraphs[i].length;
+      let paraLines: number;
+      if (textLen <= firstLineCapacity) {
+        paraLines = 1;
+      } else {
+        paraLines = 1 + Math.ceil((textLen - firstLineCapacity) / this.charsPerLine);
+      }
+      paraLines += 1; // paragraph break
+      if (pageLines + paraLines > this.linesPerPage && page) {
         this.pageContent.push(page);
         this.pageParaStart.push(pageStartIdx);
         page = indented + '\n';
@@ -408,7 +451,6 @@ struct ReaderPage {
           .padding({ left: 12, right: 12, top: this.statusBarInset + 14, bottom: 8 })
           .width('100%')
           .layoutWeight(1)
-          .clip(true)
           .alignItems(HorizontalAlign.Start)
 
           // Page indicator
