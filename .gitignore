@@ -24,3 +24,7 @@ Thumbs.db
 # Build artifacts
 *.hap
 *.app
+
+.codegraph/
+.omo/
+

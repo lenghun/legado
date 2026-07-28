@@ -7,19 +7,33 @@
 - **Bundle Name**: `com.legadoTeam.app`
 - **平台**: HarmonyOS NEXT API 24
 - **语言**: ArkTS（严格模式）
-- **工程目录**: `app/`
+- **工程目录**: `.`（根目录即 DevEco 工程）
 
 ## 目录结构
 
 ```
-read-listen/
-├── app/          # HarmonyOS 工程（DevEco Studio 项目）
-├── docs/         # 设计文档 + 技术约束
-├── reviews/      # 代码检视报告
-├── progress/     # 进度跟踪（STATUS.md + todo.md）
-├── signing/      # 签名材料（cert/profile/p12）
-├── AGENTS.md     # 本文件
-└── README.md     # 项目说明
+read-listen/              ← git 根目录 = DevEco 工程根目录
+├── build-profile.json5   ← DevEco 工程配置
+├── hvigorw               ← 构建工具
+├── oh-package.json5      ← 依赖管理
+├── AppScope/             ← 应用级资源
+├── entry/                ← 主模块
+│   ├── build-profile.json5
+│   ├── oh-package.json5
+│   └── src/
+│       ├── main/ets/
+│       │   ├── common/   ← 业务逻辑（纯函数 + 单例，可测试）
+│       │   ├── entryability/
+│       │   └── pages/    ← UI 组件（薄，委托给 common/）
+│       └── ohosTest/ets/ ← 测试代码
+│           ├── test/          ← Ability.test.ets (71项)
+│           ├── testability/   ← TestAbility
+│           └── testrunner/    ← OpenHarmonyTestRunner
+├── AGENTS.md             ← 项目指令（agent 自动发现）
+├── run-tests.ps1         ← 强制验证脚本
+├── docs/                 ← 设计文档 + 技术约束
+├── progress/             ← 进度跟踪（STATUS.md）
+└── README.md
 ```
 
 ## 关键文件
@@ -40,7 +54,13 @@ read-listen/
 | `app/entry/src/main/ets/pages/ReaderPage.ets` | 阅读器（TTS同步 + calcPageLayout + onBackPress） |
 | `app/entry/src/main/ets/pages/ChapterListPage.ets` | 章节目录（动态statusBarInset） |
 | `app/entry/src/main/resources/rawfile/bridge.html` | WebView JS 引擎 + legado.* API |
-| `app/entry/src/ohosTest/ets/test/Ability.test.ets` | 50项集成测试 |
+| `app/entry/src/main/ets/common/Pagination.ets` | 分页纯函数（从 ReaderPage.buildPages 提取，可测） |
+| `app/entry/src/main/ets/common/ReadingFlow.ets` | 朗读流程纯函数（shouldAdvanceOnComplete + getNextReadingTarget） |
+| `app/entry/src/ohosTest/ets/test/Ability.test.ets` | 71项集成测试 |
+| `app/entry/src/ohosTest/ets/testability/TestAbility.ets` | 测试Ability（启动 hypium + 存储 TestContext） |
+| `app/entry/src/ohosTest/ets/testrunner/OpenHarmonyTestRunner.ets` | 测试运行器（启动 TestAbility） |
+| `app/entry/src/ohosTest/ets/test/TestContext.ets` | 严格模式安全的上下文存储 |
+| `run-tests.ps1` | 强制验证脚本（编译+安装+aa test+解析结果） |
 
 ## 编译环境
 
@@ -60,9 +80,35 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 & "E:\soft\DevEco Studio\tools\hvigor\bin\hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
 ```
 
+> **注意**：编译命令在项目根目录执行，不需要 `--workdir app`。
+
+## 架构原则（AI 友好）
+
+1. **业务逻辑在 `common/`，UI 在 `pages/`**
+   - `common/` 里的代码不依赖 ArkUI，可以单独测试
+   - `pages/` 里的 @Component 尽量薄，委托给 `common/`
+
+2. **纯函数提取到独立文件**
+   - `Pagination.ets` — `paginate()` 从 ReaderPage.buildPages 提取
+   - `ReadingFlow.ets` — `shouldAdvanceOnComplete()` + `getNextReadingTarget()` 从 TTSManager/ReaderPage 提取
+   - 规则：private 逻辑要测 → 提取为纯函数 → 测试调用纯函数
+
+3. **外部依赖明确隔离**
+   - `BookSourceEngine` — 网络 + WebView（测试时用假数据注入替代）
+   - `TTSManager` — TTS 引擎（测试时提取决策逻辑为纯函数）
+   - `Storage` — 文件 + preferences（测试时用 TestContext 提供真实上下文）
+
+4. **每个文件单一职责，<250 行**
+   - 大文件拆分时，提取纯函数到新文件
+   - 文件名 = 函数名或模块名，AI 容易定位
+
+5. **hilog 覆盖关键路径**
+   - 每个 `common/` 模块在入口和出口加 hilog
+   - AI 验证时看 hilog 确认代码执行，不依赖 UI 自动化
+
 ## 当前状态
 
-v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（SelfTest 61 项 + ohosTest 50 项），工具链配置完成（CodeGraph + autolearn + Karpathy）。详见 `progress/STATUS.md`。
+v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（SelfTest 61 项 + ohosTest 71 项），工具链配置完成（CodeGraph + autolearn + Karpathy）。详见 `progress/STATUS.md`。
 
 ## 开发约束
 
@@ -90,6 +136,45 @@ v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（Se
 - 有实际回调时不估算（如 TTS onComplete 第二次 = 播放完成）
 - 修一个 bug 后必须 grep 所有同类调用方（举一反三）
 - 改代码后必须运行 SelfTest（编译通过 ≠ 测试通过）
+
+### 测试真实性约束（防虚假 UT）
+
+> **背景**：2026-07-15 发现 ohosTest 声称"50项"但 0 项能编译——语法错误、getContext(this) 严格模式违规、无测试 Ability 基础设施、测试期望值是 LLM 幻觉（常量全错、复制了同样的 bug、不调用实际代码）。以下规则防止重演。
+
+1. **测试必须调用实际代码，不能重新实现逻辑**
+   - ❌ 在测试里写 `Math.ceil(text.length / 38) + 1` 然后断言结果——这测的是测试自己的公式
+   - ✅ 调用 `paginate(paragraphs, 14, 17, 2)` 然后断言返回值——这测的是实际代码
+
+2. **测试常量必须用运行时真实值，不能编造**
+   - ❌ `CHARS_PER_LINE = 38`（编造的，实际是 14）
+   - ✅ `CHARS_PER_LINE = 14`（从 hilog `calcPageLayout` 确认的运行时值）
+   - 验证方法：`hdc shell "hilog -x | grep calcPageLayout"`
+
+3. **测试必须编译通过才能声称存在**
+   - ❌ 在 STATUS.md 写"50项测试"但从未编译
+   - ✅ `hvigorw assembleHap --mode module -p module=entry@ohosTest` 编译通过后才计数
+
+4. **测试必须在设备上运行通过才能声称通过**
+   - ❌ "编译通过 = 测试通过"
+   - ✅ `.\run-tests.ps1` 退出码 0 = 全绿
+   - `OHOS_REPORT_CODE: 0` = 全绿，`-1` = 有失败
+
+5. **private 方法必须提取为纯函数才能测试**
+   - ❌ 测试重新实现 `buildPages` 的逻辑（无法验证实际代码）
+   - ✅ 提取 `paginate()` 到 `Pagination.ets`，测试调用纯函数
+
+6. **测试期望值必须对照实现代码确认，不能凭猜测**
+   - ❌ "一段文字应该返回 1 个 chunk"（实际是 2，因为每段一个 chunk）
+   - ✅ 读 `splitText` 实现：`paragraphs = text.split(/\n+/)`，2 段 = 2 chunk
+
+7. **STATUS.md 测试数量只能写已验证的数字**
+   - ❌ "ohosTest 50项"（从未编译运行）
+   - ✅ "ohosTest 71项（编译通过，待设备运行验证）" 或 "71项（run-tests.ps1 验证 71/71 全绿）"
+
+8. **改代码前先锁基线，改后对比**
+   - 改前：`run-tests.ps1` 录基线 + hilog 录"当前正常"
+   - 改后：再跑一遍，对比差异
+   - 不锁基线 = 不知道改坏了什么
 
 ### 修改代码后必须执行的 6 步
 0. 业界方案调研（查 module-features-matrix.md）

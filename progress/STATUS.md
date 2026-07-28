@@ -96,17 +96,41 @@
 | BookSource 补充 | 7 | getSourceCode/getSources/getEnabledCount/collection |
 | 回归测试 | 6 | makeBookKey/position/switchSource |
 
-### ohosTest 集成测试 (50 项)
+### ohosTest 集成测试 (71 项 — 编译通过，待设备运行验证)
+> 2026-07-15 首次修复测试基础设施（TestAbility/TestRunner/TestContext）后从 0→45 项。
+> 2026-07-22 扩展流程测试+IO测试至 71 项。
+
 | 测试套件 | 用例数 | 覆盖 |
 |---------|--------|------|
 | StorageTest | 3 | 文件读写/preferences |
 | ContentCacheTest | 6 | 缓存/LRU/flush持久化 |
 | BookshelfManagerTest | 5 | 增删/多源/位置/换源/孤儿 |
-| TTSManagerTest | 12 | splitText/clamp/hasContent/chunkParaMap/clear |
+| TTSManagerTest | 6 | splitText/clamp/hasContent/chunkParaMap/clear |
 | LocalBookManagerTest | 5 | 解析/越界/节回卷 |
 | BookSourceManagerTest | 5 | 解析/去重/开关/禁用 |
-| TTSStateMachineTest | 8 | 每段一chunk/空行/trim/缩进/clear/clamp |
+| TTSStateMachineTest | 12 | 每段一chunk/空行/trim/缩进/clear/clamp |
+| ReaderPageLogicTest | 5 | paginate纯函数：页面填充/无丢失/跨页拆分/空/单段 |
+| ReadingFlowTest | 5 | 流程：章节→分页→填充/TTS对齐/无丢失/clear重置/长段落跨页 |
+| EndToEndFlowTest | 7 | 端到端：搜索→书架→章节→缓存→分页→TTS→翻页 + 多源换源 + 缓存持久化 + TTS边界 |
+| IOFlowTest | 12 | 文件IO(大数据/覆盖/并发/多key/空值/has) + 缓存IO(flush/reload/LRU/TOC) + 书源IO(解析存储/删除清理) |
+
+| 测试套件 | 用例数 | 覆盖 |
+|---------|--------|------|
+| StorageTest | 3 | 文件读写/preferences |
+| ContentCacheTest | 6 | 缓存/LRU/flush持久化 |
+| BookshelfManagerTest | 5 | 增删/多源/位置/换源/孤儿 |
+| TTSManagerTest | 6 | splitText/clamp/hasContent/chunkParaMap/clear |
+| LocalBookManagerTest | 5 | 解析/越界/节回卷 |
+| BookSourceManagerTest | 5 | 解析/去重/开关/禁用 |
+| TTSStateMachineTest | 12 | 每段一chunk/空行/trim/缩进/clear/clamp |
 | ReaderPageLogicTest | 3 | 行数估算/保守分页/溢出翻页 |
+
+**测试基础设施** (2026-07-15 新建):
+- `ohosTest/ets/testability/TestAbility.ets` — 测试Ability
+- `ohosTest/ets/testrunner/OpenHarmonyTestRunner.ets` — 测试运行器 (Hypium.hypiumTest 触发执行)
+- `ohosTest/ets/test/TestContext.ets` — 严格模式安全的上下文存储
+- `ohosTest/module.json5` — 注册 TestAbility + testRunner
+- `run-tests.ps1` — 强制验证脚本 (build+install+aa test+parse OHOS_REPORT)
 
 ### 文档防护网
 | 文件 | 内容 |
@@ -198,6 +222,16 @@ docs/
 3. 后台播放流类型未确认是否为 AUDIOBOOK
 4. TXT 章节解析缺序章/楔子/Chapter X 格式
 5. 换源后位置重置（业界建议按章节名匹配）
+
+## 2026-07-15 修复记录
+
+| 问题 | 根因 | 修复 |
+|------|------|------|
+| ohosTest 从未编译运行 | 无测试Ability + getContext(this)严格模式违规 + 语法错误 | 新建 TestAbility/TestRunner/TestContext + 修复语法 + TestContext.get() 替代 |
+| ohosTest 5项失败 | 4项测试期望值与实现不符(LLM幻觉) + 1项app bug | 修复测试期望值 + TTSManager.clear 补充 chunkParaMap 重置 |
+| SelfTest 不可达 | 唯一调用方 SearchPage 未被 MainPage 加载 | SelfTest 按钮移入 SettingsView |
+| 书源校验误报 0/2 可用 | CHECK_TIMEOUT=3s 被 engine init(~2s) 占用，剩余~1s 不够网络请求 | CHECK_TIMEOUT 3000→10000 |
+| STATUS.md 测试数虚报 | 声称"50项"但从未编译运行 | 更正为实际 45 项（首次运行验证）|
 
 ## 下一步优先级
 

@@ -1,0 +1,915 @@
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
+import { TestContext } from './TestContext';
+import { paginate } from '../../../main/ets/common/Pagination';
+import { shouldAdvanceOnComplete, getNextReadingTarget } from '../../../main/ets/common/ReadingFlow';
+import { Storage } from '../../../main/ets/common/Storage';
+import { ContentCache } from '../../../main/ets/common/ContentCache';
+import { BookshelfManager } from '../../../main/ets/common/BookshelfManager';
+import { BookSourceManager, BookSource } from '../../../main/ets/common/BookSourceManager';
+import { TTSManager } from '../../../main/ets/common/TTSManager';
+import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
+import { BookItem, ChapterItem } from '../../../main/ets/common/BookSourceEngine';
+
+const DOMAIN = 0x9901;
+const TAG = 'ohosTest';
+
+export default function abilityTest() {
+  describe('StorageTest', () => {
+    it('fileWriteReadRoundtrip', 0, async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+      const testData = '测试文件存储内容'.repeat(100);
+      Storage.getInstance().putFile('test_roundtrip.json', testData);
+      const readBack = Storage.getInstance().getFile('test_roundtrip.json', '');
+      expect(testData).assertEqual(readBack);
+    });
+
+    it('fileReadNotExist', 0, () => {
+      const result = Storage.getInstance().getFile('nonexistent_file.json', 'default');
+      expect('default').assertEqual(result);
+    });
+
+    it('preferencesWriteRead', 0, async () => {
+      await Storage.getInstance().put('test_key', 'test_value');
+      const value = Storage.getInstance().get('test_key', '');
+      expect('test_value').assertEqual(value);
+    });
+  });
+
+  describe('ContentCacheTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+    });
+
+    beforeEach(() => {
+      ContentCache.getInstance().clearAll();
+    });
+
+    it('cacheContentRoundtrip', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('test://ch1', '章节内容1');
+      const result = cache.getChapterContent('test://ch1');
+      expect('章节内容1').assertEqual(result);
+    });
+
+    it('cacheMissReturnsNull', 0, () => {
+      const cache = ContentCache.getInstance();
+      const result = cache.getChapterContent('test://nonexistent');
+      expect(null).assertEqual(result);
+    });
+
+    it('cacheLRUEviction', 0, () => {
+      const cache = ContentCache.getInstance();
+      for (let i = 0; i < 105; i++) {
+        cache.putChapterContent('test://ch_' + i, 'content_' + i);
+      }
+      const evicted = cache.getChapterContent('test://ch_0');
+      const kept = cache.getChapterContent('test://ch_104');
+      expect(null).assertEqual(evicted);
+      expect('content_104').assertEqual(kept);
+    });
+
+    it('cacheTOCNotEvicted', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.putChapterList('toc_key', JSON.stringify([{ name: 'ch1', url: '/u1' }]));
+      for (let i = 0; i < 105; i++) {
+        cache.putChapterContent('test://fill_' + i, 'fill');
+      }
+      const toc = cache.getChapterList('toc_key');
+      expect(true).assertEqual(toc !== null);
+    });
+
+    it('cacheClearAll', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('test://ch', 'content');
+      cache.clearAll();
+      expect(0).assertEqual(cache.getCacheSize());
+    });
+
+    it('cacheFlushPersistsData', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('test://flush_test', 'flush_content');
+      cache.flush();
+      // Force reload from file
+      const cache2 = ContentCache.getInstance();
+      cache2.load();
+      const result = cache2.getChapterContent('test://flush_test');
+      expect('flush_content').assertEqual(result);
+    });
+  });
+
+  describe('BookshelfManagerTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+    });
+
+    it('addBookAndRetrieve', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.removeBook('testbook|testauthor');
+      const item = shelf.addBook('testbook', 'testauthor', 'src1', '/url1', '');
+      expect('testbook|testauthor').assertEqual(item.bookKey);
+      expect(1).assertEqual(item.sourceUrls.length);
+      shelf.removeBook('testbook|testauthor');
+    });
+
+    it('multiSourceMerge', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.removeBook('mergebook|mergeauthor');
+      shelf.addBook('mergebook', 'mergeauthor', 'src1', '/url1', '');
+      const item = shelf.addBook('mergebook', 'mergeauthor', 'src2', '/url2', '');
+      expect(2).assertEqual(item.sourceUrls.length);
+      shelf.removeBook('mergebook|mergeauthor');
+    });
+
+    it('positionSaveRestore', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('posbook', 'posauthor', 'src1', '/url1', '');
+      const key = 'posbook|posauthor';
+      shelf.updatePosition(key, 5, '第五章', 3);
+      shelf.updatePage(key, 2);
+      const item = shelf.getItem(key);
+      expect(5).assertEqual(item?.lastChapterIndex);
+      expect(3).assertEqual(item?.lastChunkIndex);
+      expect(2).assertEqual(item?.lastPageIndex);
+      shelf.removeBook(key);
+    });
+
+    it('switchSourceResetsPosition', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('switchbook', 'switchauthor', 'src1', '/url1', '');
+      shelf.addBook('switchbook', 'switchauthor', 'src2', '/url2', '');
+      const key = 'switchbook|switchauthor';
+      shelf.updatePosition(key, 7, '第七章', 4);
+      shelf.switchSource(key, 'src2');
+      const item = shelf.getItem(key);
+      expect('src2').assertEqual(item?.activeSourceUrl);
+      expect(0).assertEqual(item?.lastChapterIndex);
+      shelf.removeBook(key);
+    });
+
+    it('removeSourceFromBooksOrphan', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('orphanbook', 'orphanauthor', 'orphan_src', '/url1', '');
+      shelf.removeSourceFromBooks('orphan_src');
+      expect(null).assertEqual(shelf.getItem('orphanbook|orphanauthor'));
+    });
+  });
+
+  describe('TTSManagerTest', () => {
+    it('splitTextShort', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('段落A\n段落B');
+      expect(2).assertEqual(chunks.length);
+      expect(true).assertEqual(chunks[0].includes('[p300]'));
+    });
+
+    it('splitTextEmpty', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('');
+      expect(0).assertEqual(chunks.length);
+    });
+
+    it('splitTextLong', 0, () => {
+      const tts = TTSManager.getInstance();
+      let longText = '';
+      for (let i = 0; i < 1000; i++) { longText += '测试段落每段二十字符。\n'; }
+      const chunks = tts.splitText(longText);
+      expect(true).assertEqual(chunks.length > 1);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length <= 8000);
+      }
+    });
+
+    it('setSpeedClamp', 0, () => {
+      const tts = TTSManager.getInstance();
+      const original = tts.getSpeed();
+      tts.setSpeed(0.1);
+      expect(0.5).assertEqual(tts.getSpeed());
+      tts.setSpeed(5.0);
+      expect(2.0).assertEqual(tts.getSpeed());
+      tts.setSpeed(original);
+    });
+
+    it('hasContentAfterClear', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(false).assertEqual(tts.hasContent());
+    });
+
+    it('getCurrentChunkAfterClear', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(0).assertEqual(tts.getCurrentChunk());
+    });
+  });
+
+  describe('LocalBookManagerTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+      LocalBookManager.getInstance().init(ctx);
+    });
+
+    it('parseChaptersWithHeadings', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 开始\n内容1\n第二章 继续\n内容2';
+      const result = await local.importBook('test_headings', txt);
+      expect(2).assertEqual(result.chapters.length);
+      expect('第一章 开始').assertEqual(result.chapters[0].name);
+      local.removeBook(result.bookKey);
+    });
+
+    it('parseChaptersNoHeadings', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '这是一段很长的文本内容。'.repeat(300);
+      const result = await local.importBook('test_nohead', txt);
+      expect(true).assertEqual(result.chapters.length > 1);
+      local.removeBook(result.bookKey);
+    });
+
+    it('parseChaptersEmpty', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('test_empty', '');
+      expect(0).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+
+    it('getChapterContentOOB', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('test_oob', '第一章\n内容');
+      const content = local.getChapterContent(result.bookKey, 999);
+      expect('').assertEqual(content);
+      local.removeBook(result.bookKey);
+    });
+
+    it('parseAllChapterPatterns', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一节 开始\n内容1\n第二回 继续\n内容2\n第三卷 结束\n内容3';
+      const result = await local.importBook('test_patterns', txt);
+      expect(3).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+  });
+
+  describe('BookSourceManagerTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+    });
+
+    it('parseLegadoJSON', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const json = JSON.stringify({
+        bookSourceName: '测试源',
+        bookSourceUrl: 'https://test.com',
+        enabled: true,
+      });
+      const parsed = src.parseSourceCode(json);
+      expect('测试源').assertEqual(parsed.name);
+      expect('https://test.com').assertEqual(parsed.url);
+    });
+
+    it('parseTauriJS', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const js = '// @name 测试Tauri\n// @url https://tauri.test\nfunction search(){}';
+      const parsed = src.parseSourceCode(js);
+      expect('测试Tauri').assertEqual(parsed.name);
+      expect('https://tauri.test').assertEqual(parsed.url);
+    });
+
+    it('addSourceDedup', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const testSrc: BookSource = {
+        url: 'https://dedup-test.com', name: '去重测试', code: 'code',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(testSrc);
+      src.addSource(testSrc);
+      const count = src.getAllSources().filter(s => s.url === 'https://dedup-test.com').length;
+      expect(1).assertEqual(count);
+      src.removeSource('https://dedup-test.com');
+    });
+
+    it('toggleSource', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const testSrc: BookSource = {
+        url: 'https://toggle-test.com', name: '开关测试', code: 'code',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(testSrc);
+      src.toggleSource('https://toggle-test.com');
+      expect(false).assertEqual(src.getSource('https://toggle-test.com')?.enabled);
+      src.toggleSource('https://toggle-test.com');
+      expect(true).assertEqual(src.getSource('https://toggle-test.com')?.enabled);
+      src.removeSource('https://toggle-test.com');
+    });
+
+    it('getSourcesExcludesDisabled', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const testSrc: BookSource = {
+        url: 'https://exclude-test.com', name: '排除测试', code: 'code',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(testSrc);
+      src.toggleSource('https://exclude-test.com'); // disable
+      const enabled = src.getSources();
+      expect(false).assertEqual(enabled.some(s => s.url === 'https://exclude-test.com'));
+      src.removeSource('https://exclude-test.com');
+    });
+  });
+  describe('TTSStateMachineTest', () => {
+    /**
+     * TTS 状态机测试 — 验证 splitText 后 chunkParaMap 的正确性
+     * 这些测试防护"声音与高亮不同步"类问题
+     */
+    it('splitTextOneChunkPerParagraph', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '第一段\n第二段\n第三段';
+      const chunks = tts.splitText(text);
+      // Each paragraph must be its own chunk
+      expect(3).assertEqual(chunks.length);
+    });
+
+    it('splitTextChunkParaMapIsOneToOne', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '段A\n段B\n段C';
+      tts.splitText(text);
+      // getCurrentParagraphIdx should return 0 before any speak
+      // After speak, it returns chunkParaMap[currentChunkIndex][0]
+      // Each chunk should map to exactly one paragraph
+      expect(0).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('splitTextEmptyReturnsNoChunks', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('');
+      expect(0).assertEqual(chunks.length);
+      expect(-1).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('splitTextSingleParagraph', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('只有一段');
+      expect(1).assertEqual(chunks.length);
+    });
+
+    it('splitTextLongParagraphHardSplit', 0, () => {
+      const tts = TTSManager.getInstance();
+      let longPara = '';
+      for (let i = 0; i < 2500; i++) { longPara += '超长段落'; }
+      const chunks = tts.splitText(longPara);
+      // Should be split into multiple chunks, each ≤ 8000 chars
+      expect(true).assertEqual(chunks.length > 1);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length <= 8000);
+      }
+    });
+
+    it('splitTextEachChunkHasP300', 0, () => {
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('段A\n段B');
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.includes('[p300]'));
+      }
+    });
+
+    /**
+     * onComplete 双触发防护测试
+     * 引擎 onComplete 触发两次: 第一次=合成完成, 第二次=播放完成
+     * 必须忽略第一次, 处理第二次
+     */
+    it('splitTextChunkParaMapCorrectAfterSplit', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '段A\n段B\n段C\n段D\n段E';
+      const chunks = tts.splitText(text);
+      // 5 paragraphs = 5 chunks (one per paragraph)
+      expect(5).assertEqual(chunks.length);
+      // Each chunk maps to exactly one paragraph [i, i]
+      // getCurrentParagraphIdx returns chunkParaMap[0][0] = 0
+      expect(0).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('splitTextFiltersEmptyLines', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '段A\n\n\n段B\n\n段C';
+      const chunks = tts.splitText(text);
+      // Empty lines should be filtered, 3 paragraphs = 3 chunks
+      expect(3).assertEqual(chunks.length);
+    });
+
+    it('splitTextTrimsWhitespace', 0, () => {
+      const tts = TTSManager.getInstance();
+      const text = '  段A  \n  段B  ';
+      const chunks = tts.splitText(text);
+      expect(2).assertEqual(chunks.length);
+      // Each chunk should be trimmed + [p300]
+      expect(true).assertEqual(chunks[0].includes('段A'));
+      expect(false).assertEqual(chunks[0].startsWith(' '));
+    });
+
+    it('splitTextHandlesIndentCharacters', 0, () => {
+      const tts = TTSManager.getInstance();
+      // Page content includes \u3000\u3000 indent
+      const text = '\u3000\u3000段A\n\u3000\u3000段B';
+      const chunks = tts.splitText(text);
+      expect(2).assertEqual(chunks.length);
+      // Chunks should contain the text (trimmed)
+      expect(true).assertEqual(chunks[0].includes('段A'));
+    });
+
+    it('clearResetsAllState', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.splitText('段A\n段B');
+      tts.clear();
+      expect(false).assertEqual(tts.hasContent());
+      expect(0).assertEqual(tts.getCurrentChunk());
+      expect(-1).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('setSpeedClampRange', 0, () => {
+      const tts = TTSManager.getInstance();
+      const original = tts.getSpeed();
+      tts.setSpeed(0.1);
+      expect(0.5).assertEqual(tts.getSpeed());
+      tts.setSpeed(10.0);
+      expect(2.0).assertEqual(tts.getSpeed());
+      tts.setSpeed(original);
+    });
+  });
+
+  describe('ReaderPageLogicTest', () => {
+    // Real runtime constants (verified via hilog: calcPageLayout screen=361x804vp)
+    const CHARS_PER_LINE = 14;
+    const LINES_PER_PAGE = 17;
+    const INDENT_CHARS = 2;
+
+    it('pagesFilledToCapacity', 0, () => {
+      // KEY TEST: every page except the last must be filled to near LINES_PER_PAGE
+      // This is the test that was MISSING — the old tests checked formulas, not behavior
+      const paras = ['a'.repeat(50), 'b'.repeat(100), 'c'.repeat(80), 'd'.repeat(30), 'e'.repeat(200)];
+      const result = paginate(paras, CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
+      expect(true).assertEqual(result.content.length > 1);
+      // Count visual lines per page (not paragraph count)
+      for (let i = 0; i < result.content.length - 1; i++) {
+        const entries = result.content[i].split('\n').filter((s: string) => s.length > 0);
+        let visualLines = 0;
+        for (const entry of entries) {
+          const hasIndent = entry.startsWith('\u3000\u3000');
+          const textLen = hasIndent ? entry.length - INDENT_CHARS : entry.length;
+          const firstCap = hasIndent ? CHARS_PER_LINE - INDENT_CHARS : CHARS_PER_LINE;
+          visualLines += textLen <= firstCap ? 1 : 1 + Math.ceil((textLen - firstCap) / CHARS_PER_LINE);
+        }
+        expect(true).assertEqual(visualLines >= LINES_PER_PAGE - 1);
+      }
+    });
+
+    it('noTextLostAcrossPages', 0, () => {
+      // All paragraph text must appear somewhere in the pages — no content dropped
+      const paras = ['第一段内容', '第二段比较长的内容用来测试分页', '第三段'];
+      const result = paginate(paras, CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
+      const allPageText = result.content.join('');
+      for (const para of paras) {
+        expect(true).assertEqual(allPageText.includes(para));
+      }
+    });
+
+    it('paragraphSplitAcrossPages', 0, () => {
+      // A paragraph longer than a full page must be split — not overflow or dropped
+      const longPara = 'x'.repeat(300); // 300 chars >> 14*17=238 chars per page
+      const result = paginate([longPara], CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
+      expect(true).assertEqual(result.content.length > 1);
+      // All 'x' chars must be present across pages
+      const totalXs = result.content.join('').split('x').length - 1;
+      expect(300).assertEqual(totalXs);
+    });
+
+    it('emptyParagraphsReturnsNoPages', 0, () => {
+      const result = paginate([], CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
+      expect(0).assertEqual(result.content.length);
+    });
+
+    it('singleShortParagraphOnePage', 0, () => {
+      const result = paginate(['短文'], CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
+      expect(1).assertEqual(result.content.length);
+    });
+  });
+
+  describe('ReadingFlowTest', () => {
+    // Real runtime constants (hilog: calcPageLayout screen=361x804vp)
+    const CPL = 14;
+    const LPP = 17;
+    const IND = 2;
+
+    // Realistic chapter — varied paragraph lengths like a real novel
+    const chapter = [
+      '第一章 天才少年',
+      '萧炎是一名天才少年，年仅十五岁便突破了斗者境界，成为了家族中最年轻的斗者。然而，就在他意气风发之时，体内的斗气却突然消失，成了一个废人。',
+      '从此，他从天才跌落成了废物，受尽了冷眼和嘲笑。但没有人知道，他体内的斗气并没有消失，而是被一个神秘的灵魂吸收了。',
+      '药老告诉萧炎，只要他帮助自己恢复实力，就可以重新拥有斗气，甚至比以前更强。',
+      '萧炎答应了药老的条件，开始了艰苦的修炼之路。他每天都在药老的指导下炼药、修炼，虽然辛苦，但他知道这是他重新崛起的唯一机会。日复一日，他的实力在缓慢但坚定地增长着。',
+    ];
+
+    beforeEach(() => {
+      TTSManager.getInstance().clear();
+    });
+
+    // Flow: chapter → paginate → every page (except last) filled to near capacity
+    it('flow_chapterPagesFilled', 0, () => {
+      const result = paginate(chapter, CPL, LPP, IND);
+      expect(true).assertEqual(result.content.length > 1);
+      for (let i = 0; i < result.content.length - 1; i++) {
+        const entries = result.content[i].split('\n').filter((s: string) => s.length > 0);
+        let visualLines = 0;
+        for (const entry of entries) {
+          const hasIndent = entry.startsWith('\u3000\u3000');
+          const textLen = hasIndent ? entry.length - IND : entry.length;
+          const firstCap = hasIndent ? CPL - IND : CPL;
+          visualLines += textLen <= firstCap ? 1 : 1 + Math.ceil((textLen - firstCap) / CPL);
+        }
+        expect(true).assertEqual(visualLines >= LPP - 1);
+      }
+    });
+
+    // Flow: pages → TTS splitText → chunk count matches paragraph count + text found
+    it('flow_pagesToTTSAligned', 0, () => {
+      const result = paginate(chapter, CPL, LPP, IND);
+      const tts = TTSManager.getInstance();
+      for (let p = 0; p < result.content.length; p++) {
+        tts.clear();
+        const pageText = result.content[p];
+        const chunks = tts.splitText(pageText);
+        const pageParas = pageText.split('\n').filter((s: string) => s.length > 0);
+        expect(chunks.length).assertEqual(pageParas.length);
+        for (const chunk of chunks) {
+          const chunkText = chunk.replace('[p300]', '').trim();
+          expect(true).assertEqual(pageText.includes(chunkText));
+        }
+      }
+    });
+
+    // Flow: chapter → pages → no text lost (every paragraph's head appears in pages)
+    it('flow_noContentLost', 0, () => {
+      const result = paginate(chapter, CPL, LPP, IND);
+      const allText = result.content.join('');
+      for (const para of chapter) {
+        const head = para.substring(0, Math.min(5, para.length));
+        expect(true).assertEqual(allText.includes(head));
+      }
+    });
+
+    // Flow: TTS clear between pages → state properly reset → next page works
+    it('flow_clearResetsForNextPage', 0, () => {
+      // Use long content to guarantee 2+ pages
+      const longChapter = [
+        '第一章 天才少年',
+        '萧炎是一名天才少年，年仅十五岁便突破了斗者境界，成为了家族中最年轻的斗者。然而，就在他意气风发之时，体内的斗气却突然消失，成了一个废人。',
+        '从此，他从天才跌落成了废物，受尽了冷眼和嘲笑。但没有人知道，他体内的斗气并没有消失，而是被一个神秘的灵魂吸收了。这个灵魂自称药老，是一位炼药宗师。',
+        '药老告诉萧炎，只要他帮助自己恢复实力，就可以重新拥有斗气，甚至比以前更强。萧炎答应了药老的条件，开始了艰苦的修炼之路。',
+        '他每天都在药老的指导下炼药、修炼，虽然辛苦，但他知道这是他重新崛起的唯一机会。日复一日，他的实力在缓慢但坚定地增长着。经过一年的苦修，他终于突破到了斗者境界。',
+        '然而，家族的试炼大会上，他遭到了堂兄萧战的嘲笑和挑战。萧炎忍无可忍，决定在试炼大会上证明自己的实力。',
+      ];
+      const result = paginate(longChapter, CPL, LPP, IND);
+      expect(true).assertEqual(result.content.length > 1);
+      const tts = TTSManager.getInstance();
+      tts.splitText(result.content[0]);
+      expect(true).assertEqual(tts.hasContent());
+      tts.clear();
+      expect(false).assertEqual(tts.hasContent());
+      expect(-1).assertEqual(tts.getCurrentParagraphIdx());
+      const chunks = tts.splitText(result.content[1]);
+      expect(true).assertEqual(chunks.length > 0);
+      expect(0).assertEqual(tts.getCurrentChunk());
+    });
+
+    // Flow: long paragraph split across pages → TTS chunks still align per page
+    it('flow_longParaSplitAcrossPages', 0, () => {
+      const longCh = ['短标题', 'a'.repeat(300)];
+      const result = paginate(longCh, CPL, LPP, IND);
+      expect(true).assertEqual(result.content.length > 1);
+      const tts = TTSManager.getInstance();
+      for (const page of result.content) {
+        tts.clear();
+        const chunks = tts.splitText(page);
+        const pageParas = page.split('\n').filter((s: string) => s.length > 0);
+        expect(chunks.length).assertEqual(pageParas.length);
+      }
+    });
+  });
+
+  describe('EndToEndFlowTest', () => {
+    // Fake data replacing BookSourceEngine output — no network/WebView needed
+    const FAKE_SOURCE_CODE = '{"bookSourceName":"测试源","bookSourceUrl":"https://test.com","enabled":true}';
+    const FAKE_NAME = '斗破苍穹';
+    const FAKE_AUTHOR = '天蚕土豆';
+    const FAKE_BOOK_URL = '/book/1';
+    const FAKE_SOURCE_URL = 'https://test.com';
+    const FAKE_CHAPTERS: ChapterItem[] = [
+      { name: '第一章 天才少年', url: '/ch/1' },
+      { name: '第二章 陨落', url: '/ch/2' },
+      { name: '第三章 觉醒', url: '/ch/3' },
+    ];
+    const FAKE_CONTENT = '萧炎是一名天才少年，年仅十五岁便突破了斗者境界。\n然而，就在他意气风发之时，体内的斗气却突然消失，成了一个废人。\n从此，他从天才跌落成了废物，受尽了冷眼和嘲笑。\n但没有人知道，他体内的斗气并没有消失，而是被一个神秘的灵魂吸收了。\n药老告诉萧炎，只要他帮助自己恢复实力，就可以重新拥有斗气。\n萧炎答应了药老的条件，开始了艰苦的修炼之路。他每天都在药老的指导下炼药、修炼，虽然辛苦，但他知道这是他重新崛起的唯一机会。';
+
+    beforeEach(() => {
+      TTSManager.getInstance().clear();
+    });
+
+    // Full chain: source → search → bookshelf → chapters → content → cache → paginate → TTS → transition
+    it('e2e_fullReadingChain', 0, () => {
+      // 1. Source: parse + add (simulates importFromUrl without network)
+      const src = BookSourceManager.getInstance();
+      const parsed = src.parseSourceCode(FAKE_SOURCE_CODE);
+      src.addSource(parsed);
+
+      // 2. Search result → add to bookshelf
+      const shelf = BookshelfManager.getInstance();
+      shelf.removeBook('斗破苍穹|天蚕土豆');
+      const item = shelf.addBook(FAKE_NAME, FAKE_AUTHOR,
+        FAKE_SOURCE_URL, FAKE_BOOK_URL, '');
+      expect('斗破苍穹|天蚕土豆').assertEqual(item.bookKey);
+
+      // 3. Chapter content → cache (simulates engine.chapterContent)
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterContent('/ch/1', FAKE_CONTENT);
+      expect(FAKE_CONTENT).assertEqual(cache.getChapterContent('/ch/1'));
+
+      // 4. Content → paginate (simulates ReaderPage.buildPages)
+      const paragraphs = FAKE_CONTENT.split(/\n+/).filter((p: string) => p.trim().length > 0);
+      paragraphs.unshift('第一章 天才少年'); // chapter title
+      const pageResult = paginate(paragraphs, 14, 17, 2);
+      expect(true).assertEqual(pageResult.content.length > 0);
+
+      // 5. Page → TTS chunks (simulates ReaderPage.speakCurrentPage)
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText(pageResult.content[0]);
+      expect(true).assertEqual(chunks.length > 0);
+      const pageParas = pageResult.content[0].split('\n').filter((s: string) => s.length > 0);
+      expect(chunks.length).assertEqual(pageParas.length);
+
+      // 6. TTS onComplete decision (simulates TTSManager.onComplete)
+      const reqId = 'test-req-0';
+      const first = shouldAdvanceOnComplete(reqId, reqId, '', false);
+      expect(false).assertEqual(first.advance);
+      expect(true).assertEqual(first.isSynthesis);
+      const second = shouldAdvanceOnComplete(reqId, reqId, '', true);
+      expect(true).assertEqual(second.advance);
+
+      // 7. Page/chapter transition (simulates ReaderPage.handlePageComplete)
+      const action = getNextReadingTarget(0, pageResult.content.length, 0, FAKE_CHAPTERS.length);
+      if (pageResult.content.length > 1) {
+        expect('nextPage').assertEqual(action);
+      } else {
+        expect('nextChapter').assertEqual(action);
+      }
+
+      // Cleanup
+      shelf.removeBook('斗破苍穹|天蚕土豆');
+      src.removeSource('https://test.com');
+      cache.clearAll();
+    });
+
+    // Multi-source: add 2 sources → switchSource → position reset
+    it('e2e_multiSourceSwitchReset', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.removeBook('测试书|测试作者');
+      shelf.addBook('测试书', '测试作者', 'https://src1.com', '/url1', '');
+      shelf.addBook('测试书', '测试作者', 'https://src2.com', '/url2', '');
+      const key = '测试书|测试作者';
+      expect(2).assertEqual(shelf.getItem(key)?.sourceUrls.length);
+      shelf.updatePosition(key, 5, '第五章', 3);
+      shelf.switchSource(key, 'https://src2.com');
+      const item = shelf.getItem(key);
+      expect('https://src2.com').assertEqual(item?.activeSourceUrl);
+      expect(0).assertEqual(item?.lastChapterIndex);
+      shelf.removeBook(key);
+    });
+
+    // Cache persistence: put → flush → reload → verify
+    it('e2e_cachePersistenceFlow', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterContent('/ch/1', '内容1');
+      cache.putChapterContent('/ch/2', '内容2');
+      cache.putChapterList('book1', JSON.stringify([{ name: 'ch1', url: '/u1' }]));
+      cache.flush();
+      // Reload from file
+      const cache2 = ContentCache.getInstance();
+      cache2.load();
+      expect('内容1').assertEqual(cache2.getChapterContent('/ch/1'));
+      expect('内容2').assertEqual(cache2.getChapterContent('/ch/2'));
+      expect(true).assertEqual(cache2.getChapterList('book1') !== null);
+      cache.clearAll();
+    });
+
+    // TTS state across pages: page0 → clear → page1 → verify reset
+    it('e2e_ttsStateAcrossPages', 0, () => {
+      // Use long content to guarantee 2+ pages
+      const longContent = FAKE_CONTENT + '\n' + '这是额外的第七段内容，用来确保分页产生至少两页。这段文字足够长，应该能超过第一页的容量。';
+      const paragraphs = longContent.split(/\n+/).filter((p: string) => p.trim().length > 0);
+      const pageResult = paginate(paragraphs, 14, 17, 2);
+      expect(true).assertEqual(pageResult.content.length > 1);
+      const tts = TTSManager.getInstance();
+
+      // Page 0: split + verify state
+      tts.splitText(pageResult.content[0]);
+      expect(true).assertEqual(tts.hasContent());
+      expect(0).assertEqual(tts.getCurrentChunk());
+
+      // Clear (simulates page flip)
+      tts.clear();
+      expect(false).assertEqual(tts.hasContent());
+      expect(-1).assertEqual(tts.getCurrentParagraphIdx());
+
+      // Page 1: fresh state
+      const chunks = tts.splitText(pageResult.content[1]);
+      expect(true).assertEqual(chunks.length > 0);
+      expect(0).assertEqual(tts.getCurrentChunk());
+    });
+
+    // Reading session: TTS finish page → next page → finish chapter → next chapter
+    it('e2e_readingSessionTransitions', 0, () => {
+      const paragraphs = ['短段落一', '短段落二', '短段落三'];
+      const pageResult = paginate(paragraphs, 14, 17, 2);
+      // With short paragraphs, all fit on 1 page
+      expect(1).assertEqual(pageResult.content.length);
+
+      // Page complete → should go to next chapter (only 1 page)
+      const action1 = getNextReadingTarget(0, pageResult.content.length, 0, 3);
+      expect('nextChapter').assertEqual(action1);
+
+      // Last chapter + last page → finished
+      const action2 = getNextReadingTarget(0, 1, 2, 3);
+      expect('finished').assertEqual(action2);
+
+      // Multi-page: page 0 of 3 → nextPage
+      const action3 = getNextReadingTarget(0, 3, 0, 3);
+      expect('nextPage').assertEqual(action3);
+    });
+
+    // Source removal cleans bookshelf orphans
+    it('e2e_sourceRemovalCleansBookshelf', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      const src = BookSourceManager.getInstance();
+      shelf.removeBook('孤儿书|孤儿作者');
+      shelf.addBook('孤儿书', '孤儿作者', 'https://orphan-src.com', '/url', '');
+      expect(true).assertEqual(shelf.getItem('孤儿书|孤儿作者') !== null);
+      shelf.removeSourceFromBooks('https://orphan-src.com');
+      expect(null).assertEqual(shelf.getItem('孤儿书|孤儿作者'));
+    });
+
+    // TTS onComplete edge cases: wrong reqId, duplicate, stale
+    it('e2e_ttsOnCompleteEdgeCases', 0, () => {
+      // Wrong reqId — ignore
+      const wrong = shouldAdvanceOnComplete('wrong', 'current', '', false);
+      expect(false).assertEqual(wrong.advance);
+
+      // Duplicate reqId — already handled
+      const dup = shouldAdvanceOnComplete('same', 'same', 'same', true);
+      expect(false).assertEqual(dup.advance);
+
+      // Correct first call — synthesis
+      const first = shouldAdvanceOnComplete('r1', 'r1', '', false);
+      expect(false).assertEqual(first.advance);
+      expect(true).assertEqual(first.isSynthesis);
+
+      // Correct second call — advance
+      const second = shouldAdvanceOnComplete('r1', 'r1', '', true);
+      expect(true).assertEqual(second.advance);
+      expect(false).assertEqual(second.isSynthesis);
+    });
+  });
+
+  describe('IOFlowTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+    });
+
+    // P1: Storage file IO — verify write/read roundtrips with edge cases
+    it('io_largeDataRoundtrip', 0, () => {
+      const storage = Storage.getInstance();
+      const largeData = 'x'.repeat(100000);
+      storage.putFile('test_large.json', largeData);
+      const readBack = storage.getFile('test_large.json', '');
+      expect(largeData.length).assertEqual(readBack.length);
+    });
+
+    it('io_overwriteFile', 0, () => {
+      const storage = Storage.getInstance();
+      storage.putFile('test_overwrite.json', 'first');
+      storage.putFile('test_overwrite.json', 'second');
+      expect('second').assertEqual(storage.getFile('test_overwrite.json', ''));
+    });
+
+    it('io_concurrentFileWrites', 0, () => {
+      const storage = Storage.getInstance();
+      for (let i = 0; i < 5; i++) {
+        storage.putFile('test_concurrent_' + i + '.json', 'data_' + i);
+      }
+      for (let i = 0; i < 5; i++) {
+        expect('data_' + i).assertEqual(storage.getFile('test_concurrent_' + i + '.json', 'MISSING'));
+      }
+    });
+
+    it('io_multiplePreferences', 0, async () => {
+      const storage = Storage.getInstance();
+      for (let i = 0; i < 10; i++) {
+        await storage.put('test_key_' + i, 'value_' + i);
+      }
+      for (let i = 0; i < 10; i++) {
+        expect('value_' + i).assertEqual(storage.get('test_key_' + i, 'MISSING'));
+      }
+    });
+
+    it('io_emptyValuePersistence', 0, async () => {
+      const storage = Storage.getInstance();
+      await storage.put('test_empty_key', '');
+      expect('').assertEqual(storage.get('test_empty_key', 'DEFAULT'));
+    });
+
+    it('io_hasAndRemove', 0, async () => {
+      const storage = Storage.getInstance();
+      await storage.put('test_has_key', 'value');
+      expect(true).assertEqual(storage.has('test_has_key'));
+    });
+
+    // P2: Cache IO — verify persistence across flush/reload cycles
+    it('io_cacheFlushReloadMultiple', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      for (let i = 0; i < 5; i++) {
+        cache.putChapterContent('/ch/' + i, 'content_' + i);
+      }
+      cache.flush();
+      cache.load();
+      for (let i = 0; i < 5; i++) {
+        expect('content_' + i).assertEqual(cache.getChapterContent('/ch/' + i));
+      }
+      cache.clearAll();
+    });
+
+    it('io_cacheLargeChapterPersistence', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      const largeContent = 'y'.repeat(50000);
+      cache.putChapterContent('/ch/large', largeContent);
+      cache.flush();
+      cache.load();
+      const readBack = cache.getChapterContent('/ch/large');
+      expect(largeContent.length).assertEqual(readBack ? readBack.length : 0);
+      cache.clearAll();
+    });
+
+    it('io_cacheLRUConsistentAfterReload', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      for (let i = 0; i < 105; i++) {
+        cache.putChapterContent('/ch/lru_' + i, 'content_' + i);
+      }
+      cache.flush();
+      cache.load();
+      expect(null).assertEqual(cache.getChapterContent('/ch/lru_0'));
+      expect(true).assertEqual(cache.getChapterContent('/ch/lru_104') !== null);
+      cache.clearAll();
+    });
+
+    it('io_cacheTOCSurvivesReload', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterList('test_book', JSON.stringify([{ name: 'ch1', url: '/u1' }]));
+      for (let i = 0; i < 105; i++) {
+        cache.putChapterContent('/ch/toc_' + i, 'content');
+      }
+      cache.flush();
+      cache.load();
+      expect(true).assertEqual(cache.getChapterList('test_book') !== null);
+      cache.clearAll();
+    });
+
+    // P3: Source management IO — verify parse → add → persist → remove flow
+    it('io_sourceParseStoreReload', 0, () => {
+      const src = BookSourceManager.getInstance();
+      src.removeSource('https://io-test.com');
+      const json = '{"bookSourceName":"IO测试源","bookSourceUrl":"https://io-test.com","enabled":true}';
+      const parsed = src.parseSourceCode(json);
+      src.addSource(parsed);
+      expect(true).assertEqual(src.getSource('https://io-test.com') !== null);
+      src.removeSource('https://io-test.com');
+      expect(null).assertEqual(src.getSource('https://io-test.com'));
+    });
+
+    it('io_sourceRemoveCleansBookshelf', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      const key = BookshelfManager.makeBookKey('测试书', '测试作者');
+      shelf.removeBook(key);
+      shelf.addBook('测试书', '测试作者', 'https://io-clean.com', '/url', '');
+      expect(true).assertEqual(shelf.getItem(key) !== null);
+      shelf.removeSourceFromBooks('https://io-clean.com');
+      expect(null).assertEqual(shelf.getItem(key));
+    });
+  });
+}

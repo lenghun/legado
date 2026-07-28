@@ -25,12 +25,31 @@
 - BUILD SUCCESSFUL 才算通过
 - 任何 ArkTS 编译错误必须修复
 
-## 2. SelfTest 全通过
-在设备上运行 SelfTest（从设置页触发或 hilog 检查）：
+## 1.5. ohosTest 自动化测试全通过（强制 — 禁止跳过）
+
+**规则**：编译通过后，必须运行 `run-tests.ps1` 自动化测试脚本。脚本会构建 ohosTest hap、安装到设备、通过 `aa test` 执行全部自动化测试、解析 `OHOS_REPORT_RESULT`。
+
+```powershell
+# 在项目根目录执行
+.\run-tests.ps1
+```
+
+- 脚本退出码 0 = 全部通过，非 0 = 有失败
+- 脚本输出包含 `Tests run: N, Failure: N, Error: N, Pass: N, Ignore: N`
+- **任何 Failure > 0 或 Error > 0 必须修复后才能声明完成**
+- **禁止**：跳过此步骤、手动声称"测试通过"而不运行脚本、删除失败测试来"通过"
+
+**为什么这一步是强制的**：STATUS.md 曾声称"50项集成测试"但实际 0 项能编译运行——这是 LLM 幻觉。`run-tests.ps1` 通过实际执行 `aa test` + 解析 `OHOS_REPORT_RESULT` 确保测试是真实运行的，不是声称的。
+
+**当前验证基线**：45 项 ohosTest（2026-07-15 首次运行验证）。实际项数以 `run-tests.ps1` 输出为准。
+
+## 2. SelfTest 全通过（手动 — 设置页触发）
+在设备上从「设置」页点「自测」按钮触发 SelfTest（61项），或通过 hilog 检查：
 ```powershell
 & "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe" shell "hilog -x 2>/dev/null | grep 'A09901.*SelfTest' | tail -40"
 ```
 - 0 failed 才算通过
+- SelfTest 是手动触发的设备端测试，补充 ohosTest 不覆盖的细粒度用例
 - 新增测试用例必须全部通过
 
 ## 3. 受影响模块用例验证
