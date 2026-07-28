@@ -120,8 +120,8 @@ export class TTSManager {
           hilog.info(DOMAIN, TAG, 'onComplete: playback done, advancing');
           this.synthesisDone = false;
           this.lastCompletedReqId = reqId;
-          // ponytail: 300ms safety delay — onComplete may fire slightly before audio ends
-          setTimeout(() => { this.onChunkComplete(); }, 300);
+          // ponytail: 150ms safety delay — onComplete may fire slightly before audio ends
+          setTimeout(() => { this.onChunkComplete(); }, 150);
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
@@ -282,7 +282,7 @@ export class TTSManager {
     this.lastCompletedReqId = this.requestId;
     this.currentChunkIndex++;
     if (this.isPlaying && this.currentChunkIndex < this.chunks.length) {
-      this.lastStopTime = Date.now();
+      // No lastStopTime here — engine finished naturally, no recovery needed
       this.speakCurrentChunk();
     } else if (this.currentChunkIndex >= this.chunks.length) {
       this.isPlaying = false;

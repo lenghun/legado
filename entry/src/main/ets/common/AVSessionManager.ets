@@ -91,9 +91,8 @@ export class AVSessionManager {
           const rollback: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE };
           await this.session.setAVPlaybackState(rollback);
         }
-      } else {
-        await this.stopBackground();
       }
+      // ponytail: don't stopBackground on pause — keep notification alive like music apps
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'setPlaying: %s', String(e));
     }
