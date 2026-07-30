@@ -163,7 +163,7 @@ export class BookSourceManager {
     try {
       const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CHECK_TIMEOUT));
       const test = this.engine.search(source.code, '测试', 1).then((results) => {
-        return results !== null;
+        return results.length > 0;
       });
       const available = await Promise.race([test, timeout]);
       source.available = available;

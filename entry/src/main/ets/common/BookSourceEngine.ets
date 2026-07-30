@@ -100,10 +100,10 @@ export class BookSourceEngine {
       const fallback = setTimeout(() => {
         if (!this.ready) {
           clearInterval(check);
-          hilog.error(DOMAIN, TAG, 'Engine init TIMEOUT (3s) — bridge not loaded');
+          hilog.error(DOMAIN, TAG, 'Engine init TIMEOUT (10s) — bridge not loaded');
           reject(new Error('Bridge not initialized'));
         }
-      }, 3000);
+      }, 10000);
     });
   }
 

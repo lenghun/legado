@@ -912,4 +912,57 @@ export default function abilityTest() {
       expect(null).assertEqual(shelf.getItem(key));
     });
   });
+
+  describe('TTSCallbackTest', () => {
+    // P4: TTS callback decision logic — shouldAdvanceOnComplete edge cases
+    it('tts_completeFirstCallIsSynthesisOnly', 0, () => {
+      const r = shouldAdvanceOnComplete('r1', 'r1', '', false);
+      expect(false).assertEqual(r.advance);
+      expect(true).assertEqual(r.isSynthesis);
+    });
+
+    it('tts_completeSecondCallAdvances', 0, () => {
+      const r = shouldAdvanceOnComplete('r1', 'r1', '', true);
+      expect(true).assertEqual(r.advance);
+      expect(false).assertEqual(r.isSynthesis);
+    });
+
+    it('tts_completeStaleReqIdIgnored', 0, () => {
+      const r = shouldAdvanceOnComplete('old', 'current', '', false);
+      expect(false).assertEqual(r.advance);
+      expect(false).assertEqual(r.isSynthesis);
+    });
+
+    it('tts_completeDuplicateReqIdIgnored', 0, () => {
+      const r = shouldAdvanceOnComplete('r1', 'r1', 'r1', true);
+      expect(false).assertEqual(r.advance);
+    });
+
+    it('tts_completeAfterSynthesisSecondAdvances', 0, () => {
+      // Simulate full flow: first call sets synthesisDone=true, second call advances
+      const first = shouldAdvanceOnComplete('r2', 'r2', '', false);
+      expect(true).assertEqual(first.isSynthesis);
+      // After first, synthesisDone is now true
+      const second = shouldAdvanceOnComplete('r2', 'r2', '', true);
+      expect(true).assertEqual(second.advance);
+    });
+  });
+
+  describe('PageTransitionTest', () => {
+    // P5: Page/chapter transition logic — getNextReadingTarget edge cases
+    it('transition_nextPageOnMultiPage', 0, () => {
+      expect('nextPage').assertEqual(getNextReadingTarget(0, 3, 0, 5));
+      expect('nextPage').assertEqual(getNextReadingTarget(1, 3, 0, 5));
+    });
+
+    it('transition_nextChapterOnLastPage', 0, () => {
+      expect('nextChapter').assertEqual(getNextReadingTarget(2, 3, 0, 5));
+      expect('nextChapter').assertEqual(getNextReadingTarget(0, 1, 2, 5));
+    });
+
+    it('transition_finishedAtEnd', 0, () => {
+      expect('finished').assertEqual(getNextReadingTarget(2, 3, 4, 5));
+      expect('finished').assertEqual(getNextReadingTarget(0, 1, 4, 5));
+    });
+  });
 }
