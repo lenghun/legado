@@ -1,16 +1,16 @@
 ﻿# 项目进度
 
-> 最后更新: 2026-07-29
+> 最后更新: 2026-07-30
 
 ## 当前状态
 
-项目重构完成（根目录=DevEco工程），UT防护网 71 项全绿（模拟器+真机验证），3 个用户 bug 已修复并真机验证，TTS 流畅度+锁屏通知栏已改（待真机验证）。
+项目重构完成（根目录=DevEco工程），UT防护网 79 项全绿（模拟器验证），3 个用户 bug 已修复并真机验证，TTS 流畅度+锁屏通知栏已改（待真机验证），Engine init 超时+checkSource 误报已修复（模拟器验证）。
 
 ---
 
 ## 测试防护网
 
-### ohosTest 自动化测试 (71 项 — 模拟器+真机 71/71 全绿)
+### ohosTest 自动化测试 (79 项 — 模拟器 79/79 全绿)
 
 | 测试套件 | 用例数 | 覆盖 |
 |---------|--------|------|
@@ -25,6 +25,8 @@
 | ReadingFlowTest | 5 | 流程：章节→分页→填充/TTS对齐/无丢失/clear重置/长段落跨页 |
 | EndToEndFlowTest | 7 | 端到端：搜索→书架→章节→缓存→分页→TTS→翻页 + 多源换源 + 缓存持久化 + TTS边界 |
 | IOFlowTest | 12 | 文件IO + 缓存IO + 书源IO |
+| TTSCallbackTest | 5 | shouldAdvanceOnComplete：合成/推进/过期/重复/完整流程 |
+| PageTransitionTest | 3 | getNextReadingTarget：翻页/切章/读完 |
 
 **测试基础设施:**
 - `entry/src/ohosTest/ets/testability/TestAbility.ets` — 测试Ability
@@ -93,6 +95,21 @@
 
 ---
 
+## 模拟器验证状态 (2026-07-30)
+
+| 验证项 | 状态 | 证据 |
+|--------|------|------|
+| App 启动 | ✅ | 全子系统 init：Engine ready + TTS engine created + AVSession activated |
+| 书源导入 | ✅ | "Import OK: 天悦小说" (fetchUrl OK, len=21453) |
+| Engine 搜索 | ✅ | execute OK: search, bridgeRequest + fetchUrl 正常 |
+| 搜索结果 | ⚠️ | 书源 JS 规则返回空数组 "[]" — 书源问题非 app bug |
+| checkSource | ✅ | 修复后正确报告 FAIL（results.length > 0） |
+| TTS 引擎 | ✅ | "TTS engine created" (10s 超时修复后正常) |
+| ohosTest | ✅ | 79/79 全绿 (OHOS_REPORT_CODE: 0) |
+| 阅读器 | ❌ | 需可用的书源或本地 TXT（模拟器无法推送文件到用户存储） |
+| TTS 播放 | ❌ | 需阅读器页面（依赖书源） |
+| 锁屏 | ❌ | 需真机验证 |
+
 ## 已知限制
 
 1. 搜索用 Promise.all 等全部完成（业界建议流式合并）
@@ -101,12 +118,14 @@
 4. 换源后位置重置（业界建议按章节名匹配）
 5. 软件图标未更新（SVG 不支持，需手动用 DevEco 创建 PNG）
 6. TTS 流畅度+锁屏通知栏改动待真机验证
+7. 书源搜索返回空结果（书源 JS 规则过时，非 app bug）
 
 ## 下一步优先级
 
 1. ⏳ 真机验证 TTS 流畅度 + 锁屏通知栏
-2. 🔴 搜索改流式合并 + 四级排序
-3. 🔴 睡眠定时加章末模式
-4. 🟡 换源按章节名匹配
-5. 🟡 TXT 解析补序章/楔子格式
-6. 🟢 软件图标设计
+2. 🔴 更新书源（当前天悦小说 JS 规则过时，搜索返回空）
+3. 🔴 搜索改流式合并 + 四级排序
+4. 🔴 睡眠定时加章末模式
+5. 🟡 换源按章节名匹配
+6. 🟡 TXT 解析补序章/楔子格式
+7. 🟢 软件图标设计
