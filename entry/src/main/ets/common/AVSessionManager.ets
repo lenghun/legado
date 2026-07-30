@@ -19,6 +19,8 @@ export class AVSessionManager {
   private context: common.UIAbilityContext | null = null;
   private isBgRunning: boolean = false;
   private playStartTime: number = 0;
+  private chapterNextCallback: (() => void) | null = null;
+  private chapterPrevCallback: (() => void) | null = null;
 
   private constructor() {}
 
@@ -36,7 +38,7 @@ export class AVSessionManager {
       this.session = await avSession.createAVSession(context, '开源听书', 'audio');
 
       this.session.on('play', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: play');
+        hilog.info(DOMAIN, TAG, 'AVSession: play → resume');
         try { this.tts.resume(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession play callback: %s', String(e)); }
       });
       this.session.on('pause', () => {
@@ -44,16 +46,22 @@ export class AVSessionManager {
         try { this.tts.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession pause callback: %s', String(e)); }
       });
       this.session.on('playNext', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: next');
-        try { this.tts.next(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession next callback: %s', String(e)); }
+        hilog.info(DOMAIN, TAG, 'AVSession: next → next chapter');
+        try { if (this.chapterNextCallback) this.chapterNextCallback(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession next callback: %s', String(e)); }
       });
       this.session.on('playPrevious', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: previous');
-        try { this.tts.previous(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession previous callback: %s', String(e)); }
+        hilog.info(DOMAIN, TAG, 'AVSession: previous → prev chapter');
+        try { if (this.chapterPrevCallback) this.chapterPrevCallback(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession previous callback: %s', String(e)); }
       });
       this.session.on('stop', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: stop');
-        try { this.tts.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession stop callback: %s', String(e)); }
+        hilog.info(DOMAIN, TAG, 'AVSession: stop → toggle pause/play');
+        try {
+          if (this.tts.hasContent() && this.tts.isCurrentlyPlaying()) {
+            this.tts.pause();
+          } else {
+            this.tts.resume();
+          }
+        } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession stop callback: %s', String(e)); }
       });
 
       // Set initial metadata + playback state BEFORE activate (required by docs)
@@ -177,5 +185,10 @@ export class AVSessionManager {
         hilog.error(DOMAIN, TAG, 'deactivate: %s', String(e));
       }
     }
+  }
+
+  onChapterNavigate(nextCb: () => void, prevCb: () => void): void {
+    this.chapterNextCallback = nextCb;
+    this.chapterPrevCallback = prevCb;
   }
 }

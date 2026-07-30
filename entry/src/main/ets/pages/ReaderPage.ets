@@ -123,6 +123,25 @@ struct ReaderPage {
     this.tts.onChapterComplete(() => {
       this.handlePageComplete();
     });
+    // Register chapter navigation for AVSession notification controls
+    AVSessionManager.getInstance().onChapterNavigate(
+      () => { this.nextChapter(); },
+      () => { this.prevChapter(); }
+    );
+  }
+
+  private nextChapter(): void {
+    if (this.currentIdx < this.params.totalChapters - 1) {
+      this.currentIdx++;
+      this.loadContent();
+    }
+  }
+
+  private prevChapter(): void {
+    if (this.currentIdx > 0) {
+      this.currentIdx--;
+      this.loadContent();
+    }
   }
 
   onBackPress(): boolean {
@@ -666,7 +685,14 @@ struct ReaderPage {
       }
     }
 
-    this.sourceOptions = options;
+    this.sourceOptions = options.sort((a: SourceOption, b: SourceOption) => {
+      // Sort: current source first, then associated/found, then searching, then not found
+      if (a.isCurrent) return -1;
+      if (b.isCurrent) return 1;
+      const aPriority = a.isAssociated || a.status === '已找到' ? 0 : a.status === '搜索中...' ? 1 : 2;
+      const bPriority = b.isAssociated || b.status === '已找到' ? 0 : b.status === '搜索中...' ? 1 : 2;
+      return aPriority - bPriority;
+    });
     this.showSwitchPanel = true;
     // Auto-search all unassociated sources in parallel
     this.autoSearchUnassociated(item, options);
@@ -764,6 +790,7 @@ struct ReaderPage {
     } else {
       this.autoContinue = true;
       this.isPlaying = true;
+      this.showControls = false; // Hide controls when starting playback
       this.updateAVSession();
       // TTS reads current page only — simple, no cross-page mapping
       const pageText = this.pageContent[this.currentPage] || this.content;

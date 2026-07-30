@@ -126,18 +126,26 @@ export class BookSourceManager {
     };
   }
 
+  private importProgressCallback: ((current: number, total: number) => void) | null = null;
+
+  onImportProgress(cb: (current: number, total: number) => void): void {
+    this.importProgressCallback = cb;
+  }
+
   async importFromUrl(url: string): Promise<BookSource[]> {
     try {
       const code = await this.fetchUrl(url);
       if (!code || code.length < 10) return [];
       const trimmed = code.trimStart();
 
-      // Helper: process array of source items (works for both array and object.sources formats)
       const processItems = async (items: Object[]): Promise<BookSource[]> => {
         const imported: BookSource[] = [];
-        for (const item of items) {
-          const obj = item as Record<string, Object>;
-          // If item has downloadUrl, fetch the actual JS source code
+        const total = items.length;
+        for (let i = 0; i < items.length; i++) {
+          const obj = items[i] as Record<string, Object>;
+          if (this.importProgressCallback) {
+            this.importProgressCallback(i, total);
+          }
           const downloadUrl = obj['downloadUrl'] as string;
           if (downloadUrl) {
             try {
@@ -154,13 +162,15 @@ export class BookSourceManager {
               hilog.error(DOMAIN, TAG, 'Failed to fetch source from %s: %s', downloadUrl, String(e));
             }
           }
-          // Fallback: parse item JSON directly (for items without downloadUrl)
-          const srcCode = JSON.stringify(item);
+          const srcCode = JSON.stringify(items[i]);
           const source = this.parseSourceCode(srcCode);
           if (source.url) {
             this.addSource(source);
             imported.push(source);
           }
+        }
+        if (this.importProgressCallback) {
+          this.importProgressCallback(total, total);
         }
         return imported;
       };

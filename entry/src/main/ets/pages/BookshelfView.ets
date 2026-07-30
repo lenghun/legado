@@ -83,7 +83,9 @@ export struct BookshelfView {
           .width(60).height(40)
           .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .enabled(!this.searching && this.sources.length > 0)
-          .onClick(() => { this.doSearch(); })
+          .onClick(() => {
+            this.doSearch();
+          })
         Button('⋮', { type: ButtonType.Normal })
           .width(36).height(40).fontSize(18)
           .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
@@ -314,26 +316,32 @@ export struct BookshelfView {
     this.searchResults = [];
     this.resultSourceMap.clear();
 
-    const searchPromises = this.sources.map(async (source: BookSource) => {
+    // Batch search: 10 concurrent max, merge results after each batch
+    const bookMap = new Map<string, SearchResult>();
+    const BATCH_SIZE = 10;
+    const allItems: BookItem[] = [];
+
+    const searchOne = async (source: BookSource): Promise<BookItem[]> => {
       try {
         const timeout = new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), 5000));
         const items = await Promise.race([
           this.engine.search(source.code, this.keyword, 1),
           timeout,
         ]);
-        return items.map((item: BookItem) => {
+        for (const item of items) {
           const info: SourceInfo = { code: source.code, name: source.name };
           this.resultSourceMap.set(item.bookUrl, info);
-          return item;
-        });
+        }
+        return items;
       } catch { return []; }
-    });
+    };
 
-    try {
-      const allResults = await Promise.all(searchPromises);
-      const bookMap = new Map<string, SearchResult>();
-      for (const list of allResults) {
-        for (const item of list) {
+    // Process in batches of 10
+    for (let i = 0; i < this.sources.length; i += BATCH_SIZE) {
+      const batch = this.sources.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.all(batch.map(s => searchOne(s)));
+      for (const items of batchResults) {
+        for (const item of items) {
           const key = BookshelfManager.makeBookKey(item.name, item.author);
           const existing = bookMap.get(key);
           if (existing) {
@@ -348,13 +356,12 @@ export struct BookshelfView {
           }
         }
       }
+      // Update results after each batch — @State reassignment triggers re-render
       const remoteSorted = Array.from(bookMap.values()).sort((a: SearchResult, b: SearchResult) => b.sourceCount - a.sourceCount);
       this.searchResults = [...localResults, ...remoteSorted];
-    } catch (e) {
-      // ignore
-    } finally {
-      this.searching = false;
     }
+
+    this.searching = false;
   }
 
   private openSearchResult(item: SearchResult): void {

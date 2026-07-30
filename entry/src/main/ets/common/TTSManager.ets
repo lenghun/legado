@@ -371,6 +371,10 @@ export class TTSManager {
     return this.chunks.length > 0;
   }
 
+  isCurrentlyPlaying(): boolean {
+    return this.isPlaying;
+  }
+
   private recoveryTimerId: number = -1;
 
   clear(): void {

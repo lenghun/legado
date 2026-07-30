@@ -16,6 +16,7 @@ export struct SourceView {
   @State selectedUrls: string[] = [];
   @State networkImportUrl: string = '';
   @State showImportInput: boolean = false;
+  @State checkStatus: string = '';
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
 
   onRefresh(): void {
@@ -83,12 +84,21 @@ export struct SourceView {
             .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
+              this.checkStatus = '正在检验书源，完成后通知您...';
               this.srcMgr.checkAllSources().then(() => {
                 this.allSources = this.srcMgr.getAllSources();
                 this.applyFilter();
+                this.checkStatus = '';
                 AlertDialog.show({
                   title: '检测完成',
                   message: `共 ${this.allSources.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${this.allSources.length - this.srcMgr.getEnabledCount()} 个`,
+                  primaryButton: { value: '知道了', action: () => {} },
+                  secondaryButton: { value: '', action: () => {} }
+                });
+              }).catch(() => {
+                this.checkStatus = '';
+                AlertDialog.show({
+                  title: '检测失败', message: '请稍后重试',
                   primaryButton: { value: '知道了', action: () => {} },
                   secondaryButton: { value: '', action: () => {} }
                 });
@@ -140,6 +150,24 @@ export struct SourceView {
             .onClick(() => { this.showImportInput = false; })
         }
         .width('100%').padding({ left: 12, right: 12, bottom: 8 })
+      }
+
+      // Check status indicator
+      if (this.checkStatus) {
+        Row({ space: 8 }) {
+          LoadingProgress().width(20).height(20).color('#64b5f6')
+          Text(this.checkStatus).fontSize(13).fontColor('#64b5f6')
+        }
+        .width('100%').padding(12)
+      }
+
+      // Import status indicator
+      if (this.importStatus) {
+        Row({ space: 8 }) {
+          LoadingProgress().width(20).height(20).color('#64b5f6')
+          Text(this.importStatus).fontSize(13).fontColor('#64b5f6')
+        }
+        .width('100%').padding(12)
       }
 
       // Batch edit bar
@@ -268,16 +296,27 @@ export struct SourceView {
     .width('100%').height('100%')
   }
 
+  @State importStatus: string = '';
+  @State importing: boolean = false;
+
   private async doNetworkImport(): Promise<void> {
     if (!this.networkImportUrl) return;
+    this.importing = true;
+    this.importStatus = '正在获取合集...';
     try {
+      this.srcMgr.onImportProgress((current: number, total: number) => {
+        this.importStatus = `导入中 ${current}/${total}`;
+      });
       const imported = await this.srcMgr.importFromUrl(this.networkImportUrl);
       this.allSources = this.srcMgr.getAllSources();
       this.applyFilter();
+      this.importing = false;
       if (imported.length > 0) {
+        this.importStatus = `正在校验 ${imported.length} 个书源...`;
         this.srcMgr.checkAllSources().then(() => {
           this.allSources = this.srcMgr.getAllSources();
           this.applyFilter();
+          this.importStatus = '';
           AlertDialog.show({
             title: '导入成功',
             message: `已导入 ${imported.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${imported.length - this.srcMgr.getEnabledCount()} 个`,
@@ -286,6 +325,7 @@ export struct SourceView {
           });
         });
       } else {
+        this.importStatus = '';
         AlertDialog.show({
           title: '导入失败',
           message: '请检查URL是否正确',
@@ -294,6 +334,8 @@ export struct SourceView {
         });
       }
     } catch (e) {
+      this.importing = false;
+      this.importStatus = '';
       AlertDialog.show({
         title: '导入失败',
         message: (e as Error).message,
