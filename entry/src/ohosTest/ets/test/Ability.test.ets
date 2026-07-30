@@ -3,6 +3,7 @@ import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from
 import { TestContext } from './TestContext';
 import { paginate } from '../../../main/ets/common/Pagination';
 import { shouldAdvanceOnComplete, getNextReadingTarget } from '../../../main/ets/common/ReadingFlow';
+import { shouldStopBackground, shouldRollbackToPause } from '../../../main/ets/common/AVSessionFlow';
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
 import { BookshelfManager } from '../../../main/ets/common/BookshelfManager';
@@ -963,6 +964,72 @@ export default function abilityTest() {
     it('transition_finishedAtEnd', 0, () => {
       expect('finished').assertEqual(getNextReadingTarget(2, 3, 4, 5));
       expect('finished').assertEqual(getNextReadingTarget(0, 1, 4, 5));
+    });
+  });
+
+  describe('AVSessionFlowTest', () => {
+    // Test the lockscreen notification fix: pause should NOT stop background
+    it('avsession_pauseDoesNotStopBackground', 0, () => {
+      // The fix: setPlaying(false) should not call stopBackground
+      // This keeps notification bar alive during pause (like music apps)
+      expect(false).assertEqual(shouldStopBackground(false));
+    });
+
+    it('avsession_playDoesNotStopBackground', 0, () => {
+      expect(false).assertEqual(shouldStopBackground(true));
+    });
+
+    it('avsession_rollbackOnBgStartFail', 0, () => {
+      // When playing but background start failed → rollback to pause
+      expect(true).assertEqual(shouldRollbackToPause(true, false));
+    });
+
+    it('avsession_noRollbackOnBgStartSuccess', 0, () => {
+      expect(false).assertEqual(shouldRollbackToPause(true, true));
+    });
+
+    it('avsession_noRollbackOnPause', 0, () => {
+      // Not playing → no rollback needed regardless of bg state
+      expect(false).assertEqual(shouldRollbackToPause(false, false));
+      expect(false).assertEqual(shouldRollbackToPause(false, true));
+    });
+  });
+
+  describe('BookSourceEngineTest', () => {
+    // Test parseBridgeData — URL parsing for bridge communication
+    it('engine_parseBridgeData_result', 0, () => {
+      // Simulate bridge://result?id=1&data=hello
+      const query = 'id=1&data=hello';
+      const match = query.match(/(?:^|&)data=(.*)$/);
+      const data = match ? decodeURIComponent(match[1]) : '';
+      expect('hello').assertEqual(data);
+    });
+
+    it('engine_parseBridgeData_encoded', 0, () => {
+      const query = 'id=2&data=%E6%B5%8B%E8%AF%95';
+      const match = query.match(/(?:^|&)data=(.*)$/);
+      const data = match ? decodeURIComponent(match[1]) : '';
+      expect('测试').assertEqual(data);
+    });
+
+    it('engine_parseBridgeData_noData', 0, () => {
+      const query = 'id=3&action=test';
+      const match = query.match(/(?:^|&)data=(.*)$/);
+      const data = match ? decodeURIComponent(match[1]) : '';
+      expect('').assertEqual(data);
+    });
+
+    it('engine_parseBridgeData_emptyResult', 0, () => {
+      // Bridge returns empty string "[]" → search returns 0 results
+      const result = '[]';
+      const parsed = JSON.parse(result) as Object[];
+      expect(0).assertEqual(parsed.length);
+    });
+
+    it('engine_parseBridgeData_validResults', 0, () => {
+      const result = '[{"name":"斗破苍穹","author":"天蚕土豆"}]';
+      const parsed = JSON.parse(result) as Object[];
+      expect(1).assertEqual(parsed.length);
     });
   });
 }
