@@ -108,7 +108,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 
 ## 当前状态
 
-v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（SelfTest 61 项 + ohosTest 71 项），工具链配置完成（CodeGraph + autolearn + Karpathy）。详见 `progress/STATUS.md`。
+v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（SelfTest 61 项 + ohosTest 89 项），工具链配置完成（CodeGraph + autolearn + Karpathy）。详见 `progress/STATUS.md`。
 
 ## 开发约束
 
@@ -208,6 +208,49 @@ v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（Se
 **模拟器优先：** 日常验证用模拟器（不断连），真机用于 TTS 声音/锁屏/蓝牙等硬件相关验证。
 
 ### 修改代码后必须执行的步骤
+
+> **强制规则**：每次完成任务必须附带测试报告。报告格式见下方"测试报告模板"。
+
+0. 业界方案调研（查 module-features-matrix.md）
+1. 编译通过（hvigorw assembleHap）
+2. ohosTest 全绿（run-tests.ps1，模拟器或真机）
+3. 受影响模块用例验证
+4. 设备验证（hilog + 布局 dump）
+5. 回归场景检查（TTS/布局/数据）
+6. 更新覆盖报告
+
+### 测试报告模板（每次完成任务必须附带）
+
+```
+## 测试报告
+
+### UT 总览
+- ohosTest 总数: N 项
+- 当前任务运行: N 项
+- 通过: N | 失败: N | 错误: N
+- OHOS_REPORT_CODE: 0/-1
+- 运行环境: 模拟器(127.0.0.1:5555) / 真机(设备ID)
+
+### 当前任务运行的测试套件
+| 套件 | 项数 | 通过 | 说明 |
+|------|------|------|------|
+| XxxTest | N | N | 覆盖什么 |
+
+### 模拟器验证
+| 验证项 | 状态 | 证据 |
+|--------|------|------|
+| 功能A | ✅/❌ | hilog/布局dump证据 |
+
+### 未验证项（需真机）
+| 验证项 | 原因 |
+|--------|------|
+| 功能B | 需真机硬件 |
+```
+
+**禁止：**
+- ❌ 不带测试报告就声称完成
+- ❌ 测试报告写"应该通过"而不是实际运行结果
+- ❌ 隐藏失败的测试
 0. 业界方案调研（查 module-features-matrix.md）
 1. 编译通过（hvigorw assembleHap）
 2. SelfTest 0 failed（设备运行 61 项）
