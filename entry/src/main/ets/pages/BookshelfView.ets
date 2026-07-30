@@ -314,26 +314,26 @@ export struct BookshelfView {
     this.searchResults = [];
     this.resultSourceMap.clear();
 
-    // ponytail: streaming search — show results as each source returns, don't wait for all
-    const bookMap = new Map<string, SearchResult>();
-    const totalSources = this.sources.length;
-    let completedSources = 0;
-
-    const updateResults = () => {
-      const remoteSorted = Array.from(bookMap.values()).sort((a: SearchResult, b: SearchResult) => b.sourceCount - a.sourceCount);
-      this.searchResults = [...localResults, ...remoteSorted];
-    };
-
-    const searchOne = async (source: BookSource) => {
+    const searchPromises = this.sources.map(async (source: BookSource) => {
       try {
-        const timeout = new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), 10000));
+        const timeout = new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), 5000));
         const items = await Promise.race([
           this.engine.search(source.code, this.keyword, 1),
           timeout,
         ]);
-        for (const item of items) {
+        return items.map((item: BookItem) => {
           const info: SourceInfo = { code: source.code, name: source.name };
           this.resultSourceMap.set(item.bookUrl, info);
+          return item;
+        });
+      } catch { return []; }
+    });
+
+    try {
+      const allResults = await Promise.all(searchPromises);
+      const bookMap = new Map<string, SearchResult>();
+      for (const list of allResults) {
+        for (const item of list) {
           const key = BookshelfManager.makeBookKey(item.name, item.author);
           const existing = bookMap.get(key);
           if (existing) {
@@ -347,18 +347,13 @@ export struct BookshelfView {
             bookMap.set(key, sr);
           }
         }
-        updateResults(); // streaming update after each source returns
-      } catch { /* ignore */ }
-      completedSources++;
-      if (completedSources >= totalSources) {
-        this.searching = false;
-        updateResults(); // final update
       }
-    };
-
-    // Launch all searches in parallel, results stream in
-    for (const source of this.sources) {
-      searchOne(source);
+      const remoteSorted = Array.from(bookMap.values()).sort((a: SearchResult, b: SearchResult) => b.sourceCount - a.sourceCount);
+      this.searchResults = [...localResults, ...remoteSorted];
+    } catch (e) {
+      // ignore
+    } finally {
+      this.searching = false;
     }
   }
 
