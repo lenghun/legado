@@ -3,7 +3,7 @@ import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from
 import { TestContext } from './TestContext';
 import { paginate } from '../../../main/ets/common/Pagination';
 import { shouldAdvanceOnComplete, getNextReadingTarget } from '../../../main/ets/common/ReadingFlow';
-import { shouldStopBackground, shouldRollbackToPause } from '../../../main/ets/common/AVSessionFlow';
+import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata } from '../../../main/ets/common/AVSessionFlow';
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
 import { BookshelfManager } from '../../../main/ets/common/BookshelfManager';
@@ -1193,6 +1193,22 @@ export default function abilityTest() {
       const parsed = src.parseSourceCode(code);
       expect('Tauri源').assertEqual(parsed.name);
       expect('https://tauri.test').assertEqual(parsed.url);
+    });
+  });
+
+  describe('AVSessionStopSyncTest', () => {
+    // Regression: stop callback must sync playback state
+    it('stop_playing_returns_pause', 0, () => {
+      expect('pause').assertEqual(stopButtonAction(true));
+    });
+
+    it('stop_paused_returns_resume', 0, () => {
+      expect('resume').assertEqual(stopButtonAction(false));
+    });
+
+    it('metadata_always_updated_regardless_of_autoContinue', 0, () => {
+      expect(true).assertEqual(shouldUpdateMetadata(true));
+      expect(true).assertEqual(shouldUpdateMetadata(false));
     });
   });
 }

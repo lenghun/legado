@@ -58,8 +58,10 @@ export class AVSessionManager {
         try {
           if (this.tts.hasContent() && this.tts.isCurrentlyPlaying()) {
             this.tts.pause();
+            this.setPlaying(false);
           } else {
             this.tts.resume();
+            this.setPlaying(true);
           }
         } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession stop callback: %s', String(e)); }
       });

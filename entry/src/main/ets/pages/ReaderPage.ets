@@ -219,8 +219,9 @@ struct ReaderPage {
           this.params.chapterList[this.currentIdx].name, 0
         );
       }
+      // Always update AVSession metadata (even when paused — notification should show current chapter)
+      this.updateAVSession();
       if (this.autoContinue && this.content) {
-        this.updateAVSession();
         this.speakCurrentPage();
         this.isPlaying = true;
         AVSessionManager.getInstance().setPlaying(true);
