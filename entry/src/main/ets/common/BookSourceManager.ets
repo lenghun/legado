@@ -102,8 +102,8 @@ export class BookSourceManager {
       try {
         const src = JSON.parse(trimmed) as Record<string, Object>;
         return {
-          name: (src['bookSourceName'] as string) || 'Unknown',
-          url: (src['bookSourceUrl'] as string) || '',
+          name: (src['bookSourceName'] as string) || (src['name'] as string) || 'Unknown',
+          url: (src['bookSourceUrl'] as string) || (src['url'] as string) || '',
           code: trimmed,
           enabled: true,
           available: true,
@@ -131,11 +131,30 @@ export class BookSourceManager {
       const code = await this.fetchUrl(url);
       if (!code || code.length < 10) return [];
       const trimmed = code.trimStart();
-      if (trimmed.startsWith('[')) {
-        // 合集 — 批量导入
-        const arr = JSON.parse(trimmed) as Object[];
+
+      // Helper: process array of source items (works for both array and object.sources formats)
+      const processItems = async (items: Object[]): Promise<BookSource[]> => {
         const imported: BookSource[] = [];
-        for (const item of arr) {
+        for (const item of items) {
+          const obj = item as Record<string, Object>;
+          // If item has downloadUrl, fetch the actual JS source code
+          const downloadUrl = obj['downloadUrl'] as string;
+          if (downloadUrl) {
+            try {
+              const srcCode = await this.fetchUrl(downloadUrl);
+              if (srcCode && srcCode.length > 10) {
+                const source = this.parseSourceCode(srcCode);
+                if (source.url) {
+                  this.addSource(source);
+                  imported.push(source);
+                  continue;
+                }
+              }
+            } catch (e) {
+              hilog.error(DOMAIN, TAG, 'Failed to fetch source from %s: %s', downloadUrl, String(e));
+            }
+          }
+          // Fallback: parse item JSON directly (for items without downloadUrl)
           const srcCode = JSON.stringify(item);
           const source = this.parseSourceCode(srcCode);
           if (source.url) {
@@ -143,8 +162,23 @@ export class BookSourceManager {
             imported.push(source);
           }
         }
-        hilog.info(DOMAIN, TAG, 'Imported %d from collection', imported.length);
         return imported;
+      };
+
+      if (trimmed.startsWith('[')) {
+        const arr = JSON.parse(trimmed) as Object[];
+        const imported = await processItems(arr);
+        hilog.info(DOMAIN, TAG, 'Imported %d from collection (array)', imported.length);
+        return imported;
+      }
+      if (trimmed.startsWith('{')) {
+        const obj = JSON.parse(trimmed) as Record<string, Object>;
+        if (obj['sources']) {
+          const arr = obj['sources'] as Object[];
+          const imported = await processItems(arr);
+          hilog.info(DOMAIN, TAG, 'Imported %d from collection (object)', imported.length);
+          return imported;
+        }
       }
       const source = this.parseSourceCode(code);
       this.addSource(source);
