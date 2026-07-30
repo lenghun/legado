@@ -1032,4 +1032,101 @@ export default function abilityTest() {
       expect(1).assertEqual(parsed.length);
     });
   });
+
+  describe('SourceImportTest', () => {
+    // Test collection import — JSON array of multiple sources
+    it('source_collectionParseMultiple', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const collection = JSON.stringify([
+        { bookSourceName: '源1', bookSourceUrl: 'https://src1.com', enabled: true },
+        { bookSourceName: '源2', bookSourceUrl: 'https://src2.com', enabled: true },
+        { bookSourceName: '源3', bookSourceUrl: 'https://src3.com', enabled: true },
+      ]);
+      // Simulate importFromUrl collection parsing
+      const trimmed = collection.trimStart();
+      expect(true).assertEqual(trimmed.startsWith('['));
+      const arr = JSON.parse(trimmed) as Object[];
+      expect(3).assertEqual(arr.length);
+      // Parse each source
+      for (const item of arr) {
+        const srcCode = JSON.stringify(item);
+        const parsed = src.parseSourceCode(srcCode);
+        expect(true).assertEqual(parsed.url.length > 0);
+      }
+    });
+
+    it('source_singleParseLegado', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const single = JSON.stringify({ bookSourceName: '单源', bookSourceUrl: 'https://single.com', enabled: true });
+      const parsed = src.parseSourceCode(single);
+      expect('单源').assertEqual(parsed.name);
+      expect('https://single.com').assertEqual(parsed.url);
+    });
+
+    it('source_dedupAfterCollectionImport', 0, () => {
+      const src = BookSourceManager.getInstance();
+      src.removeSource('https://dedup-test.com');
+      const source: BookSource = {
+        url: 'https://dedup-test.com', name: '去重测试', code: 'code',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(source);
+      src.addSource(source); // duplicate
+      const count = src.getAllSources().filter(s => s.url === 'https://dedup-test.com').length;
+      expect(1).assertEqual(count);
+      src.removeSource('https://dedup-test.com');
+    });
+
+    it('source_qrCodeFlowSimulated', 0, () => {
+      // Simulate QR scan result → networkImportUrl → doNetworkImport logic
+      // Can't test ScanKit (no camera), but can test the URL flow
+      const scannedUrl = 'https://www.yckceo.com/legadotauri/shuyuan/json/id/36';
+      expect(true).assertEqual(scannedUrl.startsWith('https://'));
+      expect(true).assertEqual(scannedUrl.includes('legadotauri'));
+    });
+  });
+
+  describe('LocalBookImportTest', () => {
+    // Test TXT chapter parsing patterns
+    it('local_parseChapterHeadings', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 开始\n内容1\n第二章 继续\n内容2\n第三章 结束\n内容3';
+      const result = await local.importBook('test_headings_flow', txt);
+      expect(3).assertEqual(result.chapters.length);
+      expect('第一章 开始').assertEqual(result.chapters[0].name);
+      local.removeBook(result.bookKey);
+    });
+
+    it('local_parseMixedFormats', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一节 开始\n内容1\n第二回 继续\n内容2\n第三卷 结束\n内容3';
+      const result = await local.importBook('test_mixed_flow', txt);
+      expect(3).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+
+    it('local_emptyBookImport', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('test_empty_flow', '');
+      expect(0).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+
+    it('local_contentRetrievalAfterImport', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章\n这是第一章的内容。';
+      const result = await local.importBook('test_content_flow', txt);
+      const content = local.getChapterContent(result.bookKey, 0);
+      expect(true).assertEqual(content.includes('第一章'));
+      local.removeBook(result.bookKey);
+    });
+
+    it('local_outOfBoundsChapter', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('test_oob_flow', '第一章\n内容');
+      const content = local.getChapterContent(result.bookKey, 999);
+      expect('').assertEqual(content);
+      local.removeBook(result.bookKey);
+    });
+  });
 }

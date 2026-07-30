@@ -18,6 +18,7 @@ export class AVSessionManager {
   private tts: TTSManager = TTSManager.getInstance();
   private context: common.UIAbilityContext | null = null;
   private isBgRunning: boolean = false;
+  private playStartTime: number = 0;
 
   private constructor() {}
 
@@ -32,7 +33,7 @@ export class AVSessionManager {
     if (this.session) return;
     this.context = context;
     try {
-      this.session = await avSession.createAVSession(context, '听书', 'audio');
+      this.session = await avSession.createAVSession(context, '开源听书', 'audio');
 
       this.session.on('play', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: play');
@@ -55,8 +56,27 @@ export class AVSessionManager {
         try { this.tts.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession stop callback: %s', String(e)); }
       });
 
+      // Set initial metadata + playback state BEFORE activate (required by docs)
+      const initialMetadata: avSession.AVMetadata = {
+        assetId: '0',
+        title: '准备中',
+        artist: '开源听书',
+        album: '开源听书',
+        duration: -1,
+      };
+      await this.session.setAVMetadata(initialMetadata);
+
+      const initialState: avSession.AVPlaybackState = {
+        state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
+        position: { elapsedTime: 0, updateTime: new Date().getTime() },
+        speed: 1.0,
+        bufferedTime: 0,
+        loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
+      };
+      await this.session.setAVPlaybackState(initialState);
+
       await this.session.activate();
-      hilog.info(DOMAIN, TAG, 'AVSession created + activated');
+      hilog.info(DOMAIN, TAG, 'AVSession created + activated (with initial metadata + state)');
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'AVSession init failed: %s', String(e));
     }
@@ -69,7 +89,8 @@ export class AVSessionManager {
         assetId: '1',
         title: chapterName,
         artist: bookName,
-        album: '听书',
+        album: '开源听书',
+        duration: -1,
       };
       await this.session.setAVMetadata(metadata);
     } catch (e) {
@@ -80,19 +101,29 @@ export class AVSessionManager {
   async setPlaying(isPlaying: boolean): Promise<void> {
     if (!this.session) return;
     try {
+      const now = new Date().getTime();
       const state: avSession.AVPlaybackState = {
         state: isPlaying ? avSession.PlaybackState.PLAYBACK_STATE_PLAY : avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
+        position: { elapsedTime: isPlaying ? 0 : (now - this.playStartTime), updateTime: now },
+        speed: this.tts.getSpeed(),
+        bufferedTime: 0,
+        loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
       };
       await this.session.setAVPlaybackState(state);
       if (isPlaying) {
+        this.playStartTime = now;
         await this.startBackground();
         if (!this.isBgRunning) {
           hilog.error(DOMAIN, TAG, 'startBackground failed — rolling back to PAUSE');
-          const rollback: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE };
+          const rollback: avSession.AVPlaybackState = {
+            state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
+            position: { elapsedTime: 0, updateTime: now },
+            speed: this.tts.getSpeed(),
+            bufferedTime: 0,
+          };
           await this.session.setAVPlaybackState(rollback);
         }
       }
-      // ponytail: don't stopBackground on pause — keep notification alive like music apps
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'setPlaying: %s', String(e));
     }
