@@ -190,10 +190,19 @@ export class BookSourceManager {
     }
   }
 
-  /** 校验单个书源：3s超时搜索测试 */
+  /** 校验单个书源：10s超时搜索测试 */
   async checkSource(url: string): Promise<boolean> {
     const source = this.getSource(url);
     if (!source) return false;
+    // Guard: reject metadata-as-code (JSON without @name/function = not executable JS)
+    const code = source.code.trimStart();
+    if (code.startsWith('{') && !code.includes('@name') && !code.includes('function')) {
+      hilog.error(DOMAIN, TAG, 'Check %s: SKIP — source.code is metadata not JS', source.name);
+      source.available = false;
+      source.lastCheckTime = Date.now();
+      this.save();
+      return false;
+    }
     try {
       const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CHECK_TIMEOUT));
       const test = this.engine.search(source.code, '测试', 1).then((results) => {
