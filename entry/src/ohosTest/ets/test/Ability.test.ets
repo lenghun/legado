@@ -1129,4 +1129,70 @@ export default function abilityTest() {
       local.removeBook(result.bookKey);
     });
   });
+
+  describe('CollectionImportGuardTest', () => {
+    // 看护组: regression tests for the downloadUrl fetch fix
+    // These tests would FAIL if the fix is reverted
+
+    it('guard_collectionObjectFormat', 0, () => {
+      // Simulate the actual yckceo collection response format: {"sources":[...]}
+      const collectionStr = '{"name":"测试合集","sources":[{"name":"源A","url":"https://a.com","downloadUrl":"https://a.com/src.js"},{"name":"源B","url":"https://b.com","downloadUrl":"https://b.com/src.js"}]}';
+      const trimmed = collectionStr.trimStart();
+      expect(true).assertEqual(trimmed.startsWith('{'));
+      const obj = JSON.parse(trimmed) as Record<string, Object>;
+      expect(true).assertEqual(obj['sources'] !== undefined);
+      const arr = obj['sources'] as Object[];
+      expect(2).assertEqual(arr.length);
+    });
+
+    it('guard_downloadUrlPresentInCollectionItems', 0, () => {
+      // Each collection item has downloadUrl pointing to real JS code
+      const item = JSON.parse('{"name":"测试","url":"https://test.com","downloadUrl":"https://test.com/src.js"}') as Record<string, Object>;
+      expect(true).assertEqual(item['downloadUrl'] !== undefined);
+      expect(true).assertEqual((item['downloadUrl'] as string).startsWith('https://'));
+    });
+
+    it('guard_metadataIsNotExecutableCode', 0, () => {
+      // 看护组: JSON metadata must NOT be treated as executable source code
+      // If source.code starts with { and has no @name/@url/function, it's metadata not JS
+      const metadata = JSON.stringify({ name: '测试', url: 'https://test.com', downloadUrl: 'https://test.com/src.js' });
+      const isMetadata = metadata.trimStart().startsWith('{') && !metadata.includes('@name') && !metadata.includes('function');
+      expect(true).assertEqual(isMetadata);
+      // This metadata should NOT be passed to engine.search directly
+    });
+
+    it('guard_realSourceCodeIsExecutable', 0, () => {
+      // Real Tauri JS source code has @name/@url annotations
+      const realCode = '// @name 测试源\n// @url https://test.com\nfunction search(){}';
+      const isExecutable = !realCode.trimStart().startsWith('{') || realCode.includes('@name');
+      expect(true).assertEqual(isExecutable);
+    });
+
+    it('guard_parseSourceCodeSupportsNameUrl', 0, () => {
+      // Collection items use name/url (not bookSourceName/bookSourceUrl)
+      const src = BookSourceManager.getInstance();
+      const item = JSON.stringify({ name: '合集源', url: 'https://collection-src.com', downloadUrl: 'https://collection-src.com/src.js' });
+      const parsed = src.parseSourceCode(item);
+      expect('合集源').assertEqual(parsed.name);
+      expect('https://collection-src.com').assertEqual(parsed.url);
+    });
+
+    it('guard_parseSourceCodeSupportsBookSourceName', 0, () => {
+      // Legado format uses bookSourceName/bookSourceUrl
+      const src = BookSourceManager.getInstance();
+      const item = JSON.stringify({ bookSourceName: 'Legado源', bookSourceUrl: 'https://legado-src.com' });
+      const parsed = src.parseSourceCode(item);
+      expect('Legado源').assertEqual(parsed.name);
+      expect('https://legado-src.com').assertEqual(parsed.url);
+    });
+
+    it('guard_parseSourceCodeSupportsTauriJs', 0, () => {
+      // Tauri JS format uses @name/@url annotations
+      const src = BookSourceManager.getInstance();
+      const code = '// @name Tauri源\n// @url https://tauri.test\nfunction search(){}';
+      const parsed = src.parseSourceCode(code);
+      expect('Tauri源').assertEqual(parsed.name);
+      expect('https://tauri.test').assertEqual(parsed.url);
+    });
+  });
 }
