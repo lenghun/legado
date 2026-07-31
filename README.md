@@ -69,11 +69,11 @@ $hdc = "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe"
 
 ## 技术栈
 
-| 能力 | 来源 |
-|------|------|
-| TTS | HarmonyOS Core Speech Kit |
-| 书源 | Legado Tauri .js 格式 |
-| 存储 | HarmonyOS preferences + 文件存储 |
-| 后台播放 | backgroundModes + AVSession |
-| 通信 | WebView URL 拦截（bridge:// 协议） |
-| 测试 | @ohos/hypium (71 项 ohosTest) |
+| 能力   | 来源                           |
+| ---- | ---------------------------- |
+| TTS  | HarmonyOS Core Speech Kit    |
+| 书源   | Legado Tauri .js 格式          |
+| 存储   | HarmonyOS preferences + 文件存储 |
+| 后台播放 | backgroundModes + AVSession  |
+| 通信   | WebView URL 拦截（bridge:// 协议） |
+| 测试   | @ohos/hypium (71 项 ohosTest) |
