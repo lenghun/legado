@@ -128,6 +128,24 @@ v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（Se
 
 > CodeGraph 是已索引的代码知识图谱（`.codegraph/`），一次调用返回符号源码 + 调用关系 + 测试覆盖状态。
 
+**初始化（首次或重建索引）：**
+```bash
+cd E:\workspace\read-listen
+codegraph init
+```
+
+**更新索引（每次提交后或大改动后）：**
+```bash
+codegraph sync
+```
+> CodeGraph 有文件监听器，通常自动同步。但大改动后建议手动 `codegraph sync` 确保索引最新。
+> 如果看到 `⚠️ Some files referenced below were edited since the last index sync`，说明索引过期，需 `codegraph sync`。
+
+**升级 CodeGraph：**
+```bash
+codegraph upgrade
+```
+
 **规则：修改任何 `common/` 或 `pages/` 文件前，先 `codegraph_explore` 查 blast radius。**
 
 ```typescript
