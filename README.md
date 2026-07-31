@@ -31,7 +31,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │       │   ├── common/   ← 业务逻辑（纯函数 + 单例，可测试）
 │       │   ├── entryability/
 │       │   └── pages/    ← UI 组件（薄，委托给 common/）
-│       └── ohosTest/ets/ ← 测试代码（71 项）
+│       └── ohosTest/ets/ ← 测试代码（108 项）
 │           ├── test/          ← Ability.test.ets
 │           ├── testability/   ← TestAbility
 │           └── testrunner/    ← OpenHarmonyTestRunner
@@ -76,4 +76,4 @@ $hdc = "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe"
 | 存储   | HarmonyOS preferences + 文件存储 |
 | 后台播放 | backgroundModes + AVSession  |
 | 通信   | WebView URL 拦截（bridge:// 协议） |
-| 测试   | @ohos/hypium (71 项 ohosTest) |
+| 测试   | @ohos/hypium (108 项 ohosTest) |

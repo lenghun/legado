@@ -1,6 +1,7 @@
 # 错题本机制
 
 > **规则：同一类问题出现第 2 次时，不再直接修复症状，而是：**
+> 
 > 1. 溯源根因（为什么反复出现）
 > 2. 修复一类问题（不是单个实例）
 > 3. 建立防护（UT/集成测试/架构约束）
@@ -12,18 +13,19 @@
 
 **出现次数**：4 次（setSpeed / togglePlay / next / previous）
 
-| 第几次 | 位置 | 表现 | 当时修复 | 为什么不够 |
-|--------|------|------|----------|-----------|
-| 1 | setSpeed() | 速度切换后无声音 | 加 200ms 延迟 | 只修了 setSpeed |
-| 2 | pause() | onComplete 推进 chunk | 加 lastCompletedReqId | 只修了 pause |
-| 3 | togglePlay() | loadContent 的 stop 后 speak 被忽略 | 外部加 200ms 延迟 | 只修了 togglePlay |
-| 4 | next()/previous() | 跳转 chunk 后无声音 | **未修**（用户还没触发） | — |
+| 第几次 | 位置                | 表现                             | 当时修复                 | 为什么不够          |
+| --- | ----------------- | ------------------------------ | -------------------- | -------------- |
+| 1   | setSpeed()        | 速度切换后无声音                       | 加 200ms 延迟           | 只修了 setSpeed   |
+| 2   | pause()           | onComplete 推进 chunk            | 加 lastCompletedReqId | 只修了 pause      |
+| 3   | togglePlay()      | loadContent 的 stop 后 speak 被忽略 | 外部加 200ms 延迟         | 只修了 togglePlay |
+| 4   | next()/previous() | 跳转 chunk 后无声音                  | **未修**（用户还没触发）       | —              |
 
 **根因**：`engine.stop()` 后引擎需 ~200ms 恢复，期间 `speak()` 静默失败。每个调用方独立处理延迟，修一个漏一个。
 
 **最终修复**：集中化 — `speakCurrentChunk()` 统一检测 `lastStopTime`，自动延迟。所有调用方经过此处，不再需要手动延迟。
 
 **防护**：
+
 - ohosTest: `TTSManagerTest` — splitText/clamp/hasContent/getCurrentChunk
 - 架构约束: `engine.stop()` 只能在 `pause()` 和 `stopAndSpeak()` 中调用
 - mistake-prevention.md 第 2 条
@@ -36,17 +38,18 @@
 
 **出现次数**：3 次
 
-| 第几次 | 场景 | 后果 |
-|--------|------|------|
-| 1 | SelfTest 33→60 项扩展 | 6 个失败（含 1 个生产 BUG makeBookKey） |
-| 2 | TTS 暂停修复 | 自称修复，设备上验证发现没声音 |
-| 3 | 代码质量扫描 | 编译通过但未运行 SelfTest 验证 |
+| 第几次 | 场景                 | 后果                             |
+| --- | ------------------ | ------------------------------ |
+| 1   | SelfTest 33→60 项扩展 | 6 个失败（含 1 个生产 BUG makeBookKey） |
+| 2   | TTS 暂停修复           | 自称修复，设备上验证发现没声音                |
+| 3   | 代码质量扫描             | 编译通过但未运行 SelfTest 验证           |
 
 **根因**：AI 倾向于"编译通过 = 完成"，跳过设备验证。
 
 **最终修复**：verification-checklist.md 要求"SelfTest 0 failed"才能声明完成。
 
 **防护**：
+
 - mistake-prevention.md 第 1 条
 - verification-checklist.md 第 2 步
 - ohosTest 框架建立后可自动运行
@@ -66,6 +69,7 @@
 **最终修复**：改为 `@State currentPageParas`，在 `buildPages/flipLeft/flipRight` 中显式更新。
 
 **防护**：
+
 - mistake-prevention.md 第 3 条
 - ohosTest: `BookshelfManagerTest` 验证状态变更
 
@@ -84,6 +88,7 @@
 **最终修复**：用 `openSync` + `readSync` (二进制) + `TextDecoder`。
 
 **防护**：
+
 - mistake-prevention.md 第 4 条
 - Storage.getFile() 作为标准参考实现
 - ohosTest: `StorageTest` — fileWriteReadRoundtrip
@@ -101,6 +106,7 @@
 **最终修复**：`getWindowAvoidArea(TYPE_SYSTEM)` 动态获取。
 
 **防护**：
+
 - mistake-prevention.md 第 5 条
 - architecture-constraints.md: 所有页面必须用动态 statusBarInset
 - global-constraints.md: C03 约束系列
@@ -120,6 +126,7 @@
 **最终修复**：迁移到 `Storage.putFile/getFile` + 防抖写入。
 
 **防护**：
+
 - mistake-prevention.md 第 6 条
 - ohosTest: `ContentCacheTest` — cacheFlushPersistsData / cacheLRUEviction
 
@@ -131,17 +138,18 @@
 
 **出现次数**：5 次
 
-| 轮次 | 错误假设 | 修复 | 为什么又坏 |
-|------|---------|------|-----------|
-| 1 | chunk进度∝段落进度 | 按比例映射 | chunk按字符数分，不是按段落数 |
-| 2 | 三套坐标系可统一 | ttsStartParaIdx偏移 | 坐标转换复杂且错误 |
-| 3 | 多段合一个chunk可行 | 每段一个chunk | notifyState在speak前调用 |
-| 4 | onComplete=播放完成 | 直接推进 | 实际是合成完成，音频还在播 |
-| 5 | 估算播放时间 | textLen/3.5延迟 | 估算不准，且没有验证手段 |
+| 轮次  | 错误假设            | 修复                | 为什么又坏                |
+| --- | --------------- | ----------------- | -------------------- |
+| 1   | chunk进度∝段落进度    | 按比例映射             | chunk按字符数分，不是按段落数    |
+| 2   | 三套坐标系可统一        | ttsStartParaIdx偏移 | 坐标转换复杂且错误            |
+| 3   | 多段合一个chunk可行    | 每段一个chunk         | notifyState在speak前调用 |
+| 4   | onComplete=播放完成 | 直接推进              | 实际是合成完成，音频还在播        |
+| 5   | 估算播放时间          | textLen/3.5延迟     | 估算不准，且没有验证手段         |
 
 **根因**：HarmonyOS TTS 引擎的回调语义从未被文档化。不知道 `onComplete` 触发两次（合成+播放），不知道第一次不代表播放完成。
 
 **最终修复（第6轮，根因修复）**：
+
 1. `onComplete` 触发两次：第一次=合成完成（~0.4s），第二次=播放完成（~3-4s）
 2. 忽略第一次，处理第二次 → 高亮在播放完成时才推进
 3. 兜底：若第二次未触发，3字/秒+3s 超时强制推进
@@ -150,6 +158,7 @@
 **之前5轮失败的原因**：一直在估算播放时间（textLen/3.5、textLen/4.0），但引擎明明有第二次 onComplete 回调告诉我播放完成了。**有实际回调时不应估算。**
 
 **防护**：
+
 - architecture-constraints.md 第六节：TTS 引擎回调模型文档化（onComplete 触发两次）
 - mistake-prevention.md 新增第 11 条：有回调时不估算
 - ohosTest TTSStateMachineTest：验证 splitText 每段一 chunk
@@ -162,10 +171,10 @@
 
 **出现次数**：2 次
 
-| 第几次 | 场景 | 当时修复 | 为什么不够 |
-|--------|------|----------|-----------|
-| 1 | MainPage 中 `await window.getLastWindow` 阻塞 refreshTrigger++ | 改成 `.then()` 后台执行 | 只解决了 await 阻塞，没解决子组件依赖 refreshTrigger 的根本架构 |
-| 2 | 用户再次反馈"书架加载慢" | BookshelfView 加 aboutToAppear 直接加载 | ✅ 根因修复 |
+| 第几次 | 场景                                                          | 当时修复                               | 为什么不够                                       |
+| --- | ----------------------------------------------------------- | ---------------------------------- | ------------------------------------------- |
+| 1   | MainPage 中 `await window.getLastWindow` 阻塞 refreshTrigger++ | 改成 `.then()` 后台执行                  | 只解决了 await 阻塞，没解决子组件依赖 refreshTrigger 的根本架构 |
+| 2   | 用户再次反馈"书架加载慢"                                               | BookshelfView 加 aboutToAppear 直接加载 | ✅ 根因修复                                      |
 
 **根因**：BookshelfView/SourceView/SettingsView 三个子组件都通过 `@Prop @Watch('onRefresh') refreshTrigger` 加载首屏数据。但 `refreshTrigger` 在 `MainPage.aboutToAppear` 的 `await Storage.init()` 之后才设置。子组件在 await 期间就 build 了，此时 refreshTrigger 还没变，数据为空。
 
@@ -174,6 +183,7 @@
 **举一反三**：grep 发现 SourceView 和 SettingsView 有完全相同的 `@Prop @Watch refreshTrigger` 模式，一并修复。
 
 **防护**：
+
 - architecture-constraints.md 新增"四-B、组件数据加载约束"
 - 规则：子组件必须在自身 aboutToAppear 中加载数据，不依赖父组件 @Prop @Watch
 - mistake-prevention.md 第 10 条

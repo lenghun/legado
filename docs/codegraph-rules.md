@@ -30,6 +30,7 @@ codegraph_explore("parseSourceCode importFromUrl checkSource")
 ```
 
 **查询返回：**
+
 1. **目标函数源码** — 确认当前实现（不需要 Read）
 2. **Blast radius** — 谁调了这个函数？改了会影响哪些文件？
 3. **测试覆盖** — `⚠️ no covering tests found` = 改前必须先写测试

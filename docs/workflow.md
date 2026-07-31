@@ -7,11 +7,13 @@
 ```
 
 **禁止：**
+
 - ❌ 每次改动都用真机验证（太慢）
 - ❌ UT 全绿就声称商用就绪（UT 不覆盖 UI 渲染/TTS 播放/锁屏）
 - ❌ 跳过模拟器验证直接真机
 
 **真机验收条件（全部满足才上真机）：**
+
 1. ohosTest 全绿
 2. 模拟器全流程通过（导入→搜索→阅读→TTS→翻页→锁屏→通知栏）
 3. Oracle 审查 PASS
@@ -71,6 +73,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 ```
 
 **模拟器验证流程（hilog + UI 自动化）：**
+
 ```
 1. 安装 hap → 启动 app → hilog 确认全子系统 init
 2. 导入书源合集 → hilog 确认 Imported N from collection
@@ -104,6 +107,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 ## 7. 真机验收（仅一次，商用前）
 
 真机验证项（模拟器无法覆盖的）：
+
 - TTS 声音效果（聆小珊女声）
 - 锁屏通知栏控制按钮显示
 - 蓝牙耳机控制

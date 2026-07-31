@@ -18,23 +18,23 @@ UI 层 (pages/)          →  只导入 Manager，不直接操作 Storage/fileIo
 
 ### 文件职责
 
-| 文件 | 职责 | 行数上限 |
-|------|------|---------|
-| MainPage.ets | Tab 导航 + WebView bridge 初始化 | 120 |
-| BookshelfView.ets | 书架 UI + 搜索 + 本地导入触发 | 350 |
-| SourceView.ets | 书源管理 UI + 批量编辑 | 350 |
-| ReaderPage.ets | 阅读 + TTS 控制 + 翻页 + 换源面板 | 800 |
-| ChapterListPage.ets | 章节目录 + 加载 | 200 |
-| SettingsView.ets | 设置 + 缓存管理 | 100 |
-| SearchPage.ets | 搜索（如有独立页） | 400 |
-| TTSManager.ets | TTS 引擎封装 + 分块 + 状态机 | 350 |
-| BookshelfManager.ets | 书架 CRUD + 多源 + 位置 | 200 |
-| BookSourceManager.ets | 书源解析 + 导入 + 检测 | 250 |
-| ContentCache.ets | LRU 缓存 | 120 |
-| LocalBookManager.ets | TXT 解析 + 文件存储 | 200 |
-| AVSessionManager.ets | 锁屏 + 后台 + 蓝牙 | 200 |
-| Storage.ets | preferences 封装 | 100 |
-| SelfTest.ets | 单元测试 | 不限 |
+| 文件                    | 职责                          | 行数上限 |
+| --------------------- | --------------------------- | ---- |
+| MainPage.ets          | Tab 导航 + WebView bridge 初始化 | 120  |
+| BookshelfView.ets     | 书架 UI + 搜索 + 本地导入触发         | 350  |
+| SourceView.ets        | 书源管理 UI + 批量编辑              | 350  |
+| ReaderPage.ets        | 阅读 + TTS 控制 + 翻页 + 换源面板     | 800  |
+| ChapterListPage.ets   | 章节目录 + 加载                   | 200  |
+| SettingsView.ets      | 设置 + 缓存管理                   | 100  |
+| SearchPage.ets        | 搜索（如有独立页）                   | 400  |
+| TTSManager.ets        | TTS 引擎封装 + 分块 + 状态机         | 350  |
+| BookshelfManager.ets  | 书架 CRUD + 多源 + 位置           | 200  |
+| BookSourceManager.ets | 书源解析 + 导入 + 检测              | 250  |
+| ContentCache.ets      | LRU 缓存                      | 120  |
+| LocalBookManager.ets  | TXT 解析 + 文件存储               | 200  |
+| AVSessionManager.ets  | 锁屏 + 后台 + 蓝牙                | 200  |
+| Storage.ets           | preferences 封装              | 100  |
+| SelfTest.ets          | 单元测试                        | 不限   |
 
 **超 250 行的纯逻辑文件需拆分**。ReaderPage 例外（UI 密集）但换源面板应考虑提取。
 
@@ -42,16 +42,16 @@ UI 层 (pages/)          →  只导入 Manager，不直接操作 Storage/fileIo
 
 ## 二、ArkTS 严格模式约束
 
-| 约束 | 说明 |
-|------|------|
-| 禁止 `any` | 用具体 interface 或 `Record<string, Object>` |
-| 禁止 `unknown` | 同上 |
-| 禁止 `delete` | 用 filter/reassign 替代 |
-| 禁止 `Set` / `Map` 字面量 | 用数组 + includes/push |
-| 对象字面量必须对应 interface | `{ name: 'x' }` 必须有 `interface { name: string }` |
-| 禁止解构声明 | `const { a, b } = obj` → `const r = obj; const a = r.a` |
-| 禁止 `as any` / `@ts-ignore` | 永远不允许 |
-| 空 catch 禁止 | `catch {}` → `catch (e) { hilog.error(...) }` |
+| 约束                         | 说明                                                      |
+| -------------------------- | ------------------------------------------------------- |
+| 禁止 `any`                   | 用具体 interface 或 `Record<string, Object>`                |
+| 禁止 `unknown`               | 同上                                                      |
+| 禁止 `delete`                | 用 filter/reassign 替代                                    |
+| 禁止 `Set` / `Map` 字面量       | 用数组 + includes/push                                     |
+| 对象字面量必须对应 interface        | `{ name: 'x' }` 必须有 `interface { name: string }`        |
+| 禁止解构声明                     | `const { a, b } = obj` → `const r = obj; const a = r.a` |
+| 禁止 `as any` / `@ts-ignore` | 永远不允许                                                   |
+| 空 catch 禁止                 | `catch {}` → `catch (e) { hilog.error(...) }`           |
 
 ---
 
@@ -73,6 +73,7 @@ export class XxxManager {
 ```
 
 **初始化顺序**（MainPage.aboutToAppear）：
+
 1. Storage.init(ctx) — 必须最先
 2. LocalBookManager.init(ctx) — 需要 filesDir
 3. AVSessionManager.init(ctx)
@@ -112,12 +113,12 @@ export class XxxManager {
 
 ## 四-B、组件数据加载约束
 
-| 约束 | 说明 |
-|------|------|
-| **子组件必须在自身 aboutToAppear 中加载数据** | 不能依赖父组件的 @Prop @Watch 回调作为首次数据加载时机 |
-| @Prop @Watch refreshTrigger 仅用于后续刷新 | 如书源检测完成、Tab 切换后的数据更新 |
-| 子组件 aboutToAppear 中直接调 Manager 加载 | 不经过 refreshTrigger 中转 |
-| 父组件 aboutToAppear 中的 await 不阻塞子组件首屏 | 子组件在 await 期间就创建了，必须能独立加载 |
+| 约束                                  | 说明                                 |
+| ----------------------------------- | ---------------------------------- |
+| **子组件必须在自身 aboutToAppear 中加载数据**    | 不能依赖父组件的 @Prop @Watch 回调作为首次数据加载时机 |
+| @Prop @Watch refreshTrigger 仅用于后续刷新 | 如书源检测完成、Tab 切换后的数据更新               |
+| 子组件 aboutToAppear 中直接调 Manager 加载   | 不经过 refreshTrigger 中转              |
+| 父组件 aboutToAppear 中的 await 不阻塞子组件首屏 | 子组件在 await 期间就创建了，必须能独立加载          |
 
 **违反此约束的症状**：App 启动后书架/书源/设置页空白，等待数秒后数据才出现。
 
@@ -127,13 +128,13 @@ export class XxxManager {
 
 ## 五、WebView Bridge 约束
 
-| 约束 | 说明 |
-|------|------|
-| WebView 1x1 像素 | 隐藏，仅作 JS 执行环境 |
-| URL 拦截通信 | `bridge://` 协议，javaScriptProxy 不可用 |
-| bridge.html 在 rawfile/ | 不可移到其他位置 |
-| HTTP 头过滤 | Origin/Referer/Host 必须过滤 |
-| 请求 ID | bridge 返回结果必须带请求 ID 匹配 |
+| 约束                     | 说明                                 |
+| ---------------------- | ---------------------------------- |
+| WebView 1x1 像素         | 隐藏，仅作 JS 执行环境                      |
+| URL 拦截通信               | `bridge://` 协议，javaScriptProxy 不可用 |
+| bridge.html 在 rawfile/ | 不可移到其他位置                           |
+| HTTP 头过滤               | Origin/Referer/Host 必须过滤           |
+| 请求 ID                  | bridge 返回结果必须带请求 ID 匹配             |
 
 ---
 
@@ -141,14 +142,15 @@ export class XxxManager {
 
 ### 引擎回调模型（实测确认，不可违反）
 
-| 回调 | 触发时机 | 触发次数 | 用途 |
-|------|---------|---------|------|
-| `onStart` | 音频**开始播放**时 | 1次/chunk | 更新高亮（此时音频才真正开始） |
+| 回调           | 触发时机                                    | 触发次数         | 用途                                         |
+| ------------ | --------------------------------------- | ------------ | ------------------------------------------ |
+| `onStart`    | 音频**开始播放**时                             | 1次/chunk     | 更新高亮（此时音频才真正开始）                            |
 | `onComplete` | **第一次**：合成完成（~0.4s）；**第二次**：播放完成（~3-4s） | **2次/chunk** | 第一次忽略（设 `synthesisDone=true`）；第二次处理（推进下一段） |
-| `onStop` | `engine.stop()` 后 | 1次 | 仅 informational，不修改状态 |
-| `onError` | 合成/播放出错 | 1次 | 跳过当前 chunk，继续下一个 |
+| `onStop`     | `engine.stop()` 后                       | 1次           | 仅 informational，不修改状态                      |
+| `onError`    | 合成/播放出错                                 | 1次           | 跳过当前 chunk，继续下一个                           |
 
 **关键约束**：
+
 - `onComplete` 触发**两次**：第一次=合成完成（忽略），第二次=播放完成（推进）
 - **有实际回调时不应估算** — 第二次 `onComplete` 就是播放完成信号，不需要估算播放时间
 - 兜底：若第二次 `onComplete` 未触发，3字/秒+3s 超时后强制推进
@@ -200,14 +202,14 @@ IDLE → speak() → SPEAKING → onComplete(第一次,合成完成) → WAITING
 
 ## 七、数据持久化约束
 
-| 数据 | 存储方式 | Key/路径 |
-|------|---------|---------|
-| 书架 | preferences (Storage) | key='bookshelf' |
-| 书源 | preferences (Storage) | key='bookSources' |
-| 缓存章节 | preferences (Storage) | key='cache_chapters' |
-| 缓存目录 | preferences (Storage) | key='cache_tocs' |
-| TTS 速度 | preferences (Storage) | key='tts_speed' |
-| 本地书 | 文件 (fileIo) | ${filesDir}/local_${bookKey}.json |
+| 数据     | 存储方式                  | Key/路径                            |
+| ------ | --------------------- | --------------------------------- |
+| 书架     | preferences (Storage) | key='bookshelf'                   |
+| 书源     | preferences (Storage) | key='bookSources'                 |
+| 缓存章节   | preferences (Storage) | key='cache_chapters'              |
+| 缓存目录   | preferences (Storage) | key='cache_tocs'                  |
+| TTS 速度 | preferences (Storage) | key='tts_speed'                   |
+| 本地书    | 文件 (fileIo)           | ${filesDir}/local_${bookKey}.json |
 
 **preferences 限制**：单条 value 不宜超 100KB。本地书内容用文件存储。
 
@@ -247,6 +249,7 @@ IDLE → speak() → SPEAKING → onComplete(第一次,合成完成) → WAITING
 ## 九、扩展指南
 
 ### 新增 Manager
+
 1. common/ 下新建 XxxManager.ets
 2. 单例模式
 3. 在 MainPage.aboutToAppear 初始化
@@ -254,6 +257,7 @@ IDLE → speak() → SPEAKING → onComplete(第一次,合成完成) → WAITING
 5. 在 test-cases.md 添加用例
 
 ### 新增页面
+
 1. pages/ 下新建 XxxPage.ets
 2. 在 main_pages.json 注册路由
 3. 确保遵守全局约束（配色/字体/状态栏）
@@ -261,6 +265,7 @@ IDLE → speak() → SPEAKING → onComplete(第一次,合成完成) → WAITING
 5. 在 test-cases.md 添加模块用例
 
 ### 新增书源格式
+
 1. BookSourceManager.parseSourceCode 添加分支
 2. 在 SelfTest 添加解析测试
 3. 在 test-cases.md M01 添加用例
@@ -269,13 +274,13 @@ IDLE → speak() → SPEAKING → onComplete(第一次,合成完成) → WAITING
 
 ## 十、AI 可读性约束
 
-| 约束 | 说明 |
-|------|------|
-| 每个 Manager 有顶部注释 | 说明职责和用法 |
-| 每个 public 方法有注释 | 说明参数、返回值、副作用 |
-| 复杂逻辑有行内注释 | 解释 why，不是 what |
-| 常量用 const 声明 | 大写命名：MAX_CHUNK_LENGTH |
-| 接口名以行为命名 | BookshelfItem 非 IBookshelfItem |
-| 日志标签统一 | A09901-A09905 对应各模块 |
-| 避免超过 3 层嵌套 | 提取子方法 |
-| 文件不超 250 行（ReaderPage 例外 800） | 超过则拆分 |
+| 约束                            | 说明                             |
+| ----------------------------- | ------------------------------ |
+| 每个 Manager 有顶部注释              | 说明职责和用法                        |
+| 每个 public 方法有注释               | 说明参数、返回值、副作用                   |
+| 复杂逻辑有行内注释                     | 解释 why，不是 what                 |
+| 常量用 const 声明                  | 大写命名：MAX_CHUNK_LENGTH          |
+| 接口名以行为命名                      | BookshelfItem 非 IBookshelfItem |
+| 日志标签统一                        | A09901-A09905 对应各模块            |
+| 避免超过 3 层嵌套                    | 提取子方法                          |
+| 文件不超 250 行（ReaderPage 例外 800） | 超过则拆分                          |

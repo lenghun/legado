@@ -12,23 +12,24 @@
 
 ### ohosTest 自动化测试 (108 项 — 模拟器 108/108 全绿)
 
-| 测试套件 | 用例数 | 覆盖 |
-|---------|--------|------|
-| StorageTest | 3 | 文件读写/preferences |
-| ContentCacheTest | 6 | 缓存/LRU/flush持久化 |
-| BookshelfManagerTest | 5 | 增删/多源/位置/换源/孤儿 |
-| TTSManagerTest | 6 | splitText/clamp/hasContent/chunkParaMap/clear |
-| LocalBookManagerTest | 5 | 解析/越界/节回卷 |
-| BookSourceManagerTest | 5 | 解析/去重/开关/禁用 |
-| TTSStateMachineTest | 12 | 每段一chunk/空行/trim/缩进/clear/clamp |
-| ReaderPageLogicTest | 5 | paginate纯函数：页面填充/无丢失/跨页拆分/空/单段 |
-| ReadingFlowTest | 5 | 流程：章节→分页→填充/TTS对齐/无丢失/clear重置/长段落跨页 |
-| EndToEndFlowTest | 7 | 端到端：搜索→书架→章节→缓存→分页→TTS→翻页 + 多源换源 + 缓存持久化 + TTS边界 |
-| IOFlowTest | 12 | 文件IO + 缓存IO + 书源IO |
-| TTSCallbackTest | 5 | shouldAdvanceOnComplete：合成/推进/过期/重复/完整流程 |
-| PageTransitionTest | 3 | getNextReadingTarget：翻页/切章/读完 |
+| 测试套件                  | 用例数 | 覆盖                                               |
+| --------------------- | --- | ------------------------------------------------ |
+| StorageTest           | 3   | 文件读写/preferences                                 |
+| ContentCacheTest      | 6   | 缓存/LRU/flush持久化                                  |
+| BookshelfManagerTest  | 5   | 增删/多源/位置/换源/孤儿                                   |
+| TTSManagerTest        | 6   | splitText/clamp/hasContent/chunkParaMap/clear    |
+| LocalBookManagerTest  | 5   | 解析/越界/节回卷                                        |
+| BookSourceManagerTest | 5   | 解析/去重/开关/禁用                                      |
+| TTSStateMachineTest   | 12  | 每段一chunk/空行/trim/缩进/clear/clamp                  |
+| ReaderPageLogicTest   | 5   | paginate纯函数：页面填充/无丢失/跨页拆分/空/单段                   |
+| ReadingFlowTest       | 5   | 流程：章节→分页→填充/TTS对齐/无丢失/clear重置/长段落跨页              |
+| EndToEndFlowTest      | 7   | 端到端：搜索→书架→章节→缓存→分页→TTS→翻页 + 多源换源 + 缓存持久化 + TTS边界 |
+| IOFlowTest            | 12  | 文件IO + 缓存IO + 书源IO                               |
+| TTSCallbackTest       | 5   | shouldAdvanceOnComplete：合成/推进/过期/重复/完整流程         |
+| PageTransitionTest    | 3   | getNextReadingTarget：翻页/切章/读完                    |
 
 **测试基础设施:**
+
 - `entry/src/ohosTest/ets/testability/TestAbility.ets` — 测试Ability
 - `entry/src/ohosTest/ets/testrunner/OpenHarmonyTestRunner.ets` — 测试运行器
 - `entry/src/ohosTest/ets/test/TestContext.ets` — 严格模式安全的上下文存储
@@ -37,6 +38,7 @@
 ### SelfTest (61 项 — 手动触发，设置页"自测"按钮)
 
 ### 纯函数提取（可测试）
+
 - `common/Pagination.ets` — `paginate()` 从 ReaderPage.buildPages 提取
 - `common/ReadingFlow.ets` — `shouldAdvanceOnComplete()` + `getNextReadingTarget()` 从 TTSManager/ReaderPage 提取
 
@@ -45,6 +47,7 @@
 ## 已完成功能
 
 ### 核心功能
+
 - 导入 Legado 书源（单个+合集）
 - 多书源并行搜索，结果去重
 - 章节列表 + TTS 朗读
@@ -57,6 +60,7 @@
 - 纯黑 OLED 主题
 
 ### TTS 朗读
+
 - 每段单独一个 chunk（onStart 按段触发高亮）
 - onComplete 双触发处理（第一次=合成完成，第二次=播放完成）
 - 段落间 ~150ms 安全延迟（流畅度优化）
@@ -64,11 +68,13 @@
 - 速度切换
 
 ### 阅读界面
+
 - 分页精确计算（charsPerLine=14, linesPerPage=17）
 - 段落跨页拆分（页面填满，无空白）
 - 段落缩进 + 章节标题合并
 
 ### AVSession + 后台
+
 - 锁屏控制（播放/暂停/上一段/下一段）
 - 通知栏常驻（暂停时不消失）
 - 后台连续播放
@@ -77,38 +83,38 @@
 
 ## 2026-07-29 修复记录
 
-| 问题 | 根因 | 修复 | 验证 |
-|------|------|------|------|
-| ohosTest 从未编译运行 | 无测试Ability + getContext(this)严格模式违规 + 语法错误 | 新建 TestAbility/TestRunner/TestContext + 修复语法 | ✅ 71/71 全绿 |
-| 5 项测试期望值是幻觉 | LLM 生成的测试不调用实际代码 | 修复测试期望值 | ✅ 全绿 |
-| 排版下方1/3空白 | buildPages 整段搬移不拆分 | 重写 paginate：段落跨页拆分 | ✅ 真机验证 |
-| 页间文字不连贯 | 同上 | 同上 | ✅ 真机验证 |
-| TTS 没读完就下一句 | onComplete 可能在音频结束前触发 | 加 150ms 安全延迟 | ✅ 真机验证 |
-| TTSManager.clear 不重置 chunkParaMap | clear() 漏了 chunkParaMap=[] | 补充重置 | ✅ UT 验证 |
-| splitText 不更新 this.chunks | splitText 返回 chunks 但不赋值给 this.chunks | 加 this.chunks = chunks | ✅ UT 验证 |
-| 书源校验误报不可用 | CHECK_TIMEOUT=3s 被 engine init 占用 | CHECK_TIMEOUT 3000→10000 | ✅ 真机验证 |
-| 搜索被 available=false 阻止 | getSources 过滤了 available=false | 去掉 available 过滤 | ✅ 真机验证 |
-| 网络导入对话框无输入框 | AlertDialog 无 TextInput | 改为内联 TextInput | ✅ 真机验证 |
-| TTS 段落间停顿长 | 300ms 安全延迟 + 200ms 恢复延迟 = 500ms | 300ms→150ms + 移除不必要的 lastStopTime | ⏳ 待真机验证 |
-| 锁屏暂停后通知栏消失 | setPlaying(false) 调用 stopBackground | 暂停时不停止后台任务 | ⏳ 待真机验证 |
-| STATUS.md 测试数虚报 | 声称"50项"但从未编译运行 | 更正为实际 71 项 | ✅ |
+| 问题                                | 根因                                         | 修复                                           | 验证         |
+| --------------------------------- | ------------------------------------------ | -------------------------------------------- | ---------- |
+| ohosTest 从未编译运行                   | 无测试Ability + getContext(this)严格模式违规 + 语法错误 | 新建 TestAbility/TestRunner/TestContext + 修复语法 | ✅ 71/71 全绿 |
+| 5 项测试期望值是幻觉                       | LLM 生成的测试不调用实际代码                           | 修复测试期望值                                      | ✅ 全绿       |
+| 排版下方1/3空白                         | buildPages 整段搬移不拆分                         | 重写 paginate：段落跨页拆分                           | ✅ 真机验证     |
+| 页间文字不连贯                           | 同上                                         | 同上                                           | ✅ 真机验证     |
+| TTS 没读完就下一句                       | onComplete 可能在音频结束前触发                      | 加 150ms 安全延迟                                 | ✅ 真机验证     |
+| TTSManager.clear 不重置 chunkParaMap | clear() 漏了 chunkParaMap=[]                 | 补充重置                                         | ✅ UT 验证    |
+| splitText 不更新 this.chunks         | splitText 返回 chunks 但不赋值给 this.chunks      | 加 this.chunks = chunks                       | ✅ UT 验证    |
+| 书源校验误报不可用                         | CHECK_TIMEOUT=3s 被 engine init 占用          | CHECK_TIMEOUT 3000→10000                     | ✅ 真机验证     |
+| 搜索被 available=false 阻止            | getSources 过滤了 available=false             | 去掉 available 过滤                              | ✅ 真机验证     |
+| 网络导入对话框无输入框                       | AlertDialog 无 TextInput                    | 改为内联 TextInput                               | ✅ 真机验证     |
+| TTS 段落间停顿长                        | 300ms 安全延迟 + 200ms 恢复延迟 = 500ms            | 300ms→150ms + 移除不必要的 lastStopTime            | ⏳ 待真机验证    |
+| 锁屏暂停后通知栏消失                        | setPlaying(false) 调用 stopBackground        | 暂停时不停止后台任务                                   | ⏳ 待真机验证    |
+| STATUS.md 测试数虚报                   | 声称"50项"但从未编译运行                             | 更正为实际 108 项                                  | ✅          |
 
 ---
 
 ## 模拟器验证状态 (2026-07-30)
 
-| 验证项 | 状态 | 证据 |
-|--------|------|------|
-| App 启动 | ✅ | 全子系统 init：Engine ready + TTS engine created + AVSession activated |
-| 书源导入 | ✅ | "Import OK: 天悦小说" (fetchUrl OK, len=21453) |
-| Engine 搜索 | ✅ | execute OK: search, bridgeRequest + fetchUrl 正常 |
-| 搜索结果 | ⚠️ | 书源 JS 规则返回空数组 "[]" — 书源问题非 app bug |
-| checkSource | ✅ | 修复后正确报告 FAIL（results.length > 0） |
-| TTS 引擎 | ✅ | "TTS engine created" (10s 超时修复后正常) |
-| ohosTest | ✅ | 79/79 全绿 (OHOS_REPORT_CODE: 0) |
-| 阅读器 | ❌ | 需可用的书源或本地 TXT（模拟器无法推送文件到用户存储） |
-| TTS 播放 | ❌ | 需阅读器页面（依赖书源） |
-| 锁屏 | ❌ | 需真机验证 |
+| 验证项         | 状态  | 证据                                                                |
+| ----------- | --- | ----------------------------------------------------------------- |
+| App 启动      | ✅   | 全子系统 init：Engine ready + TTS engine created + AVSession activated |
+| 书源导入        | ✅   | "Import OK: 天悦小说" (fetchUrl OK, len=21453)                        |
+| Engine 搜索   | ✅   | execute OK: search, bridgeRequest + fetchUrl 正常                   |
+| 搜索结果        | ⚠️  | 书源 JS 规则返回空数组 "[]" — 书源问题非 app bug                                |
+| checkSource | ✅   | 修复后正确报告 FAIL（results.length > 0）                                  |
+| TTS 引擎      | ✅   | "TTS engine created" (10s 超时修复后正常)                                |
+| ohosTest    | ✅   | 79/79 全绿 (OHOS_REPORT_CODE: 0)                                    |
+| 阅读器         | ❌   | 需可用的书源或本地 TXT（模拟器无法推送文件到用户存储）                                     |
+| TTS 播放      | ❌   | 需阅读器页面（依赖书源）                                                      |
+| 锁屏          | ❌   | 需真机验证                                                             |
 
 ## 已知限制
 
