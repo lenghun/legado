@@ -124,6 +124,27 @@ v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（Se
 | `docs/verification-checklist.md` | 修改代码后 — 6 步校验流程 |
 | `docs/test-cases.md` | 修改代码后 — 确认用例覆盖 |
 
+### CodeGraph 使用规则（改代码前必须执行）
+
+> CodeGraph 是已索引的代码知识图谱（`.codegraph/`），一次调用返回符号源码 + 调用关系 + 测试覆盖状态。
+
+**规则：修改任何 `common/` 或 `pages/` 文件前，先 `codegraph_explore` 查 blast radius。**
+
+```typescript
+// 改 parseSourceCode 前先查：
+codegraph_explore("parseSourceCode importFromUrl checkSource")
+```
+
+**查询内容：**
+1. **目标函数源码** — 确认当前实现（不需要 Read）
+2. **Blast radius** — 谁调了这个函数？改了会影响哪些文件？
+3. **测试覆盖** — `⚠️ no covering tests found` = 改前必须先写测试
+
+**禁止：**
+- ❌ 不查 CodeGraph 直接改代码（除非是单行 typo 修复）
+- ❌ CodeGraph 标 `⚠️ no covering tests` 的函数改了不补测试
+- ❌ 忽略 staleness 警告（`⚠️ Some files referenced below were edited since the last index sync`）— 这些文件需 Read 确认最新内容
+
 ### 关键约束
 - ArkTS 严格模式，禁止 `any`/`unknown`/`delete`/`Set`
 - WebView 1x1 像素，URL 拦截通信（javaScriptProxy 不可用）
@@ -258,6 +279,44 @@ v3 功能完整，TTS 同步修复（6 轮收敛），测试防护网建立（Se
 4. 设备布局 dump 验证
 5. 回归场景检查（TTS/布局/数据）
 6. 更新覆盖报告
+
+### AI Slop 检查清单（每次大改动后执行）
+
+> 来源：remove-ai-slops skill，精简为适用于本项目的检查清单。
+> 执行时机：3+ 文件改动或功能迭代后，在 `run-tests.ps1` 通过后、提交前执行。
+
+**检查 9 类 slop：**
+
+| # | 类别 | 检查内容 | 处理 |
+|---|------|---------|------|
+| 1 | 明显注释 | 注释只是在复述代码（如 `// 设置x为0` 后跟 `x = 0`） | 删除 |
+| 2 | 过度防御 | 空 catch 块、对不可能为 null 的值做 null 检查、`catch(e){}` 无处理 | 精简或加具体处理 |
+| 3 | 过度复杂 | 嵌套 >3 层、函数 >50 行做太多事、长参数列表 >5 个 | 拆分/提取纯函数 |
+| 4 | 无用抽象 | 单一实现的 interface、只调构造函数的工厂、pass-through wrapper | 删除直接调用 |
+| 5 | 边界违反 | UI 层直接操作存储、handler 里写业务逻辑 | 移到正确的 common/ 层 |
+| 6 | 死代码 | 未使用的 import、不可达分支、console.log/debug 残留 | 删除 |
+| 7 | 重复代码 | copy-paste 的分支、重复的 helper | 提取共享函数 |
+| 8 | 性能等价优化 | 循环内重复计算、O(n²) 可改 O(n)、不必要的中间集合 | 优化（行为不变前提下） |
+| 9 | 超大文件 | 纯代码 >250 行（不含空行注释） | 按职责拆分 |
+
+**保留规则（不删除）：**
+- 解释 WHY 的注释（业务逻辑、边界条件、踩坑记录）
+- 系统边界的输入校验（用户输入、外部 API）
+- IO 错误处理
+- `ponytail:` 注释（标记有意简化）
+
+### Oracle 审查流程（大改动后执行）
+
+> 来源：review-work skill，精简为 2-agent 版本（去掉 QA/安全/上下文挖掘，模拟器验证已覆盖 QA，本项目无敏感数据）。
+
+**执行时机：** ULTRAWORK loop 完成时，用 Oracle 做 2 项审查：
+1. **目标验证**：改动是否完整实现了用户需求？有无遗漏？
+2. **代码质量**：有无 bug、类型安全问题、死代码、违反项目约束？
+
+**Oracle 输出必须包含：**
+- PASS/FAIL 判定
+- 具体问题列表（文件+行号+修复建议）
+- Blocking issues（必须修复才能通过）
 
 ## 日志标签
 
