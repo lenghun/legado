@@ -30,7 +30,7 @@
 │                                         │
 │  ┌─────────┐  ┌────────┐  ┌──────────┐ │
 │  │搜索/书架 │  │目录列表 │  │ 朗读页   │ │
-│  │SearchPage│  │ChapterL│  │ReaderPage│ │
+│  │Bookshelf│  │ChapterL│  │ReaderPage│ │
 │  └────┬────┘  └───┬────┘  └────┬─────┘ │
 │       │           │            │        │
 │  ┌────▼───────────▼────────────▼─────┐  │
@@ -67,9 +67,12 @@ listenbook/
 │       │   ├── BookshelfManager.ets      # 书架持久化
 │       │   └── Storage.ets               # preferences 封装
 │       └── pages/
-│           ├── SearchPage.ets            # 搜索 + 书架 + 书源导入
-│           ├── ChapterListPage.ets       # 章节目录
-│           └── ReaderPage.ets            # 阅读 + TTS 控制
+│           ├── MainPage.ets             # Tabs容器
+│           ├── BookshelfView.ets        # 搜索 + 书架
+│           ├── SourceView.ets           # 书源管理
+│           ├── SettingsView.ets         # 设置 + 自测
+│           ├── ChapterListPage.ets      # 章节目录
+│           └── ReaderPage.ets           # 阅读 + TTS 控制
 ```
 
 ### 2.3 核心通信机制：WebView URL 拦截
@@ -101,7 +104,7 @@ JS 调用 legado.http.get(url)
 - `module.json5` 添加 `backgroundModes: ["audioPlayback"]`
 - TTS 读完一章自动加载下一章并继续朗读
 - `autoContinue` 标志：用户手动暂停时停止连读，手动播放时开启连读
-- 修复 SearchPage 重复 `onPageEnd` 回调
+- 修复 BookshelfView 重复 `onPageEnd` 回调
 
 ### Phase B — 书架 + 持久化 ✅
 

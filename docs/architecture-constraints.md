@@ -25,8 +25,7 @@ UI 层 (pages/)          →  只导入 Manager，不直接操作 Storage/fileIo
 | SourceView.ets        | 书源管理 UI + 批量编辑              | 350  |
 | ReaderPage.ets        | 阅读 + TTS 控制 + 翻页 + 换源面板     | 800  |
 | ChapterListPage.ets   | 章节目录 + 加载                   | 200  |
-| SettingsView.ets      | 设置 + 缓存管理                   | 100  |
-| SearchPage.ets        | 搜索（如有独立页）                   | 400  |
+| SettingsView.ets      | 设置 + 缓存管理 + 自测 + 测试书导入       | 200  |
 | TTSManager.ets        | TTS 引擎封装 + 分块 + 状态机         | 350  |
 | BookshelfManager.ets  | 书架 CRUD + 多源 + 位置           | 200  |
 | BookSourceManager.ets | 书源解析 + 导入 + 检测              | 250  |
