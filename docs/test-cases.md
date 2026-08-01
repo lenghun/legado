@@ -8,39 +8,39 @@
 
 | 规格           | 值                  | 位置                                | 用例                         |
 | ------------ | ------------------ | --------------------------------- | -------------------------- |
-| TTS 单次上限     | 8000 字             | TTSManager.ets:8 MAX_CHUNK_LENGTH | M04-17                     |
-| 速度范围         | [0.5, 2.0] clamp   | TTSManager.ets:286                | M04-18                     |
-| ⚠️ SPEEDS 数组 | [1.0, 2.0, 3.0]    | ReaderPage.ets:12                 | **BUG: 3.0 被 clamp 为 2.0** |
-| 音量           | 0.8                | TTSManager.ets:31                 | 文档化                        |
-| 音调           | 1.0                | TTSManager.ets:30                 | 文档化                        |
-| 每页字数         | 250                | ReaderPage.ets:65 CHARS_PER_PAGE  | M03-02                     |
-| 正文字号         | 22vp               | ReaderPage.ets:302                | 文档化                        |
-| 行高           | 40vp               | ReaderPage.ets:303                | 文档化                        |
-| 首行缩进         | 24vp               | ReaderPage.ets:306                | 文档化                        |
-| 内容左右边距       | 16vp               | ReaderPage.ets:307                | M03-19                     |
-| 页码距底         | 16vp               | ReaderPage.ets:316                | M03-13                     |
-| 状态栏高度        | 动态 (默认 36vp)       | ReaderPage.ets:63                 | R-08                       |
-| 睡眠定时循环       | 30→60→90→120→本节后→关 | ReaderPage.ets:727-732            | M03-12                     |
-| 定时 tick      | 60000ms (1 分钟)     | ReaderPage.ets:735                | E06                        |
-| 滑动防抖         | 500ms              | ReaderPage.ets:334                | M03-20                     |
-| 播放切换防抖       | 100ms              | ReaderPage.ets:666                | M04-23                     |
-| 换源延迟         | 800ms              | ReaderPage.ets:626                | M06-09                     |
-| 缓存 LRU 上限    | 100 章              | ContentCache.ets:8                | M07-05                     |
-| 书源检测超时       | 3000ms (单源)        | BookSourceManager.ets:9           | M01-11                     |
-| HTTP 连接超时    | 15000ms            | BookSourceManager.ets:196         | M01-15                     |
-| 代码最小长度       | 10 字符              | BookSourceManager.ets:132         | M01-16                     |
-| 本地书无标题分段     | 3000 字             | LocalBookManager.ets:130          | M08-02                     |
-| 序章阈值         | >20 字              | LocalBookManager.ets:153          | M08-10                     |
-| [p300] 段落停顿  | 每段间插入              | TTSManager.ets:163                | M04-20                     |
-| TTS 模式       | 离线 (online:1)      | TTSManager.ets:85                 | M04-21                     |
-| TTS 语言       | zh-CN              | TTSManager.ets:83                 | 文档化                        |
-| 引擎 stop 后延迟  | 200ms              | TTSManager.ets:293                | M04-14                     |
+| TTS 单次上限     | 8000 字             | TTSManager.ets MAX_CHUNK_LENGTH   | M04-17                     |
+| 速度范围         | [0.5, 2.0] clamp   | TTSManager.ets setSpeed()         | M04-18                     |
+| SPEEDS 数组    | [1.0, 1.5, 2.0]    | ReaderPage.ets SPEEDS             | M04-06                     |
+| 音量           | 0.8                | TTSManager.ets volume             | 文档化                        |
+| 音调           | 1.0                | TTSManager.ets pitch              | 文档化                        |
+| 每页字数         | 250                | ReaderPage.ets CHARS_PER_PAGE     | M03-02                     |
+| 正文字号         | 22vp               | ReaderPage.ets                    | 文档化                        |
+| 行高           | 40vp               | ReaderPage.ets                    | 文档化                        |
+| 首行缩进         | 24vp               | ReaderPage.ets                    | 文档化                        |
+| 内容左右边距       | 16vp               | ReaderPage.ets                    | M03-19                     |
+| 页码距底         | 16vp               | ReaderPage.ets                    | M03-13                     |
+| 状态栏高度        | 动态 (默认 36vp)       | ReaderPage.ets                    | R-08                       |
+| 睡眠定时循环       | 30→60→90→120→本节后→关 | ReaderPage.ets                    | M03-12                     |
+| 定时 tick      | 60000ms (1 分钟)     | ReaderPage.ets                    | E06                        |
+| 滑动防抖         | 500ms              | ReaderPage.ets                    | M03-20                     |
+| 播放切换防抖       | 100ms              | ReaderPage.ets                    | M04-23                     |
+| 换源延迟         | 800ms              | ReaderPage.ets                    | M06-09                     |
+| 缓存 LRU 上限    | 100 章              | ContentCache.ets MAX_CHAPTERS     | M07-05                     |
+| 书源检测超时       | 10000ms (单源)       | BookSourceManager.ets CHECK_TIMEOUT | M01-11                     |
+| HTTP 连接超时    | 15000ms            | BookSourceManager.ets fetchUrl()  | M01-15                     |
+| 代码最小长度       | 10 字符              | BookSourceManager.ets importFromUrl() | M01-16                     |
+| 本地书无标题分段     | 3000 字             | LocalBookManager.ets              | M08-02                     |
+| 序章阈值         | >20 字              | LocalBookManager.ets              | M08-10                     |
+| [p300] 段落停顿  | 每段间插入              | TTSManager.ets splitText()        | M04-20                     |
+| TTS 模式       | 离线 (online:1)      | TTSManager.ets init()             | M04-21                     |
+| TTS 语言       | zh-CN              | TTSManager.ets init()             | 文档化                        |
+| 引擎 stop 后延迟  | 200ms              | TTSManager.ets ENGINE_RECOVERY_MS | M04-14                     |
 
-### ⚠️ P0 不一致（需先修代码）
+### ✅ P0 不一致（已全部修复）
 
-1. **SPEEDS = [1.0, 2.0, 3.0]** — 3.0 被 setSpeed clamp 为 2.0，用户看到"3x"但实际是 2x。建议改为 [0.5, 1.0, 1.5, 2.0] 或 [1.0, 1.5, 2.0]
-2. **AGENTS.md** 写"10000 字符" — 代码是 8000。需改文档
-3. **M01-11** 原描述"3秒自动检测" — CHECK_TIMEOUT=3000 是单源超时，不是自动检测间隔
+1. ~~**SPEEDS = [1.0, 2.0, 3.0]**~~ — 已修复为 [1.0, 1.5, 2.0]，不再有 3.0 被 clamp 的问题
+2. ~~**AGENTS.md** 写"10000 字符"~~ — 已修复（行数列已删除，不再有行数/字符数声明）
+3. ~~**M01-11** 原描述"3秒自动检测"~~ — 已改为 10s（CHECK_TIMEOUT=10000）
 
 ---
 
@@ -68,7 +68,7 @@
 | 4   | 点听书               | 从当前章节开始播放                        |
 | 5   | 点暂停               | 播放停止，按钮变听书                       |
 | 6   | 再点听书              | 从暂停位置续播（不从头）                     |
-| 7   | 连点速度 3 次：1x→2x→3x | 按钮保持暂停，语速变化（注：3x 实际为 2x，见 BUG-1） |
+| 7   | 连点速度 3 次：1x→1.5x→2x | 按钮保持暂停，语速变化                    |
 | 8   | 左滑翻页              | 翻到下一页，控件隐藏                       |
 | 9   | 点中间               | 显示控件                             |
 | 10  | 点返回               | 回到书架                             |
@@ -318,7 +318,7 @@
 | M03-12 | 顶栏：书名    | 显示控件          | 显示书名                        |
 | M03-13 | 顶栏：章节进度  | 显示控件          | 显示"X/Y章"                    |
 | M03-14 | 底栏：听书/暂停 | 点听书→播放→点暂停→停止 | 按钮正确切换                      |
-| M03-15 | 底栏：速度切换  | 点速度           | 1x→2x→3x→1x 循环（⚠️3x 实际为 2x） |
+| M03-15 | 底栏：速度切换  | 点速度           | 1x→1.5x→2x→1x 循环              |
 | M03-16 | 底栏：暂停防抖  | 快速连点          | 100ms 内不重复触发                |
 | M03-17 | 底栏：定时    | 点定时           | 30→60→90→120→本节后→关          |
 | M03-18 | 底栏：定时倒计时 | 定时后           | 显示"Xmin"倒计时                 |
@@ -343,7 +343,7 @@
 | M04-03 | 暂停                    | 点暂停                                  | isPlaying=false，按钮变听书          |
 | M04-04 | 恢复续播                  | 暂停→点听书                               | resume()，从当前 chunk 续播          |
 | M04-05 | 速度切换不闪                | 播放中点速度                               | 按钮保持暂停，语速变化                    |
-| M04-06 | 速度循环                  | 连点 4 次                               | 1x→2x→3x→1x（⚠️3x 被 clamp 为 2x） |
+| M04-06 | 速度循环                  | 连点 3 次                               | 1x→1.5x→2x→1x                 |
 | M04-07 | 速度持久化                 | 切速度→重启 App                           | 速度保持                           |
 | M04-08 | 自动连读                  | 章节播完                                 | 自动加载下一章                        |
 | M04-09 | 最后一章播完                | 末章播完                                 | "本书已读完"，停止                     |
@@ -430,7 +430,7 @@
 | ID     | 用例     | 步骤     | 预期                 |
 | ------ | ------ | ------ | ------------------ |
 | M09-01 | 搜索本地书架 | 输入关键词  | 过滤书架               |
-| M09-02 | 搜索远程   | 有书源时搜索 | 多源并行，10s 超时        |
+| M09-02 | 搜索远程   | 有书源时搜索 | 多源并行，5s 单源超时     |
 | M09-03 | 无书源搜索  | 无书源时搜索 | 只搜本地               |
 | M09-04 | 结果去重   | 多源同书   | 合并为一条              |
 | M09-05 | 退出搜索   | 点←     | 回到书架列表             |
