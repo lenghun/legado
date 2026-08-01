@@ -30,7 +30,7 @@
 |------|---------|---------|------|------|
 | 书源格式解析 | Legado JSON + Tauri JS 双格式 | Legado 支持更多格式 | 待调研 | 调研 Legado 完整格式 |
 | 书源导入 | 网络 URL + 二维码扫描 | 文件导入 + 剪贴板 + 二维码 | 缺文件/剪贴板导入 | 低优先级 |
-| 书源检测 | 并行 checkAllSources + 3s 超时 | Legado 批量检测 | 无差距 | — |
+| 书源检测 | 并行 checkAllSources + 10s 超时 | Legado 批量检测 | 无差距 | — |
 | 书源启用/禁用 | Toggle 开关 | 同上 | 无差距 | — |
 
 ### 二级特性
@@ -180,7 +180,7 @@
 ### 一级特性
 | 特性 | 当前方案 | 业界方案 | 差距 | 改进 |
 |------|---------|---------|------|------|
-| 多源并行搜索 | Promise.all + 10s 超时 | Legado: 同上 | 无差距 | — |
+| 多源并行搜索 | batch 10 并发 + 5s 单源超时 + 流式合并 | Legado: 流式合并 | 无差距 | — |
 | 结果去重 | makeBookKey(name+author) | 同上 | 无差距 | — |
 | 本地+远程分离 | 本地优先 + 分隔线 | 微信读书: 同上 | 已修复 | — |
 
@@ -222,9 +222,10 @@
 - **改进**：当前正则 `/^第[一二三四五六七八九十百千零\d]+[章节回卷]\s*.+/gm` 缺少序章/楔子/Chapter X 格式
 - **参考**：https://github.com/readest/readest/blob/30727d35/apps/readest-app/src/utils/txt.ts
 
-### 搜索（高优先改进）
+### 搜索（已改进）
 - **Legado 方案**：流式合并(mapParallelSafe) + 四级排序(equal > tags > contains > other) + 进度反馈
-- **当前差距**：Promise.all 等全部完成 + 无排序 + 无进度
+- **当前方案**：batch 10 并发流式合并 + 源数降序排序 + 每批后更新 UI（已从 Promise.all 全量等待改进）
+- **剩余差距**：缺 Legado 四级排序（当前只按源数降序）；缺搜索进度百分比反馈
 - **参考**：https://github.com/LegadoTeam/legado/blob/master/app/src/main/java/io/legado/app/model/webBook/SearchModel.kt
 
 ### 后台播放（需确认）
