@@ -72,7 +72,7 @@ export class AVSessionManager {
         title: '准备中',
         artist: '开源听书',
         album: '开源听书',
-        duration: -1,
+        duration: 999999, // ponytail: TTS has no fixed duration; positive placeholder so system renders notification card. -1 causes system to skip rendering (cannot calculate progress).
       };
       await this.session.setAVMetadata(initialMetadata);
 
@@ -100,7 +100,7 @@ export class AVSessionManager {
         title: chapterName,
         artist: bookName,
         album: '开源听书',
-        duration: -1,
+        duration: 999999, // ponytail: positive placeholder — system requires positive duration to render notification card
       };
       await this.session.setAVMetadata(metadata);
     } catch (e) {
@@ -109,7 +109,10 @@ export class AVSessionManager {
   }
 
   async setPlaying(isPlaying: boolean): Promise<void> {
-    if (!this.session) return;
+    if (!this.session) {
+      hilog.error(DOMAIN, TAG, 'setPlaying: session is null, skip');
+      return;
+    }
     try {
       const now = new Date().getTime();
       const state: avSession.AVPlaybackState = {
@@ -120,6 +123,7 @@ export class AVSessionManager {
         loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
       };
       await this.session.setAVPlaybackState(state);
+      hilog.info(DOMAIN, TAG, 'setPlaying: %s — setAVPlaybackState OK', isPlaying ? 'PLAY' : 'PAUSE');
       if (isPlaying) {
         this.playStartTime = now;
         await this.startBackground();
