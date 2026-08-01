@@ -13,11 +13,11 @@ TDD 测试先行，红→绿→重构
 - ❌ UT 全绿就声称商用就绪（UT 不覆盖 UI 渲染/TTS 播放/锁屏）
 - ❌ 跳过模拟器验证直接真机
 - ❌ 先写实现再补测试（必须测试先行）
-- ❌ 用 AI 判断代替脚本验证（编译/测试/门禁全用脚本）
+- ❌ 用 AI 判断代替脚本验证（编译/UT/模拟器等可脚本化的检查必须用脚本，见阶段 7）
 
 **真机验收条件（全部满足才上真机）：**
 1. ohosTest 全绿
-2. 模拟器全流程通过（导入→搜索→阅读→TTS→翻页→锁屏→通知栏）
+2. 模拟器全流程通过（导入→搜索→阅读→TTS→翻页→锁屏→通知栏，每步须有 hilog/布局 dump 证据，见阶段 5.2）
 3. Oracle 审查 PASS
 4. AI Slop 检查通过
 5. 无已知 bug 待修
@@ -33,7 +33,7 @@ TDD 测试先行，红→绿→重构
   ↓
 拆解为可验证的子需求（每个子需求有明确的"完成"判定标准）
   ↓
-查 docs/module-features-matrix.md（业界方案调研）
+查 docs/module-features-matrix.md（业界方案调研）；若涉及架构变更，查 docs/architecture-constraints.md
   ↓
 codegraph_explore("相关函数名")（查 blast radius + 测试覆盖）
   ↓
@@ -229,10 +229,13 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 └─ 测试报告（每次完成任务必须附带）
 ```
 
-**门禁全部由脚本判定，不靠 AI 判断：**
-- 编译 → hvigorw 退出码
-- UT → run-tests.ps1 退出码 + OHOS_REPORT_CODE
-- 模拟器 → hilog grep + 布局 dump JSON 解析
+**可脚本化的门禁由脚本判定（不靠 AI 判断）；审查类门禁靠证据，不靠主观断言：**
+- 编译 → hvigorw 退出码（脚本）
+- UT → run-tests.ps1 退出码 + OHOS_REPORT_CODE（脚本）
+- 模拟器 → hilog grep + 布局 dump JSON 解析（脚本）
+- TDD 遵守 → RED→GREEN 证据（审查）
+- AI Slop / Oracle → 审查结论（审查）
+- 测试报告 → 每次完成任务必须附带（交付物，非判定）
 
 ---
 
@@ -256,5 +259,5 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 **交付物：版本记录 + 已知问题清单**
 
 - 版本号记录在 `AppScope/app.json5` 的 `versionCode`/`versionName`
-- 已知问题记录在 `progress/STATUS.md` 的"已知限制"节
+- 已知问题记录在 `PROGRESS.md` 的"已知限制"节
 - 用户反馈的 bug 记录在 `docs/mistake-notebook.md`

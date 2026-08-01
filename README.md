@@ -39,7 +39,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 ├── CLAUDE.md             ← 指向 AGENTS.md
 ├── run-tests.ps1         ← 强制验证脚本
 ├── docs/                 ← 设计文档 + 技术约束
-├── progress/             ← 进度跟踪（STATUS.md）
+├── PROGRESS.md           ← 进度跟踪（已知限制 + 模拟器验证状态）
 └── README.md
 ```
 
