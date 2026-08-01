@@ -84,7 +84,8 @@ export struct BookshelfView {
           .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .enabled(!this.searching && this.sources.length > 0)
           .onClick(() => {
-            this.doSearch();
+            // Dismiss keyboard by clearing focus — TextInput loses focus when Button is clicked
+            setTimeout(() => { this.doSearch(); }, 100);
           })
         Button('⋮', { type: ButtonType.Normal })
           .width(36).height(40).fontSize(18)
