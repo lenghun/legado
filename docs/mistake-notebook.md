@@ -18,7 +18,7 @@
 | 1   | setSpeed()        | 速度切换后无声音                       | 加 200ms 延迟           | 只修了 setSpeed   |
 | 2   | pause()           | onComplete 推进 chunk            | 加 lastCompletedReqId | 只修了 pause      |
 | 3   | togglePlay()      | loadContent 的 stop 后 speak 被忽略 | 外部加 200ms 延迟         | 只修了 togglePlay |
-| 4   | next()/previous() | 跳转 chunk 后无声音                  | **未修**（用户还没触发）       | —              |
+| 4   | next()/previous() | 跳转 chunk 后无声音                  | stopAndSpeak 集中化     | ✅ 已修复，见最终修复       |
 
 **根因**：`engine.stop()` 后引擎需 ~200ms 恢复，期间 `speak()` 静默失败。每个调用方独立处理延迟，修一个漏一个。
 
@@ -109,7 +109,6 @@
 
 - mistake-prevention.md 第 5 条
 - architecture-constraints.md: 所有页面必须用动态 statusBarInset
-- global-constraints.md: C03 约束系列
 
 **教训**：布局约束必须通用化，不能逐页面硬编码。
 
