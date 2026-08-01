@@ -7,6 +7,7 @@ import { paginate } from '../common/Pagination';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
+import { SwitchSourceManager, SourceOption } from '../common/SwitchSourceManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ReaderPage';
@@ -29,14 +30,6 @@ interface ReaderParams {
   chapterList: ChapterItem[];
   startChunk: number;
   startPage: number;
-}
-
-interface SourceOption {
-  url: string;
-  name: string;
-  isCurrent: boolean;
-  isAssociated: boolean;
-  status: string; // '', '搜索中...', '已找到', '未找到'
 }
 
 @Entry
@@ -644,138 +637,28 @@ struct ReaderPage {
     }
   }
 
+  private switchSourceMgr: SwitchSourceManager = new SwitchSourceManager();
+
   private openSwitchPanel(): void {
     const bookKey = this.params.bookKey;
-    if (!bookKey) {
-      this.statusMsg = '无法获取书籍信息';
-      return;
-    }
+    if (!bookKey) { this.statusMsg = '无法获取书籍信息'; return; }
     const item = BookshelfManager.getInstance().getItem(bookKey);
-    if (!item) {
-      this.statusMsg = '书架中未找到此书';
-      return;
-    }
-    const srcMgr = BookSourceManager.getInstance();
-    const allSources = srcMgr.getSources(); // only enabled && available
-
-    // Build options: current source first, then associated, then unassociated
-    const options: SourceOption[] = [];
-    // Current source
-    const currentSrc = srcMgr.getSource(item.activeSourceUrl);
-    if (currentSrc) {
-      options.push({
-        url: item.activeSourceUrl,
-        name: currentSrc.name,
-        isCurrent: true,
-        isAssociated: true,
-        status: '',
-      });
-    }
-    // Other associated sources (only available ones)
-    for (const url of item.sourceUrls) {
-      if (url === item.activeSourceUrl) continue;
-      const s = srcMgr.getSource(url);
-      if (s && s.available) {
-        options.push({ url: url, name: s.name, isCurrent: false, isAssociated: true, status: '' });
-      }
-    }
-    // Unassociated sources (only available ones)
-    for (const s of allSources) {
-      if (!item.sourceUrls.includes(s.url)) {
-        options.push({ url: s.url, name: s.name, isCurrent: false, isAssociated: false, status: '搜索中...' });
-      }
-    }
-
-    this.sourceOptions = options.sort((a: SourceOption, b: SourceOption) => {
-      // Sort: current source first, then associated/found, then searching, then not found
-      if (a.isCurrent) return -1;
-      if (b.isCurrent) return 1;
-      const aPriority = a.isAssociated || a.status === '已找到' ? 0 : a.status === '搜索中...' ? 1 : 2;
-      const bPriority = b.isAssociated || b.status === '已找到' ? 0 : b.status === '搜索中...' ? 1 : 2;
-      return aPriority - bPriority;
-    });
+    if (!item) { this.statusMsg = '书架中未找到此书'; return; }
+    this.sourceOptions = this.switchSourceMgr.buildOptions(bookKey);
     this.showSwitchPanel = true;
-    // Auto-search all unassociated sources in parallel
-    this.autoSearchUnassociated(item, options);
-  }
-
-  private async autoSearchUnassociated(item: BookshelfItem, options: SourceOption[]): Promise<void> {
-    const srcMgr = BookSourceManager.getInstance();
-    const promises = options.map(async (opt: SourceOption, idx: number) => {
-      if (opt.isAssociated || opt.isCurrent) return;
-      const sourceCode = srcMgr.getSourceCode(opt.url);
-      if (!sourceCode) {
-        this.updateSourceStatus(idx, '未找到');
-        return;
-      }
-      try {
-        const results = await this.engine.search(sourceCode, item.bookName, 1);
-        if (results.length === 0) {
-          this.updateSourceStatus(idx, '未找到');
-          return;
-        }
-        const match = results.find((b: BookItem) => b.name === item.bookName) || results[0];
-        BookshelfManager.getInstance().addBook(item.bookName, item.author, opt.url, match.bookUrl, match.coverUrl);
-        this.updateSourceStatus(idx, '已找到', true);
-      } catch (e) {
-        this.updateSourceStatus(idx, '未找到');
-      }
-    });
-    await Promise.all(promises);
-  }
-
-  private updateSourceStatus(idx: number, status: string, isAssociated?: boolean): void {
-    this.sourceOptions = this.sourceOptions.map((s: SourceOption, i: number) => {
-      if (i === idx) {
-        return {
-          url: s.url, name: s.name, isCurrent: s.isCurrent,
-          isAssociated: isAssociated !== undefined ? isAssociated : s.isAssociated,
-          status: status
-        };
-      }
-      return s;
+    this.switchSourceMgr.autoSearchUnassociated(item, this.sourceOptions, (idx: number, status: string, isAssociated?: boolean) => {
+      this.sourceOptions = SwitchSourceManager.updateSourceStatus(this.sourceOptions, idx, status, isAssociated);
     });
   }
 
   private async selectSource(opt: SourceOption, idx: number): Promise<void> {
-    const bookKey = this.params.bookKey;
-    const item = BookshelfManager.getInstance().getItem(bookKey);
-    if (!item) return;
-
-    // If already associated (found), switch directly
-    if (opt.isAssociated) {
-      this.switchSource(bookKey, opt.url);
-      this.showSwitchPanel = false;
-      return;
-    }
-
-    // Not associated — manual click triggers search (in case auto-search didn't finish)
-    if (opt.status === '搜索中...') return; // already searching
-    if (opt.status === '未找到') return; // already searched, not found
-    // Status empty or other — search now
-    this.updateSourceStatus(idx, '搜索中...');
-    const srcMgr = BookSourceManager.getInstance();
-    const sourceCode = srcMgr.getSourceCode(opt.url);
-    if (!sourceCode) {
-      this.updateSourceStatus(idx, '未找到');
-      return;
-    }
-    try {
-      const results = await this.engine.search(sourceCode, item.bookName, 1);
-      if (results.length === 0) {
-        this.updateSourceStatus(idx, '未找到');
-        return;
-      }
-      const match = results.find((b: BookItem) => b.name === item.bookName) || results[0];
-      BookshelfManager.getInstance().addBook(item.bookName, item.author, opt.url, match.bookUrl, match.coverUrl);
-      this.updateSourceStatus(idx, '已找到', true);
-      setTimeout(() => {
-        this.switchSource(bookKey, opt.url);
-        this.showSwitchPanel = false;
-      }, 800);
-    } catch (e) {
-      this.updateSourceStatus(idx, '未找到');
-    }
+    await this.switchSourceMgr.selectSource(opt, idx, this.params.bookKey,
+      (idx: number, status: string, isAssociated?: boolean) => {
+        this.sourceOptions = SwitchSourceManager.updateSourceStatus(this.sourceOptions, idx, status, isAssociated);
+      },
+      (bookKey: string, url: string) => { this.switchSource(bookKey, url); },
+      () => { this.showSwitchPanel = false; }
+    );
   }
 
   private togglePlay() {
