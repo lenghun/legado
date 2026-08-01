@@ -118,6 +118,7 @@ export class TTSManager {
             try {
               this.audioRenderer.write(audioData);
               this.pcmBytesWritten += audioData.byteLength;
+              hilog.info(DOMAIN, TAG, 'onData: %d bytes written (total: %d)', audioData.byteLength, this.pcmBytesWritten);
             } catch (e) {
               hilog.error(DOMAIN, TAG, 'AudioRenderer write failed: %s', String(e));
             }
