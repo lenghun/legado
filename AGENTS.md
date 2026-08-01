@@ -28,9 +28,9 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 ├── AGENTS.md             ← 本文件（项目指令索引）
 ├── CLAUDE.md             ← 指向 AGENTS.md
 ├── run-tests.ps1         ← 强制验证脚本
+├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 ├── docs/                 ← 设计文档 + 技术约束（按需读取）
-├── progress/STATUS.md    ← 进度跟踪
-└── README.md
+└── STATUS.md             ← 进度跟踪
 ```
 
 ## 渐进式文档读取
@@ -49,7 +49,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 | `docs/ai-slop-checklist.md` | 3+文件改动后 — Slop 9类检查 + Oracle 审查 | 22 |
 | `docs/test-cases.md` | 修改代码后 — 确认用例覆盖 | 394 |
 | `docs/test-coverage.md` | 修改代码后 — 覆盖率报告 | 49 |
-| `progress/STATUS.md` | 了解当前进度 | — |
+| `STATUS.md` | 了解当前进度 | — |
 
 > `docs/verification-checklist.md`、`docs/e2e-checklist.md`、`docs/global-constraints.md` 已合并到上述文档，保留为占位引用。
 

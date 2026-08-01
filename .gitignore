@@ -28,3 +28,6 @@ Thumbs.db
 .codegraph/
 .omo/
 
+
+# Test reports
+test-reports/
