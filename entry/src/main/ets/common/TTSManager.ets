@@ -1,4 +1,5 @@
 import { textToSpeech } from '@kit.CoreSpeechKit';
+import { audio } from '@kit.AudioKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
@@ -24,6 +25,7 @@ export type TTSStateCallback = (state: TTSState) => void;
 export class TTSManager {
   private static instance: TTSManager | null = null;
   private engine: textToSpeech.TextToSpeechEngine | null = null;
+  private audioRenderer: audio.AudioRenderer | null = null;
   private chunks: string[] = [];
   private currentChunkIndex: number = 0;
   private speed: number = 1.0;
@@ -34,6 +36,8 @@ export class TTSManager {
   private chapterCompleteCallback: (() => void) | null = null;
   private requestId: string = '';
   private lastCompletedReqId: string = '';
+  private synthesisDone: boolean = false;
+  private pcmBytesWritten: number = 0;
 
   private constructor() {}
 
@@ -92,45 +96,32 @@ export class TTSManager {
         onStart: (reqId: string, response: textToSpeech.StartResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStart: %s', reqId);
           this.lastStartTime = Date.now();
-          this.synthesisDone = false; // reset for new chunk
           this.notifyState();
         },
         onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
-          hilog.info(DOMAIN, TAG, 'TTS onComplete: %s', reqId);
+          // playType:0 → onComplete fires once when synthesis is done (all PCM delivered via onData)
+          // AudioRenderer handles actual playback completion via rendermark/stateChange
+          hilog.info(DOMAIN, TAG, 'TTS onComplete (synthesis done): %s', reqId);
           if (reqId !== this.requestId) return;
           if (reqId === this.lastCompletedReqId) return;
-          if (!this.synthesisDone) {
-            // First onComplete: synthesis done, NOT playback done. Wait for second.
-            this.synthesisDone = true;
-            hilog.info(DOMAIN, TAG, 'onComplete: synthesis done, waiting for playback');
-            // Fallback: if second onComplete doesn't fire, advance after generous estimate
-            const textLen = this.chunks[this.currentChunkIndex].replace('[p300]', '').replace(/\u3000/g, '').length;
-            const fallbackMs = (textLen / 3.0) * 1000 / this.speed + 3000; // generous upper bound
-            setTimeout(() => {
-              if (this.synthesisDone && reqId === this.requestId && reqId !== this.lastCompletedReqId) {
-                hilog.info(DOMAIN, TAG, 'onComplete: fallback timeout, advancing');
-                this.synthesisDone = false;
-                this.lastCompletedReqId = reqId;
-                this.onChunkComplete();
-              }
-            }, fallbackMs);
-            return;
-          }
-          // Second onComplete: playback actually finished!
-          hilog.info(DOMAIN, TAG, 'onComplete: playback done, advancing');
-          this.synthesisDone = false;
+          this.synthesisDone = true;
           this.lastCompletedReqId = reqId;
-          // ponytail: 150ms safety delay — onComplete may fire slightly before audio ends
-          setTimeout(() => { this.onChunkComplete(); }, 150);
+          // Don't advance here — wait for AudioRenderer to finish playing
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
-          // Informational only — state is managed by pause()/setSpeed()/next()/previous()
-          // Removing isPlaying=false here because engine sometimes fires onStop
-          // with the NEW requestId right after onStart during speed changes.
         },
-        onData: (reqId: string, audio: ArrayBuffer, response: textToSpeech.SynthesisResponse) => {
-          // PCM audio data — not used (engine plays internally)
+        onData: (reqId: string, audioData: ArrayBuffer, response: textToSpeech.SynthesisResponse) => {
+          // PCM audio data from TTS — write to AudioRenderer for STREAM_USAGE_AUDIOBOOK playback
+          if (reqId !== this.requestId) return;
+          if (this.audioRenderer) {
+            try {
+              this.audioRenderer.write(audioData);
+              this.pcmBytesWritten += audioData.byteLength;
+            } catch (e) {
+              hilog.error(DOMAIN, TAG, 'AudioRenderer write failed: %s', String(e));
+            }
+          }
         },
         onError: (reqId: string, errorCode: number, errorMessage: string) => {
           hilog.error(DOMAIN, TAG, 'TTS error: code=%d msg=%s', errorCode, errorMessage);
@@ -138,7 +129,6 @@ export class TTSManager {
             const wasPlaying = this.isPlaying;
             this.isPlaying = false;
             this.notifyState();
-            // Only advance if was playing — if user paused, let them retry on resume
             if (wasPlaying) {
               this.currentChunkIndex++;
               if (this.currentChunkIndex < this.chunks.length) {
@@ -151,7 +141,35 @@ export class TTSManager {
           }
         },
       });
-      hilog.info(DOMAIN, TAG, 'TTS engine created');
+
+      // Create AudioRenderer with STREAM_USAGE_AUDIOBOOK for AVSession notification
+      const audioStreamInfo: audio.AudioStreamInfo = {
+        samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_16000,
+        channels: audio.AudioChannel.CHANNEL_1,
+        sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE,
+        encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW,
+      };
+      const audioRendererInfo: audio.AudioRendererInfo = {
+        usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK,
+        rendererFlags: 0,
+      };
+      const audioRendererOptions: audio.AudioRendererOptions = {
+        streamInfo: audioStreamInfo,
+        rendererInfo: audioRendererInfo,
+      };
+      this.audioRenderer = await audio.createAudioRenderer(audioRendererOptions);
+      this.audioRenderer.on('stateChange', (state: audio.AudioState) => {
+        hilog.info(DOMAIN, TAG, 'AudioRenderer state: %d', state);
+        if (state === audio.AudioState.STATE_STOPPED || state === audio.AudioState.STATE_PAUSED) {
+          // AudioRenderer finished playing current chunk's PCM data
+          if (this.synthesisDone && this.isPlaying) {
+            this.synthesisDone = false;
+            setTimeout(() => { this.onChunkComplete(); }, 100);
+          }
+        }
+      });
+      await this.audioRenderer.start();
+      hilog.info(DOMAIN, TAG, 'TTS engine + AudioRenderer(AUDIOBOOK) created');
     } catch (e) {
       const err = e as BusinessError;
       hilog.error(DOMAIN, TAG, 'TTS init failed: code=%d msg=%s', err.code, err.message);
@@ -223,7 +241,6 @@ export class TTSManager {
   private lastStopTime: number = 0;
   private lastStartTime: number = 0;
   private static readonly ENGINE_RECOVERY_MS: number = 200;
-  private synthesisDone: boolean = false; // first onComplete = synthesis, second = playback
 
   private speakCurrentChunk(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) {
@@ -260,7 +277,7 @@ export class TTSManager {
       'languageContext': 'zh-CN',
       'audioType': 'pcm',
       'soundChannel': 3,
-      'playType': 1,
+      'playType': 0, // 0 = synthesize only, return PCM via onData (NOT play internally)
     };
 
     const params: textToSpeech.SpeakParams = {
@@ -295,21 +312,27 @@ export class TTSManager {
     // If paused mid-chunk, just stop — don't advance or trigger callback
   }
 
-  /** Pause = stop and remember position. queueMode:1 needs stop to clear queue. */
+  /** Pause = stop TTS + stop AudioRenderer */
   pause(): void {
     if (this.engine) {
       this.isPlaying = false;
       this.lastCompletedReqId = this.requestId;
       this.lastStopTime = Date.now();
-      this.engine.stop(); // flush queued chunks
+      this.engine.stop();
+      if (this.audioRenderer) {
+        try { this.audioRenderer.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer pause failed: %s', String(e)); }
+      }
       this.notifyState();
     }
   }
 
-  /** Resume = re-speak current chunk */
+  /** Resume = re-speak current chunk + restart AudioRenderer */
   resume(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) return;
     this.isPlaying = true;
+    if (this.audioRenderer) {
+      try { this.audioRenderer.start(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer start failed: %s', String(e)); }
+    }
     this.speakCurrentChunk();
   }
 
@@ -392,6 +415,10 @@ export class TTSManager {
     if (this.recoveryTimerId !== -1) {
       clearTimeout(this.recoveryTimerId);
       this.recoveryTimerId = -1;
+    }
+    if (this.audioRenderer) {
+      try { this.audioRenderer.stop(); this.audioRenderer.release(); } catch (e) { /* ignore */ }
+      this.audioRenderer = null;
     }
     if (this.engine) {
       try { this.engine.shutdown(); } catch (e) { /* ignore */ }
