@@ -28,7 +28,7 @@
 
 - ohosTest: `TTSManagerTest` — splitText/clamp/hasContent/getCurrentChunk
 - 架构约束: `engine.stop()` 只能在 `pause()` 和 `stopAndSpeak()` 中调用
-- mistake-prevention.md 第 2 条
+- 03-mistake-prevention.md 第 2 条
 
 **教训**：发现第 1 次时就应该溯源到"所有 stop→speak 路径"，而不是只修当前实例。
 
@@ -46,12 +46,12 @@
 
 **根因**：AI 倾向于"编译通过 = 完成"，跳过设备验证。
 
-**最终修复**：docs/workflow.md 阶段 5.3 要求"SelfTest 0 failed"才能声明完成。
+**最终修复**：docs/01-workflow.md 阶段 5.3 要求"SelfTest 0 failed"才能声明完成。
 
 **防护**：
 
-- mistake-prevention.md 第 1 条
-- docs/workflow.md 阶段 5.3（设备端自测）
+- 03-mistake-prevention.md 第 1 条
+- docs/01-workflow.md 阶段 5.3（设备端自测）
 - ohosTest 框架建立后可自动运行
 
 **教训**：编译 ≠ 测试通过。必须运行测试。
@@ -70,7 +70,7 @@
 
 **防护**：
 
-- mistake-prevention.md 第 3 条
+- 03-mistake-prevention.md 第 3 条
 - ohosTest: `BookshelfManagerTest` 验证状态变更
 
 **教训**：ArkTS 的响应式系统只追踪 @State，不追踪方法调用。
@@ -89,7 +89,7 @@
 
 **防护**：
 
-- mistake-prevention.md 第 4 条
+- 03-mistake-prevention.md 第 4 条
 - Storage.getFile() 作为标准参考实现
 - ohosTest: `StorageTest` — fileWriteReadRoundtrip
 
@@ -107,8 +107,8 @@
 
 **防护**：
 
-- mistake-prevention.md 第 5 条
-- architecture-constraints.md: 所有页面必须用动态 statusBarInset
+- 03-mistake-prevention.md 第 5 条
+- 02-architecture-constraints.md: 所有页面必须用动态 statusBarInset
 
 **教训**：布局约束必须通用化，不能逐页面硬编码。
 
@@ -126,7 +126,7 @@
 
 **防护**：
 
-- mistake-prevention.md 第 6 条
+- 03-mistake-prevention.md 第 6 条
 - ohosTest: `ContentCacheTest` — cacheFlushPersistsData / cacheLRUEviction
 
 **教训**：preferences 适合小数据（<1KB），文件适合大数据。
@@ -158,8 +158,8 @@
 
 **防护**：
 
-- architecture-constraints.md 第六节：TTS 引擎回调模型文档化（onComplete 触发两次）
-- mistake-prevention.md 新增第 11 条：有回调时不估算
+- 02-architecture-constraints.md 第六节：TTS 引擎回调模型文档化（onComplete 触发两次）
+- 03-mistake-prevention.md 新增第 11 条：有回调时不估算
 - ohosTest TTSStateMachineTest：验证 splitText 每段一 chunk
 
 **教训**：修改平台 API 交互代码前，必须先文档化 API 的回调语义。不能在错误假设上逐层修补。**有实际回调时不应估算——这是第 5 轮估算失败后才意识到的。**
@@ -183,9 +183,9 @@
 
 **防护**：
 
-- architecture-constraints.md 新增"四-B、组件数据加载约束"
+- 02-architecture-constraints.md 新增"四-B、组件数据加载约束"
 - 规则：子组件必须在自身 aboutToAppear 中加载数据，不依赖父组件 @Prop @Watch
-- mistake-prevention.md 第 10 条
+- 03-mistake-prevention.md 第 10 条
 
 **教训**：修一个组件的问题时，必须 grep 所有同类模式（`@Prop @Watch`），不能只修当前反馈的那个。
 
@@ -203,7 +203,7 @@
 5. 建立防护:
    a. ohosTest 集成测试（如果可测）
    b. SelfTest 单元测试（如果纯逻辑）
-   c. architecture-constraints.md 新增约束
-   d. mistake-prevention.md 新增错题条目
+   c. 02-architecture-constraints.md 新增约束
+   d. 03-mistake-prevention.md 新增错题条目
 6. 全量验证: 编译 + SelfTest + 设备验证
 ```

@@ -88,7 +88,7 @@
 
 **规则**：
 
-- 修改任何平台 API 回调逻辑前，必须先在 architecture-constraints.md 文档化回调语义
+- 修改任何平台 API 回调逻辑前，必须先在 02-architecture-constraints.md 文档化回调语义
 - 文档必须包含：每个回调的触发时机、触发次数、用途
 - 如果 API 文档不明确，通过设备日志实测确认
 - 在错误假设上修补 = 下一轮 bug

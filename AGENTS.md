@@ -39,19 +39,18 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 
 | 文档 | 何时读 |
 |------|--------|
-| `docs/workflow.md` | **开始工作前必读** — 9 阶段研发流程 + TDD 强制 + 模拟器闭环 |
-| `docs/architecture-constraints.md` | **修改代码前必读** — 分层/ArkTS/颜色/TTS回调/AVSession/搜索/导入 |
-| `docs/mistake-prevention.md` | 修改代码前 — 踩过的坑 |
-| `docs/mistake-notebook.md` | 修改代码前 — 错题记录 |
-| `docs/module-features-matrix.md` | 修改BUG/增加特性前 — 先查业界方案 |
-| `docs/codegraph-rules.md` | 修改代码前 — CodeGraph 使用规则 |
-| `docs/test-constraints.md` | 写测试/声称完成前 — 防虚假UT + 功能验证 + 测试报告模板 |
-| `docs/ai-slop-checklist.md` | 3+文件改动后 — Slop 9类检查 + Oracle 审查 |
-| `docs/test-cases.md` | 修改代码后 — 确认用例覆盖 |
-| `docs/test-coverage.md` | 修改代码后 — 覆盖率报告 |
+| `docs/00-LISTENBOOK-DESIGN.md` | 了解项目全貌 — 完整设计与使用文档 |
+| `docs/01-workflow.md` | **开始工作前必读** — 9 阶段研发流程 + TDD 强制 + 模拟器闭环 |
+| `docs/02-architecture-constraints.md` | **修改代码前必读** — 分层/ArkTS/颜色/TTS回调/AVSession/搜索/导入 |
+| `docs/03-mistake-prevention.md` | 修改代码前 — 踩过的坑 |
+| `docs/04-mistake-notebook.md` | 修改代码前 — 错题记录 |
+| `docs/05-module-features-matrix.md` | 修改BUG/增加特性前 — 先查业界方案 |
+| `docs/06-codegraph-rules.md` | 修改代码前 — CodeGraph 使用规则 |
+| `docs/07-test-constraints.md` | 写测试/声称完成前 — 防虚假UT + 功能验证 + 测试报告模板 |
+| `docs/08-test-cases.md` | 修改代码后 — 确认用例覆盖 |
+| `docs/09-test-coverage.md` | 修改代码后 — 覆盖率报告 |
+| `docs/10-ai-slop-checklist.md` | 3+文件改动后 — Slop 9类检查 + Oracle 审查 |
 | `PROGRESS.md` | 了解当前进度 |
-
-> `docs/verification-checklist.md`、`docs/e2e-checklist.md`、`docs/global-constraints.md` 已合并到上述文档，保留为占位引用。
 
 ## 核心约束
 

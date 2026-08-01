@@ -9,6 +9,7 @@ TDD 测试先行，红→绿→重构
 ```
 
 **禁止：**
+
 - ❌ 每次改动都用真机验证（太慢）
 - ❌ UT 全绿就声称商用就绪（UT 不覆盖 UI 渲染/TTS 播放/锁屏）
 - ❌ 跳过模拟器验证直接真机
@@ -16,6 +17,7 @@ TDD 测试先行，红→绿→重构
 - ❌ 用 AI 判断代替脚本验证（编译/UT/模拟器等可脚本化的检查必须用脚本，见阶段 7）
 
 **真机验收条件（全部满足才上真机）：**
+
 1. ohosTest 全绿
 2. 模拟器全流程通过（导入→搜索→阅读→TTS→翻页→锁屏→通知栏，每步须有 hilog/布局 dump 证据，见阶段 5.2）
 3. Oracle 审查 PASS
@@ -33,7 +35,7 @@ TDD 测试先行，红→绿→重构
   ↓
 拆解为可验证的子需求（每个子需求有明确的"完成"判定标准）
   ↓
-查 docs/module-features-matrix.md（业界方案调研）；若涉及架构变更，查 docs/architecture-constraints.md
+查 docs/05-module-features-matrix.md（业界方案调研）；若涉及架构变更，查 docs/02-architecture-constraints.md
   ↓
 codegraph_explore("相关函数名")（查 blast radius + 测试覆盖）
   ↓
@@ -41,6 +43,7 @@ codegraph_explore("相关函数名")（查 blast radius + 测试覆盖）
 ```
 
 **交付边界：**
+
 - 需求清单必须包含每条需求的"如何验证完成"
 - 不明确的需求必须追问到可验证
 - 不产出代码
@@ -66,6 +69,7 @@ codegraph_explore("相关函数名")（查 blast radius + 测试覆盖）
 ```
 
 **交付边界：**
+
 - 纯函数提取方案（哪些 private 逻辑提取为纯函数）
 - 接口定义（函数签名，不写实现）
 - 测试策略（测什么、怎么测、用什么常量）
@@ -108,6 +112,7 @@ REFACTOR: 重构 → 测试保持绿色
 ```
 
 **TDD 禁止：**
+
 - ❌ 先写实现再补测试
 - ❌ 写了测试但不先看红
 - ❌ 测试不调用实际代码（重新实现逻辑）
@@ -115,6 +120,7 @@ REFACTOR: 重构 → 测试保持绿色
 - ❌ 删除失败测试来"通过"
 
 **TDD 豁免（不需要先写测试）：**
+
 - 纯 UI 布局改动（颜色、间距、字体大小）
 - 注释修改
 - 配置文件修改（build-profile.json5 等）
@@ -139,6 +145,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 ```
 
 **交付边界：**
+
 - 两个 hap 都必须 BUILD SUCCESSFUL
 - 0 个 ArkTS 编译错误（warning 可接受如果是 pre-existing）
 - 不接受"应该能编译"——必须实际运行看到 BUILD SUCCESSFUL
@@ -176,21 +183,22 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 ```
 
 **交付边界：**
+
 - UT 必须全绿（脚本判定，不靠 AI 判断）
 - 模拟器验证必须有 hilog/布局 dump 证据
-- 测试报告必须附带（模板见 docs/test-constraints.md）
+- 测试报告必须附带（模板见 docs/07-test-constraints.md）
 
 ### 功能验证矩阵
 
-| 改动类型 | 编译 | ohosTest | 模拟器 | 完成条件 |
-|---------|------|----------|--------|---------|
-| 纯函数 | ✅ | ✅ | ❌ | 编译 + UT 全绿 |
-| TTS 时序 | ✅ | ✅ | ✅ | hilog 确认 onComplete 间隔 |
-| AVSession/锁屏 | ✅ | ✅ | ✅ | 锁屏继续播放 + 后台 running |
-| UI 布局 | ✅ | ✅ | ✅ | 布局 dump 确认填满 |
-| 书源导入/搜索 | ✅ | ✅ | ✅ | 实际导入 + 搜索返回结果 |
-| Storage/Cache IO | ✅ | ✅ | ✅ | flush → reload → 数据完整 |
-| 资源文件 | ✅ | ❌ | ✅ | 设备上看到新图标/文字 |
+| 改动类型             | 编译  | ohosTest | 模拟器 | 完成条件                   |
+| ---------------- | --- | -------- | --- | ---------------------- |
+| 纯函数              | ✅   | ✅        | ❌   | 编译 + UT 全绿             |
+| TTS 时序           | ✅   | ✅        | ✅   | hilog 确认 onComplete 间隔 |
+| AVSession/锁屏     | ✅   | ✅        | ✅   | 锁屏继续播放 + 后台 running    |
+| UI 布局            | ✅   | ✅        | ✅   | 布局 dump 确认填满           |
+| 书源导入/搜索          | ✅   | ✅        | ✅   | 实际导入 + 搜索返回结果          |
+| Storage/Cache IO | ✅   | ✅        | ✅   | flush → reload → 数据完整  |
+| 资源文件             | ✅   | ❌        | ✅   | 设备上看到新图标/文字            |
 
 ---
 
@@ -206,6 +214,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 ```
 
 **迭代结束条件（全部满足）：**
+
 1. ohosTest 全绿
 2. 模拟器全流程无异常
 3. Oracle 审查 PASS
@@ -230,6 +239,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 ```
 
 **可脚本化的门禁由脚本判定（不靠 AI 判断）；审查类门禁靠证据，不靠主观断言：**
+
 - 编译 → hvigorw 退出码（脚本）
 - UT → run-tests.ps1 退出码 + OHOS_REPORT_CODE（脚本）
 - 模拟器 → hilog grep + 布局 dump JSON 解析（脚本）
@@ -246,6 +256,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 **条件：模拟器闭环全部通过后，才上真机做最终验收。**
 
 真机验证项（模拟器无法覆盖的）：
+
 - TTS 声音效果（聆小珊女声）
 - 锁屏通知栏控制按钮显示
 - 蓝牙耳机控制
@@ -260,4 +271,4 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 
 - 版本号记录在 `AppScope/app.json5` 的 `versionCode`/`versionName`
 - 已知问题记录在 `PROGRESS.md` 的"已知限制"节
-- 用户反馈的 bug 记录在 `docs/mistake-notebook.md`
+- 用户反馈的 bug 记录在 `docs/04-mistake-notebook.md`
