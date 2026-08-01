@@ -2,6 +2,7 @@
 import { BookSourceEngine, ChapterItem, BookInfo } from '../common/BookSourceEngine';
 import { ContentCache } from '../common/ContentCache';
 import { BookshelfManager } from '../common/BookshelfManager';
+import { BookSourceManager } from '../common/BookSourceManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
@@ -84,24 +85,74 @@ struct ChapterListPage {
           return;
         }
       }
-      const info: BookInfo = await this.engine.bookInfo(this.params.sourceCode, this.params.bookUrl);
-      const tocUrl: string = (info && info.tocUrl) ? info.tocUrl : this.params.bookUrl;
-      const list = await this.engine.chapterList(this.params.sourceCode, tocUrl);
-      if (list.length === 0) {
-        this.errorMsg = '未获取到章节，该书源可能不可用或网络异常';
-        return;
+
+      // Try current source first
+      let loadSuccess = await this.tryLoadFromSource(this.params.sourceCode, this.params.bookUrl, bookKey);
+      if (loadSuccess) return;
+
+      // Current source failed — auto-try other associated sources
+      hilog.warn(0x9901, TAG, 'Primary source failed, trying alternatives');
+      const item = BookshelfManager.getInstance().getItem(bookKey);
+      if (item && item.sourceUrls.length > 1) {
+        for (const altUrl of item.sourceUrls) {
+          if (altUrl === item.activeSourceUrl) continue;
+          const src = BookSourceManager.getInstance().getSource(altUrl);
+          if (!src || !src.enabled) continue;
+          hilog.info(0x9901, TAG, 'Trying alternative source: %s', src.name);
+          const altBookUrl = BookshelfManager.getInstance().getBookUrl(bookKey, altUrl);
+          const altCode = BookSourceManager.getInstance().getSourceCode(altUrl);
+          if (!altCode || !altBookUrl) continue;
+          loadSuccess = await this.tryLoadFromSource(altCode, altBookUrl, bookKey);
+          if (loadSuccess) {
+            // Switch to the working source
+            BookshelfManager.getInstance().switchSource(bookKey, altUrl);
+            this.params.sourceCode = altCode;
+            this.params.bookUrl = altBookUrl;
+            hilog.info(0x9901, TAG, 'Auto-switched to working source: %s', src.name);
+            return;
+          }
+        }
       }
-      this.chapters = list;
-      cache.putChapterList(bookKey, JSON.stringify(list));
-      if (this.params.autoOpenReader) {
-        const idx = Math.min(this.params.lastChapterIndex, this.chapters.length - 1);
-        this.openChapter(idx, this.params.lastChunkIndex);
-      }
+
+      // All sources failed
+      this.errorMsg = '所有书源均无法加载章节，请稍后重试或手动换源';
+      hilog.error(0x9901, TAG, 'All sources failed for book: %s', bookKey);
     } catch (e) {
       this.errorMsg = '加载目录失败: ' + (e as Error).message;
       hilog.error(0x9901, TAG, 'Load chapters failed: %s', (e as Error).message);
     } finally {
       this.loading = false;
+    }
+  }
+
+  private async tryLoadFromSource(sourceCode: string, bookUrl: string, bookKey: string): Promise<boolean> {
+    try {
+      const info: BookInfo = await this.engine.bookInfo(sourceCode, bookUrl);
+      const tocUrl: string = (info && info.tocUrl) ? info.tocUrl : bookUrl;
+      const list = await this.engine.chapterList(sourceCode, tocUrl);
+      if (list.length === 0) {
+        hilog.warn(0x9901, TAG, 'Source returned empty chapter list');
+        return false;
+      }
+      // Verify chapter content is actually available (fetch chapter 1 as test)
+      const testContent = await this.engine.chapterContent(sourceCode, list[0].url);
+      if (!testContent || testContent.length < 10) {
+        hilog.warn(0x9901, TAG, 'Source returned empty chapter content, skipping');
+        return false;
+      }
+      // Content verified — cache chapter list + first chapter content
+      this.chapters = list;
+      ContentCache.getInstance().putChapterList(bookKey, JSON.stringify(list));
+      ContentCache.getInstance().putChapterContent(list[0].url, testContent);
+      hilog.info(0x9901, TAG, 'Source verified OK: %d chapters, content len=%d', list.length, testContent.length);
+      if (this.params.autoOpenReader) {
+        const idx = Math.min(this.params.lastChapterIndex, this.chapters.length - 1);
+        this.openChapter(idx, this.params.lastChunkIndex);
+      }
+      return true;
+    } catch (e) {
+      hilog.warn(0x9901, TAG, 'Source failed: %s', (e as Error).message);
+      return false;
     }
   }
 
