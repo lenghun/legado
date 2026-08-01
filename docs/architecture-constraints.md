@@ -23,27 +23,27 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | 文件 | 职责 | 上限 | 当前 |
 |------|------|------|------|
 | **pages/** | | | |
-| MainPage.ets | Tab 导航 + WebView 初始化 | 120 | 109 ✅ |
-| BookshelfView.ets | 书架 UI + 搜索 + 本地导入 | 380 | 369 ✅ |
+| MainPage.ets | Tab 导航 + WebView 初始化 | 120 | 114 ✅ |
+| BookshelfView.ets | 书架 UI + 搜索 + 本地导入 | 380 | 373 ✅ |
 | SourceView.ets | 书源管理 UI + 导入 + 校验 | 380 | 361 ✅ |
-| ReaderPage.ets | 阅读 + TTS + 翻页 + 换源面板 | 800 | 713 ✅ |
-| ChapterListPage.ets | 章节目录 | 200 | 183 ✅ |
-| SettingsView.ets | 设置 + 缓存 + 自测 + 测试书 | 200 | 155 ✅ |
+| ReaderPage.ets | 阅读 + TTS + 翻页 + 换源面板 | 800 | 741 ✅ |
+| ChapterListPage.ets | 章节目录 | 200 | 187 ✅ |
+| SettingsView.ets | 设置 + 缓存 + 自测 + 测试书 | 200 | 145 ✅ |
 | **common/ Managers** | | | |
-| BookSourceManager.ets | 书源解析 + 导入 + 校验 | 250 | 233 ✅ |
+| BookSourceManager.ets | 书源解析 + 导入 + 校验 | 250 | 238 ✅ |
 | BookSourceEngine.ets | WebView bridge + HTTP + 执行 | 350 | 326 ✅ |
 | TTSManager.ets | TTS 引擎 + 分块 + 状态机 | 360 | 360 ✅ |
-| BookshelfManager.ets | 书架 CRUD + 多源 + 位置 | 200 | 147 ✅ |
-| ContentCache.ets | LRU 缓存 + 防抖 | 140 | 135 ✅ |
-| LocalBookManager.ets | TXT 解析 + 文件存储 | 200 | 141 ✅ |
-| AVSessionManager.ets | 锁屏 + 后台 + 通知栏 | 200 | 194 ✅ |
-| SwitchSourceManager.ets | 换源逻辑 | 120 | 107 ✅ |
-| Storage.ets | preferences + 文件 | 110 | 104 ✅ |
+| BookshelfManager.ets | 书架 CRUD + 多源 + 位置 | 200 | 150 ✅ |
+| ContentCache.ets | LRU 缓存 + 防抖 | 140 | 117 ✅ |
+| LocalBookManager.ets | TXT 解析 + 文件存储 | 200 | 149 ✅ |
+| AVSessionManager.ets | 锁屏 + 后台 + 通知栏 | 200 | 181 ✅ |
+| SwitchSourceManager.ets | 换源逻辑 | 120 | 96 ✅ |
+| Storage.ets | preferences + 文件 | 110 | 94 ✅ |
 | SelfTest.ets | 设备端自测 | 不限 | 446 |
 | **common/ 纯函数** | | | |
-| Pagination.ets | paginate() 分页 | 80 | ~70 ✅ |
-| ReadingFlow.ets | TTS决策 + 翻页决策 | 80 | ~60 ✅ |
-| AVSessionFlow.ets | AVSession决策 | 60 | ~45 ✅ |
+| Pagination.ets | paginate() 分页 | 80 | 67 ✅ |
+| ReadingFlow.ets | TTS决策 + 翻页决策 | 80 | 47 ✅ |
+| AVSessionFlow.ets | AVSession决策 | 60 | 21 ✅ |
 
 > **拆分原则**：纯逻辑文件 >250 行必须拆分。UI 文件允许到 800（ReaderPage 例外）。高度内聚的文件（BookSourceEngine/TTSManager）不超过 360。
 
@@ -56,7 +56,8 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | 禁止 `any` | 用具体 interface 或 `Record<string, Object>` | `Record<string, Object>` |
 | 禁止 `unknown` | 同上 | 同上 |
 | 禁止 `delete` | 用 filter/reassign | `arr = arr.filter(x => x !== val)` |
-| 禁止 `Set`/`Map` 字面量 | 用数组 + includes/push | `arr.includes(x)` |
+| 禁止 `Set` | 用数组 + includes/push（项目约定，优先可序列化的数组） | `arr.includes(x)` |
+| `Map` 允许 | ArkTS 严格模式支持 Map，已用于 BookSourceEngine/LocalBookManager/BookshelfView | `Map<K, V>` |
 | 对象字面量必须有 interface | `{ name: 'x' }` 需 `interface { name: string }` | 先定义 interface |
 | 禁止解构声明 | `const { a, b } = obj` | `const r = obj; const a = r.a` |
 | 禁止 `as any`/`@ts-ignore` | 永远不允许 | 用正确类型 |
@@ -80,16 +81,22 @@ export class XxxManager {
 }
 ```
 
-**初始化顺序**（MainPage.aboutToAppear，顺序不可变）：
+**初始化顺序**（MainPage.aboutToAppear）：
+
+**同步步骤（顺序不可变，前一步完成后才进下一步）：**
 
 1. `Storage.init(ctx)` — 必须最先，其他 Manager 依赖它
 2. `LocalBookManager.init(ctx)` — 需要 filesDir
 3. `BookSourceManager.load()` — 从文件加载书源
 4. `BookshelfManager.load()` — 从 preferences 加载书架
 5. `ContentCache.load()` — 从文件加载缓存
-6. `AVSessionManager.init(ctx)` — 创建 AVSession + 注册回调
-7. `TTSManager.init()` — 异步，不阻塞 UI
-8. `BookSourceManager.checkAllSources()` — 异步，完成后 refreshTrigger++
+
+**异步步骤（fire-and-forget，不阻塞 UI，相对顺序按代码书写顺序）：**
+
+6. `window.getLastWindow` — 获取状态栏高度（非阻塞）
+7. `AVSessionManager.init(ctx)` — 创建 AVSession + 注册回调
+8. `BookSourceManager.checkAllSources()` — 仅当已有书源时触发，完成后 refreshTrigger++
+9. `TTSManager.init()` — TTS 引擎初始化
 
 ---
 
