@@ -130,14 +130,14 @@ struct ChapterListPage {
       const info: BookInfo = await this.engine.bookInfo(sourceCode, bookUrl);
       const tocUrl: string = (info && info.tocUrl) ? info.tocUrl : bookUrl;
       const list = await this.engine.chapterList(sourceCode, tocUrl);
-      if (list.length === 0) {
-        hilog.warn(0x9901, TAG, 'Source returned empty chapter list');
+      if (list.length < 2) {
+        hilog.warn(0x9901, TAG, 'Source returned too few chapters: %d, skipping', list.length);
         return false;
       }
       // Verify chapter content is actually available (fetch chapter 1 as test)
       const testContent = await this.engine.chapterContent(sourceCode, list[0].url);
-      if (!testContent || testContent.length < 10) {
-        hilog.warn(0x9901, TAG, 'Source returned empty chapter content, skipping');
+      if (!testContent || testContent.length < 100) {
+        hilog.warn(0x9901, TAG, 'Source returned short chapter content: %d chars, skipping', testContent ? testContent.length : 0);
         return false;
       }
       // Content verified — cache chapter list + first chapter content
