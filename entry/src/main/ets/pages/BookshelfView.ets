@@ -6,6 +6,7 @@ import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { inputMethod } from '@kit.IMEKit';
 
 const TAG = 'BookshelfView';
 
@@ -84,8 +85,10 @@ export struct BookshelfView {
           .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
           .enabled(!this.searching && this.sources.length > 0)
           .onClick(() => {
-            // Dismiss keyboard by clearing focus — TextInput loses focus when Button is clicked
-            setTimeout(() => { this.doSearch(); }, 100);
+            inputMethod.getController().stopInputSession().catch((e: Error) => {
+              hilog.error(0x9901, TAG, 'stopInputSession failed: %s', (e as Error).message);
+            });
+            this.doSearch();
           })
         Button('⋮', { type: ButtonType.Normal })
           .width(36).height(40).fontSize(18)

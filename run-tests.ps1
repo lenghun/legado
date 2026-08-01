@@ -2,7 +2,7 @@
 # Builds both haps, installs, runs ohosTest via aa test, parses results.
 # Exits 0 only if ALL tests pass. Exits non-zero on any failure.
 # Usage: .\run-tests.ps1
-# Mandated by docs/verification-checklist.md before claiming tests pass.
+# Mandated by docs/workflow.md 阶段 5（测试）和阶段 7（门禁）before claiming tests pass.
 
 param(
   [string]$DeviceId = ""

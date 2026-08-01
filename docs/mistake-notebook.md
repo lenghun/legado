@@ -46,12 +46,12 @@
 
 **根因**：AI 倾向于"编译通过 = 完成"，跳过设备验证。
 
-**最终修复**：verification-checklist.md 要求"SelfTest 0 failed"才能声明完成。
+**最终修复**：docs/workflow.md 阶段 5.3 要求"SelfTest 0 failed"才能声明完成。
 
 **防护**：
 
 - mistake-prevention.md 第 1 条
-- verification-checklist.md 第 2 步
+- docs/workflow.md 阶段 5.3（设备端自测）
 - ohosTest 框架建立后可自动运行
 
 **教训**：编译 ≠ 测试通过。必须运行测试。
