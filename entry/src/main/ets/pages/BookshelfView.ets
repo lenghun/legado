@@ -374,8 +374,19 @@ export struct BookshelfView {
     BookshelfManager.getInstance().addBook(item.name, item.author, sourceUrl, item.bookUrl, item.coverUrl);
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
 
-    const sourceCode = cached ? cached.code : this.sources[0]?.code || '';
+    // Auto-associate all sources that returned this book — so loadChapters has fallbacks
     const bookKey = BookshelfManager.makeBookKey(item.name, item.author);
+    this.resultSourceMap.forEach((info: SourceInfo, url: string) => {
+      if (url === item.bookUrl) return; // already added
+      // Check if this source also returned the same book name
+      const srcUrl = this.srcMgr.getAllSources().find(s => s.code === info.code)?.url || '';
+      if (srcUrl && srcUrl !== sourceUrl) {
+        BookshelfManager.getInstance().addBook(item.name, item.author, srcUrl, url, item.coverUrl);
+        hilog.info(0x9901, 'BookshelfView', 'Auto-associated source: %s for book: %s', srcUrl, item.name);
+      }
+    });
+
+    const sourceCode = cached ? cached.code : this.sources[0]?.code || '';
     const params: Record<string, Object> = {
       'bookUrl': item.bookUrl, 'bookName': item.name, 'author': item.author,
       'bookKey': bookKey,
