@@ -29,5 +29,23 @@ if [ "$RESULT" -ne 0 ]; then
   exit 1
 fi
 
-echo "[pre-commit] OK: compilation passed. Commit allowed."
+echo "[pre-commit] OK: compilation passed."
+
+# --- Slop scan ---
+SCRIPT_DIR="$(cd "$(dirname "$0")/../../" && pwd)/scripts"
+SLOP_SCAN="$SCRIPT_DIR/slop-scan.sh"
+if [ -f "$SLOP_SCAN" ]; then
+  echo "[pre-commit] running slop scan..."
+  bash "$SLOP_SCAN"
+  SLOP_RESULT=$?
+  if [ "$SLOP_RESULT" -ne 0 ]; then
+    echo "[pre-commit] FAIL: slop scan found $SLOP_RESULT issue(s). Commit blocked."
+    echo "[pre-commit] Fix slop issues, then retry: git commit"
+    echo "[pre-commit] Or bypass: git commit --no-verify"
+    exit 1
+  fi
+  echo "[pre-commit] OK: slop scan clean."
+fi
+
+echo "[pre-commit] All checks passed. Commit allowed."
 exit 0

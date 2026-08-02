@@ -1,0 +1,51 @@
+#!/bin/bash
+# pre-commit hook — compile check before commit.
+# Blocks commit if hvigorw assembleHap fails. 120s timeout.
+# Install: cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+
+# DevEco Studio paths (match run-tests.ps1)
+export JAVA_HOME="E:/soft/DevEco Studio/jbr"
+export PATH="E:/soft/DevEco Studio/jbr/bin:$PATH"
+export DEVECO_SDK_HOME="E:/soft/DevEco Studio/sdk"
+HVIGORW="E:/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat"
+TIMEOUT_SEC=120
+
+echo "[pre-commit] compiling (timeout ${TIMEOUT_SEC}s)..."
+
+# Run build in background, timer kills it on timeout.
+( "$HVIGORW" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon ) &
+BUILD_PID=$!
+( sleep "$TIMEOUT_SEC" && kill "$BUILD_PID" 2>/dev/null && echo "[pre-commit] TIMEOUT: build exceeded ${TIMEOUT_SEC}s" ) &
+TIMER_PID=$!
+
+wait "$BUILD_PID"
+RESULT=$?
+kill "$TIMER_PID" 2>/dev/null
+wait "$TIMER_PID" 2>/dev/null
+
+if [ "$RESULT" -ne 0 ]; then
+  echo "[pre-commit] FAIL: compilation failed (exit $RESULT). Commit blocked."
+  echo "[pre-commit] Fix compile errors, then retry: git commit"
+  exit 1
+fi
+
+echo "[pre-commit] OK: compilation passed."
+
+# --- Slop scan ---
+SCRIPT_DIR="$(cd "$(dirname "$0")/../../" && pwd)/scripts"
+SLOP_SCAN="$SCRIPT_DIR/slop-scan.sh"
+if [ -f "$SLOP_SCAN" ]; then
+  echo "[pre-commit] running slop scan..."
+  bash "$SLOP_SCAN"
+  SLOP_RESULT=$?
+  if [ "$SLOP_RESULT" -ne 0 ]; then
+    echo "[pre-commit] FAIL: slop scan found $SLOP_RESULT issue(s). Commit blocked."
+    echo "[pre-commit] Fix slop issues, then retry: git commit"
+    echo "[pre-commit] Or bypass: git commit --no-verify"
+    exit 1
+  fi
+  echo "[pre-commit] OK: slop scan clean."
+fi
+
+echo "[pre-commit] All checks passed. Commit allowed."
+exit 0
