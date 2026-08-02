@@ -1,4 +1,5 @@
-﻿import { BookSourceManager, BookSource } from '../common/BookSourceManager';
+﻿import { showAlert } from '../common/AlertDialogHelper';
+import { BookSourceManager, BookSource } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -89,19 +90,10 @@ export struct SourceView {
                 this.allSources = this.srcMgr.getAllSources();
                 this.applyFilter();
                 this.checkStatus = '';
-                AlertDialog.show({
-                  title: '检测完成',
-                  message: `共 ${this.allSources.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${this.allSources.length - this.srcMgr.getEnabledCount()} 个`,
-                  primaryButton: { value: '知道了', action: () => {} },
-                  secondaryButton: { value: '', action: () => {} }
-                });
+                showAlert('检测完成', `共 ${this.allSources.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${this.allSources.length - this.srcMgr.getEnabledCount()} 个`, '知道了', () => {});
               }).catch(() => {
                 this.checkStatus = '';
-                AlertDialog.show({
-                  title: '检测失败', message: '请稍后重试',
-                  primaryButton: { value: '知道了', action: () => {} },
-                  secondaryButton: { value: '', action: () => {} }
-                });
+                showAlert('检测失败', '请稍后重试', '知道了', () => {});
               });
             })
           Button('批量编辑', { type: ButtonType.Normal })
@@ -117,12 +109,7 @@ export struct SourceView {
             .backgroundColor('#1E1E1E').fontColor('#888').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
-              AlertDialog.show({
-                title: '书源管理说明',
-                message: '• 搜索框：过滤当前已有书源\n\n• 网络导入：从URL导入书源\n• 二维码导入：扫码导入\n• 连接检测：检测书源可用性\n• 批量编辑：勾选删除\n\n• 开关：启用/禁用书源\n• 长按书源：删除单个',
-                primaryButton: { value: '知道了', action: () => {} },
-                secondaryButton: { value: '', action: () => {} }
-              });
+              showAlert('书源管理说明', '• 搜索框：过滤当前已有书源\n\n• 网络导入：从URL导入书源\n• 二维码导入：扫码导入\n• 连接检测：检测书源可用性\n• 批量编辑：勾选删除\n\n• 开关：启用/禁用书源\n• 长按书源：删除单个', '知道了', () => {});
             })
         }
         .width('100%').padding({ left: 4, right: 4, bottom: 4 })
@@ -189,24 +176,16 @@ export struct SourceView {
             .onClick(() => {
               if (this.selectedUrls.length === 0) return;
               const count = this.selectedUrls.length;
-              AlertDialog.show({
-                title: '批量删除',
-                message: `确定删除选中的 ${count} 个书源？`,
-                primaryButton: {
-                  value: '删除', fontColor: '#ef5350',
-                  action: () => {
-                    for (const url of this.selectedUrls) {
-                      this.srcMgr.removeSource(url);
-                      BookshelfManager.getInstance().removeSourceFromBooks(url);
-                    }
-                    this.allSources = this.srcMgr.getAllSources();
-                    this.applyFilter();
-                    this.batchMode = false;
-                    this.selectedUrls = [];
-                  }
-                },
-                secondaryButton: { value: '取消', action: () => {} }
-              });
+              showAlert('批量删除', `确定删除选中的 ${count} 个书源？`, '删除', () => {
+                for (const url of this.selectedUrls) {
+                  this.srcMgr.removeSource(url);
+                  BookshelfManager.getInstance().removeSourceFromBooks(url);
+                }
+                this.allSources = this.srcMgr.getAllSources();
+                this.applyFilter();
+                this.batchMode = false;
+                this.selectedUrls = [];
+              }, '取消', true);
             })
           Button('完成', { type: ButtonType.Normal })
             .height(28).fontSize(12)
@@ -269,20 +248,12 @@ export struct SourceView {
               .gesture(
                 LongPressGesture().onAction(() => {
                   if (!this.batchMode) {
-                    AlertDialog.show({
-                      title: '删除书源',
-                      message: `确定删除「${source.name}」？`,
-                      primaryButton: {
-                        value: '删除', fontColor: '#ef5350',
-                        action: () => {
-                          this.srcMgr.removeSource(source.url);
-                          BookshelfManager.getInstance().removeSourceFromBooks(source.url);
-                          this.allSources = this.srcMgr.getAllSources();
-                          this.applyFilter();
-                        }
-                      },
-                      secondaryButton: { value: '取消', action: () => {} }
-                    });
+                    showAlert('删除书源', `确定删除「${source.name}」？`, '删除', () => {
+                      this.srcMgr.removeSource(source.url);
+                      BookshelfManager.getInstance().removeSourceFromBooks(source.url);
+                      this.allSources = this.srcMgr.getAllSources();
+                      this.applyFilter();
+                    }, '取消', true);
                   }
                 })
               )
@@ -317,31 +288,16 @@ export struct SourceView {
           this.allSources = this.srcMgr.getAllSources();
           this.applyFilter();
           this.importStatus = '';
-          AlertDialog.show({
-            title: '导入成功',
-            message: `已导入 ${imported.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${imported.length - this.srcMgr.getEnabledCount()} 个`,
-            primaryButton: { value: '知道了', action: () => {} },
-            secondaryButton: { value: '', action: () => {} }
-          });
+          showAlert('导入成功', `已导入 ${imported.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${imported.length - this.srcMgr.getEnabledCount()} 个`, '知道了', () => {});
         });
       } else {
         this.importStatus = '';
-        AlertDialog.show({
-          title: '导入失败',
-          message: '请检查URL是否正确',
-          primaryButton: { value: '知道了', action: () => {} },
-          secondaryButton: { value: '', action: () => {} }
-        });
+        showAlert('导入失败', '请检查URL是否正确', '知道了', () => {});
       }
     } catch (e) {
       this.importing = false;
       this.importStatus = '';
-      AlertDialog.show({
-        title: '导入失败',
-        message: (e as Error).message,
-        primaryButton: { value: '知道了', action: () => {} },
-        secondaryButton: { value: '', action: () => {} }
-      });
+      showAlert('导入失败', (e as Error).message, '知道了', () => {});
     }
   }
 
@@ -355,23 +311,14 @@ export struct SourceView {
       const result = await scanBarcode.startScanForResult(getContext(this), options);
       const url = result.originalValue;
       if (!url) {
-        AlertDialog.show({
-          title: '扫描结果', message: '未识别到内容',
-          primaryButton: { value: '知道了', action: () => {} },
-          secondaryButton: { value: '', action: () => {} }
-        });
+        showAlert('扫描结果', '未识别到内容', '知道了', () => {});
         return;
       }
       this.networkImportUrl = url;
       this.doNetworkImport();
     } catch (e) {
       hilog.error(0x9901, TAG, 'scanQRCode failed: %s', (e as Error).message);
-      AlertDialog.show({
-        title: '扫描失败',
-        message: (e as Error).message,
-        primaryButton: { value: '知道了', action: () => {} },
-        secondaryButton: { value: '', action: () => {} }
-      });
+      showAlert('扫描失败', (e as Error).message, '知道了', () => {});
     }
   }
 }

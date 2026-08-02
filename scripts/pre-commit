@@ -47,5 +47,20 @@ if [ -f "$SLOP_SCAN" ]; then
   echo "[pre-commit] OK: slop scan clean."
 fi
 
+# --- Consistency check ---
+CONSISTENCY_CHECK="$SCRIPT_DIR/consistency-check.sh"
+if [ -f "$CONSISTENCY_CHECK" ]; then
+  echo "[pre-commit] running consistency check..."
+  bash "$CONSISTENCY_CHECK"
+  CONSISTENCY_RESULT=$?
+  if [ "$CONSISTENCY_RESULT" -ne 0 ]; then
+    echo "[pre-commit] FAIL: consistency check failed. Commit blocked."
+    echo "[pre-commit] Fix doc-code inconsistencies, then retry: git commit"
+    echo "[pre-commit] Or bypass: git commit --no-verify"
+    exit 1
+  fi
+  echo "[pre-commit] OK: consistency check passed."
+fi
+
 echo "[pre-commit] All checks passed. Commit allowed."
 exit 0

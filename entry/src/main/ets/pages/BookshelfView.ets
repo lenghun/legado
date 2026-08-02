@@ -6,6 +6,7 @@ import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { sortResults, SearchResult, makeSearchKey } from '../common/SearchSort';
+import { showAlert } from '../common/AlertDialogHelper';
 import { SearchResultsList } from './components/SearchResultsList';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { inputMethod } from '@kit.IMEKit';
@@ -149,18 +150,10 @@ export struct BookshelfView {
               .onClick(() => { this.openBookshelfItem(item); })
               .gesture(
                 LongPressGesture().onAction(() => {
-                  AlertDialog.show({
-                    title: '移出书架',
-                    message: `确定将「${item.bookName}」移出书架？`,
-                    primaryButton: {
-                      value: '移出', fontColor: '#ef5350',
-                      action: () => {
-                        BookshelfManager.getInstance().removeBook(item.bookKey);
-                        this.bookshelf = BookshelfManager.getInstance().getBookshelf();
-                      }
-                    },
-                    secondaryButton: { value: '取消', action: () => {} }
-                  });
+                  showAlert('移出书架', `确定将「${item.bookName}」移出书架？`, '移出', () => {
+                    BookshelfManager.getInstance().removeBook(item.bookKey);
+                    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+                  }, '取消', true);
                 })
               )
             }
@@ -220,41 +213,19 @@ export struct BookshelfView {
       const bookKey = result.bookKey;
       const chapters = result.chapters;
       if (chapters.length === 0) {
-        AlertDialog.show({
-          title: '导入失败', message: '未解析到章节内容',
-          primaryButton: { value: '知道了', action: () => {} },
-          secondaryButton: { value: '', action: () => {} }
-        });
+        showAlert('导入失败', '未解析到章节内容', '知道了', () => {});
         return;
       }
 
       BookshelfManager.getInstance().addBook(bookName, '本地导入', 'local', bookKey, '');
       this.bookshelf = BookshelfManager.getInstance().getBookshelf();
 
-      AlertDialog.show({
-        title: '导入成功',
-        message: `「${bookName}」\n共 ${chapters.length} 章`,
-        primaryButton: {
-          value: '阅读',
-          action: () => {
-            const params: Record<string, Object> = {
-              'bookUrl': bookKey, 'bookName': bookName, 'author': '本地导入',
-              'bookKey': BookshelfManager.makeBookKey(bookName, '本地导入'),
-              'sourceCode': 'local', 'lastChapterIndex': 0, 'lastChapterName': '',
-              'lastChunkIndex': 0, 'autoOpenReader': true, 'startPage': 0,
-            };
-            router.pushUrl({ url: 'pages/ChapterListPage', params: params });
-          }
-        },
-        secondaryButton: { value: '稍后', action: () => {} }
-      });
+      showAlert('导入成功', `「${bookName}」\n共 ${chapters.length} 章`, '阅读', () => {
+        router.pushUrl({ url: 'pages/ChapterListPage', params: this.buildReaderParams(bookKey, bookName, '本地导入', BookshelfManager.makeBookKey(bookName, '本地导入'), 'local', 0, '', 0, 0) });
+      }, '稍后');
     } catch (e) {
       hilog.error(0x9901, TAG, 'pickLocalFile failed: %s', (e as Error).message);
-      AlertDialog.show({
-        title: '导入失败', message: (e as Error).message,
-        primaryButton: { value: '知道了', action: () => {} },
-        secondaryButton: { value: '', action: () => {} }
-      });
+      showAlert('导入失败', (e as Error).message, '知道了', () => {});
     }
   }
 
@@ -354,26 +325,22 @@ export struct BookshelfView {
     });
 
     const sourceCode = cached ? cached.code : this.sources[0]?.code || '';
-    const params: Record<string, Object> = {
-      'bookUrl': item.bookUrl, 'bookName': item.name, 'author': item.author,
-      'bookKey': bookKey,
-      'sourceCode': sourceCode, 'lastChapterIndex': 0, 'lastChapterName': '',
-      'lastChunkIndex': 0, 'autoOpenReader': true, 'startPage': 0,
-    };
-    router.pushUrl({ url: 'pages/ChapterListPage', params: params });
+    router.pushUrl({ url: 'pages/ChapterListPage', params: this.buildReaderParams(item.bookUrl, item.name, item.author, bookKey, sourceCode, 0, '', 0, 0) });
   }
 
   private openBookshelfItem(item: BookshelfItem): void {
     const isLocal = item.activeSourceUrl === 'local';
     const bookUrl = isLocal ? (item.bookUrls['local'] || item.bookKey) : BookshelfManager.getInstance().getBookUrl(item.bookKey, item.activeSourceUrl);
     const sourceCode = isLocal ? 'local' : this.srcMgr.getSourceCode(item.activeSourceUrl);
-    const params: Record<string, Object> = {
-      'bookUrl': bookUrl, 'bookName': item.bookName, 'author': item.author,
-      'bookKey': item.bookKey,
-      'sourceCode': sourceCode, 'lastChapterIndex': item.lastChapterIndex,
-      'lastChapterName': item.lastChapterName, 'lastChunkIndex': item.lastChunkIndex,
-      'autoOpenReader': true, 'startPage': item.lastPageIndex || 0,
+    router.pushUrl({ url: 'pages/ChapterListPage', params: this.buildReaderParams(bookUrl, item.bookName, item.author, item.bookKey, sourceCode, item.lastChapterIndex, item.lastChapterName, item.lastChunkIndex, item.lastPageIndex || 0) });
+  }
+
+  /** 构建 ChapterListPage 路由参数 — 3 处调用共用（pickLocalFile/openSearchResult/openBookshelfItem） */
+  private buildReaderParams(bookUrl: string, bookName: string, author: string, bookKey: string, sourceCode: string, lastChapterIndex: number, lastChapterName: string, lastChunkIndex: number, startPage: number): Record<string, Object> {
+    return {
+      'bookUrl': bookUrl, 'bookName': bookName, 'author': author, 'bookKey': bookKey,
+      'sourceCode': sourceCode, 'lastChapterIndex': lastChapterIndex, 'lastChapterName': lastChapterName,
+      'lastChunkIndex': lastChunkIndex, 'autoOpenReader': true, 'startPage': startPage,
     };
-    router.pushUrl({ url: 'pages/ChapterListPage', params: params });
   }
 }

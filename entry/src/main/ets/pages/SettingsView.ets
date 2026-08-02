@@ -1,4 +1,5 @@
 ﻿import { ContentCache } from '../common/ContentCache';
+import { showAlert } from '../common/AlertDialogHelper';
 
 @Component
 export struct SettingsView {
@@ -26,12 +27,7 @@ export struct SettingsView {
         Text('ⓘ')
           .fontSize(16).fontColor('#666').width(28).textAlign(TextAlign.Center)
           .onClick(() => {
-            AlertDialog.show({
-              title: '章节缓存',
-              message: '已阅读过的章节内容会自动缓存到本地。\n\n• 离线时可阅读已缓存章节\n• 最多缓存 100 章\n• 清除后需重新联网加载',
-              primaryButton: { value: '知道了', action: () => {} },
-              secondaryButton: { value: '', action: () => {} }
-            });
+            showAlert('章节缓存', '已阅读过的章节内容会自动缓存到本地。\n\n• 离线时可阅读已缓存章节\n• 最多缓存 100 章\n• 清除后需重新联网加载', '知道了', () => {});
           })
 
         Button('清除', { type: ButtonType.Normal })
@@ -40,18 +36,10 @@ export struct SettingsView {
           .margin({ left: 8 })
           .enabled(this.cacheSize > 0)
           .onClick(() => {
-            AlertDialog.show({
-              title: '清除缓存',
-              message: `确定清除 ${this.cacheSize} 条缓存？\n离线阅读将不可用。`,
-              primaryButton: {
-                value: '清除', fontColor: '#ef5350',
-                action: () => {
-                  ContentCache.getInstance().clearAll();
-                  this.cacheSize = 0;
-                }
-              },
-              secondaryButton: { value: '取消', action: () => {} }
-            });
+            showAlert('清除缓存', `确定清除 ${this.cacheSize} 条缓存？\n离线阅读将不可用。`, '清除', () => {
+              ContentCache.getInstance().clearAll();
+              this.cacheSize = 0;
+            }, '取消', true);
           })
       }
       .width('100%').padding(16)

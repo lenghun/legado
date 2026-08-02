@@ -2454,4 +2454,168 @@ export default function abilityTest() {
       }
     });
   });
+
+  // ===========================================================================
+  // Adversarial3Test — 第三轮对抗性测试：未覆盖模块深度对抗
+  // AVSessionFlow(4) + Storage(4) + LocalBookManager(5) + BookSourceManager(5) = 18 项
+  // 期望值基于 docs/analysis/02-architecture-constraints.md §8 约束，非实现代码
+  // ===========================================================================
+  describe('Adversarial3Test', () => {
+    // === 1a. AVSessionFlow 深度对抗 ===
+    // 现有 AVSessionFlowTest 已覆盖 shouldStopBackground(2) + shouldRollbackToPause(3)
+    // 补充 stopButtonAction(2) + shouldUpdateMetadata(2)
+
+    it('ADV3_avsession_stopButtonAction_playing', 0, () => {
+      // §8 rule 6: stop 回调必须同步 setPlaying() — 播放中按停止 → 暂停
+      expect('pause').assertEqual(stopButtonAction(true));
+    });
+
+    it('ADV3_avsession_stopButtonAction_paused', 0, () => {
+      // §8 rule 6: 暂停中按停止 → 恢复
+      expect('resume').assertEqual(stopButtonAction(false));
+    });
+
+    it('ADV3_avsession_shouldUpdateMetadata_autoContinue', 0, () => {
+      // §8 rule 5: 章节切换后必须调 updateAVSession() — 自动连读时更新元数据
+      expect(true).assertEqual(shouldUpdateMetadata(true));
+    });
+
+    it('ADV3_avsession_shouldUpdateMetadata_noAutoContinue', 0, () => {
+      // 即使不自动连读，通知栏仍应显示当前章节（元数据始终更新）
+      expect(true).assertEqual(shouldUpdateMetadata(false));
+    });
+
+    // === 1b. Storage 深度对抗 ===
+
+    it('ADV3_storage_largeFileRoundtrip', 0, () => {
+      // 100KB 文件 — putFile 不受 preferences 100KB 限制
+      const large = 'A'.repeat(100 * 1024);
+      Storage.getInstance().putFile('test_adv3_large.json', large);
+      const readBack = Storage.getInstance().getFile('test_adv3_large.json', '');
+      expect(large.length).assertEqual(readBack.length);
+      expect(large).assertEqual(readBack);
+    });
+
+    it('ADV3_storage_putFileOverwrite', 0, () => {
+      // 同 key 两次写入 → getFile 返回新值
+      Storage.getInstance().putFile('test_adv3_overwrite.json', 'first');
+      Storage.getInstance().putFile('test_adv3_overwrite.json', 'second');
+      expect('second').assertEqual(Storage.getInstance().getFile('test_adv3_overwrite.json', ''));
+    });
+
+    it('ADV3_storage_putFileEmptyReturnsDefault', 0, () => {
+      // 空内容 → 0 字节文件 → getFile 返回默认值（stat.size === 0 守卫）
+      Storage.getInstance().putFile('test_adv3_empty.json', '');
+      expect('default').assertEqual(Storage.getInstance().getFile('test_adv3_empty.json', 'default'));
+    });
+
+    it('ADV3_storage_preferencesOverwrite', 0, async () => {
+      // put 同 key 两次 → get 返回新值
+      await Storage.getInstance().put('adv3_pref_key', 'first');
+      await Storage.getInstance().put('adv3_pref_key', 'second');
+      expect('second').assertEqual(Storage.getInstance().get('adv3_pref_key', ''));
+    });
+
+    // === 1c. LocalBookManager 深度对抗 ===
+
+    it('ADV3_local_importWhitespaceOnly', 0, async () => {
+      // 只有空白和换行 → splitByChunkSize trim 后为空 → 0 章节
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv3_whitespace', '   \n\n   \n   ');
+      expect(0).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+
+    it('ADV3_local_getChapterContentNegativeIndex', 0, async () => {
+      // 负数索引 → ''（chapterIndex < 0 守卫）
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv3_negidx', '第一章\n内容');
+      expect('').assertEqual(local.getChapterContent(result.bookKey, -1));
+      expect('').assertEqual(local.getChapterContent(result.bookKey, -999));
+      local.removeBook(result.bookKey);
+    });
+
+    it('ADV3_local_hasBookMissingKey', 0, () => {
+      // 不存在的 key → false（accessSync 抛异常 → catch → false）
+      expect(false).assertEqual(LocalBookManager.getInstance().hasBook('nonexistent_adv3_key'));
+    });
+
+    it('ADV3_local_removeBookMissingKeyNoCrash', 0, () => {
+      // removeBook 不存在的 key → accessSync 返回 false → 跳过 unlinkSync → 不崩溃
+      LocalBookManager.getInstance().removeBook('nonexistent_adv3_remove');
+      expect(true).assertEqual(true);
+    });
+
+    it('ADV3_local_doubleImportOverwrites', 0, async () => {
+      // 同名导入两次 → 覆盖（同 bookKey → 同文件路径 → openSync CREATE 覆盖）
+      const local = LocalBookManager.getInstance();
+      const r1 = await local.importBook('adv3_overwrite', '第一章 A\n内容A');
+      const r2 = await local.importBook('adv3_overwrite', '第一章 B\n内容B');
+      expect(r1.bookKey).assertEqual(r2.bookKey);
+      const content = local.getChapterContent(r2.bookKey, 0);
+      expect(true).assertEqual(content.includes('B'));
+      local.removeBook(r2.bookKey);
+    });
+
+    // === 1d. BookSourceManager 深度对抗 ===
+
+    it('ADV3_source_addSourceDuplicateURLUpdates', 0, () => {
+      // 同 URL 不同 name/code → 更新不新增（findIndex 命中 → 替换）
+      const src = BookSourceManager.getInstance();
+      const s1: BookSource = {
+        url: 'https://adv3-dup.com', name: '原名', code: 'code1',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      const s2: BookSource = {
+        url: 'https://adv3-dup.com', name: '新名', code: 'code2',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(s1);
+      src.addSource(s2);
+      const matches = src.getAllSources().filter(s => s.url === 'https://adv3-dup.com');
+      expect(1).assertEqual(matches.length);
+      expect('新名').assertEqual(matches[0].name);
+      expect('code2').assertEqual(matches[0].code);
+      src.removeSource('https://adv3-dup.com');
+    });
+
+    it('ADV3_source_removeSourceDecrementsCount', 0, () => {
+      const src = BookSourceManager.getInstance();
+      const s: BookSource = {
+        url: 'https://adv3-count.com', name: '计数', code: 'c',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(s);
+      const before = src.getAllSources().length;
+      src.removeSource('https://adv3-count.com');
+      expect(before - 1).assertEqual(src.getAllSources().length);
+    });
+
+    it('ADV3_source_removeSourceNonExistentNoCrash', 0, () => {
+      // removeSource 不存在的 URL → filter 无匹配 → 数组不变 → 不崩溃
+      const src = BookSourceManager.getInstance();
+      const before = src.getAllSources().length;
+      src.removeSource('https://adv3-nonexistent.com');
+      expect(before).assertEqual(src.getAllSources().length);
+    });
+
+    it('ADV3_source_getSourceCodeMissingURL', 0, () => {
+      // 不存在的 URL → ''（getSource 返回 null → 三元返回 ''）
+      expect('').assertEqual(BookSourceManager.getInstance().getSourceCode('https://adv3-missing.com'));
+    });
+
+    it('ADV3_source_getSourcesDoesNotFilterAvailable', 0, () => {
+      // 回归测试：之前 getSources 过滤 available=false（bug），现在只过滤 enabled
+      // available=false 但 enabled=true → 应出现在 getSources() 中
+      const src = BookSourceManager.getInstance();
+      const s: BookSource = {
+        url: 'https://adv3-avail.com', name: '可用性测试', code: 'c',
+        available: false, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(s);
+      const enabled = src.getSources();
+      expect(true).assertEqual(enabled.some(s => s.url === 'https://adv3-avail.com'));
+      src.removeSource('https://adv3-avail.com');
+    });
+  });
 }
