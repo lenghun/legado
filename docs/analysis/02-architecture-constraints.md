@@ -1,0 +1,275 @@
+# 代码架构约束
+
+> AI Agent 修改代码前必读。违反任何约束 = 代码不合格。
+
+---
+
+## 一、分层架构
+
+```
+UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 Storage/fileIo
+  ↓ 调用
+业务层 (common/*Manager.ets)  → 单例模式，封装所有业务逻辑
+  ↓ 依赖
+纯函数层 (common/*Flow.ets)   → 无副作用，可独立测试
+  ↓ 依赖
+基础设施层 (common/Storage, bridge.html) → preferences 封装、WebView JS 引擎
+```
+
+**禁止反向依赖**：Manager 不导入 page，Storage 不导入 Manager，纯函数不导入 Manager。
+
+### 文件职责与行数上限
+
+| 文件                      | 职责                         | 上限  | 当前    |
+| ----------------------- | -------------------------- | --- | ----- |
+| **pages/**              |                            |     |       |
+| MainPage.ets            | Tab 导航 + WebView 初始化       | 120 | 114 ✅ |
+| BookshelfView.ets       | 书架 UI + 搜索 + 本地导入          | 380 | 373 ✅ |
+| SourceView.ets          | 书源管理 UI + 导入 + 校验          | 380 | 361 ✅ |
+| ReaderPage.ets          | 阅读 + TTS + 翻页 + 换源面板       | 800 | 741 ✅ |
+| ChapterListPage.ets     | 章节目录                       | 200 | 187 ✅ |
+| SettingsView.ets        | 设置 + 缓存 + 自测 + 测试书         | 200 | 145 ✅ |
+| **common/ Managers**    |                            |     |       |
+| BookSourceManager.ets   | 书源解析 + 导入 + 校验             | 250 | 238 ✅ |
+| BookSourceEngine.ets    | WebView bridge + HTTP + 执行 | 350 | 326 ✅ |
+| TTSManager.ets          | TTS 引擎 + 分块 + 状态机          | 360 | 360 ✅ |
+| BookshelfManager.ets    | 书架 CRUD + 多源 + 位置          | 200 | 150 ✅ |
+| ContentCache.ets        | LRU 缓存 + 防抖                | 140 | 117 ✅ |
+| LocalBookManager.ets    | TXT 解析 + 文件存储              | 200 | 149 ✅ |
+| AVSessionManager.ets    | 锁屏 + 后台 + 通知栏              | 200 | 181 ✅ |
+| SwitchSourceManager.ets | 换源逻辑                       | 120 | 96 ✅  |
+| Storage.ets             | preferences + 文件           | 110 | 94 ✅  |
+| SelfTest.ets            | 设备端自测                      | 不限  | 446   |
+| **common/ 纯函数**         |                            |     |       |
+| Pagination.ets          | paginate() 分页              | 80  | 67 ✅  |
+| ReadingFlow.ets         | TTS决策 + 翻页决策               | 80  | 47 ✅  |
+| AVSessionFlow.ets       | AVSession决策                | 60  | 21 ✅  |
+
+> **拆分原则**：纯逻辑文件 >250 行必须拆分。UI 文件允许到 800（ReaderPage 例外）。高度内聚的文件（BookSourceEngine/TTSManager）不超过 360。
+
+---
+
+## 二、ArkTS 严格模式约束
+
+| 约束                       | 说明                                                                   | 正确写法                               |
+| ------------------------ | -------------------------------------------------------------------- | ---------------------------------- |
+| 禁止 `any`                 | 用具体 interface 或 `Record<string, Object>`                             | `Record<string, Object>`           |
+| 禁止 `unknown`             | 同上                                                                   | 同上                                 |
+| 禁止 `delete`              | 用 filter/reassign                                                    | `arr = arr.filter(x => x !== val)` |
+| 禁止 `Set`                 | 用数组 + includes/push（项目约定，优先可序列化的数组）                                  | `arr.includes(x)`                  |
+| `Map` 允许                 | ArkTS 严格模式支持 Map，已用于 BookSourceEngine/LocalBookManager/BookshelfView | `Map<K, V>`                        |
+| 对象字面量必须有 interface       | `{ name: 'x' }` 需 `interface { name: string }`                       | 先定义 interface                      |
+| 禁止解构声明                   | `const { a, b } = obj`                                               | `const r = obj; const a = r.a`     |
+| 禁止 `as any`/`@ts-ignore` | 永远不允许                                                                | 用正确类型                              |
+| 空 catch 禁止               | `catch {}`                                                           | `catch (e) { hilog.error(...) }`   |
+| 数组字面量需类型推断               | `[{}]` 需 `[{} as Record<string, Object>]`                            | 用 `as Type[]` 或显式 interface        |
+
+---
+
+## 三、单例模式与初始化顺序
+
+所有 Manager 用 `getInstance()` 单例：
+
+```typescript
+export class XxxManager {
+  private static instance: XxxManager | null = null;
+  private constructor() {}
+  static getInstance(): XxxManager {
+    if (!XxxManager.instance) { XxxManager.instance = new XxxManager(); }
+    return XxxManager.instance;
+  }
+}
+```
+
+**初始化顺序**（MainPage.aboutToAppear）：
+
+**同步步骤（顺序不可变，前一步完成后才进下一步）：**
+
+1. `Storage.init(ctx)` — 必须最先，其他 Manager 依赖它
+2. `LocalBookManager.init(ctx)` — 需要 filesDir
+3. `BookSourceManager.load()` — 从文件加载书源
+4. `BookshelfManager.load()` — 从 preferences 加载书架
+5. `ContentCache.load()` — 从文件加载缓存
+
+**异步步骤（fire-and-forget，不阻塞 UI，相对顺序按代码书写顺序）：**
+
+6. `window.getLastWindow` — 获取状态栏高度（非阻塞）
+7. `AVSessionManager.init(ctx)` — 创建 AVSession + 注册回调
+8. `BookSourceManager.checkAllSources()` — 仅当已有书源时触发，完成后 refreshTrigger++
+9. `TTSManager.init()` — TTS 引擎初始化
+
+---
+
+## 四、颜色约束
+
+```
+背景        #000000  (纯黑 OLED)
+卡片/列表项  #121212
+按钮        #1E1E1E
+底栏        #0A0A0A
+边框/分隔线  #1A1A1A
+文字主色    #e0e0e0
+文字次色    #888888
+文字弱色    #666666
+强调蓝      #64b5f6
+删除红      #ef5350
+```
+
+**禁止引入新颜色。** 如需新色值，先在此文档登记。
+
+---
+
+## 五、组件数据加载约束
+
+| 约束                                      | 说明                              |
+| --------------------------------------- | ------------------------------- |
+| 子组件在自身 `aboutToAppear` 中加载数据            | 不能依赖父组件 `@Prop @Watch` 作为首次加载时机 |
+| `@Prop @Watch refreshTrigger` 仅用于后续刷新   | 如书源检测完成、Tab 切换后                 |
+| 父组件 `aboutToAppear` 中的 `await` 不阻塞子组件首屏 | 子组件在 await 期间就创建了               |
+
+**违反症状**：App 启动后书架/书源/设置页空白，等数秒后数据才出现。
+
+---
+
+## 六、WebView Bridge 约束
+
+| 约束                       | 说明                                   |
+| ------------------------ | ------------------------------------ |
+| WebView 1x1 像素           | 隐藏，仅作 JS 执行环境                        |
+| URL 拦截通信                 | `bridge://` 协议，`javaScriptProxy` 不可用 |
+| bridge.html 在 `rawfile/` | 不可移到其他位置                             |
+| HTTP 头过滤                 | Origin/Referer/Host 必须过滤             |
+| 请求 ID                    | bridge 返回结果必须带请求 ID 匹配               |
+| Engine init 超时 10s       | bridge 加载需要 ~2-3s，3s 超时会误判失败         |
+
+---
+
+## 七、TTS 回调约束（实测确认，不可违反）
+
+### 回调模型
+
+| 回调               | 触发时机              | 次数       | 处理                          |
+| ---------------- | ----------------- | -------- | --------------------------- |
+| `onStart`        | 音频开始播放            | 1次/chunk | 更新高亮                        |
+| `onComplete` 第一次 | 合成完成（~0.4s）       | 忽略       | 设 `synthesisDone=true`，等第二次 |
+| `onComplete` 第二次 | 播放完成（~3-4s）       | 推进       | `onChunkComplete()` → 下一段   |
+| `onStop`         | `engine.stop()` 后 | 1次       | 仅 informational，不修改状态       |
+| `onError`        | 合成/播放出错           | 1次       | 跳过当前 chunk                  |
+
+### 关键规则
+
+1. `onComplete` 触发**两次**：第一次忽略，第二次推进
+2. **有回调时不估算** — 第二次 onComplete 就是播放完成
+3. 第二次 onComplete 后加 150ms 安全延迟再推进
+4. 兜底：若第二次未触发，`textLen/3.0*1000/speed + 3000ms` 后强制推进
+5. `onComplete` 去重：`lastCompletedReqId` 防重复处理
+6. 引擎 `stop()` 后需 ~200ms 恢复（`ENGINE_RECOVERY_MS`）
+7. `queueMode: 0`（FLUSH）— 每次 speak 替换当前
+
+### 高亮同步
+
+- 高亮**只在 `onStart` 回调中更新**（音频实际开始时）
+- **不能在 `doSpeak()` 中调 `notifyState()`**
+- 每段单独一个 chunk → `onStart` 按段触发 → 高亮逐段移动
+- `splitText` 必须保持每段一个 chunk
+
+### 决策逻辑已提取为纯函数
+
+- `ReadingFlow.ets` → `shouldAdvanceOnComplete()` — 判断是否推进
+- `ReadingFlow.ets` → `getNextReadingTarget()` — 判断翻页/切章/读完
+
+---
+
+## 八、AVSession 约束
+
+### 通知栏控制映射
+
+| 通知栏按钮  | AVSession 事件   | App 行为                              |
+| ------ | -------------- | ----------------------------------- |
+| ▶️ 播放  | `play`         | `tts.resume()` + `setPlaying(true)` |
+| ⏸️ 暂停  | `pause`        | `tts.pause()` + `setPlaying(false)` |
+| ⏭️ 下一首 | `playNext`     | 下一**章节**（不是下一段落）                    |
+| ⏮️ 上一首 | `playPrevious` | 上一**章节**                            |
+| ⏹️ 停止  | `stop`         | 切换暂停/继续 + `setPlaying(同步)`          |
+
+### 关键规则
+
+1. `setAVPlaybackState` 必须包含 `position{elapsedTime,updateTime}` + `speed` + `bufferedTime` + `loopMode`
+2. `setAVMetadata` 必须包含 `duration`（TTS 用 -1 = 未知时长）
+3. metadata + playbackState 必须在 `activate()` **之前**设置
+4. 暂停时**不调** `stopBackground()` — 通知栏常驻
+5. 章节切换后必须调 `updateAVSession()` 更新通知栏显示的章节名
+6. `stop` 回调必须同步 `setPlaying()` 状态
+
+### 决策逻辑已提取为纯函数
+
+- `AVSessionFlow.ets` → `shouldStopBackground()` / `shouldRollbackToPause()` / `stopButtonAction()` / `shouldUpdateMetadata()`
+
+---
+
+## 九、数据持久化约束
+
+| 数据     | 存储方式                          | Key/路径                              |
+| ------ | ----------------------------- | ----------------------------------- |
+| 书源     | 文件 (Storage.putFile)          | `sources.json`                      |
+| 书架     | 文件 (Storage.putFile)          | `bookshelf.json`                    |
+| 缓存章节   | 文件 (Storage.putFile)          | `cache_chapters.json`               |
+| 缓存目录   | 文件 (Storage.putFile)          | `cache_tocs.json`                   |
+| TTS 速度 | preferences (Storage.put/get) | `tts_speed`                         |
+| 本地书    | 文件 (fileIo)                   | `${filesDir}/local_${bookKey}.json` |
+
+**preferences 限制**：单条 value 不宜超 100KB。大文件用 `putFile/getFile`。
+
+**openSync 后必须 try/finally closeSync**（防 fd 泄漏）。
+
+---
+
+## 十、搜索约束
+
+- 搜索用 batch 10 并发（不是全量 Promise.all）
+- 每批完成后 `this.searchResults = [...]` 重新赋值触发 ArkUI 重渲染
+- 单源超时 5s
+- 搜索按钮点击后应收键盘（ArkUI `@State` 在 async 闭包中不触发重渲染，用 batch 重新赋值替代流式）
+
+---
+
+## 十一、书源导入约束
+
+- 合集 URL 返回 `{"sources":[{name,url,downloadUrl}]}` 格式
+- 每个 item 的 `downloadUrl` 指向真正的 JS 书源代码
+- `importFromUrl` 检测 `downloadUrl` → `fetchUrl` 下载 JS 代码 → `parseSourceCode` 解析
+- `parseSourceCode` 支持 3 种格式：`bookSourceName`/`bookSourceUrl`（Legado）、`name`/`url`（合集元数据）、`@name`/`@url`（Tauri JS）
+- `checkSource` guard：JSON 元数据（无 `@name`/`function`）不当代码执行
+- 导入进度通过 `onImportProgress` 回调通知 UI
+
+---
+
+## 十二、纯函数提取规则
+
+**规则：private 逻辑要测 → 提取为纯函数 → 测试调用纯函数**
+
+| 已提取的纯函数                              | 来源                            | 文件                      |
+| ------------------------------------ | ----------------------------- | ----------------------- |
+| `paginate()`                         | ReaderPage.buildPages         | Pagination.ets          |
+| `shouldAdvanceOnComplete()`          | TTSManager.onComplete         | ReadingFlow.ets         |
+| `getNextReadingTarget()`             | ReaderPage.handlePageComplete | ReadingFlow.ets         |
+| `stopButtonAction()`                 | AVSessionManager.stop         | AVSessionFlow.ets       |
+| `shouldUpdateMetadata()`             | ReaderPage.loadContent        | AVSessionFlow.ets       |
+| `shouldStopBackground()`             | AVSessionManager.setPlaying   | AVSessionFlow.ets       |
+| `shouldRollbackToPause()`            | AVSessionManager.setPlaying   | AVSessionFlow.ets       |
+| `SwitchSourceManager.buildOptions()` | ReaderPage.openSwitchPanel    | SwitchSourceManager.ets |
+
+---
+
+## 十三、AI 可读性约束
+
+| 约束               | 说明                                 |
+| ---------------- | ---------------------------------- |
+| 每个 Manager 有顶部注释 | 说明职责和用法                            |
+| 每个 public 方法有注释  | 说明参数、返回值、副作用                       |
+| 复杂逻辑有行内注释        | 解释 why，不是 what                     |
+| 常量用 const 声明     | 大写命名：`MAX_CHUNK_LENGTH`            |
+| 接口名以行为命名         | `BookshelfItem` 非 `IBookshelfItem` |
+| 日志标签统一           | A09901-A09905 对应各模块                |
+| 避免超过 3 层嵌套       | 提取子方法                              |
+| `ponytail:` 注释   | 标记有意简化，解释 ceiling 和升级路径            |

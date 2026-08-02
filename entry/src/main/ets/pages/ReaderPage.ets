@@ -757,12 +757,13 @@ struct ReaderPage {
   }
 
   private toggleSleepTimer(): void {
+    const prev = this.sleepMinutes;
     this.stopSleepTimer();
-    if (this.sleepMinutes === 0) { this.sleepMinutes = 30; }
-    else if (this.sleepMinutes === 30) { this.sleepMinutes = 60; }
-    else if (this.sleepMinutes === 60) { this.sleepMinutes = 90; }
-    else if (this.sleepMinutes === 90) { this.sleepMinutes = 120; }
-    else if (this.sleepMinutes === 120) { this.sleepMinutes = -1; }
+    if (prev === 0) { this.sleepMinutes = 30; }
+    else if (prev === 30) { this.sleepMinutes = 60; }
+    else if (prev === 60) { this.sleepMinutes = 90; }
+    else if (prev === 90) { this.sleepMinutes = 120; }
+    else if (prev === 120) { this.sleepMinutes = -1; }
     else { this.sleepMinutes = 0; }
     if (this.sleepMinutes > 0) {
       this.sleepRemaining = this.sleepMinutes;

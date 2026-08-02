@@ -18,7 +18,7 @@
 | 1   | setSpeed()        | 速度切换后无声音                       | 加 200ms 延迟           | 只修了 setSpeed   |
 | 2   | pause()           | onComplete 推进 chunk            | 加 lastCompletedReqId | 只修了 pause      |
 | 3   | togglePlay()      | loadContent 的 stop 后 speak 被忽略 | 外部加 200ms 延迟         | 只修了 togglePlay |
-| 4   | next()/previous() | 跳转 chunk 后无声音                  | stopAndSpeak 集中化     | ✅ 已修复，见最终修复       |
+| 4   | next()/previous() | 跳转 chunk 后无声音                  | stopAndSpeak 集中化     | ✅ 已修复，见最终修复    |
 
 **根因**：`engine.stop()` 后引擎需 ~200ms 恢复，期间 `speak()` 静默失败。每个调用方独立处理延迟，修一个漏一个。
 

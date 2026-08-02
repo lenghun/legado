@@ -135,3 +135,31 @@
 5. 🟡 换源按章节名匹配
 6. 🟡 TXT 解析补序章/楔子格式
 7. 🟢 软件图标设计
+
+---
+
+## 2026-08-02 文档体系重构（用户指令冻结开发）
+
+### 待验证项（冻结前遗留）
+
+#### J02 睡眠定时循环 — 代码已修复，未验证
+
+- **commit**: `7f495be`
+- **文件**: `entry/src/main/ets/pages/ReaderPage.ets` L759-766
+- **bug**: `toggleSleepTimer()` 先调 `stopSleepTimer()` 把 `sleepMinutes` 重置为 0，再判断 `sleepMinutes === 0`，导致永远走第一个分支，卡在 30min
+- **修复**: 用 `const prev = this.sleepMinutes` 在 stop 前捕获原值，if-chain 判断 `prev`
+- **验证状态**: ⏳ 未在模拟器验证（用户指令冻结开发，先重构文档体系）
+- **验证步骤**: 启动 TTS → 点击定时按钮 → 观察循环 30min→60min→90min→120min→本节后→定时
+
+#### C03-C20 听书场景部分待验证
+
+- 已验证: C01,C02,C04,C05,C07,C08,C09,C11,C14,C15,C16（11 项）
+- 待验证: C03,C06,C10,C12,C13,C17,C18,C19,C20（9 项）
+- 详见: `docs/usecases/M03-听书播放.md`
+
+### 文档体系重构
+
+- 用户指令: 先重构文档体系（用例/分析/设计），再恢复编码
+- 旧 `docs/08-test-cases.md` 已迁移到 `docs/_legacy/`
+- 新结构: `docs/usecases/` `docs/analysis/` `docs/design/` `docs/workflow/` `docs/reports/`
+- 顶层 docs 文件保留为流程把控索引，细节渐进式补充到子目录
