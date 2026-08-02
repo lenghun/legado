@@ -54,3 +54,18 @@ export function sortResults(results: SearchResult[], keyword: string): SearchRes
   });
   return arr;
 }
+
+/** 搜索去重后缀 — 同书不同源可能带"全集"/"完结版"等后缀 */
+const DEDUP_SUFFIXES: string[] = ['全集', '完结版', '完整版', '精校版', '无删减', '无错字'];
+
+/** 搜索去重 key：去掉常见后缀后再比较，合并"斗破苍穹全集"与"斗破苍穹" */
+export function makeSearchKey(name: string, author: string): string {
+  let cleanName = name.trim();
+  for (const suffix of DEDUP_SUFFIXES) {
+    if (cleanName.endsWith(suffix)) {
+      cleanName = cleanName.slice(0, cleanName.length - suffix.length).trim();
+      break;
+    }
+  }
+  return (cleanName + '|' + author.trim()).toLowerCase();
+}

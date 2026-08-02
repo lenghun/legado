@@ -118,13 +118,15 @@
 
 ## 已知限制
 
-1. 搜索用 Promise.all 等全部完成（业界建议流式合并）
-2. 睡眠定时缺"章末模式"
-3. TXT 章节解析缺序章/楔子/Chapter X 格式
-4. 换源后位置重置（业界建议按章节名匹配）
+1. ~~搜索用 Promise.all 等全部完成（业界建议流式合并）~~ → ✅ 已优化为 Promise.allSettled + 流式合并 + 100ms 防抖
+2. ~~睡眠定时缺"章末模式"~~ → ✅ 已实现（sleepTimerNextState 状态机）
+3. ~~TXT 章节解析缺序章/楔子/Chapter X 格式~~ → ✅ 已实现（TxtParser 组合正则）
+4. ~~换源后位置重置（业界建议按章节名匹配）~~ → ✅ 已实现（findChapterByName 纯函数）
 5. 软件图标未更新（SVG 不支持，需手动用 DevEco 创建 PNG）
 6. TTS 流畅度+锁屏通知栏改动待真机验证
 7. 书源搜索返回空结果（书源 JS 规则过时，非 app bug）
+8. ⚠️ SignHap keystore/JDK 版本不匹配 — 阻塞 run-tests.ps1，需修复签名配置
+9. ⚠️ BookSourceEngine(371)/TTSManager(446)/BookSourceManager(262)/ChapterListPage(250)/MainPage(128) 超行数上限 — 待拆分
 
 ## 下一步优先级
 
@@ -200,22 +202,79 @@
 - 签名通过（JAVA_HOME 修复为 DevEco JBR JDK 21）
 - 测试: 145 项（原 108 + 新增 37）
 
-### 代码审查（OpenCode 自审）
+### 代码审查（OpenCode 自审）— 已全部修复
 
-- P0: BookshelfView.ets 430 行（上限 380）— 待拆分 @Builder
+- P0: BookshelfView.ets 430 行 → 379 行 ✅（提取 SearchResultsList 子组件）
 - P1: 无问题（ArkTS 严格模式零违规、分层正确、测试调实际代码）
-- P2: 5 项建议改进（SwitchSourceManager 余量、searchProgress 清空、纯函数 hilog、空 catch、模糊匹配）
+- P2: 全部修复 ✅（SwitchSourceManager 拆分、searchProgress 清空、纯函数 hilog、空 catch、模糊匹配去重）
 
 ### 待模拟器验证
 
-1. ohosTest 145 项全绿（run-tests.ps1）
-2. 搜索四级排序 + 进度显示
+1. ohosTest 150 项全绿（run-tests.ps1）— ⚠️ SignHap keystore 问题阻塞，CompileArkTS 已通过
+2. 搜索四级排序 + 进度显示 + 流式合并（Promise.allSettled + 100ms 防抖）
 3. TXT 序章/楔子解析
 4. 睡眠定时循环 + 本节后一次性触发
-5. 换源按名匹配
+5. 换源按名匹配（findChapterByName 已提取到 ChapterMatch.ets）
+6. 缓存方向感知预加载 + LRU/命中率 hilog
 
 ### 环境修复
 
 - `JAVA_HOME` 用户级环境变量从 `E:\soft\java`（Java 1.8）改为 `E:\soft\DevEco Studio\jbr`（JDK 21）
 
 - 测试报告: `test-reports/2026-08-02-四功能编码.md`
+
+---
+
+## 2026-08-02 OpenCode 优化第二轮（5 任务）
+
+### 任务 1: P0 — BookshelfView 拆分（430→379 行）
+
+- **新建**: `pages/components/SearchResultsList.ets`（76 行）— 搜索结果列表子组件，含进度行 + 本地/书源分区 + 单项行
+- **修改**: `BookshelfView.ets` — 提取搜索结果 UI 块 + SearchResultItem @Builder 到子组件，替换为 `<SearchResultsList />` 调用
+- **行为不变**：纯 UI 拆分
+
+### 任务 2: P2 — searchProgress 清空 + hilog + 空 catch
+
+- **2a**: `searchProgress = '搜索完成'` 后 2s 延迟清空（`if (!this.searching)` 守卫防新搜索被误清）
+- **2b**: 每 batch 完成后 hilog: `Searched %d/%d sources, %d results`
+- **2c**: 补全空 catch — BookshelfView closeSync + LocalBookManager closeSync + LocalBookManager hasBook accessSync（举一反三）
+
+### 任务 3: P2 — SwitchSourceManager 拆分（119→107 行）
+
+- **新建**: `common/ChapterMatch.ets`（17 行）— `findChapterByName` 纯函数
+- **修改**: SwitchSourceManager 移除 static findChapterByName + 清理 ChapterItem import
+- **修改**: ReaderPage + Ability.test 更新 import 和调用
+
+### 任务 4: 性能优化
+
+- **4a 搜索流式合并**: `Promise.all` → `Promise.allSettled`；每源完成即合并 + 100ms 防抖刷新；移除死代码 `allItems`
+- **4b 缓存优化**: ContentCache 加 LRU 淘汰 hilog + 缓存命中率 hilog；ReaderPage 预加载改方向感知（前方 5 章 + 后方 1 章）
+- **4c 搜索去重**: 新增 `makeSearchKey()` — 去掉"全集/完结版/完整版/精校版/无删减/无错字"后缀后再比较
+
+### 任务 5: 防护加强
+
+- **5a 边界测试**: 4 项新增（1000 字关键词、makeSearchKey 后缀剥离/无后缀/空输入）
+- **5b 异常处理**: BookSourceEngine 超时后清理 WebView 残留 iframe；fetchUrl 网络错误分类（timeout/dns/http/unknown）；TTSManager.speak 引擎未就绪时排队（pendingText）
+- **5c 防回归**: switchSource 保留 lastChapterName 回归测试（J02 睡眠定时 + TXT"第一封信"已有测试跳过）
+
+### 新增/修改文件清单
+
+| 类型 | 文件 |
+|------|------|
+| 新建 | `pages/components/SearchResultsList.ets`、`common/ChapterMatch.ets` |
+| 修改（main） | BookshelfView.ets、ReaderPage.ets、SwitchSourceManager.ets、ContentCache.ets、LocalBookManager.ets、BookSourceEngine.ets、TTSManager.ets、SearchSort.ets |
+| 修改（test） | Ability.test.ets（+5 测试，1482→1521 行） |
+| 修改（docs） | architecture-constraints.md、M05-换源.md、PROGRESS.md |
+
+### 编译验证
+
+- `CompileArkTS` (main): ✅ PASS
+- `OhosTestCompileArkTS`: ✅ PASS
+- `SignHap`: ❌ FAIL（keystore/JDK 版本不匹配 — 前序环境问题，非代码问题）
+- `run-tests.ps1`: ⚠️ 被 SignHap 阻塞，需修复签名后运行
+
+### 测试数量
+
+- 前序: 145 项
+- 本次新增: 5 项（edge_long_keyword、edge_makeSearchKey×3、regression_switch_source_keeps_lastChapterName）
+- 当前: 150 项

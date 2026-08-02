@@ -182,6 +182,7 @@ export class TTSManager {
       });
       await this.audioRenderer.start();
       hilog.info(DOMAIN, TAG, 'TTS engine + AudioRenderer(AUDIOBOOK) created');
+      if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
     } catch (e) {
       const err = e as BusinessError;
       hilog.error(DOMAIN, TAG, 'TTS init failed: code=%d msg=%s', err.code, err.message);
@@ -195,7 +196,9 @@ export class TTSManager {
    */
   speak(text: string, startChunk: number = 0): void {
     if (!this.engine) {
-      hilog.error(DOMAIN, TAG, 'Engine not initialized');
+      hilog.info(DOMAIN, TAG, 'Engine not ready, queueing text (%d chars)', text.length);
+      this.pendingText = text;
+      this.pendingStartChunk = startChunk;
       return;
     }
 
@@ -411,6 +414,7 @@ export class TTSManager {
   }
 
   private recoveryTimerId: number = -1;
+  private pendingText: string = ''; private pendingStartChunk: number = 0;
 
   clear(): void {
     this.chunks = [];

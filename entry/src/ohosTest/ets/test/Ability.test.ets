@@ -11,9 +11,9 @@ import { BookSourceManager, BookSource } from '../../../main/ets/common/BookSour
 import { TTSManager } from '../../../main/ets/common/TTSManager';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { BookItem, ChapterItem } from '../../../main/ets/common/BookSourceEngine';
-import { sortResults, getMatchType, MatchType, SearchResult } from '../../../main/ets/common/SearchSort';
+import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
-import { SwitchSourceManager } from '../../../main/ets/common/SwitchSourceManager';
+import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
 
 const DOMAIN = 0x9901;
 const TAG = 'ohosTest';
@@ -1439,7 +1439,7 @@ export default function abilityTest() {
         { name: '第二章 继续', url: 'url2' },
         { name: '第三章 结束', url: 'url3' },
       ];
-      expect(1).assertEqual(SwitchSourceManager.findChapterByName(list, '第二章 继续'));
+      expect(1).assertEqual(findChapterByName(list, '第二章 继续'));
     });
 
     it('match_returns_zero_index_for_first', 0, () => {
@@ -1447,7 +1447,7 @@ export default function abilityTest() {
         { name: '序章', url: 'url0' },
         { name: '第一章', url: 'url1' },
       ];
-      expect(0).assertEqual(SwitchSourceManager.findChapterByName(list, '序章'));
+      expect(0).assertEqual(findChapterByName(list, '序章'));
     });
 
     it('match_returns_minus_one_when_not_found', 0, () => {
@@ -1455,19 +1455,19 @@ export default function abilityTest() {
         { name: '第一章 开始', url: 'url1' },
         { name: '第二章 继续', url: 'url2' },
       ];
-      expect(-1).assertEqual(SwitchSourceManager.findChapterByName(list, '不存在的章节'));
+      expect(-1).assertEqual(findChapterByName(list, '不存在的章节'));
     });
 
     it('match_returns_minus_one_for_empty_name', 0, () => {
       const list: ChapterItem[] = [
         { name: '第一章', url: 'url1' },
       ];
-      expect(-1).assertEqual(SwitchSourceManager.findChapterByName(list, ''));
+      expect(-1).assertEqual(findChapterByName(list, ''));
     });
 
     it('match_returns_minus_one_for_empty_list', 0, () => {
       const list: ChapterItem[] = [];
-      expect(-1).assertEqual(SwitchSourceManager.findChapterByName(list, '第一章'));
+      expect(-1).assertEqual(findChapterByName(list, '第一章'));
     });
 
     it('match_finds_first_occurrence_on_duplicate', 0, () => {
@@ -1476,7 +1476,46 @@ export default function abilityTest() {
         { name: '重复章', url: 'url1' },
         { name: '重复章', url: 'url2' },
       ];
-      expect(0).assertEqual(SwitchSourceManager.findChapterByName(list, '重复章'));
+      expect(0).assertEqual(findChapterByName(list, '重复章'));
+    });
+
+    describe('EdgeAndRegressionTest', () => {
+      // 5a: Edge tests — boundary inputs must not crash
+      it('edge_long_keyword_not_crash', 0, () => {
+        const longKeyword = 'a'.repeat(1000);
+        const result = getMatchType('test', longKeyword);
+        expect(MatchType.OTHER).assertEqual(result);
+      });
+
+      it('edge_makeSearchKey_strips_suffix', 0, () => {
+        const key = makeSearchKey('斗破苍穹全集', '天蚕土豆');
+        expect('斗破苍穹|天蚕土豆').assertEqual(key);
+      });
+
+      it('edge_makeSearchKey_no_suffix_unchanged', 0, () => {
+        const key = makeSearchKey('斗破苍穹', '天蚕土豆');
+        expect('斗破苍穹|天蚕土豆').assertEqual(key);
+      });
+
+      it('edge_makeSearchKey_empty_inputs', 0, () => {
+        const key = makeSearchKey('', '');
+        expect('|').assertEqual(key);
+      });
+
+      // 5c: Regression — switchSource must preserve lastChapterName
+      it('regression_switch_source_keeps_lastChapterName', 0, () => {
+        const shelf = BookshelfManager.getInstance();
+        shelf.addBook('regbook', 'regauthor', 'src1', '/url1', '');
+        shelf.addBook('regbook', 'regauthor', 'src2', '/url2', '');
+        const key = 'regbook|regauthor';
+        shelf.updatePosition(key, 5, '第五章 归来', 3);
+        shelf.switchSource(key, 'src2');
+        const item = shelf.getItem(key);
+        expect('src2').assertEqual(item?.activeSourceUrl);
+        expect(0).assertEqual(item?.lastChapterIndex);
+        expect('第五章 归来').assertEqual(item?.lastChapterName);
+        shelf.removeBook(key);
+      });
     });
   });
 }

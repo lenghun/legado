@@ -77,7 +77,7 @@ export class LocalBookManager {
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'importBook write failed: %s', String(e));
     } finally {
-      if (file) { try { fileIo.closeSync(file); } catch (e) { /* ignore */ } }
+      if (file) { try { fileIo.closeSync(file); } catch (e) { hilog.error(DOMAIN, TAG, 'closeSync failed: %s', (e as Error).message); } }
     }
 
     hilog.info(DOMAIN, TAG, 'Imported: %s, %d chapters, file: %s', bookName, chapters.length, filePath);
@@ -106,7 +106,8 @@ export class LocalBookManager {
   hasBook(bookKey: string): boolean {
     try {
       return fileIo.accessSync(this.bookFilePath(bookKey));
-    } catch {
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'hasBook accessSync failed: %s', (e as Error).message);
       return false;
     }
   }

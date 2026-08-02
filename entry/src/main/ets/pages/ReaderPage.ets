@@ -9,6 +9,7 @@ import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { SwitchSourceManager, SourceOption } from '../common/SwitchSourceManager';
+import { findChapterByName } from '../common/ChapterMatch';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ReaderPage';
@@ -339,13 +340,12 @@ struct ReaderPage {
   }
 
   private async preloadAdjacent(): Promise<void> {
-    // Skip preloading for local books (content is already local)
     if (this.params.sourceCode === 'local') return;
     const cache = ContentCache.getInstance();
     const total = this.params.totalChapters;
-    // Preload 5 chapters ahead and 5 behind
-    for (let offset = -5; offset <= 5; offset++) {
-      if (offset === 0) continue; // current chapter already loaded
+    // Direction-aware: 5 ahead (flip direction), 1 behind
+    const offsets: number[] = this.preloadForward ? [1, 2, 3, 4, 5, -1] : [-1, -2, -3, -4, -5, 1];
+    for (const offset of offsets) {
       const idx = this.currentIdx + offset;
       if (idx < 0 || idx >= total) continue;
       const url = this.params.chapterList[idx].url;
@@ -353,7 +353,7 @@ struct ReaderPage {
         try {
           const text = await this.engine.chapterContent(this.params.sourceCode, url);
           if (text) cache.putChapterContent(url, text);
-        } catch (e) { /* ignore preload errors */ }
+        } catch (e) { hilog.error(0x9901, TAG, 'preload failed: %s', (e as Error).message); }
       }
     }
   }
@@ -365,6 +365,7 @@ struct ReaderPage {
       if (this.isPlaying) { this.speakCurrentPage(); }
     } else if (this.currentIdx > 0) {
       this.currentIdx--;
+      this.preloadForward = false;
       this.autoContinue = false;
       this.loadContent().then(() => {
         this.currentPage = this.totalPages - 1;
@@ -381,6 +382,7 @@ struct ReaderPage {
       if (this.isPlaying) { this.speakCurrentPage(); }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.currentIdx++;
+      this.preloadForward = true;
       this.autoContinue = false;
       this.loadContent().then(() => {
         this.currentPage = 0;
@@ -643,6 +645,7 @@ struct ReaderPage {
   }
 
   private switchSourceMgr: SwitchSourceManager = new SwitchSourceManager();
+  private preloadForward: boolean = true;
 
   private openSwitchPanel(): void {
     const bookKey = this.params.bookKey;
@@ -746,7 +749,7 @@ struct ReaderPage {
         this.params.chapterList = list;
         this.params.totalChapters = list.length;
         // 按章节名在新源列表中匹配位置
-        const matchedIdx = SwitchSourceManager.findChapterByName(list, savedChapterName);
+        const matchedIdx = findChapterByName(list, savedChapterName);
         this.currentIdx = matchedIdx >= 0 ? matchedIdx : 0;
         if (matchedIdx >= 0) {
           hilog.info(0x9901, TAG, 'findChapterByName: matched at %d: %s', matchedIdx, savedChapterName);

@@ -292,7 +292,9 @@ export class BookSourceEngine {
       hilog.info(DOMAIN, TAG, 'fetchUrl OK: %s, len=%d', url, result.length);
       return result;
     } catch (e) {
-      hilog.error(DOMAIN, TAG, 'fetchUrl FAIL: %s err=%s', url, JSON.stringify(e).substring(0, 200));
+      const es = JSON.stringify(e).substring(0, 200);
+      const et = es.includes('timeout') || es.includes('Timeout') ? 'timeout' : es.includes('DNS') || es.includes('resolve') ? 'dns' : /\b[45]\d\d\b/.test(es) ? 'http' : 'unknown';
+      hilog.error(DOMAIN, TAG, 'fetchUrl FAIL [%s]: %s err=%s', et, url, es);
       return '';
     } finally {
       httpRequest.destroy();
@@ -313,6 +315,7 @@ export class BookSourceEngine {
       const timeout = setTimeout(() => {
         this.pendingRequests.delete(id);
         hilog.error(DOMAIN, TAG, 'execute TIMEOUT: %s (30s)', functionName);
+        try { this.controller.runJavaScript('document.querySelectorAll("iframe").forEach(function(e){if(e.parentNode)e.parentNode.removeChild(e);})'); } catch (e) { hilog.error(DOMAIN, TAG, 'iframe cleanup failed: %s', (e as Error).message); }
         reject(new Error('Timeout: ' + functionName));
       }, 30000);
 

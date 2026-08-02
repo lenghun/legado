@@ -5,7 +5,8 @@ import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngi
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
-import { sortResults, SearchResult } from '../common/SearchSort';
+import { sortResults, SearchResult, makeSearchKey } from '../common/SearchSort';
+import { SearchResultsList } from './components/SearchResultsList';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { inputMethod } from '@kit.IMEKit';
 
@@ -29,6 +30,7 @@ export struct BookshelfView {
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
   private resultSourceMap: Map<string, SourceInfo> = new Map();
+  private searchRefreshTimer: number = 0;
 
   onRefresh(): void {
     this.sources = this.srcMgr.getSources();
@@ -118,43 +120,10 @@ export struct BookshelfView {
 
       // Bookshelf or search results
       if (this.searchResults.length > 0) {
-        // Search progress line
-        if (this.searchProgress) {
-          Text(this.searchProgress)
-            .fontSize(12).fontColor(this.searching ? '#64b5f6' : '#888')
-            .width('100%').padding({ left: 12, top: 4, bottom: 4 })
-        }
-
-        // Search results with local/remote separation
-        List({ space: 1 }) {
-          if (this.searchResults.some(r => r.isLocal)) {
-            ListItem() {
-              Text('本地书籍')
-                .fontSize(12).fontColor('#666')
-                .width('100%').padding({ left: 12, top: 8, bottom: 4 })
-            }
-          }
-          ForEach(this.searchResults.filter((r: SearchResult) => r.isLocal), (item: SearchResult) => {
-            ListItem() {
-              this.SearchResultItem(item)
-            }
-          })
-
-          if (this.searchResults.some(r => !r.isLocal)) {
-            ListItem() {
-              Text('书源搜索结果')
-                .fontSize(12).fontColor('#666')
-                .width('100%').padding({ left: 12, top: 8, bottom: 4 })
-            }
-          }
-          ForEach(this.searchResults.filter((r: SearchResult) => !r.isLocal), (item: SearchResult) => {
-            ListItem() {
-              this.SearchResultItem(item)
-            }
-          })
-        }
-        .width('100%').layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
+        SearchResultsList({
+          results: this.searchResults, progress: this.searchProgress,
+          searching: this.searching, onSelect: (item: SearchResult) => this.openSearchResult(item)
+        })
       } else if (this.bookshelf.length > 0) {
         // Bookshelf list with dividers
         List({ space: 1 }) {
@@ -237,7 +206,7 @@ export struct BookshelfView {
         buf = new ArrayBuffer(stat.size);
         fileIo.readSync(file.fd, buf);
       } finally {
-        try { fileIo.closeSync(file); } catch (e) { /* ignore */ }
+        try { fileIo.closeSync(file); } catch (e) { hilog.error(0x9901, TAG, 'closeSync failed: %s', (e as Error).message); }
       }
       const decoder = util.TextDecoder.create('utf-8');
       const content = decoder.decodeWithStream(new Uint8Array(buf));
@@ -289,27 +258,6 @@ export struct BookshelfView {
     }
   }
 
-  @Builder SearchResultItem(item: SearchResult) {
-    Row({ space: 12 }) {
-      Column() {
-        Text(item.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
-        Row({ space: 6 }) {
-          Text(item.author).fontSize(13).fontColor('#888').maxLines(1).layoutWeight(1)
-          if (item.sourceCount > 1) {
-            Text(`${item.sourceCount}源`).fontSize(11).fontColor('#64b5f6')
-          }
-        }
-        if (item.lastChapter) {
-          Text(item.lastChapter).fontSize(12).fontColor('#666').maxLines(1)
-        }
-      }
-      .alignItems(HorizontalAlign.Start).layoutWeight(1)
-    }
-    .width('100%').padding(14)
-    .backgroundColor('#121212')
-    .onClick(() => { this.openSearchResult(item); })
-  }
-
   private async doSearch(): Promise<void> {
     if (!this.keyword) return;
     const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
@@ -322,7 +270,6 @@ export struct BookshelfView {
         sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local',
       };
     });
-
     if (this.sources.length === 0) {
       this.searchResults = localResults;
       return;
@@ -332,12 +279,12 @@ export struct BookshelfView {
     this.searchProgress = `搜索中... 0/${this.sources.length}`;
     this.resultSourceMap.clear();
 
-    // Batch search: 10 concurrent max, merge results after each batch
     const bookMap = new Map<string, SearchResult>();
     const BATCH_SIZE = 10;
-    const allItems: BookItem[] = [];
+    const keyword = this.keyword;
 
-    const searchOne = async (source: BookSource): Promise<BookItem[]> => {
+    // searchOne merges results immediately on completion + schedules debounced refresh
+    const searchOne = async (source: BookSource): Promise<void> => {
       try {
         const timeout = new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), 5000));
         const items = await Promise.race([
@@ -347,18 +294,7 @@ export struct BookshelfView {
         for (const item of items) {
           const info: SourceInfo = { code: source.code, name: source.name };
           this.resultSourceMap.set(item.bookUrl, info);
-        }
-        return items;
-      } catch { return []; }
-    };
-
-    // Process in batches of 10
-    for (let i = 0; i < this.sources.length; i += BATCH_SIZE) {
-      const batch = this.sources.slice(i, i + BATCH_SIZE);
-      const batchResults = await Promise.all(batch.map(s => searchOne(s)));
-      for (const items of batchResults) {
-        for (const item of items) {
-          const key = BookshelfManager.makeBookKey(item.name, item.author);
+          const key = makeSearchKey(item.name, item.author);
           const existing = bookMap.get(key);
           if (existing) {
             existing.sourceCount++;
@@ -371,19 +307,32 @@ export struct BookshelfView {
             bookMap.set(key, sr);
           }
         }
+        if (this.searchRefreshTimer) clearTimeout(this.searchRefreshTimer);
+        this.searchRefreshTimer = setTimeout(() => {
+          this.searchResults = [...localResults, ...sortResults(Array.from(bookMap.values()), keyword)];
+          this.searchRefreshTimer = 0;
+        }, 100);
+      } catch (e) {
+        hilog.error(0x9901, TAG, 'searchOne failed for %s: %s', source.name, (e as Error).message);
       }
-      // Update progress after each batch
+    };
+
+    // Batch 10 concurrent — allSettled so one failure doesn't block others
+    for (let i = 0; i < this.sources.length; i += BATCH_SIZE) {
+      const batch = this.sources.slice(i, i + BATCH_SIZE);
+      await Promise.allSettled(batch.map(s => searchOne(s)));
       const searchedCount = Math.min(i + BATCH_SIZE, this.sources.length);
       this.searchProgress = `搜索中... ${searchedCount}/${this.sources.length}`;
-
-      // Update results after each batch — @State reassignment triggers re-render
-      const remoteResults = Array.from(bookMap.values());
-      const remoteSorted = sortResults(remoteResults, this.keyword);
-      this.searchResults = [...localResults, ...remoteSorted];
+      hilog.info(0x9901, TAG, 'Searched %d/%d sources, %d results', searchedCount, this.sources.length, bookMap.size);
     }
+
+    // Final flush — ensure last debounced results are applied immediately
+    if (this.searchRefreshTimer) { clearTimeout(this.searchRefreshTimer); this.searchRefreshTimer = 0; }
+    this.searchResults = [...localResults, ...sortResults(Array.from(bookMap.values()), keyword)];
 
     this.searchProgress = '搜索完成';
     this.searching = false;
+    setTimeout(() => { if (!this.searching) this.searchProgress = ''; }, 2000);
   }
 
   private openSearchResult(item: SearchResult): void {

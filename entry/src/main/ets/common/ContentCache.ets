@@ -20,6 +20,7 @@ export class ContentCache {
   private static instance: ContentCache | null = null;
   private chapters: CacheEntry[] = [];
   private tocs: CacheEntry[] = [];
+  private cacheHits: number = 0; private cacheMisses: number = 0;
 
   private constructor() {}
 
@@ -46,9 +47,12 @@ export class ContentCache {
   getChapterContent(chapterUrl: string): string | null {
     const entry = this.chapters.find(e => e.key === chapterUrl);
     if (entry) {
-      entry.timestamp = Date.now(); // LRU touch
+      entry.timestamp = Date.now();
+      this.cacheHits++;
       return entry.data;
     }
+    this.cacheMisses++;
+    hilog.info(DOMAIN, TAG, 'Cache miss: %d hits / %d total, size=%d', this.cacheHits, this.cacheHits + this.cacheMisses, this.chapters.length);
     return null;
   }
 
@@ -64,6 +68,7 @@ export class ContentCache {
       if (this.chapters.length > MAX_CHAPTERS) {
         this.chapters.sort((a, b) => a.timestamp - b.timestamp);
         this.chapters = this.chapters.slice(-MAX_CHAPTERS);
+        hilog.info(DOMAIN, TAG, 'LRU evicted, remaining: %d', this.chapters.length);
       }
     }
     this.scheduleSave();
