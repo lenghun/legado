@@ -4,13 +4,13 @@
 
 ## 当前状态
 
-项目重构完成（根目录=DevEco工程），UT防护网 219 项全绿（模拟器验证），四轮 OpenCode 委托完成（功能编码 + P0/P2修复 + 性能优化 + 超标文件拆分 + 对抗性测试），5个超标文件全部达标，对抗性测试发现并修复 5 个真实 bug + 1 个死循环风险。
+项目重构完成（根目录=DevEco工程），UT防护网 238 项全绿（模拟器验证），五轮 OpenCode 委托完成，两轮对抗性测试共发现并修复 10 个真实 bug，0 个文件超标。
 
 ---
 
 ## 测试防护网
 
-### ohosTest 自动化测试 (219 项 — 模拟器全绿)
+### ohosTest 自动化测试 (238 项 — 模拟器全绿)
 
 | 测试套件                  | 用例数 | 覆盖                                               |
 | --------------------- | --- | ------------------------------------------------ |
@@ -30,7 +30,8 @@
 | TTSChunkerTest        | 18  | splitTextIntoChunks/hardSplit/getParagraphIdx/buildSpeakParams/estimatePcmDurationMs |
 | BridgeProtocolTest    | 15  | classifyBridgeUrl/parseBridgeId/parseBridgeData  |
 | SourceParserTest      | 8   | Legado JSON/Tauri JS/合集元数据/边界                     |
-| AdversarialTest       | 24  | 对抗性测试：10模块边界探针（发现5个bug，已修复）                |
+| AdversarialTest       | 24  | 对抗性测试第一轮：10模块边界探针（发现5个bug，已修复）             |
+| Adversarial2Test      | 19  | 对抗性测试第二轮：全量覆盖审计（发现5个bug，已修复 + 14项覆盖测试）  |
 
 **测试基础设施:**
 
@@ -395,17 +396,33 @@ Bug 2 + Bug 3 叠加：换源时 `findChapterByName` 因空白返回 -1，而 `s
 | 第一轮 | `2782893` | 4 功能编码（搜索排序/TXT解析/睡眠定时/换源匹配） | +2 新文件 | 108→150 |
 | 第二轮 | `cf0d7ca` | P0/P2 修复 + 性能优化 + 防护加强 | +2 新文件 | 150→156 |
 | 第三轮 | `7dd3093` | 5 个超标文件拆分 + 内存泄漏修复 | +6 新文件 | 156→192 |
-| 对抗性 | `f47dcda` | 24 项对抗测试 + 5 bug 修复 + 死循环守卫 | 8 文件修改 | 192→219 |
+| 对抗性R1 | `f47dcda` | 24 项对抗测试 + 5 bug 修复 + 死循环守卫 | 8 文件修改 | 192→219 |
+| 对抗性R2 | `cdf476c` | 19 项全量审计 + 5 bug 修复 + 分隔符碰撞修复 | 6 文件修改 | 219→238 |
 
 ### 最终状态
 
-- **219 项测试全绿**（模拟器验证 OHOS_REPORT_CODE: 0）
+- **238 项测试全绿**（模拟器验证 OHOS_REPORT_CODE: 0）
 - **0 个文件超标**（全部在行数上限以内）
 - **编译全通过**（main + ohosTest BUILD SUCCESSFUL）
 - **签名通过**（JAVA_HOME 已永久修复为 DevEco JBR JDK 21）
 - **15 个纯函数提取**（全部有测试覆盖）
-- **对抗性测试 24 项**（发现 5 个真实 bug，全部修复）
+- **两轮对抗性测试 43 项**（共发现 10 个真实 bug，全部修复）
 - **内存泄漏修复**（ContentCache tocs LRU + Pagination 死循环守卫）
+
+### 对抗性测试发现的 10 个 bug 汇总
+
+| # | 轮次 | 模块 | Bug | 修复 |
+|---|------|------|-----|------|
+| 1 | R1 | SearchSort.makeSearchKey | 多后缀只剥一个（break） | while 循环剥除 |
+| 2 | R1 | ChapterMatch.findChapterByName | 不 trim，空白不匹配 | 比较前 trim |
+| 3 | R1 | BookshelfManager.switchSource | 同源切换重置位置 | 同源守卫 return |
+| 4 | R1 | TTSChunker.splitTextIntoChunks | [p300] 标签被切断 | 先切纯文本再追加标签 |
+| 5 | R1 | SourceParser.parseSourceCode | @name 空值跨行抓取 | \s+ → [ \t]+ |
+| 6 | R2 | Pagination.paginate | indentChars=0 仍加缩进 | hasIndent 检查 indentChars>0 |
+| 7 | R2 | Pagination.paginate | paraStart 中间页错误 | split 分支加 pageStartIdx 更新 |
+| 8 | R2 | TTSManager.setSpeed | NaN 损坏状态 | isNaN 守卫 + 默认 1.0 |
+| 9 | R2 | ContentCache.getChapterList | 不更新 LRU 时间戳 | 加 timestamp 更新 |
+| 10 | R2 | BookshelfManager.makeBookKey | 管道符碰撞 | 分隔符 \| → \u0001 |
 
 ### 纯函数提取完整清单
 
