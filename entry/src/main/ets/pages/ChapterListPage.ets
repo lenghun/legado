@@ -53,7 +53,7 @@ struct ChapterListPage {
     this.loading = true;
     this.errorMsg = '';
     try {
-      const bookKey = BookshelfManager.makeBookKey(this.params.bookName, this.params.author);
+      const bookKey = this.params.bookKey || BookshelfManager.makeBookKey(this.params.bookName, this.params.author);
 
       // Local book — load from LocalBookManager
       if (this.params.sourceCode === 'local') {

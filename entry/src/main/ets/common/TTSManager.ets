@@ -100,13 +100,24 @@ export class TTSManager {
         },
         onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
           // playType:0 → onComplete fires once when synthesis is done (all PCM delivered via onData)
-          // AudioRenderer handles actual playback completion via rendermark/stateChange
-          hilog.info(DOMAIN, TAG, 'TTS onComplete (synthesis done): %s', reqId);
+          // Calculate PCM playback duration and set timer to advance when audio finishes
+          hilog.info(DOMAIN, TAG, 'TTS onComplete (synthesis done): %s, PCM bytes: %d', reqId, this.pcmBytesWritten);
           if (reqId !== this.requestId) return;
           if (reqId === this.lastCompletedReqId) return;
           this.synthesisDone = true;
           this.lastCompletedReqId = reqId;
-          // Don't advance here — wait for AudioRenderer to finish playing
+          // Calculate playback duration: bytes / (sampleRate * channels * bytesPerSample) * 1000
+          // 16000Hz, 1 channel, S16LE (2 bytes) = 32000 bytes/sec
+          const durationMs = Math.ceil(this.pcmBytesWritten / 32) + 200; // +200ms safety margin
+          hilog.info(DOMAIN, TAG, 'Estimated playback duration: %dms, setting timer', durationMs);
+          setTimeout(() => {
+            if (this.synthesisDone && reqId === this.requestId && this.isPlaying) {
+              hilog.info(DOMAIN, TAG, 'Playback timer fired, advancing chunk');
+              this.synthesisDone = false;
+              this.pcmBytesWritten = 0;
+              this.onChunkComplete();
+            }
+          }, durationMs);
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
           hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
