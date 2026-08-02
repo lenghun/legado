@@ -73,5 +73,5 @@ export function makeSearchKey(name: string, author: string): string {
       }
     }
   }
-  return (cleanName + '|' + author.trim()).toLowerCase();
+  return (cleanName + '\u0001' + author.trim()).toLowerCase();
 }

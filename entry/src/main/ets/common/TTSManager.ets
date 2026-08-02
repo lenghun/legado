@@ -261,7 +261,8 @@ export class TTSManager {
   }
 
   setSpeed(speed: number): void {
-    this.speed = Math.max(0.5, Math.min(2.0, speed));
+    const s = isNaN(speed) ? 1.0 : speed;
+    this.speed = Math.max(0.5, Math.min(2.0, s));
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
     if (this.isPlaying && this.chunks.length > 0 && this.currentChunkIndex < this.chunks.length) {
       this.stopAndSpeak(() => {}, true);

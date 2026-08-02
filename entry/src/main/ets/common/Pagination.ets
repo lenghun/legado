@@ -37,7 +37,7 @@ export function paginate(
 
   for (let i = 0; i < paragraphs.length; i++) {
     let text = paragraphs[i];
-    let hasIndent = true;
+    let hasIndent = indentChars > 0;
 
     while (text.length > 0) {
       const firstCap = hasIndent ? charsPerLine - indentChars : charsPerLine;
@@ -50,6 +50,7 @@ export function paginate(
         pageLines += paraLines;
         text = '';
       } else if (remaining > 0) {
+        if (page === '') pageStartIdx = i;
         const charsFit = firstCap + (remaining - 1) * charsPerLine;
         const splitPos = Math.min(charsFit, text.length);
         page += (hasIndent ? '\u3000\u3000' : '') + text.substring(0, splitPos) + '\n';

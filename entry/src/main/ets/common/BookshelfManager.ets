@@ -53,7 +53,8 @@ export class BookshelfManager {
   }
 
   static makeBookKey(name: string, author: string): string {
-    return (name.trim() + '|' + author.trim()).toLowerCase();
+    // 用 \u0001 作分隔符防止管道符碰撞（书名/作者含 | 时误合并）
+    return (name.trim() + '\u0001' + author.trim()).toLowerCase();
   }
 
   addBook(name: string, author: string, sourceUrl: string, bookUrl: string, coverUrl: string): BookshelfItem {

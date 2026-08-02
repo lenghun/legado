@@ -126,26 +126,26 @@ export default function abilityTest() {
 
     it('addBookAndRetrieve', 0, () => {
       const shelf = BookshelfManager.getInstance();
-      shelf.removeBook('testbook|testauthor');
+      shelf.removeBook('testbook\u0001testauthor');
       const item = shelf.addBook('testbook', 'testauthor', 'src1', '/url1', '');
-      expect('testbook|testauthor').assertEqual(item.bookKey);
+      expect('testbook\u0001testauthor').assertEqual(item.bookKey);
       expect(1).assertEqual(item.sourceUrls.length);
-      shelf.removeBook('testbook|testauthor');
+      shelf.removeBook('testbook\u0001testauthor');
     });
 
     it('multiSourceMerge', 0, () => {
       const shelf = BookshelfManager.getInstance();
-      shelf.removeBook('mergebook|mergeauthor');
+      shelf.removeBook('mergebook\u0001mergeauthor');
       shelf.addBook('mergebook', 'mergeauthor', 'src1', '/url1', '');
       const item = shelf.addBook('mergebook', 'mergeauthor', 'src2', '/url2', '');
       expect(2).assertEqual(item.sourceUrls.length);
-      shelf.removeBook('mergebook|mergeauthor');
+      shelf.removeBook('mergebook\u0001mergeauthor');
     });
 
     it('positionSaveRestore', 0, () => {
       const shelf = BookshelfManager.getInstance();
       shelf.addBook('posbook', 'posauthor', 'src1', '/url1', '');
-      const key = 'posbook|posauthor';
+      const key = 'posbook\u0001posauthor';
       shelf.updatePosition(key, 5, '第五章', 3);
       shelf.updatePage(key, 2);
       const item = shelf.getItem(key);
@@ -159,7 +159,7 @@ export default function abilityTest() {
       const shelf = BookshelfManager.getInstance();
       shelf.addBook('switchbook', 'switchauthor', 'src1', '/url1', '');
       shelf.addBook('switchbook', 'switchauthor', 'src2', '/url2', '');
-      const key = 'switchbook|switchauthor';
+      const key = 'switchbook\u0001switchauthor';
       shelf.updatePosition(key, 7, '第七章', 4);
       shelf.switchSource(key, 'src2');
       const item = shelf.getItem(key);
@@ -172,7 +172,7 @@ export default function abilityTest() {
       const shelf = BookshelfManager.getInstance();
       shelf.addBook('orphanbook', 'orphanauthor', 'orphan_src', '/url1', '');
       shelf.removeSourceFromBooks('orphan_src');
-      expect(null).assertEqual(shelf.getItem('orphanbook|orphanauthor'));
+      expect(null).assertEqual(shelf.getItem('orphanbook\u0001orphanauthor'));
     });
   });
 
@@ -644,10 +644,10 @@ export default function abilityTest() {
 
       // 2. Search result → add to bookshelf
       const shelf = BookshelfManager.getInstance();
-      shelf.removeBook('斗破苍穹|天蚕土豆');
+      shelf.removeBook('斗破苍穹\u0001天蚕土豆');
       const item = shelf.addBook(FAKE_NAME, FAKE_AUTHOR,
         FAKE_SOURCE_URL, FAKE_BOOK_URL, '');
-      expect('斗破苍穹|天蚕土豆').assertEqual(item.bookKey);
+      expect('斗破苍穹\u0001天蚕土豆').assertEqual(item.bookKey);
 
       // 3. Chapter content → cache (simulates engine.chapterContent)
       const cache = ContentCache.getInstance();
@@ -685,7 +685,7 @@ export default function abilityTest() {
       }
 
       // Cleanup
-      shelf.removeBook('斗破苍穹|天蚕土豆');
+      shelf.removeBook('斗破苍穹\u0001天蚕土豆');
       src.removeSource('https://test.com');
       cache.clearAll();
     });
@@ -693,10 +693,10 @@ export default function abilityTest() {
     // Multi-source: add 2 sources → switchSource → position reset
     it('e2e_multiSourceSwitchReset', 0, () => {
       const shelf = BookshelfManager.getInstance();
-      shelf.removeBook('测试书|测试作者');
+      shelf.removeBook('测试书\u0001测试作者');
       shelf.addBook('测试书', '测试作者', 'https://src1.com', '/url1', '');
       shelf.addBook('测试书', '测试作者', 'https://src2.com', '/url2', '');
-      const key = '测试书|测试作者';
+      const key = '测试书\u0001测试作者';
       expect(2).assertEqual(shelf.getItem(key)?.sourceUrls.length);
       shelf.updatePosition(key, 5, '第五章', 3);
       shelf.switchSource(key, 'https://src2.com');
@@ -772,11 +772,11 @@ export default function abilityTest() {
     it('e2e_sourceRemovalCleansBookshelf', 0, () => {
       const shelf = BookshelfManager.getInstance();
       const src = BookSourceManager.getInstance();
-      shelf.removeBook('孤儿书|孤儿作者');
+      shelf.removeBook('孤儿书\u0001孤儿作者');
       shelf.addBook('孤儿书', '孤儿作者', 'https://orphan-src.com', '/url', '');
-      expect(true).assertEqual(shelf.getItem('孤儿书|孤儿作者') !== null);
+      expect(true).assertEqual(shelf.getItem('孤儿书\u0001孤儿作者') !== null);
       shelf.removeSourceFromBooks('https://orphan-src.com');
-      expect(null).assertEqual(shelf.getItem('孤儿书|孤儿作者'));
+      expect(null).assertEqual(shelf.getItem('孤儿书\u0001孤儿作者'));
     });
 
     // TTS onComplete edge cases: wrong reqId, duplicate, stale
@@ -1504,17 +1504,17 @@ export default function abilityTest() {
 
       it('edge_makeSearchKey_strips_suffix', 0, () => {
         const key = makeSearchKey('斗破苍穹全集', '天蚕土豆');
-        expect('斗破苍穹|天蚕土豆').assertEqual(key);
+        expect('斗破苍穹\u0001天蚕土豆').assertEqual(key);
       });
 
       it('edge_makeSearchKey_no_suffix_unchanged', 0, () => {
         const key = makeSearchKey('斗破苍穹', '天蚕土豆');
-        expect('斗破苍穹|天蚕土豆').assertEqual(key);
+        expect('斗破苍穹\u0001天蚕土豆').assertEqual(key);
       });
 
       it('edge_makeSearchKey_empty_inputs', 0, () => {
         const key = makeSearchKey('', '');
-        expect('|').assertEqual(key);
+        expect('\u0001').assertEqual(key);
       });
 
       // 5c: Regression — switchSource must preserve lastChapterName
@@ -1522,7 +1522,7 @@ export default function abilityTest() {
         const shelf = BookshelfManager.getInstance();
         shelf.addBook('regbook', 'regauthor', 'src1', '/url1', '');
         shelf.addBook('regbook', 'regauthor', 'src2', '/url2', '');
-        const key = 'regbook|regauthor';
+        const key = 'regbook\u0001regauthor';
         shelf.updatePosition(key, 5, '第五章 归来', 3);
         shelf.switchSource(key, 'src2');
         const item = shelf.getItem(key);
@@ -2072,6 +2072,249 @@ export default function abilityTest() {
       // 边界：单段落超长（10000 字）→ 多页，每页不超过 linesPerPage 行的容量。
       const r = paginate(['a'.repeat(10000)], 14, 17, 2);
       expect(true).assertEqual(r.content.length > 1);
+    });
+  });
+
+  // ===========================================================================
+  // Adversarial2Test — 第二轮对抗性测试（全量覆盖审计）
+  // 目标：针对第一轮未覆盖的盲区，找到 ≥5 个新 bug。
+  // 期望值基于用例文档（业务逻辑），不基于实现代码（禁止循环验证）。
+  // ===========================================================================
+  describe('Adversarial2Test', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+      BookshelfManager.getInstance().load();
+      ContentCache.getInstance().clearAll();
+    });
+
+    // === BUG 1: paginate indentChars=0 仍加缩进 ===
+    it('ADV2_paginate_indentCharsZero_stillAddsIndent', 0, () => {
+      // 用例 B01/B02: indentChars=0 表示无缩进，首行不应有全角空格。
+      // BUG: hasIndent 标志始终为 true（不检查 indentChars>0），首行无条件加 '\u3000\u3000'。
+      //   indentChars=0 时 firstCap=charsPerLine（不预留缩进空间），但视觉上仍插入 2 全角空格，
+      //   导致首行 = 缩进2字 + charsPerLine 字 = 溢出视觉行宽。
+      const r = paginate(['测试文本'], 14, 17, 0);
+      expect(false).assertEqual(r.content[0].includes('\u3000\u3000'));
+    });
+
+    // === BUG 2: paginate paraStart 中间页错误 ===
+    it('ADV2_paginate_paraStart_wrongOnMiddlePage', 0, () => {
+      // 用例 B03/C03: 段落跨多页时，每页的 paraStart 应指向该页开始的段落索引。
+      // BUG: split 分支（else if remaining>0）不更新 pageStartIdx=i。
+      //   当一个段落跨 3 页时，中间页的 paraStart 继承上一段的索引，而非当前段落索引。
+      //   影响 TTS 高亮同步：中间页高亮错误段落。
+      // 构造：3 段落，中间段落超长跨 3 页。charsPerLine=10, linesPerPage=5, indentChars=2。
+      //   段0='A'(1字)→首页占1行。段1='B'*100→跨3页。段2='C'(1字)。
+      //   期望 paraStart=[0, 1, 1]。实际 paraStart=[0, 0, 1]（中间页错误继承段0索引）。
+      const r = paginate(['A', 'B'.repeat(100), 'C'], 10, 5, 2);
+      expect(3).assertEqual(r.content.length);
+      expect(0).assertEqual(r.paraStart[0]);
+      expect(1).assertEqual(r.paraStart[1]); // ← BUG: 实际 0
+      expect(1).assertEqual(r.paraStart[2]);
+    });
+
+    // === BUG 3: TTSManager setSpeed(NaN) 损坏状态 ===
+    it('ADV2_TTS_setSpeed_NaN_corruptsState', 0, () => {
+      // 用例 C09: setSpeed 应 clamp 到 [0.5, 2.0]。
+      // BUG: Math.max(0.5, Math.min(2.0, NaN)) = NaN（NaN 与任何数比较均返回 false）。
+      //   setSpeed(NaN) → this.speed=NaN → getSpeed()返回NaN → 后续 speak 传入NaN倍速
+      //   → buildSpeakParams 把 NaN 放入 extraParams，TTS 引擎可能报错或行为异常。
+      //   Storage 持久化 'NaN'，reload 时 parseFloat('NaN')||1.0 恢复，但当前会话已损坏。
+      const tts = TTSManager.getInstance();
+      const original = tts.getSpeed();
+      tts.setSpeed(NaN);
+      const speed = tts.getSpeed();
+      // NaN 是唯一满足 x !== x 的值
+      const isNaNSpeed = speed !== speed;
+      expect(false).assertEqual(isNaNSpeed); // ← BUG: 实际 true
+      // 恢复状态，避免污染后续测试
+      tts.setSpeed(original);
+    });
+
+    // === BUG 4: ContentCache getChapterList 不更新 LRU 时间戳 ===
+    it('ADV2_cache_getChapterList_noLRUUpdate', 0, () => {
+      // 用例 H01: 缓存 LRU 淘汰——最近访问的应存活。
+      // BUG: getChapterContent 更新 entry.timestamp（LRU 语义），但 getChapterList 不更新。
+      //   访问 toc_0 后再 put 新 toc 触发淘汰，toc_0 应存活（刚访问）但被淘汰
+      //   （时间戳未更新，仍为最旧）。不一致：chapters 是真 LRU，tocs 是 FIFO（仅 put 更新）。
+      //   putChapterList 每次调用 saveTocs()（同步文件写入），50 次写入确保时间戳递增。
+      ContentCache.getInstance().clearAll();
+      const cache = ContentCache.getInstance();
+      for (let i = 0; i < 50; i++) { // MAX_TOCS=50
+        cache.putChapterList('adv2_toc_' + i, 'data_' + i);
+      }
+      // 访问 toc_0 — 应提升 LRU 位置（与 getChapterContent 行为一致）
+      const got = cache.getChapterList('adv2_toc_0');
+      expect('data_0').assertEqual(got);
+      // put 1 个新 toc → 51 > 50 → 淘汰最旧
+      cache.putChapterList('adv2_toc_50', 'data_50');
+      // 如果 getChapterList 更新了 timestamp，toc_0 应有最新时间戳 → 存活
+      // BUG: getChapterList 不更新 timestamp → toc_0 仍为最旧 → 被淘汰
+      const survived = cache.getChapterList('adv2_toc_0');
+      expect('data_0').assertEqual(survived); // ← BUG: 实际 null
+    });
+
+    // === BUG 5: BookshelfManager makeBookKey 管道符碰撞 ===
+    it('ADV2_makeBookKey_pipeInName_collides', 0, () => {
+      // 用例 G01/A16: 同书不同源去重依赖 bookKey。bookKey = (name+'|'+author).toLowerCase()。
+      // BUG: 分隔符 '|' 可出现在 name 或 author 中，导致不同书生成相同 key → 误合并。
+      //   书1: name='A|B', author='C' → key='a|b|c'
+      //   书2: name='A', author='B|C' → key='a|b|c'
+      //   addBook 时 find(key) 命中 → 两本不同的书被合并为一本，数据污染。
+      const key1 = BookshelfManager.makeBookKey('A|B', 'C');
+      const key2 = BookshelfManager.makeBookKey('A', 'B|C');
+      expect(false).assertEqual(key1 === key2); // ← BUG: 实际 true（碰撞）
+    });
+
+    // =====================================================================
+    // 覆盖测试（预期通过）— 补充第一轮未测的公开接口
+    // =====================================================================
+
+    // --- BookshelfManager 覆盖 ---
+
+    it('ADV2_removeSourceFromBooks_activeSourceSwitches', 0, () => {
+      // 覆盖：书有 2 源，删除当前激活源 → activeSourceUrl 切换到剩余源
+      const shelf = BookshelfManager.getInstance();
+      const key = 'adv2_switchsrc\u0001作者';
+      shelf.removeBook(key);
+      shelf.addBook('adv2_switchsrc', '作者', 'src_active', '/url_a', '');
+      shelf.addBook('adv2_switchsrc', '作者', 'src_other', '/url_b', '');
+      shelf.switchSource(key, 'src_active');
+      shelf.removeSourceFromBooks('src_active');
+      const item = shelf.getItem(key);
+      expect(true).assertEqual(item !== null);
+      if (item) {
+        expect('src_other').assertEqual(item.activeSourceUrl);
+        expect(1).assertEqual(item.sourceUrls.length);
+      }
+      shelf.removeBook(key);
+    });
+
+    it('ADV2_removeSourceFromBooks_nonActiveUnchanged', 0, () => {
+      // 覆盖：书有 2 源，删除非激活源 → activeSourceUrl 不变
+      const shelf = BookshelfManager.getInstance();
+      const key = 'adv2_keepsrc\u0001作者';
+      shelf.removeBook(key);
+      shelf.addBook('adv2_keepsrc', '作者', 'src_keep', '/url_k', '');
+      shelf.addBook('adv2_keepsrc', '作者', 'src_remove', '/url_r', '');
+      shelf.switchSource(key, 'src_keep');
+      shelf.removeSourceFromBooks('src_remove');
+      const item = shelf.getItem(key);
+      expect(true).assertEqual(item !== null);
+      if (item) {
+        expect('src_keep').assertEqual(item.activeSourceUrl);
+        expect(1).assertEqual(item.sourceUrls.length);
+      }
+      shelf.removeBook(key);
+    });
+
+    it('ADV2_updatePosition_missingKey_silentNoOp', 0, () => {
+      // 覆盖：updatePosition 对不存在的 bookKey → 静默无操作（不报错）
+      const shelf = BookshelfManager.getInstance();
+      shelf.updatePosition('nonexistent_adv2\u0001key', 5, '第五章', 3);
+      expect(null).assertEqual(shelf.getItem('nonexistent_adv2\u0001key'));
+    });
+
+    it('ADV2_updatePage_missingKey_silentNoOp', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.updatePage('nonexistent_adv2\u0001key', 5);
+      expect(null).assertEqual(shelf.getItem('nonexistent_adv2\u0001key'));
+    });
+
+    it('ADV2_getPage_missingKey_returnsZero', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      expect(0).assertEqual(shelf.getPage('nonexistent_adv2\u0001key'));
+    });
+
+    it('ADV2_removeBook_decreasesLength', 0, () => {
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('adv2_count', '作者', 'src', '/url', '');
+      const before = shelf.getBookshelf().length;
+      shelf.removeBook('adv2_count\u0001作者');
+      const after = shelf.getBookshelf().length;
+      expect(before - 1).assertEqual(after);
+    });
+
+    // --- ContentCache 覆盖 ---
+
+    it('ADV2_cache_MAX_CHAPTERS_exactBoundary', 0, () => {
+      // 覆盖：恰好 MAX_CHAPTERS=100 个不淘汰；第 101 个 → 淘汰 1 个最旧
+      ContentCache.getInstance().clearAll();
+      const cache = ContentCache.getInstance();
+      for (let i = 0; i < 100; i++) {
+        cache.putChapterContent('adv2_ch_' + i, 'content_' + i);
+      }
+      expect(100).assertEqual(cache.getCacheSize());
+      cache.putChapterContent('adv2_ch_100', 'content_100');
+      expect(100).assertEqual(cache.getCacheSize());
+      expect(null).assertEqual(cache.getChapterContent('adv2_ch_0'));
+    });
+
+    it('ADV2_cache_MAX_TOCS_exactBoundary', 0, () => {
+      ContentCache.getInstance().clearAll();
+      const cache = ContentCache.getInstance();
+      for (let i = 0; i < 50; i++) {
+        cache.putChapterList('adv2_toc_b_' + i, 'data_' + i);
+      }
+      expect(50).assertEqual(cache.getCacheSize());
+      cache.putChapterList('adv2_toc_b_50', 'data_50');
+      expect(50).assertEqual(cache.getCacheSize());
+    });
+
+    it('ADV2_cache_putChapterList_dedup', 0, () => {
+      // 覆盖：同一 bookKey put 两次 → 更新数据，不新增
+      ContentCache.getInstance().clearAll();
+      const cache = ContentCache.getInstance();
+      cache.putChapterList('adv2_dup_toc', 'v1');
+      cache.putChapterList('adv2_dup_toc', 'v2');
+      expect(1).assertEqual(cache.getCacheSize());
+      expect('v2').assertEqual(cache.getChapterList('adv2_dup_toc'));
+    });
+
+    it('ADV2_cache_putChapterContent_largeContent', 0, () => {
+      // 覆盖：大内容（100KB）存储正常
+      ContentCache.getInstance().clearAll();
+      const cache = ContentCache.getInstance();
+      const large = 'x'.repeat(100 * 1024);
+      cache.putChapterContent('adv2_large', large);
+      expect(large).assertEqual(cache.getChapterContent('adv2_large'));
+    });
+
+    // --- TTSManager 覆盖 ---
+
+    it('ADV2_TTS_getCurrentParagraphIdx_initial_returnsMinusOne', 0, () => {
+      // 覆盖：clear 后无内容 → getCurrentParagraphIdx 返回 -1
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(-1).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('ADV2_TTS_speakEmptyString_noCrash', 0, () => {
+      // 覆盖：speak 空字符串 → 不崩溃，isPlaying=false，hasContent=false
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      tts.speak('');
+      expect(false).assertEqual(tts.hasContent());
+      expect(false).assertEqual(tts.isCurrentlyPlaying());
+    });
+
+    // --- Pagination 覆盖 ---
+
+    it('ADV2_paginate_charsPerLine_one_noCrash', 0, () => {
+      // 覆盖：charsPerLine=1 → 不崩溃，产生 ≥1 页
+      const r = paginate(['AB', 'CD'], 1, 5, 2);
+      expect(true).assertEqual(r.content.length > 0);
+    });
+
+    it('ADV2_paginate_paragraphExactlyFillsPage', 0, () => {
+      // 覆盖：段落恰好填满一页 → 下一页从新段落开始
+      // charsPerLine=10, linesPerPage=5, indentChars=2. firstCap=8.
+      // 段落长度=8+4*10=48字→恰好5行填满一页。
+      const r = paginate(['x'.repeat(48), 'Y'], 10, 5, 2);
+      expect(2).assertEqual(r.content.length);
+      expect(0).assertEqual(r.paraStart[0]);
+      expect(1).assertEqual(r.paraStart[1]);
     });
   });
 }

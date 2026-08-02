@@ -74,7 +74,11 @@ export class ContentCache {
 
   getChapterList(bookKey: string): string | null {
     const entry = this.tocs.find(e => e.key === bookKey);
-    return entry ? entry.data : null;
+    if (entry) {
+      entry.timestamp = Date.now();
+      return entry.data;
+    }
+    return null;
   }
 
   putChapterList(bookKey: string, data: string): void {
