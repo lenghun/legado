@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-项目重构完成（根目录=DevEco工程），UT防护网 283 项全绿（模拟器验证），五轮 OpenCode 委托完成，四轮对抗性测试共发现并修复 10 个真实 bug，0 个文件超标。
+项目重构完成（根目录=DevEco工程），UT防护网 283 项全绿（模拟器验证），八轮 OpenCode 委托完成（功能编码→P0/P2修复→超标拆分→四轮对抗测试→质量工程→终极优化），两轮对抗性测试共发现并修复 10 个真实 bug，0 个文件超标，16 个纯函数全部有测试覆盖，pre-commit 三道门禁自动生效。
 
 ---
 
@@ -30,12 +30,13 @@
 | TTSChunkerTest        | 18  | splitTextIntoChunks/hardSplit/getParagraphIdx/buildSpeakParams/estimatePcmDurationMs |
 | BridgeProtocolTest    | 15  | classifyBridgeUrl/parseBridgeId/parseBridgeData  |
 | SourceParserTest      | 8   | Legado JSON/Tauri JS/合集元数据/边界                     |
-| AdversarialTest       | 24  | 对抗性测试第一轮：10模块边界探针（发现5个bug，已修复）             |
-| Adversarial2Test      | 19  | 对抗性测试第二轮：全量覆盖审计（发现5个bug，已修复 + 14项覆盖测试）  |
-| Adversarial3Test      | 18  | 对抗性测试第三轮：AVSessionFlow/Storage/LocalBookManager/BookSourceManager 深度对抗 |
-| ChapterLoaderTest     | 6   | validateChapterResult 纯函数：≥2章+≥100字验证边界                |
-| TTSAudioHelperTest    | 6   | buildAudioRendererOptions 纯函数：AUDIOBOOK 流配置验证           |
-| Adversarial4Test      | 4   | Storage 特殊字符/1MB + BookSourceManager 空 URL 边界             |
+| AdversarialTest       | 24  | 对抗性测试R1：10模块边界探针（发现5个bug，已修复）             |
+| Adversarial2Test      | 19  | 对抗性测试R2：全量覆盖审计（发现5个bug，已修复 + 14项覆盖测试）  |
+| MutationTest          | 11  | 变异测试：7条不变式验证（7/7变异可被捕获）                    |
+| Adversarial3Test      | 18  | 对抗性测试R3：AVSessionFlow/Storage/LocalBook/BookSource深度对抗 |
+| ChapterLoaderTest     | 6   | validateChapterResult纯函数：valid/边界/太少章/空列表/短内容/空内容 |
+| TTSAudioHelperTest    | 6   | buildAudioRendererOptions纯函数：采样率/声道/格式/编码/流类型  |
+| Adversarial4Test      | 4   | 对抗性测试R4：Storage中文/emoji/1MB + BookSourceManager边界    |
 
 **测试基础设施:**
 
