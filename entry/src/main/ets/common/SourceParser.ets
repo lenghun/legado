@@ -28,9 +28,9 @@ export function parseSourceCode(code: string): BookSource {
       hilog.error(DOMAIN, TAG, 'Parse Legado JSON failed: %s', String(e));
     }
   }
-  // Tauri .js format
-  const nameMatch = code.match(/@name\s+(.+)/);
-  const urlMatch = code.match(/@url\s+(.+)/);
+  // Tauri .js format — [ \t]+ 不跨行（修复 @name 空值时 \s+ 抓取下一行的 bug）
+  const nameMatch = code.match(/@name[ \t]+([^\r\n]+)/);
+  const urlMatch = code.match(/@url[ \t]+([^\r\n]+)/);
   return {
     name: nameMatch ? nameMatch[1].trim() : 'Unknown',
     url: urlMatch ? urlMatch[1].trim() : '',

@@ -61,10 +61,16 @@ const DEDUP_SUFFIXES: string[] = ['全集', '完结版', '完整版', '精校版
 /** 搜索去重 key：去掉常见后缀后再比较，合并"斗破苍穹全集"与"斗破苍穹" */
 export function makeSearchKey(name: string, author: string): string {
   let cleanName = name.trim();
-  for (const suffix of DEDUP_SUFFIXES) {
-    if (cleanName.endsWith(suffix)) {
-      cleanName = cleanName.slice(0, cleanName.length - suffix.length).trim();
-      break;
+  // 循环剥除后缀，直到无后缀可剥（修复多后缀只剥一个的 bug）
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const suffix of DEDUP_SUFFIXES) {
+      if (cleanName.endsWith(suffix)) {
+        cleanName = cleanName.slice(0, cleanName.length - suffix.length).trim();
+        changed = true;
+        break;
+      }
     }
   }
   return (cleanName + '|' + author.trim()).toLowerCase();

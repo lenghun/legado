@@ -78,7 +78,7 @@ if (-not $summaryLine) {
 $m = $summaryLine.Matches[0]
 $total   = [int]$m.Groups[1].Value
 $failure = [int]$m.Groups[2].Value
-$error   = [int]$m.Groups[3].Value
+$errCount = [int]$m.Groups[3].Value
 $pass    = [int]$m.Groups[4].Value
 $ignore  = [int]$m.Groups[5].Value
 
@@ -87,12 +87,12 @@ $exitCode = if ($codeLine) { [int]$codeLine.Matches[0].Groups[1].Value } else { 
 
 Write-Host ""
 Write-Host "==================== RESULTS ====================" -ForegroundColor Cyan
-Write-Host "  Total: $total | Pass: $pass | Fail: $failure | Error: $error | Ignore: $ignore"
+Write-Host "  Total: $total | Pass: $pass | Fail: $failure | Error: $errCount | Ignore: $ignore"
 Write-Host "  OHOS_REPORT_CODE: $exitCode"
 Write-Host "=================================================" -ForegroundColor Cyan
 
 # Show failing test names if any
-if ($failure -gt 0 -or $error -gt 0) {
+if ($failure -gt 0 -or $errCount -gt 0) {
   Write-Host ""
   Write-Host "FAILING TESTS:" -ForegroundColor Red
   $currentTest = ''
@@ -107,12 +107,12 @@ if ($failure -gt 0 -or $error -gt 0) {
   }
 }
 
-if ($exitCode -eq 0 -and $failure -eq 0 -and $error -eq 0) {
+if ($exitCode -eq 0 -and $failure -eq 0 -and $errCount -eq 0) {
   Write-Host ""
   Write-Host "ALL TESTS PASSED" -ForegroundColor Green
   exit 0
 } else {
   Write-Host ""
-  Write-Host "TESTS FAILED ($failure failures, $error errors)" -ForegroundColor Red
+  Write-Host "TESTS FAILED ($failure failures, $errCount errors)" -ForegroundColor Red
   exit 1
 }

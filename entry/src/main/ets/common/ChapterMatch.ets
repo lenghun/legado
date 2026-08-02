@@ -10,8 +10,9 @@ import { ChapterItem } from './BookSourceEngine';
  */
 export function findChapterByName(chapters: ChapterItem[], name: string): number {
   if (!name || name.length === 0) return -1;
+  const trimmedName = name.trim();
   for (let i = 0; i < chapters.length; i++) {
-    if (chapters[i].name === name) return i;
+    if (chapters[i].name.trim() === trimmedName) return i;
   }
   return -1;
 }

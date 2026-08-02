@@ -28,6 +28,8 @@ export function paginate(
   const content: string[] = [];
   const paraStart: number[] = [];
   if (!paragraphs || paragraphs.length === 0) return { content, paraStart };
+  // 守卫：charsPerLine <= 0 会导致死循环（splitPos=0, text 不消耗）
+  if (charsPerLine <= 0 || linesPerPage <= 0) return { content, paraStart };
 
   let page = '';
   let pageLines = 0;

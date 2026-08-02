@@ -1781,4 +1781,297 @@ export default function abilityTest() {
       expect(0).assertEqual(src.lastCheckTime);
     });
   });
+
+  // ===========================================================================
+  // AdversarialTest — 对抗性测试
+  // 期望值来自用例文档（业务逻辑），不来自实现代码。测试失败 = 发现 bug。
+  // 目标：覆盖 OPENCODE_ADVERSARIAL.md 的 10 个模块边界场景。
+  // ===========================================================================
+  describe('AdversarialTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+      BookshelfManager.getInstance().load();
+      ContentCache.getInstance().clearAll();
+    });
+
+    // --- 1. SearchSort ---
+
+    it('ADV_makeSearchKey_multiSuffix_notStripped', 0, () => {
+      // 用例 A16: 同书不同源可能带"全集"/"完结版"后缀，去重应合并。
+      // 期望：双后缀书名"斗破苍穹全集完结版"应与"斗破苍穹"生成同一 key。
+      // BUG FOUND: makeSearchKey 只剥一个后缀就 break —— "斗破苍穹全集完结版"
+      //   剥"完结版"→"斗破苍穹全集"后停止，未继续剥"全集"。
+      //   key1="斗破苍穹全集|天蚕土豆" ≠ key2="斗破苍穹|天蚕土豆" → 同书不合并。
+      const key1 = makeSearchKey('斗破苍穹全集完结版', '天蚕土豆');
+      const key2 = makeSearchKey('斗破苍穹', '天蚕土豆');
+      expect(key2).assertEqual(key1);
+    });
+
+    it('ADV_makeSearchKey_singleSuffix_strips', 0, () => {
+      // 控制组：单后缀应正常剥除（验证去重基线正确，排除上面的失败是别的原因）。
+      const key1 = makeSearchKey('斗破苍穹全集', '天蚕土豆');
+      const key2 = makeSearchKey('斗破苍穹', '天蚕土豆');
+      expect(key2).assertEqual(key1);
+    });
+
+    it('ADV_getMatchType_keywordLongerThanName', 0, () => {
+      // 边界：关键词比书名长。"苍穹" vs 关键词"斗破苍穹"。
+      // 期望：不应是 equal/tags/contains → OTHER(3)。
+      const t = getMatchType('苍穹', '斗破苍穹');
+      expect(MatchType.OTHER).assertEqual(t);
+    });
+
+    it('ADV_getMatchType_equal_caseSensitive', 0, () => {
+      // 边界：equal 分支用 === 严格比较（大小写敏感），contains 用 toLowerCase。
+      // "Harry Potter" vs "harry potter" → 非 equal，是 contains。
+      // 用例 A13 搜英文关键词，书名大小写可能不同。期望 equal 应大小写不敏感？留作探针。
+      const t = getMatchType('Harry Potter', 'harry potter');
+      expect(MatchType.CONTAINS).assertEqual(t);
+    });
+
+    // --- 2. TxtParser ---
+
+    it('ADV_TxtParser_bareChapterTitle_notMatched', 0, () => {
+      // 用例 A18/A19: "第X章/节/回/卷" 格式应被识别。真实 TXT 常有裸标题（行只有"第一章"，
+      // 内容在下一行）。期望：2 章。
+      // 验证结果：PASSED —— \s* 会吸收 \n（\n 是空白），.+ 随后匹配下一行内容，
+      //   splitByHeadings 按 first \n 切分 → name="第一章"、body=下一行。裸标题正常解析。
+      const content = '第一章\n正文内容一\n第二章\n正文内容二';
+      const chapters = parseChapters(content);
+      expect(2).assertEqual(chapters.length);
+    });
+
+    it('ADV_TxtParser_xuzhang_bare_matched_but_diyizhang_not_inconsistent', 0, () => {
+      // 一致性验证：序章裸标题（前瞻 (?=\s|$)）与第X章裸标题（\s*.+）均能匹配。
+      // 验证结果：PASSED —— 两者行为一致，无 bug。
+      const cXuzhang = parseChapters('序章\n正文');
+      const cDiyi = parseChapters('第一章\n正文');
+      expect(1).assertEqual(cXuzhang.length);
+      expect(1).assertEqual(cDiyi.length);
+    });
+
+    it('ADV_TxtParser_titledChapter_matched', 0, () => {
+      // 控制组：带标题文本的章节应正常匹配（排除上面失败是环境问题）。
+      const chapters = parseChapters('第一章 开篇\n正文\n第二章 继续\n正文');
+      expect(2).assertEqual(chapters.length);
+    });
+
+    it('ADV_TxtParser_sameLineTwoTitles', 0, () => {
+      // 边界：同一行两个标题"第一章 第一章 第二章"。^ 行首匹配 + .+ 贪婪到行尾。
+      // 期望：1 个章节（名含整行），非误匹配成 2 个。
+      const chapters = parseChapters('第一章 第一章 第二章\n正文');
+      expect(1).assertEqual(chapters.length);
+    });
+
+    // --- 3. ReadingFlow ---
+
+    it('ADV_sleepTimer_fullCycle_sixTransitions', 0, () => {
+      // 用例 J02: 循环 0→30→60→90→120→-1→0（6 次转换回到 0）。
+      let v = 0;
+      v = sleepTimerNextState(v); // 30
+      expect(30).assertEqual(v);
+      v = sleepTimerNextState(v); // 60
+      expect(60).assertEqual(v);
+      v = sleepTimerNextState(v); // 90
+      expect(90).assertEqual(v);
+      v = sleepTimerNextState(v); // 120
+      expect(120).assertEqual(v);
+      v = sleepTimerNextState(v); // -1
+      expect(-1).assertEqual(v);
+      v = sleepTimerNextState(v); // 0
+      expect(0).assertEqual(v);
+    });
+
+    it('ADV_sleepTimer_outOfCycle_fallsToZero', 0, () => {
+      // 边界：不在循环中的值（100、-2）应回到 0。
+      expect(0).assertEqual(sleepTimerNextState(100));
+      expect(0).assertEqual(sleepTimerNextState(-2));
+    });
+
+    // --- 4. ChapterMatch ---
+
+    it('ADV_findChapterByName_whitespace_noTrim', 0, () => {
+      // 用例 E03: 换源后按名匹配保持位置。若新旧源章节名有空白差异，应能匹配。
+      // BUG FOUND: findChapterByName 用 === 严格比较，不 trim/规范化空白。
+      //   搜索"  第一章  "（含前后空白）在 [{name:"第一章"}] 中 → 期望 0，实际 -1。
+      //   换源后若新源章节名含空白差异，匹配失败 → 位置丢失，回退到第 0 章。
+      const list: ChapterItem[] = [{ name: '第一章', url: '/u1' }];
+      const idx = findChapterByName(list, '  第一章  ');
+      expect(0).assertEqual(idx);
+    });
+
+    it('ADV_findChapterByName_exactMatch', 0, () => {
+      // 控制组：精确匹配应命中。
+      const list: ChapterItem[] = [{ name: '第一章', url: '/u1' }, { name: '第二章', url: '/u2' }];
+      expect(1).assertEqual(findChapterByName(list, '第二章'));
+    });
+
+    // --- 5. ContentCache ---
+
+    it('ADV_cache_getUpdatesLRU_position', 0, () => {
+      // 边界：getChapterContent 应更新 timestamp（LRU 语义）。put 100 个，GET 最旧的，
+      // 再 put 5 个触发淘汰，被 GET 过的应存活。
+      ContentCache.getInstance().clearAll();
+      const cache = ContentCache.getInstance();
+      for (let i = 0; i < 100; i++) {
+        cache.putChapterContent('adv://ch_' + i, 'c_' + i);
+      }
+      // GET 最旧的，提升其 LRU 位置
+      const got = cache.getChapterContent('adv://ch_0');
+      expect('c_0').assertEqual(got);
+      // put 5 个新 key → 总 105 > 100 → 淘汰 5 个最旧
+      for (let i = 100; i < 105; i++) {
+        cache.putChapterContent('adv://ch_' + i, 'c_' + i);
+      }
+      // ch_0 刚被 GET（timestamp 最新）→ 应存活
+      const survived = cache.getChapterContent('adv://ch_0');
+      expect('c_0').assertEqual(survived);
+    });
+
+    it('ADV_cache_putSameKey_updatesTimestamp_notDuplicate', 0, () => {
+      // 边界：put 同一 key 两次应更新而非新增。
+      ContentCache.getInstance().clearAll();
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('adv://dup', 'v1');
+      cache.putChapterContent('adv://dup', 'v2');
+      expect(1).assertEqual(cache.getCacheSize());
+      expect('v2').assertEqual(cache.getChapterContent('adv://dup'));
+    });
+
+    // --- 6. BookshelfManager.switchSource ---
+
+    it('ADV_switchSource_sameSource_shouldBeNoOp', 0, () => {
+      // 用例 E03: switchSource 切换 activeSourceUrl，重置 chunk/page。
+      // 但切换到"当前已激活"的源应是无操作 —— 不应丢失阅读位置。
+      // BUG FOUND: switchSource 无条件重置 lastChapterIndex=0/lastChunkIndex=0/lastPageIndex=0，
+      //   即使目标源 === 当前 activeSourceUrl。同源"切换"导致位置丢失。
+      //   期望 lastChapterIndex 保持 50，实际 0。
+      const bm = BookshelfManager.getInstance();
+      const name = 'ADV_TEST_SAME_SRC';
+      const key = BookshelfManager.makeBookKey(name, '作者');
+      bm.addBook(name, '作者', 'adv_src_A', 'adv_url_A', '');
+      bm.updatePosition(key, 50, '第五十章', 3);
+      // 切换到已激活的同一源
+      bm.switchSource(key, 'adv_src_A');
+      const item = bm.getItem(key);
+      expect(true).assertEqual(item !== null);
+      if (item) {
+        expect(50).assertEqual(item.lastChapterIndex);
+      }
+    });
+
+    it('ADV_switchSource_nonExistentSource_silentNoOp', 0, () => {
+      // 边界：switchSource 到不在 sourceUrls 中的源 → 静默无操作（if 条件失败）。
+      // 期望：activeSourceUrl 不变，不报错。
+      const bm = BookshelfManager.getInstance();
+      const name = 'ADV_TEST_NO_SRC';
+      const key = BookshelfManager.makeBookKey(name, '作者');
+      bm.addBook(name, '作者', 'adv_src_B', 'adv_url_B', '');
+      bm.switchSource(key, 'adv_src_NONEXISTENT');
+      const item = bm.getItem(key);
+      if (item) {
+        expect('adv_src_B').assertEqual(item.activeSourceUrl);
+      }
+    });
+
+    // --- 7. TTSChunker ---
+
+    it('ADV_TTSChunker_pauseTag_splitAcrossChunks', 0, () => {
+      // 边界：段落长度接近 maxLen 时，'[p300]' 暂停标签被追加后整体 hardSplit，
+      // 标签可能被切断到两个 chunk。
+      // BUG FOUND: splitTextIntoChunks 先 segment = para + '[p300]' 再 hardSplit(segment, maxLen)。
+      //   para 长 maxLen-3 → segment 长 maxLen+3 → chunk1 末尾含 '[p3'，chunk2 = '00]'。
+      //   标签被切断：TTS 可能朗读残片"[p3"/"00]"，或暂停标签失效。
+      //   期望：任一 chunk 含 '[' 则必含完整 '[p300]'。实际：chunk1 含 '[' 但不含 '[p300]'。
+      const maxLen = 8000;
+      const para = 'a'.repeat(maxLen - 3);
+      const result = splitTextIntoChunks(para, maxLen);
+      let corrupt = false;
+      for (let i = 0; i < result.chunks.length; i++) {
+        const c = result.chunks[i];
+        if (c.includes('[') && !c.includes('[p300]')) {
+          corrupt = true;
+        }
+      }
+      expect(false).assertEqual(corrupt);
+    });
+
+    it('ADV_TTSChunker_exactMaxLen_producesIntactTag', 0, () => {
+      // 控制组：段落恰好 maxLen-6（segment = maxLen）→ 不 split，标签完整。
+      const maxLen = 8000;
+      const para = 'a'.repeat(maxLen - 6); // + '[p300]' = maxLen
+      const result = splitTextIntoChunks(para, maxLen);
+      expect(1).assertEqual(result.chunks.length);
+      expect(true).assertEqual(result.chunks[0].includes('[p300]'));
+    });
+
+    it('ADV_hardSplit_emptyReturnsSingletonEmpty', 0, () => {
+      // 边界探针：hardSplit('') → while 不执行 → chunks=[] → return [text]=['']。
+      // 返回含一个空串的数组。是否合理？记录行为。
+      const result = hardSplit('', 100);
+      expect(1).assertEqual(result.length);
+      expect('').assertEqual(result[0]);
+    });
+
+    // --- 8. BridgeProtocol ---
+
+    it('ADV_parseBridgeId_multipleIds_takesFirst', 0, () => {
+      // 边界：多个 id 参数。正则无 g 标志 → 匹配第一个。
+      expect(1).assertEqual(parseBridgeId('id=1&id=2&data=x'));
+    });
+
+    it('ADV_parseBridgeData_ampersandInValue_capturesAll', 0, () => {
+      // 边界：data 值含原始 &（未编码）。(.*)$ 贪婪到串尾 → 捕获"a&b"。
+      // 期望：捕获全部（data 是最后一个参数，贪婪到尾）。
+      expect('a&b').assertEqual(parseBridgeData('id=1&data=a&b'));
+    });
+
+    it('ADV_parseBridgeData_chineseUrlEncoded', 0, () => {
+      // 边界：URL 编码的中文应正确解码。
+      expect('测试').assertEqual(parseBridgeData('id=1&data=%E6%B5%8B%E8%AF%95'));
+    });
+
+    // --- 9. SourceParser ---
+
+    it('ADV_parseSource_tauri_emptyName_grabsNextLine', 0, () => {
+      // 边界：Tauri @name 后无内容（同行），正则 \s+ 跨换行 → 抓取下一行作为 name。
+      // BUG FOUND: /@name\s+(.+)/ 中 \s+ 匹配换行符，.+ 匹配下一行内容。
+      //   输入 "// @name \n// @url https://example.com" → name 抓成 "// @url https://example.com"
+      //   而非 'Unknown'。@name 空值时污染 name 字段，后续 UI 显示错误源名。
+      const code = '// @name \n// @url https://example.com\nfunction search(){}';
+      const src = parseSourceCodePure(code);
+      expect('Unknown').assertEqual(src.name);
+    });
+
+    it('ADV_parseSource_json_missingUrl_returnsEmpty', 0, () => {
+      // 边界：JSON 有 name 无 url → url=''（调用方须判断可执行性）。
+      const code = JSON.stringify({ bookSourceName: '无URL源' });
+      const src = parseSourceCodePure(code);
+      expect('无URL源').assertEqual(src.name);
+      expect('').assertEqual(src.url);
+    });
+
+    // --- 10. Pagination ---
+    // 注：paginate(charsPerLine=0, 非空段落) 会死循环（splitPos=0 → text 不消耗），
+    //     无法安全测试（会挂起测试 runner）。此处仅测安全边界。
+
+    it('ADV_paginate_emptyParagraphs_returnsEmpty', 0, () => {
+      // 边界：空段落数组 → 空结果（guard 生效）。
+      const r = paginate([], 14, 17, 2);
+      expect(0).assertEqual(r.content.length);
+    });
+
+    it('ADV_paginate_singleShortPara_onePage', 0, () => {
+      // 控制组：单短段落 → 1 页。
+      const r = paginate(['短文本'], 14, 17, 2);
+      expect(1).assertEqual(r.content.length);
+    });
+
+    it('ADV_paginate_longPara_multiplePages', 0, () => {
+      // 边界：单段落超长（10000 字）→ 多页，每页不超过 linesPerPage 行的容量。
+      const r = paginate(['a'.repeat(10000)], 14, 17, 2);
+      expect(true).assertEqual(r.content.length > 1);
+    });
+  });
 }
