@@ -36,7 +36,7 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | BookSourceEngine.ets    | WebView bridge + HTTP + 执行 | 350 | 345 ✅ |
 | TTSManager.ets          | TTS 引擎 + 状态机               | 360 | 304 ✅ |
 | BookshelfManager.ets    | 书架 CRUD + 多源 + 位置          | 200 | 173 ✅ |
-| ContentCache.ets        | LRU 缓存 + 防抖 + 命中率统计          | 140 | 142 ⚠️ 超标2行 |
+| ContentCache.ets        | LRU 缓存 + 防抖 + 命中率统计          | 140 | 139 ✅ |
 | LocalBookManager.ets    | TXT 解析 + 文件存储              | 200 | 131 ✅ |
 | AVSessionManager.ets    | 锁屏 + 后台 + 通知栏              | 200 | 200 ✅ |
 | SwitchSourceManager.ets | 换源逻辑                       | 120 | 103 ✅ |
@@ -51,16 +51,16 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | TxtParser.ets           | TXT 章节解析（组合正则）              | 100 | 84 ✅ |
 | ChapterMatch.ets        | 章节按名匹配（从 SwitchSourceManager 提取） | 60  | 18 ✅ |
 | TTSChunker.ets          | TTS 分块 + 参数构建 + PCM 时长（纯函数，从 TTSManager 提取） | 100 | 77 ✅ |
-| TTSAudioHelper.ets      | AudioRenderer 创建（从 TTSManager 提取） | 60 | 31 ✅ |
+| TTSAudioHelper.ets      | AudioRenderer 创建（从 TTSManager 提取） | 60 | 36 ✅ |
 | BridgeProtocol.ets      | bridge:// URL 路由 + 查询解析（纯函数，从 BookSourceEngine 提取） | 60 | 38 ✅ |
 | SourceParser.ets        | 书源代码解析（纯函数，从 BookSourceManager 提取） | 60 | 42 ✅ |
-| ChapterLoader.ets       | 章节加载验证逻辑（从 ChapterListPage 提取） | 60 | 44 ✅ |
+| ChapterLoader.ets       | 章节加载验证逻辑（从 ChapterListPage 提取） | 60 | 49 ✅ |
 
 > **拆分原则**：纯逻辑文件 >250 行必须拆分。UI 文件允许到 800（ReaderPage 例外）。高度内聚的文件（BookSourceEngine/TTSManager）不超过 360。
 >
 > 2026-08-02 第三轮拆分：所有超标文件已降至上限以内。TTSManager 446→303（提取 TTSChunker + TTSAudioHelper），BookSourceEngine 371→346（提取 BridgeProtocol），BookSourceManager 262→232（提取 SourceParser + 修复重复 BookSource 接口），ChapterListPage 250→179（提取 ChapterLoader + ChapterListItems 子组件），MainPage 128→94（简化 onUrlLoadIntercept + 压缩 aboutToAppear）。ContentCache 修复 tocs 无淘汰内存泄漏（+MAX_TOCS=50 LRU）。
 >
-> 2026-08-03 第四轮质量加固：AlertDialogHelper.ets 提取（SourceView 377→324, BookshelfView 379→346, SettingsView 81→69）。行数表全量刷新。⚠️ ContentCache 142 > 140 上限（tocs LRU 修复 +4 行未同步拆分），待下一轮拆分。
+> 2026-08-03 第四轮质量加固：AlertDialogHelper.ets 提取（SourceView 377→324, BookshelfView 379→346, SettingsView 81→69）。行数表全量刷新。ContentCache 142→139（saveTimerId 移入字段块 + 注释压缩）。ChapterLoader 提取 validateChapterResult 纯函数（44→49）。TTSAudioHelper 提取 buildAudioRendererOptions 纯函数（31→36）。
 
 ---
 
@@ -283,7 +283,9 @@ export class XxxManager {
 | `parseBridgeData()`                  | BookSourceEngine.parseBridgeData | BridgeProtocol.ets   |
 | `parseSourceCode()`                  | BookSourceManager.parseSourceCode | SourceParser.ets    |
 | `createAudiobookRenderer()`          | TTSManager.init               | TTSAudioHelper.ets      |
+| `buildAudioRendererOptions()`         | TTSAudioHelper.createAudiobookRenderer | TTSAudioHelper.ets |
 | `verifyAndLoadChapters()`            | ChapterListPage.tryLoadFromSource | ChapterLoader.ets   |
+| `validateChapterResult()`             | ChapterLoader.verifyAndLoadChapters | ChapterLoader.ets |
 
 ---
 

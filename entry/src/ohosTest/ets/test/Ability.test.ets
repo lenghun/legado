@@ -17,6 +17,9 @@ import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
 import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from '../../../main/ets/common/TTSChunker';
 import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from '../../../main/ets/common/BridgeProtocol';
 import { parseSourceCode as parseSourceCodePure } from '../../../main/ets/common/SourceParser';
+import { validateChapterResult } from '../../../main/ets/common/ChapterLoader';
+import { buildAudioRendererOptions } from '../../../main/ets/common/TTSAudioHelper';
+import { audio } from '@kit.AudioKit';
 
 const DOMAIN = 0x9901;
 const TAG = 'ohosTest';
@@ -2616,6 +2619,144 @@ export default function abilityTest() {
       const enabled = src.getSources();
       expect(true).assertEqual(enabled.some(s => s.url === 'https://adv3-avail.com'));
       src.removeSource('https://adv3-avail.com');
+    });
+  });
+
+  // ===========================================================================
+  // ChapterLoaderTest — validateChapterResult 纯函数测试
+  // Extracted from verifyAndLoadChapters: ≥2 chapters + content ≥100 chars = valid
+  // ===========================================================================
+  describe('ChapterLoaderTest', () => {
+    it('validate_validInput_returnsTrue', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '第一章', url: '/u1' },
+        { name: '第二章', url: '/u2' },
+        { name: '第三章', url: '/u3' },
+      ];
+      expect(true).assertEqual(validateChapterResult(list, 'x'.repeat(500)));
+    });
+
+    it('validate_exact2Chapters_exact100Chars_returnsTrue', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '第一章', url: '/u1' },
+        { name: '第二章', url: '/u2' },
+      ];
+      expect(true).assertEqual(validateChapterResult(list, 'x'.repeat(100)));
+    });
+
+    it('validate_tooFewChapters_returnsFalse', 0, () => {
+      const list: ChapterItem[] = [{ name: '仅一章', url: '/u1' }];
+      expect(false).assertEqual(validateChapterResult(list, 'x'.repeat(500)));
+    });
+
+    it('validate_emptyList_returnsFalse', 0, () => {
+      expect(false).assertEqual(validateChapterResult([], 'x'.repeat(500)));
+    });
+
+    it('validate_shortContent_99chars_returnsFalse', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '第一章', url: '/u1' },
+        { name: '第二章', url: '/u2' },
+      ];
+      expect(false).assertEqual(validateChapterResult(list, 'x'.repeat(99)));
+    });
+
+    it('validate_emptyContent_returnsFalse', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '第一章', url: '/u1' },
+        { name: '第二章', url: '/u2' },
+      ];
+      expect(false).assertEqual(validateChapterResult(list, ''));
+    });
+  });
+
+  // ===========================================================================
+  // TTSAudioHelperTest — buildAudioRendererOptions 纯函数测试
+  // Extracted from createAudiobookRenderer: verifies AUDIOBOOK stream config
+  // ===========================================================================
+  describe('TTSAudioHelperTest', () => {
+    it('buildOptions_samplingRate_is_16000', 0, () => {
+      const options = buildAudioRendererOptions();
+      expect(audio.AudioSamplingRate.SAMPLE_RATE_16000).assertEqual(options.streamInfo.samplingRate);
+    });
+
+    it('buildOptions_channels_is_mono', 0, () => {
+      const options = buildAudioRendererOptions();
+      expect(audio.AudioChannel.CHANNEL_1).assertEqual(options.streamInfo.channels);
+    });
+
+    it('buildOptions_sampleFormat_is_s16le', 0, () => {
+      const options = buildAudioRendererOptions();
+      expect(audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE).assertEqual(options.streamInfo.sampleFormat);
+    });
+
+    it('buildOptions_encodingType_is_raw', 0, () => {
+      const options = buildAudioRendererOptions();
+      expect(audio.AudioEncodingType.ENCODING_TYPE_RAW).assertEqual(options.streamInfo.encodingType);
+    });
+
+    it('buildOptions_streamUsage_is_audiobook', 0, () => {
+      const options = buildAudioRendererOptions();
+      expect(audio.StreamUsage.STREAM_USAGE_AUDIOBOOK).assertEqual(options.rendererInfo.usage);
+    });
+
+    it('buildOptions_rendererFlags_is_zero', 0, () => {
+      const options = buildAudioRendererOptions();
+      expect(0).assertEqual(options.rendererInfo.rendererFlags);
+    });
+  });
+
+  // ===========================================================================
+  // Adversarial4Test — 第四轮对抗性测试
+  // 补充 Storage 特殊字符 + BookSourceManager 边界
+  // AVSessionFlow 已在 AVSessionFlowTest + Adversarial3Test 中全组合覆盖
+  // ===========================================================================
+  describe('Adversarial4Test', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+    });
+
+    // --- 3a. Storage 对抗补充 ---
+
+    it('ADV4_storage_chineseAndEmojiRoundtrip', 0, () => {
+      // 中文 + emoji + 特殊字符 roundtrip — 验证 UTF-8 编解码一致性
+      const data = '中文测试📚含emoji和特殊字符<>&"\'';
+      Storage.getInstance().putFile('test_adv4_unicode.json', data);
+      expect(data).assertEqual(Storage.getInstance().getFile('test_adv4_unicode.json', ''));
+    });
+
+    it('ADV4_storage_1MBFileRoundtrip', 0, () => {
+      // 超大文件（1MB）— putFile 不受 preferences 100KB 限制
+      const large = 'B'.repeat(1024 * 1024);
+      Storage.getInstance().putFile('test_adv4_1mb.json', large);
+      const readBack = Storage.getInstance().getFile('test_adv4_1mb.json', '');
+      expect(large.length).assertEqual(readBack.length);
+    });
+
+    // --- 3b. BookSourceManager 对抗补充 ---
+
+    it('ADV4_source_addSourceEmptyURL_bypassesDedup', 0, () => {
+      // 边界：addSource 空 URL — findIndex 条件 `source.url !== ''` 为 false
+      // → 空 URL 源跳过去重，每次 push（文档化行为）
+      const src = BookSourceManager.getInstance();
+      const emptyBefore = src.getAllSources().filter(s => s.url === '').length;
+      const s: BookSource = {
+        url: '', name: '空URL源', code: 'c',
+        available: true, enabled: true, lastCheckTime: 0,
+      };
+      src.addSource(s);
+      src.addSource(s);
+      const emptyAfter = src.getAllSources().filter(s => s.url === '').length;
+      expect(emptyBefore + 2).assertEqual(emptyAfter);
+      src.removeSource('');
+    });
+
+    it('ADV4_source_toggleNonExistentURL_noCrash', 0, () => {
+      // toggleSource 不存在的 URL → find 返回 undefined → 无操作，不崩溃
+      const src = BookSourceManager.getInstance();
+      src.toggleSource('https://adv4-nonexistent-toggle.com');
+      expect(null).assertEqual(src.getSource('https://adv4-nonexistent-toggle.com'));
     });
   });
 }

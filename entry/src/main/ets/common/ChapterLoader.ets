@@ -15,6 +15,11 @@ export interface ChapterLoadResult {
   firstContent: string;
 }
 
+/** Validate chapter fetch result: ≥2 chapters and content ≥100 chars. Pure function for testability. */
+export function validateChapterResult(list: ChapterItem[], content: string): boolean {
+  return list.length >= 2 && !!content && content.length >= 100;
+}
+
 /**
  * Verify a source can load chapters: fetch bookInfo → chapterList → test first chapter content.
  * Returns {ok, chapters, firstContent}. ok=false if <2 chapters or content <100 chars.
@@ -31,7 +36,7 @@ export async function verifyAndLoadChapters(
       return { ok: false, chapters: [], firstContent: '' };
     }
     const testContent = await engine.chapterContent(sourceCode, list[0].url);
-    if (!testContent || testContent.length < 100) {
+    if (!validateChapterResult(list, testContent)) {
       hilog.warn(DOMAIN, TAG, 'Source returned short content: %d chars, skipping', testContent ? testContent.length : 0);
       return { ok: false, chapters: [], firstContent: '' };
     }

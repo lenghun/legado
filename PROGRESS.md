@@ -4,13 +4,13 @@
 
 ## 当前状态
 
-项目重构完成（根目录=DevEco工程），UT防护网 267 项全绿（模拟器验证），五轮 OpenCode 委托完成，三轮对抗性测试共发现并修复 10 个真实 bug，1 个文件超标（ContentCache 142>140）。
+项目重构完成（根目录=DevEco工程），UT防护网 283 项全绿（模拟器验证），五轮 OpenCode 委托完成，四轮对抗性测试共发现并修复 10 个真实 bug，0 个文件超标。
 
 ---
 
 ## 测试防护网
 
-### ohosTest 自动化测试 (267 项 — 模拟器全绿)
+### ohosTest 自动化测试 (283 项 — 模拟器全绿)
 
 | 测试套件                  | 用例数 | 覆盖                                               |
 | --------------------- | --- | ------------------------------------------------ |
@@ -33,6 +33,9 @@
 | AdversarialTest       | 24  | 对抗性测试第一轮：10模块边界探针（发现5个bug，已修复）             |
 | Adversarial2Test      | 19  | 对抗性测试第二轮：全量覆盖审计（发现5个bug，已修复 + 14项覆盖测试）  |
 | Adversarial3Test      | 18  | 对抗性测试第三轮：AVSessionFlow/Storage/LocalBookManager/BookSourceManager 深度对抗 |
+| ChapterLoaderTest     | 6   | validateChapterResult 纯函数：≥2章+≥100字验证边界                |
+| TTSAudioHelperTest    | 6   | buildAudioRendererOptions 纯函数：AUDIOBOOK 流配置验证           |
+| Adversarial4Test      | 4   | Storage 特殊字符/1MB + BookSourceManager 空 URL 边界             |
 
 **测试基础设施:**
 
@@ -400,15 +403,16 @@ Bug 2 + Bug 3 叠加：换源时 `findChapterByName` 因空白返回 -1，而 `s
 | 对抗性R1 | `f47dcda` | 24 项对抗测试 + 5 bug 修复 + 死循环守卫 | 8 文件修改 | 192→219 |
 | 对抗性R2 | `cdf476c` | 19 项全量审计 + 5 bug 修复 + 分隔符碰撞修复 | 6 文件修改 | 219→238 |
 | 质量加固R2 | 待提交 | 18 项深度对抗 + AlertDialog 去重 + buildReaderParams 提取 + 行数表刷新 | +1 新文件, 5 文件修改 | 249→267 |
+| 终极优化R5 | 待提交 | ContentCache 142→139 + validateChapterResult/buildAudioRendererOptions 提取 + 16 项新测试 + Task4 性能审查 | 5 文件修改 | 267→283 |
 
 ### 最终状态
 
-- **267 项测试全绿**（模拟器验证 OHOS_REPORT_CODE: 0）
-- **1 个文件超标**（ContentCache 142 > 140 上限，tocs LRU 修复 +4 行未同步拆分）
+- **283 项测试全绿**（模拟器验证 OHOS_REPORT_CODE: 0）
+- **0 个文件超标**（ContentCache 142→139 修复完成）
 - **编译全通过**（main + ohosTest BUILD SUCCESSFUL）
 - **签名通过**（JAVA_HOME 已永久修复为 DevEco JBR JDK 21）
-- **15 个纯函数提取**（全部有测试覆盖）
-- **三轮对抗性测试 61 项**（共发现 10 个真实 bug，全部修复；第三轮 18 项未发现新 bug，验证现有行为符合约束）
+- **17 个纯函数提取**（全部有测试覆盖）
+- **四轮对抗性测试 65 项**（共发现 10 个真实 bug，全部修复；第三轮 18 项 + 第四轮 4 项未发现新 bug，验证现有行为符合约束）
 - **内存泄漏修复**（ContentCache tocs LRU + Pagination 死循环守卫）
 
 ### 对抗性测试发现的 10 个 bug 汇总
@@ -437,7 +441,7 @@ Bug 2 + Bug 3 叠加：换源时 `findChapterByName` 因空白返回 -1，而 `s
 | TxtParser.ets | `parseChapters()` + `findChapterHeadings()` + `splitByHeadings()` + `splitByChunkSize()` | LocalBookManager | TxtParserTest 13项 + 对抗 6项 |
 | ChapterMatch.ets | `findChapterByName()` | SwitchSourceManager | SwitchSourceMatchTest 6项 + 对抗 2项 |
 | TTSChunker.ets | `splitTextIntoChunks()` + `hardSplit()` + `getParagraphIdx()` + `buildSpeakParams()` + `estimatePcmDurationMs()` | TTSManager | TTSChunkerTest 18项 + 对抗 3项 |
-| TTSAudioHelper.ets | `createAudiobookRenderer()` | TTSManager | — |
+| TTSAudioHelper.ets | `createAudiobookRenderer()` + `buildAudioRendererOptions()` | TTSManager | TTSAudioHelperTest 6项 |
 | BridgeProtocol.ets | `classifyBridgeUrl()` + `parseBridgeId()` + `parseBridgeData()` | BookSourceEngine | BridgeProtocolTest 15项 + 对抗 3项 |
 | SourceParser.ets | `parseSourceCode()` | BookSourceManager | SourceParserTest 8项 + 对抗 2项 |
-| ChapterLoader.ets | `verifyAndLoadChapters()` | ChapterListPage | — |
+| ChapterLoader.ets | `verifyAndLoadChapters()` + `validateChapterResult()` | ChapterListPage | ChapterLoaderTest 6项 |

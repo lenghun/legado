@@ -22,6 +22,7 @@ export class ContentCache {
   private chapters: CacheEntry[] = [];
   private tocs: CacheEntry[] = [];
   private cacheHits: number = 0; private cacheMisses: number = 0;
+  private saveTimerId: number = -1;
 
   private constructor() {}
 
@@ -53,8 +54,6 @@ export class ContentCache {
     hilog.info(DOMAIN, TAG, 'Cache miss: %d hits / %d total, size=%d', this.cacheHits, this.cacheHits + this.cacheMisses, this.chapters.length);
     return null;
   }
-
-  private saveTimerId: number = -1;
 
   putChapterContent(chapterUrl: string, data: string): void {
     const idx = this.chapters.findIndex(e => e.key === chapterUrl);
@@ -92,11 +91,9 @@ export class ContentCache {
   }
 
   clearBook(bookKey: string): void {
-    // Clear chapter list
     this.tocs = this.tocs.filter(e => e.key !== bookKey);
     this.saveTocs();
-    // Note: chapter content is keyed by chapterUrl, not bookKey
-    // Can't easily clear by book without mapping — skip for simplicity
+    // ponytail: chapter content keyed by chapterUrl not bookKey — can't clear by book without mapping
   }
 
   clearAll(): void {
