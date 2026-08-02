@@ -91,12 +91,13 @@ export class BookshelfManager {
     const item = this.items.find(b => b.bookKey === bookKey);
     if (item && item.sourceUrls.includes(sourceUrl)) {
       item.activeSourceUrl = sourceUrl;
+      // 保留 lastChapterName 供 UI 显示/下次打开；lastChapterIndex 重置为安全默认，
+      // ReaderPage 换源后按名匹配并调 updatePosition 覆盖；chunk/page 源相关，重置
       item.lastChapterIndex = 0;
-      item.lastChapterName = '';
       item.lastChunkIndex = 0;
       item.lastPageIndex = 0;
       this.save();
-      hilog.info(DOMAIN, TAG, 'Switched %s to source %s', item.bookName, sourceUrl);
+      hilog.info(DOMAIN, TAG, 'Switched %s to source %s (kept chapterName=%s)', item.bookName, sourceUrl, item.lastChapterName);
     }
   }
 

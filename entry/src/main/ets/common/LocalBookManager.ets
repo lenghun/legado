@@ -1,19 +1,15 @@
 import { fileIo } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
 import { ChapterItem } from './BookSourceEngine';
+import { parseChapters as parseChaptersPure, ParsedChapter } from './TxtParser';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'LocalBookManager';
 const DOMAIN = 0x9905;
 
-interface LocalChapter {
-  name: string;
-  content: string;
-}
-
 interface LocalBookData {
   bookName: string;
-  chapters: LocalChapter[];
+  chapters: ParsedChapter[];
 }
 
 interface ImportResult {
@@ -86,7 +82,7 @@ export class LocalBookManager {
 
     hilog.info(DOMAIN, TAG, 'Imported: %s, %d chapters, file: %s', bookName, chapters.length, filePath);
 
-    const chapterList: ChapterItem[] = chapters.map((ch: LocalChapter, idx: number) => {
+    const chapterList: ChapterItem[] = chapters.map((ch: ParsedChapter, idx: number) => {
       return { name: ch.name, url: `local://${bookKey}/${idx}` } as ChapterItem;
     });
     const result: ImportResult = { bookKey: bookKey, chapters: chapterList };
@@ -96,7 +92,7 @@ export class LocalBookManager {
   getChapterList(bookKey: string): ChapterItem[] {
     const data = this.getBookData(bookKey);
     if (!data) return [];
-    return data.chapters.map((ch: LocalChapter, idx: number): ChapterItem => {
+    return data.chapters.map((ch: ParsedChapter, idx: number): ChapterItem => {
       return { name: ch.name, url: `local://${bookKey}/${idx}` };
     });
   }
@@ -128,46 +124,7 @@ export class LocalBookManager {
     }
   }
 
-  private parseChapters(content: string): LocalChapter[] {
-    const chapters: LocalChapter[] = [];
-    // Match chapter headings: 第X章/节/回/卷 标题
-    const regex = /^第[一二三四五六七八九十百千零\d]+[章节回卷]\s*.+/gm;
-    const matches: number[] = [];
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(content)) !== null) {
-      matches.push(match.index);
-    }
-
-    if (matches.length === 0) {
-      // No chapter headings — split by ~3000 chars
-      const chunkSize = 3000;
-      for (let i = 0; i < content.length; i += chunkSize) {
-        const chunk = content.substring(i, Math.min(i + chunkSize, content.length)).trim();
-        if (chunk) {
-          chapters.push({ name: `第${chapters.length + 1}节`, content: chunk });
-        }
-      }
-      return chapters;
-    }
-
-    for (let i = 0; i < matches.length; i++) {
-      const start = matches[i];
-      const end = i + 1 < matches.length ? matches[i + 1] : content.length;
-      const section = content.substring(start, end);
-      const lineEnd = section.indexOf('\n');
-      const name = lineEnd > 0 ? section.substring(0, lineEnd).trim() : section.substring(0, 20).trim();
-      const body = lineEnd > 0 ? section.substring(lineEnd + 1).trim() : '';
-      chapters.push({ name: name, content: body });
-    }
-
-    // Content before first chapter heading (if any)
-    if (matches[0] > 0) {
-      const intro = content.substring(0, matches[0]).trim();
-      if (intro.length > 20) {
-        chapters.unshift({ name: '序章', content: intro });
-      }
-    }
-
-    return chapters;
+  private parseChapters(content: string): ParsedChapter[] {
+    return parseChaptersPure(content);
   }
 }

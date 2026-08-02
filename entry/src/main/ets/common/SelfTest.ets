@@ -495,16 +495,17 @@ export class SelfTest {
       `code='${preservedCode?.substring(0, 20)}' name='${preservedSrc?.name}'`));
     src.removeSource('https://preserve.com');
 
-    // === T60: Bookshelf switchSource resets position ===
+    // === T60: Bookshelf switchSource keeps chapterName for matching ===
     const switchItem = shelf.addBook('切换测试', '作者S', 'https://s1.com', '/b1', '');
     shelf.addBook('切换测试', '作者S', 'https://s2.com', '/b2', '');
     shelf.updatePosition(switchItem.bookKey, 5, '第五章', 3);
     shelf.switchSource(switchItem.bookKey, 'https://s2.com');
     const afterSwitch = shelf.getItem(switchItem.bookKey);
-    results.push(SelfTest.check('Bookshelf switchSource resets position',
+    results.push(SelfTest.check('Bookshelf switchSource keeps chapterName',
       afterSwitch?.activeSourceUrl === 'https://s2.com' &&
-      afterSwitch?.lastChapterIndex === 0 && afterSwitch?.lastChunkIndex === 0,
-      `active=${afterSwitch?.activeSourceUrl} ch=${afterSwitch?.lastChapterIndex}`));
+      afterSwitch?.lastChapterIndex === 0 && afterSwitch?.lastChunkIndex === 0 &&
+      afterSwitch?.lastChapterName === '第五章',
+      `active=${afterSwitch?.activeSourceUrl} ch=${afterSwitch?.lastChapterIndex} name=${afterSwitch?.lastChapterName}`));
     shelf.removeBook(switchItem.bookKey);
 
     // Log summary

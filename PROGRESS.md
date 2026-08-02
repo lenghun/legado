@@ -163,3 +163,59 @@
 - 旧 `docs/08-test-cases.md` 已迁移到 `docs/_legacy/`
 - 新结构: `docs/usecases/` `docs/analysis/` `docs/design/` `docs/workflow/` `docs/reports/`
 - 顶层 docs 文件保留为流程把控索引，细节渐进式补充到子目录
+
+---
+
+## 2026-08-02 四功能编码（OpenCode GLM-5.2 委托）
+
+### 已完成
+
+| 任务 | 新建文件 | 修改文件 | 新增测试 |
+|------|----------|----------|----------|
+| 搜索四级排序+进度 | SearchSort.ets | BookshelfView.ets | SearchSortTest 12项 |
+| TXT章节解析扩展 | TxtParser.ets | LocalBookManager.ets | TxtParserTest 13项 |
+| 睡眠定时章末模式 | — | ReadingFlow.ets, ReaderPage.ets | SleepTimerTest 7项 |
+| 换源按章节名匹配 | — | SwitchSourceManager.ets, BookshelfManager.ets, ReaderPage.ets | SwitchSourceMatchTest 6项 |
+
+### 纯函数提取
+
+- `SearchSort.getMatchType()` + `sortResults()` — 四级排序（equal>tags>contains>other）
+- `TxtParser.parseChapters()` — 组合正则（序章/楔子/Chapter X/卷X + 防误匹配）
+- `ReadingFlow.sleepTimerNextState()` — 定时循环状态机（0→30→60→90→120→-1→0）
+- `SwitchSourceManager.findChapterByName()` — 按章节名匹配索引
+
+### Bug 修复
+
+- 搜索排序只按 sourceCount → 四级排序
+- TXT 解析缺序章/楔子 → 组合正则扩展
+- J03 本节后缺 tts.clear() → 补充
+- J03 一次性触发失效（stopSleepTimer 有 !== -1 守卫）→ 移除守卫
+- 换源后位置重置 → findChapterByName 按名匹配
+- 前序会话 Set 违规 → 改用数组
+- 前序会话中文 tags 失效（[^\w] 对 CJK 无效）→ 改用 split token
+
+### 编译验证
+
+- main + ohosTest 均 BUILD SUCCESSFUL（0 错误）
+- 签名通过（JAVA_HOME 修复为 DevEco JBR JDK 21）
+- 测试: 145 项（原 108 + 新增 37）
+
+### 代码审查（OpenCode 自审）
+
+- P0: BookshelfView.ets 430 行（上限 380）— 待拆分 @Builder
+- P1: 无问题（ArkTS 严格模式零违规、分层正确、测试调实际代码）
+- P2: 5 项建议改进（SwitchSourceManager 余量、searchProgress 清空、纯函数 hilog、空 catch、模糊匹配）
+
+### 待模拟器验证
+
+1. ohosTest 145 项全绿（run-tests.ps1）
+2. 搜索四级排序 + 进度显示
+3. TXT 序章/楔子解析
+4. 睡眠定时循环 + 本节后一次性触发
+5. 换源按名匹配
+
+### 环境修复
+
+- `JAVA_HOME` 用户级环境变量从 `E:\soft\java`（Java 1.8）改为 `E:\soft\DevEco Studio\jbr`（JDK 21）
+
+- 测试报告: `test-reports/2026-08-02-四功能编码.md`

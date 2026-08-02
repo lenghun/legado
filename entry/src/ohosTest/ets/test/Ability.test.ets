@@ -2,7 +2,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
 import { TestContext } from './TestContext';
 import { paginate } from '../../../main/ets/common/Pagination';
-import { shouldAdvanceOnComplete, getNextReadingTarget } from '../../../main/ets/common/ReadingFlow';
+import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState } from '../../../main/ets/common/ReadingFlow';
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata } from '../../../main/ets/common/AVSessionFlow';
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
@@ -11,6 +11,9 @@ import { BookSourceManager, BookSource } from '../../../main/ets/common/BookSour
 import { TTSManager } from '../../../main/ets/common/TTSManager';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { BookItem, ChapterItem } from '../../../main/ets/common/BookSourceEngine';
+import { sortResults, getMatchType, MatchType, SearchResult } from '../../../main/ets/common/SearchSort';
+import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
+import { SwitchSourceManager } from '../../../main/ets/common/SwitchSourceManager';
 
 const DOMAIN = 0x9901;
 const TAG = 'ohosTest';
@@ -1209,6 +1212,271 @@ export default function abilityTest() {
     it('metadata_always_updated_regardless_of_autoContinue', 0, () => {
       expect(true).assertEqual(shouldUpdateMetadata(true));
       expect(true).assertEqual(shouldUpdateMetadata(false));
+    });
+  });
+
+  describe('SearchSortTest', () => {
+    // 匹配等级判定
+    it('matchType_equal_exact_match', 0, () => {
+      expect(MatchType.EQUAL).assertEqual(getMatchType('斗破苍穹', '斗破苍穹'));
+    });
+
+    it('matchType_equal_trims_whitespace', 0, () => {
+      expect(MatchType.EQUAL).assertEqual(getMatchType(' 斗破苍穹 ', '斗破苍穹'));
+    });
+
+    it('matchType_tags_standalone_token', 0, () => {
+      // "斗破苍穹" 作为独立词（空格分隔）
+      expect(MatchType.TAGS).assertEqual(getMatchType('斗破苍穹 全集', '斗破苍穹'));
+    });
+
+    it('matchType_tags_punctuation_boundary', 0, () => {
+      expect(MatchType.TAGS).assertEqual(getMatchType('斗破苍穹·外传', '斗破苍穹'));
+    });
+
+    it('matchType_contains_prefix_not_tags', 0, () => {
+      // 关键词是书名前缀但非独立词 → contains，不是 tags
+      // ponytail: 这是 tags vs contains 的核心区别，防"斗破苍穹全集"误判为 tags
+      expect(MatchType.CONTAINS).assertEqual(getMatchType('斗破苍穹全集', '斗破苍穹'));
+    });
+
+    it('matchType_contains_substring', 0, () => {
+      expect(MatchType.CONTAINS).assertEqual(getMatchType('我的斗破苍穹日记', '斗破苍穹'));
+    });
+
+    it('matchType_other_no_keyword', 0, () => {
+      expect(MatchType.OTHER).assertEqual(getMatchType('凡人修仙', '斗破苍穹'));
+    });
+
+    it('matchType_other_empty_keyword', 0, () => {
+      expect(MatchType.OTHER).assertEqual(getMatchType('斗破苍穹', ''));
+    });
+
+    it('matchType_tags_english_token', 0, () => {
+      expect(MatchType.TAGS).assertEqual(getMatchType('Harry Potter', 'Harry'));
+    });
+
+    // 排序：equal 优先于 tags 优先于 contains，同级按 sourceCount 降序
+    it('sort_equal_before_tags_before_contains', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+        { name: '斗破苍穹 外传', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect('斗破苍穹').assertEqual(sorted[0].name);
+      expect('斗破苍穹 外传').assertEqual(sorted[1].name);
+      expect('斗破苍穹全集').assertEqual(sorted[2].name);
+    });
+
+    it('sort_same_matchType_by_sourceCount_desc', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穷', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
+        { name: '斗破苍穷', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+      ];
+      const sorted = sortResults(results, '斗破苍穷');
+      expect(5).assertEqual(sorted[0].sourceCount);
+      expect(2).assertEqual(sorted[1].sourceCount);
+    });
+
+    it('sort_does_not_mutate_input', 0, () => {
+      const results: SearchResult[] = [
+        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+      ];
+      const sorted = sortResults(results, 'A');
+      // 入参顺序不变
+      expect('B').assertEqual(results[0].name);
+      expect('A').assertEqual(sorted[0].name);
+    });
+  });
+
+  describe('TxtParserTest', () => {
+    // 标准格式（回归）
+    it('parse_standard_chapter_headings', 0, () => {
+      const txt = '第一章 开始\n内容1\n第二章 继续\n内容2';
+      const chapters = parseChapters(txt);
+      expect(2).assertEqual(chapters.length);
+      expect('第一章 开始').assertEqual(chapters[0].name);
+    });
+
+    it('parse_mixed_jie_hui_juan', 0, () => {
+      const txt = '第一节 开始\n内容1\n第二回 继续\n内容2\n第三卷 结束\n内容3';
+      const chapters = parseChapters(txt);
+      // "第三卷 结束" — 卷后有空格，匹配
+      expect(3).assertEqual(chapters.length);
+    });
+
+    // 序章/楔子/前言/引言/序言
+    it('parse_prologue_xuzi', 0, () => {
+      const txt = '序章 开始\n引言内容\n第一章 正文\n内容';
+      const chapters = parseChapters(txt);
+      expect(2).assertEqual(chapters.length);
+      expect('序章 开始').assertEqual(chapters[0].name);
+    });
+
+    it('parse_xiezi_heading', 0, () => {
+      const txt = '楔子 起源\n内容\n第一章 正式\n内容';
+      const chapters = parseChapters(txt);
+      expect(2).assertEqual(chapters.length);
+      expect('楔子 起源').assertEqual(chapters[0].name);
+    });
+
+    // Chapter X（英文，大小写不敏感）
+    it('parse_chapter_english', 0, () => {
+      const txt = 'Chapter 1 Begin\ncontent1\nChapter 2 End\ncontent2';
+      const chapters = parseChapters(txt);
+      expect(2).assertEqual(chapters.length);
+      expect('Chapter 1 Begin').assertEqual(chapters[0].name);
+    });
+
+    it('parse_chapter_lowercase', 0, () => {
+      const txt = 'chapter 1 intro\ncontent\nchapter 2 next\ncontent';
+      const chapters = parseChapters(txt);
+      expect(2).assertEqual(chapters.length);
+    });
+
+    // 独立卷标（卷X，无"第"前缀）
+    it('parse_standalone_volume', 0, () => {
+      const txt = '卷一 起源\n内容1\n卷二 发展\n内容2';
+      const chapters = parseChapters(txt);
+      expect(2).assertEqual(chapters.length);
+      expect('卷一 起源').assertEqual(chapters[0].name);
+    });
+
+    // 防误匹配：第一封信（"封"非章节量词）
+    it('no_false_match_feng', 0, () => {
+      const txt = '第一封信\n内容正文段落\n卷心菜做法\n更多内容';
+      const chapters = parseChapters(txt);
+      // 无章节标题命中 → 走 chunk fallback
+      expect(true).assertEqual(chapters.length >= 1);
+      expect('第1节').assertEqual(chapters[0].name);
+    });
+
+    // 防误匹配：第一卷心菜（"第X卷"要求卷后空格，"心菜"非空格）
+    it('no_false_match_juanxincai', 0, () => {
+      const txt = '第一卷心菜的做法\n详细步骤\n第一章 正式开始\n正文';
+      const chapters = parseChapters(txt);
+      // "第一卷心菜的做法" 不应匹配为"第X卷"章节；仅"第一章"命中
+      expect(1).assertEqual(chapters.length);
+      expect('第一章 正式开始').assertEqual(chapters[0].name);
+    });
+
+    // 空内容
+    it('parse_empty_content', 0, () => {
+      const chapters = parseChapters('');
+      expect(0).assertEqual(chapters.length);
+    });
+
+    // 首标题前的引言作为序章
+    it('parse_intro_as_prologue', 0, () => {
+      const intro = '这是故事开始前的引言，介绍背景和设定。';
+      const txt = intro + '\n第一章 开始\n内容';
+      const chapters = parseChapters(txt);
+      expect(2).assertEqual(chapters.length);
+      expect('序章').assertEqual(chapters[0].name);
+    });
+
+    // findChapterHeadings 直接返回索引
+    it('find_headings_returns_indices', 0, () => {
+      const txt = '第一章 A\nx\n第二章 B\ny';
+      const indices = findChapterHeadings(txt);
+      expect(2).assertEqual(indices.length);
+      expect(0).assertEqual(indices[0]);
+    });
+  });
+
+  describe('SleepTimerTest', () => {
+    // 定时循环状态机（J02 回归：曾因 stopSleepTimer 先重置导致 if-chain 失效）
+    it('cycle_off_to_30', 0, () => {
+      expect(30).assertEqual(sleepTimerNextState(0));
+    });
+
+    it('cycle_30_to_60', 0, () => {
+      expect(60).assertEqual(sleepTimerNextState(30));
+    });
+
+    it('cycle_60_to_90', 0, () => {
+      expect(90).assertEqual(sleepTimerNextState(60));
+    });
+
+    it('cycle_90_to_120', 0, () => {
+      expect(120).assertEqual(sleepTimerNextState(90));
+    });
+
+    it('cycle_120_to_chapter_end', 0, () => {
+      expect(-1).assertEqual(sleepTimerNextState(120));
+    });
+
+    it('cycle_chapter_end_to_off', 0, () => {
+      // 一次性：本节后(-1) 触发后回到关(0)，恢复播放不会再次自动停止
+      expect(0).assertEqual(sleepTimerNextState(-1));
+    });
+
+    it('cycle_full_loop', 0, () => {
+      // 完整循环：0→30→60→90→120→-1→0
+      let state = 0;
+      state = sleepTimerNextState(state);
+      expect(30).assertEqual(state);
+      state = sleepTimerNextState(state);
+      expect(60).assertEqual(state);
+      state = sleepTimerNextState(state);
+      expect(90).assertEqual(state);
+      state = sleepTimerNextState(state);
+      expect(120).assertEqual(state);
+      state = sleepTimerNextState(state);
+      expect(-1).assertEqual(state);
+      state = sleepTimerNextState(state);
+      expect(0).assertEqual(state);
+    });
+  });
+
+  describe('SwitchSourceMatchTest', () => {
+    // 换源按章节名匹配位置
+    it('match_finds_chapter_by_exact_name', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '第一章 开始', url: 'url1' },
+        { name: '第二章 继续', url: 'url2' },
+        { name: '第三章 结束', url: 'url3' },
+      ];
+      expect(1).assertEqual(SwitchSourceManager.findChapterByName(list, '第二章 继续'));
+    });
+
+    it('match_returns_zero_index_for_first', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '序章', url: 'url0' },
+        { name: '第一章', url: 'url1' },
+      ];
+      expect(0).assertEqual(SwitchSourceManager.findChapterByName(list, '序章'));
+    });
+
+    it('match_returns_minus_one_when_not_found', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '第一章 开始', url: 'url1' },
+        { name: '第二章 继续', url: 'url2' },
+      ];
+      expect(-1).assertEqual(SwitchSourceManager.findChapterByName(list, '不存在的章节'));
+    });
+
+    it('match_returns_minus_one_for_empty_name', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '第一章', url: 'url1' },
+      ];
+      expect(-1).assertEqual(SwitchSourceManager.findChapterByName(list, ''));
+    });
+
+    it('match_returns_minus_one_for_empty_list', 0, () => {
+      const list: ChapterItem[] = [];
+      expect(-1).assertEqual(SwitchSourceManager.findChapterByName(list, '第一章'));
+    });
+
+    it('match_finds_first_occurrence_on_duplicate', 0, () => {
+      // 同名章节返回第一个匹配（edge case：源数据重复）
+      const list: ChapterItem[] = [
+        { name: '重复章', url: 'url1' },
+        { name: '重复章', url: 'url2' },
+      ];
+      expect(0).assertEqual(SwitchSourceManager.findChapterByName(list, '重复章'));
     });
   });
 }

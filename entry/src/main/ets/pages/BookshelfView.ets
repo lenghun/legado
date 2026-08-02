@@ -5,6 +5,7 @@ import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngi
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
+import { sortResults, SearchResult } from '../common/SearchSort';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { inputMethod } from '@kit.IMEKit';
 
@@ -13,16 +14,6 @@ const TAG = 'BookshelfView';
 interface SourceInfo {
   code: string;
   name: string;
-}
-
-interface SearchResult {
-  name: string;
-  author: string;
-  bookUrl: string;
-  coverUrl: string;
-  lastChapter: string;
-  sourceCount: number;
-  isLocal: boolean;
 }
 
 @Component
@@ -34,6 +25,7 @@ export struct BookshelfView {
   @State bookshelf: BookshelfItem[] = [];
   @State showMoreActions: boolean = false;
   @State searchResults: SearchResult[] = [];
+  @State searchProgress: string = ''; // 搜索进度 "搜索中... N/M"
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
   private resultSourceMap: Map<string, SourceInfo> = new Map();
@@ -113,13 +105,26 @@ export struct BookshelfView {
 
       // Status line — merged, simple
       if (this.searchResults.length === 0) {
-        Text(`${this.bookshelf.length}本书 · ${this.sources.length}个书源 · 长按删除`)
-          .width('100%').fontSize(12).fontColor('#888')
-          .padding({ left: 12, top: 4, bottom: 4 })
+        if (this.searching && this.searchProgress) {
+          Text(this.searchProgress)
+            .width('100%').fontSize(12).fontColor('#64b5f6')
+            .padding({ left: 12, top: 4, bottom: 4 })
+        } else {
+          Text(`${this.bookshelf.length}本书 · ${this.sources.length}个书源 · 长按删除`)
+            .width('100%').fontSize(12).fontColor('#888')
+            .padding({ left: 12, top: 4, bottom: 4 })
+        }
       }
 
       // Bookshelf or search results
       if (this.searchResults.length > 0) {
+        // Search progress line
+        if (this.searchProgress) {
+          Text(this.searchProgress)
+            .fontSize(12).fontColor(this.searching ? '#64b5f6' : '#888')
+            .width('100%').padding({ left: 12, top: 4, bottom: 4 })
+        }
+
         // Search results with local/remote separation
         List({ space: 1 }) {
           if (this.searchResults.some(r => r.isLocal)) {
@@ -134,7 +139,7 @@ export struct BookshelfView {
               this.SearchResultItem(item)
             }
           })
-          
+
           if (this.searchResults.some(r => !r.isLocal)) {
             ListItem() {
               Text('书源搜索结果')
@@ -204,7 +209,13 @@ export struct BookshelfView {
       }
 
       if (this.searching) {
-        LoadingProgress().width(32).height(32).margin({ bottom: 12 })
+        Column({ space: 4 }) {
+          LoadingProgress().width(28).height(28)
+          if (this.searchProgress) {
+            Text(this.searchProgress).fontSize(12).fontColor('#888')
+          }
+        }
+        .width('100%').margin({ bottom: 12 })
       }
     }
     .width('100%').height('100%')
@@ -318,6 +329,7 @@ export struct BookshelfView {
     }
     this.searching = true;
     this.searchResults = [];
+    this.searchProgress = `搜索中... 0/${this.sources.length}`;
     this.resultSourceMap.clear();
 
     // Batch search: 10 concurrent max, merge results after each batch
@@ -360,11 +372,17 @@ export struct BookshelfView {
           }
         }
       }
+      // Update progress after each batch
+      const searchedCount = Math.min(i + BATCH_SIZE, this.sources.length);
+      this.searchProgress = `搜索中... ${searchedCount}/${this.sources.length}`;
+
       // Update results after each batch — @State reassignment triggers re-render
-      const remoteSorted = Array.from(bookMap.values()).sort((a: SearchResult, b: SearchResult) => b.sourceCount - a.sourceCount);
+      const remoteResults = Array.from(bookMap.values());
+      const remoteSorted = sortResults(remoteResults, this.keyword);
       this.searchResults = [...localResults, ...remoteSorted];
     }
 
+    this.searchProgress = '搜索完成';
     this.searching = false;
   }
 

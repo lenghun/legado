@@ -5,7 +5,7 @@
 
 import { BookSourceManager, BookSource } from './BookSourceManager';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
-import { BookSourceEngine, BookItem } from './BookSourceEngine';
+import { BookSourceEngine, BookItem, ChapterItem } from './BookSourceEngine';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'SwitchSourceManager';
@@ -103,5 +103,17 @@ export class SwitchSourceManager {
       }
       return s;
     });
+  }
+
+  /**
+   * 在新源章节列表中按名匹配章节，返回索引。
+   * 换源后保持阅读位置：同名章节 → 匹配索引；未找到 → -1（调用方回退到 0）。
+   */
+  static findChapterByName(chapters: ChapterItem[], name: string): number {
+    if (!name || name.length === 0) return -1;
+    for (let i = 0; i < chapters.length; i++) {
+      if (chapters[i].name === name) return i;
+    }
+    return -1;
   }
 }

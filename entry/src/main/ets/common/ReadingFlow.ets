@@ -12,6 +12,21 @@ export interface OnCompleteResult {
 }
 
 /**
+ * 睡眠定时循环下一状态。
+ * 循环：0(关) → 30 → 60 → 90 → 120 → -1(本节后) → 0(关)
+ * 提取为纯函数：J02 曾因 stopSleepTimer 先重置导致 if-chain 永远走第一分支的 bug，
+ * 独立后可在不依赖 UI 状态的情况下验证循环正确性。
+ */
+export function sleepTimerNextState(prev: number): number {
+  if (prev === 0) return 30;
+  if (prev === 30) return 60;
+  if (prev === 60) return 90;
+  if (prev === 90) return 120;
+  if (prev === 120) return -1;
+  return 0; // prev === -1 或其他 → 关
+}
+
+/**
  * Decide what to do when the current page's TTS finishes.
  * Extracted from ReaderPage.handlePageComplete (was private, untestable).
  */

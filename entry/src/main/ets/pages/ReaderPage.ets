@@ -4,6 +4,7 @@ import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { paginate } from '../common/Pagination';
+import { sleepTimerNextState } from '../common/ReadingFlow';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
@@ -240,6 +241,7 @@ struct ReaderPage {
       this.autoContinue = false;
       this.stopSleepTimer();
       this.tts.pause();
+      this.tts.clear();
       this.isPlaying = false;
       this.statusMsg = '本节已播完，定时停止';
       return;
@@ -727,14 +729,14 @@ struct ReaderPage {
   }
 
   private async switchSource(bookKey: string, newSourceUrl: string): Promise<void> {
+    // 保存当前章节名（换源前），用于在新源章节列表中按名匹配
+    const savedChapterName = this.params.chapterList?.[this.currentIdx]?.name || '';
     BookshelfManager.getInstance().switchSource(bookKey, newSourceUrl);
     const srcMgr = BookSourceManager.getInstance();
     const newSourceCode = srcMgr.getSourceCode(newSourceUrl);
     const newBookUrl = BookshelfManager.getInstance().getBookUrl(bookKey, newSourceUrl);
     this.params.sourceCode = newSourceCode;
     this.params.bookUrl = newBookUrl;
-    // Save current position before switching
-    const savedChapterIdx = this.currentIdx;
     this.loading = true;
     try {
       const info = await this.engine.bookInfo(newSourceCode, newBookUrl);
@@ -743,8 +745,15 @@ struct ReaderPage {
       if (list.length > 0) {
         this.params.chapterList = list;
         this.params.totalChapters = list.length;
-        // Try to keep the same chapter index, clamp to new list length
-        this.currentIdx = Math.min(savedChapterIdx, list.length - 1);
+        // 按章节名在新源列表中匹配位置
+        const matchedIdx = SwitchSourceManager.findChapterByName(list, savedChapterName);
+        this.currentIdx = matchedIdx >= 0 ? matchedIdx : 0;
+        if (matchedIdx >= 0) {
+          hilog.info(0x9901, TAG, 'findChapterByName: matched at %d: %s', matchedIdx, savedChapterName);
+        } else {
+          hilog.info(0x9901, TAG, 'findChapterByName: no match for %s, reset to 0', savedChapterName);
+        }
+        BookshelfManager.getInstance().updatePosition(bookKey, this.currentIdx, list[this.currentIdx].name, 0);
         this.loadContent();
       } else {
         this.loading = false;
@@ -759,12 +768,7 @@ struct ReaderPage {
   private toggleSleepTimer(): void {
     const prev = this.sleepMinutes;
     this.stopSleepTimer();
-    if (prev === 0) { this.sleepMinutes = 30; }
-    else if (prev === 30) { this.sleepMinutes = 60; }
-    else if (prev === 60) { this.sleepMinutes = 90; }
-    else if (prev === 90) { this.sleepMinutes = 120; }
-    else if (prev === 120) { this.sleepMinutes = -1; }
-    else { this.sleepMinutes = 0; }
+    this.sleepMinutes = sleepTimerNextState(prev);
     if (this.sleepMinutes > 0) {
       this.sleepRemaining = this.sleepMinutes;
       this.sleepTimerId = setInterval(() => {
@@ -772,8 +776,8 @@ struct ReaderPage {
         if (this.sleepRemaining <= 0) {
           this.stopSleepTimer();
           this.autoContinue = false;
-    this.tts.pause();
-    this.tts.clear();
+          this.tts.pause();
+          this.tts.clear();
           this.isPlaying = false;
           this.statusMsg = '定时结束';
         }
@@ -786,9 +790,7 @@ struct ReaderPage {
       clearInterval(this.sleepTimerId);
       this.sleepTimerId = -1;
     }
-    if (this.sleepMinutes !== -1) {
-      this.sleepMinutes = 0;
-      this.sleepRemaining = 0;
-    }
+    this.sleepMinutes = 0;
+    this.sleepRemaining = 0;
   }
 }
