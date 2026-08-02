@@ -77,7 +77,7 @@ export class Storage {
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'putFile failed: %s', String(e));
     } finally {
-      if (fd) { try { fileIo.closeSync(fd); } catch (e) { /* ignore */ } }
+      if (fd) { try { fileIo.closeSync(fd); } catch (e) { hilog.error(DOMAIN, TAG, 'closeSync failed: %s', String(e)); } }
     }
   }
 
@@ -98,7 +98,7 @@ export class Storage {
       hilog.error(DOMAIN, TAG, 'getFile failed: %s', String(e));
       return defaultVal;
     } finally {
-      if (fd) { try { fileIo.closeSync(fd); } catch (e) { /* ignore */ } }
+      if (fd) { try { fileIo.closeSync(fd); } catch (e) { hilog.error(DOMAIN, TAG, 'closeSync failed: %s', String(e)); } }
     }
   }
 }

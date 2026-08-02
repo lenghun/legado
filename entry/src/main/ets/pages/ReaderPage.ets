@@ -1,7 +1,7 @@
 ﻿import { router, window, display } from '@kit.ArkUI';
-import { BookSourceEngine, ChapterItem, BookItem } from '../common/BookSourceEngine';
+import { BookSourceEngine, ChapterItem } from '../common/BookSourceEngine';
 import { TTSManager, TTSState } from '../common/TTSManager';
-import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
+import { BookshelfManager } from '../common/BookshelfManager';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { paginate } from '../common/Pagination';
 import { sleepTimerNextState } from '../common/ReadingFlow';

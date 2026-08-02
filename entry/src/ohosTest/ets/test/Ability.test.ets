@@ -2317,4 +2317,141 @@ export default function abilityTest() {
       expect(1).assertEqual(r.paraStart[1]);
     });
   });
+
+  // ===========================================================================
+  // MutationTest — 变异测试（不变式验证）
+  // 不修改源代码，断言原函数输出符合不变式。源码被改坏时，不变式测试失败。
+  // 覆盖 M1-M7 变异：排序反转/不拷贝/splitPos错误/无换行/maxLen+1/off-by-one/循环步长。
+  // ===========================================================================
+  describe('MutationTest', () => {
+
+    // === sortResults 不变式 ===
+
+    // 不变式：结果长度 = 输入长度
+    it('MUT_sortResults_length_equals_input', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect(sorted.length).assertEqual(results.length);
+    });
+
+    // M1 变异：升序变降序 → matchType 非递增不变式失败
+    it('MUT_sortResults_matchType_non_decreasing', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+        { name: '斗破苍穹 外传', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
+        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      // 排序后 matchType 应非递减（equal(0) → tags(1) → contains(2) → other(3)）
+      for (let i = 1; i < sorted.length; i++) {
+        const prev = getMatchType(sorted[i - 1].name, '斗破苍穹');
+        const curr = getMatchType(sorted[i].name, '斗破苍穹');
+        expect(true).assertEqual(curr >= prev);
+      }
+    });
+
+    // M2 变异：不拷贝入参直接 sort → 入参被修改
+    it('MUT_sortResults_does_not_mutate_input', 0, () => {
+      const results: SearchResult[] = [
+        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
+        { name: 'C', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+      ];
+      const originalNames: string[] = [];
+      for (const r of results) { originalNames.push(r.name); }
+      sortResults(results, 'A');
+      for (let i = 0; i < results.length; i++) {
+        expect(originalNames[i]).assertEqual(results[i].name);
+      }
+    });
+
+    // === paginate 不变式 ===
+
+    // M3 (splitPos -1) + M4 (不加换行符) → 内容丢失
+    it('MUT_paginate_content_preserved', 0, () => {
+      const paragraphs = ['第一段内容', '第二段比较长的内容用来测试分页', '第三段'];
+      let inputChars = 0;
+      for (const p of paragraphs) { inputChars += p.length; }
+      const result = paginate(paragraphs, 14, 17, 2);
+      const pageChars = result.content.join('').length;
+      expect(true).assertEqual(pageChars >= inputChars);
+    });
+
+    // 不变式：paraStart 长度 = content 长度
+    it('MUT_paginate_paraStart_length_equals_content', 0, () => {
+      const paragraphs = ['短段', '比较长的段落内容用来测试', 'a'.repeat(300), '尾段'];
+      const result = paginate(paragraphs, 14, 17, 2);
+      expect(result.paraStart.length).assertEqual(result.content.length);
+    });
+
+    // === hardSplit 不变式 ===
+
+    // M5 变异：maxLen+1 → 每块超限
+    it('MUT_hardSplit_each_chunk_within_maxLen', 0, () => {
+      const text = 'a'.repeat(100);
+      const maxLen = 30;
+      const chunks = hardSplit(text, maxLen);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length <= maxLen);
+      }
+    });
+
+    it('MUT_hardSplit_boundary_exact_division', 0, () => {
+      const chunks = hardSplit('abcdef', 2);
+      expect(3).assertEqual(chunks.length);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length <= 2);
+      }
+    });
+
+    // === findChapterByName 不变式 ===
+
+    // M6 变异：返回 i+1 → 最后一个匹配返回 length（越界）
+    it('MUT_findChapterByName_result_in_bounds', 0, () => {
+      const list: ChapterItem[] = [
+        { name: '第一章', url: '/u1' },
+        { name: '第二章', url: '/u2' },
+        { name: '第三章', url: '/u3' },
+      ];
+      const idx1 = findChapterByName(list, '第一章');
+      const idx3 = findChapterByName(list, '第三章');
+      const idxNotFound = findChapterByName(list, '不存在');
+      const idxEmpty = findChapterByName(list, '');
+      expect(true).assertEqual(idx1 >= 0 && idx1 < list.length);
+      expect(true).assertEqual(idx3 >= 0 && idx3 < list.length);
+      expect(-1).assertEqual(idxNotFound);
+      expect(-1).assertEqual(idxEmpty);
+    });
+
+    it('MUT_findChapterByName_empty_list_safe', 0, () => {
+      const list: ChapterItem[] = [];
+      const result = findChapterByName(list, 'test');
+      expect(true).assertEqual(result === -1 || result < list.length);
+    });
+
+    // === sleepTimerNextState 不变式 ===
+
+    // M7 变异：30 改为 15 → 循环不匹配 → 无法回到 0
+    it('MUT_sleepTimerNextState_six_steps_return_to_zero', 0, () => {
+      let state = 0;
+      for (let i = 0; i < 6; i++) {
+        state = sleepTimerNextState(state);
+      }
+      expect(0).assertEqual(state);
+    });
+
+    it('MUT_sleepTimerNextState_cycle_values_valid', 0, () => {
+      const validValues: number[] = [0, 30, 60, 90, 120, -1];
+      let state = 0;
+      for (let i = 0; i < 7; i++) {
+        state = sleepTimerNextState(state);
+        expect(true).assertEqual(validValues.includes(state));
+      }
+    });
+  });
 }

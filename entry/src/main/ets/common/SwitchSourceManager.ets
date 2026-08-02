@@ -3,13 +3,9 @@
  * 从 ReaderPage 提取，纯逻辑可测试。
  */
 
-import { BookSourceManager, BookSource } from './BookSourceManager';
+import { BookSourceManager } from './BookSourceManager';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
-import { hilog } from '@kit.PerformanceAnalysisKit';
-
-const TAG = 'SwitchSourceManager';
-const DOMAIN = 0x9901;
 
 export interface SourceOption {
   url: string;

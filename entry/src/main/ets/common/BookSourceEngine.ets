@@ -1,7 +1,6 @@
 import { webview } from '@kit.ArkWeb';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { Storage } from './Storage';
 import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from './BridgeProtocol';
 
 const TAG = 'BookSourceEngine';
