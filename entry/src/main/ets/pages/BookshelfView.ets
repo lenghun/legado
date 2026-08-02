@@ -1,7 +1,7 @@
 ﻿import { router } from '@kit.ArkUI';
 import { picker, fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
-import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
+import { BookSourceEngine, BookItem, BookSource, ChapterItem } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
@@ -221,7 +221,11 @@ export struct BookshelfView {
       this.bookshelf = BookshelfManager.getInstance().getBookshelf();
 
       showAlert('导入成功', `「${bookName}」\n共 ${chapters.length} 章`, '阅读', () => {
-        router.pushUrl({ url: 'pages/ChapterListPage', params: this.buildReaderParams(bookKey, bookName, '本地导入', BookshelfManager.makeBookKey(bookName, '本地导入'), 'local', 0, '', 0, 0) });
+        router.pushUrl({ url: 'pages/ReaderPage', params: {
+          'bookUrl': bookKey, 'bookName': bookName, 'bookKey': BookshelfManager.makeBookKey(bookName, '本地导入'),
+          'sourceCode': 'local', 'chapterIndex': 0, 'chapterName': '', 'chapterUrl': '',
+          'totalChapters': chapters.length, 'chapterList': chapters, 'startChunk': 0, 'startPage': 0,
+        } as Record<string, Object> });
       }, '稍后');
     } catch (e) {
       hilog.error(0x9901, TAG, 'pickLocalFile failed: %s', (e as Error).message);
@@ -325,22 +329,24 @@ export struct BookshelfView {
     });
 
     const sourceCode = cached ? cached.code : this.sources[0]?.code || '';
-    router.pushUrl({ url: 'pages/ChapterListPage', params: this.buildReaderParams(item.bookUrl, item.name, item.author, bookKey, sourceCode, 0, '', 0, 0) });
+    router.pushUrl({ url: 'pages/ReaderPage', params: this.buildReaderParams(item.bookUrl, item.name, bookKey, sourceCode, 0, '', 0, 0) });
   }
 
   private openBookshelfItem(item: BookshelfItem): void {
     const isLocal = item.activeSourceUrl === 'local';
     const bookUrl = isLocal ? (item.bookUrls['local'] || item.bookKey) : BookshelfManager.getInstance().getBookUrl(item.bookKey, item.activeSourceUrl);
     const sourceCode = isLocal ? 'local' : this.srcMgr.getSourceCode(item.activeSourceUrl);
-    router.pushUrl({ url: 'pages/ChapterListPage', params: this.buildReaderParams(bookUrl, item.bookName, item.author, item.bookKey, sourceCode, item.lastChapterIndex, item.lastChapterName, item.lastChunkIndex, item.lastPageIndex || 0) });
+    router.pushUrl({ url: 'pages/ReaderPage', params: this.buildReaderParams(bookUrl, item.bookName, item.bookKey, sourceCode, item.lastChapterIndex, item.lastChapterName, item.lastChunkIndex, item.lastPageIndex || 0) });
   }
 
-  /** 构建 ChapterListPage 路由参数 — 3 处调用共用（pickLocalFile/openSearchResult/openBookshelfItem） */
-  private buildReaderParams(bookUrl: string, bookName: string, author: string, bookKey: string, sourceCode: string, lastChapterIndex: number, lastChapterName: string, lastChunkIndex: number, startPage: number): Record<string, Object> {
+  /** 构建 ReaderPage 路由参数 — chapterList 为空时 ReaderPage 异步加载 */
+  private buildReaderParams(bookUrl: string, bookName: string, bookKey: string, sourceCode: string, chapterIndex: number, chapterName: string, startChunk: number, startPage: number): Record<string, Object> {
     return {
-      'bookUrl': bookUrl, 'bookName': bookName, 'author': author, 'bookKey': bookKey,
-      'sourceCode': sourceCode, 'lastChapterIndex': lastChapterIndex, 'lastChapterName': lastChapterName,
-      'lastChunkIndex': lastChunkIndex, 'autoOpenReader': true, 'startPage': startPage,
+      'bookUrl': bookUrl, 'bookName': bookName, 'bookKey': bookKey,
+      'sourceCode': sourceCode, 'chapterIndex': chapterIndex,
+      'chapterName': chapterName, 'chapterUrl': '',
+      'totalChapters': 0, 'chapterList': [] as ChapterItem[],
+      'startChunk': startChunk, 'startPage': startPage,
     };
   }
 }

@@ -24,13 +24,14 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | ----------------------- | -------------------------- | --- | ----- |
 | **pages/**              |                            |     |       |
 | MainPage.ets            | Tab 导航 + WebView 初始化       | 120 | 94 ✅ |
-| BookshelfView.ets       | 书架 UI + 搜索 + 本地导入          | 380 | 346 ✅ |
+| BookshelfView.ets       | 书架 UI + 搜索 + 本地导入          | 380 | 352 ✅ |
 | pages/components/SearchResultsList.ets | 搜索结果列表子组件（从 BookshelfView 提取） | 100 | 76 ✅ |
 | pages/components/ChapterListItems.ets | 章节列表子组件（从 ChapterListPage 提取） | 60 | 32 ✅ |
 | SourceView.ets          | 书源管理 UI + 导入 + 校验          | 380 | 324 ✅ |
-| ReaderPage.ets          | 阅读 + TTS + 翻页 + 换源面板       | 800 | 799 ✅ |
-| ChapterListPage.ets     | 章节目录                       | 200 | 179 ✅ |
+| ReaderPage.ets          | 阅读 + TTS + 翻页 + 换源面板 + 异步章节加载 | 800 | 795 ✅ |
+| ChapterListPage.ets     | 章节目录（薄查看器，UX重构后不做加载）       | 200 | 96 ✅  |
 | SettingsView.ets        | 设置 + 缓存 + 自测 + 测试书         | 200 | 69 ✅ |
+| pages/components/ProgressBar.ets | 顶部 2px 进度细条（不确定进度，脉动动画） | 50 | 30 ✅ |
 | **common/ Managers**    |                            |     |       |
 | BookSourceManager.ets   | 书源解析 + 导入 + 校验             | 250 | 232 ✅ |
 | BookSourceEngine.ets    | WebView bridge + HTTP + 执行 | 350 | 345 ✅ |
@@ -54,13 +55,16 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | TTSAudioHelper.ets      | AudioRenderer 创建（从 TTSManager 提取） | 60 | 36 ✅ |
 | BridgeProtocol.ets      | bridge:// URL 路由 + 查询解析（纯函数，从 BookSourceEngine 提取） | 60 | 38 ✅ |
 | SourceParser.ets        | 书源代码解析（纯函数，从 BookSourceManager 提取） | 60 | 42 ✅ |
-| ChapterLoader.ets       | 章节加载验证逻辑（从 ChapterListPage 提取） | 60 | 49 ✅ |
+| ChapterLoader.ets       | 章节加载验证逻辑（从 ChapterListPage 提取） | 60  | 49 ✅ |
+| ChapterListLoader.ets   | 章节列表加载（含自动换源回退 + 预加载，从 ChapterListPage/ReaderPage 提取） | 150 | 138 ✅ |
 
 > **拆分原则**：纯逻辑文件 >250 行必须拆分。UI 文件允许到 800（ReaderPage 例外）。高度内聚的文件（BookSourceEngine/TTSManager）不超过 360。
 >
 > 2026-08-02 第三轮拆分：所有超标文件已降至上限以内。TTSManager 446→303（提取 TTSChunker + TTSAudioHelper），BookSourceEngine 371→346（提取 BridgeProtocol），BookSourceManager 262→232（提取 SourceParser + 修复重复 BookSource 接口），ChapterListPage 250→179（提取 ChapterLoader + ChapterListItems 子组件），MainPage 128→94（简化 onUrlLoadIntercept + 压缩 aboutToAppear）。ContentCache 修复 tocs 无淘汰内存泄漏（+MAX_TOCS=50 LRU）。
 >
 > 2026-08-03 第四轮质量加固：AlertDialogHelper.ets 提取（SourceView 377→324, BookshelfView 379→346, SettingsView 81→69）。行数表全量刷新。ContentCache 142→139（saveTimerId 移入字段块 + 注释压缩）。ChapterLoader 提取 validateChapterResult 纯函数（44→49）。TTSAudioHelper 提取 buildAudioRendererOptions 纯函数（31→36）。
+>
+> 2026-08-03 UX 架构重构：ReaderPage 改为入口页面（异步加载章节列表），BookshelfView 直接路由到 ReaderPage（不经 ChapterListPage），ChapterListPage 简化为薄查看器（router.back + onPageShow）。新增 ChapterListLoader.ets（loadChapterListWithFallback + fetchChapterListForSource + preloadAdjacentChapters）+ ProgressBar.ets（2px 脉动进度条）。ReaderPage 加 isAlive 取消机制 + onPageShow 章节跳转 + 错误覆盖层（重试+换源）。ChapterListPage 230→96，ReaderPage 799→795。
 
 ---
 
@@ -286,6 +290,9 @@ export class XxxManager {
 | `buildAudioRendererOptions()`         | TTSAudioHelper.createAudiobookRenderer | TTSAudioHelper.ets |
 | `verifyAndLoadChapters()`            | ChapterListPage.tryLoadFromSource | ChapterLoader.ets   |
 | `validateChapterResult()`             | ChapterLoader.verifyAndLoadChapters | ChapterLoader.ets |
+| `loadChapterListWithFallback()`      | ChapterListPage.loadChapters + ReaderPage.loadChapterList | ChapterListLoader.ets |
+| `fetchChapterListForSource()`        | ReaderPage.switchSource         | ChapterListLoader.ets |
+| `preloadAdjacentChapters()`          | ReaderPage.preloadAdjacent      | ChapterListLoader.ets |
 
 ---
 

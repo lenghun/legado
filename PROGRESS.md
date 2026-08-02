@@ -1,10 +1,71 @@
 ﻿# 项目进度
 
-> 最后更新: 2026-08-02
+> 最后更新: 2026-08-03
 
 ## 当前状态
 
-项目重构完成（根目录=DevEco工程），UT防护网 283 项全绿（模拟器验证），八轮 OpenCode 委托完成（功能编码→P0/P2修复→超标拆分→四轮对抗测试→质量工程→终极优化），两轮对抗性测试共发现并修复 10 个真实 bug，0 个文件超标，16 个纯函数全部有测试覆盖，pre-commit 三道门禁自动生效。
+项目重构完成（根目录=DevEco工程），UT防护网 283 项全绿（模拟器验证），八轮 OpenCode 委托完成（功能编码→P0/P2修复→超标拆分→四轮对抗测试→质量工程→终极优化），两轮对抗性测试共发现并修复 10 个真实 bug，0 个文件超标，16 个纯函数全部有测试覆盖，pre-commit 三道门禁自动生效。UX 架构重构完成（2026-08-03）：用户点击后立刻进 ReaderPage，异步加载章节列表，顶部进度细条替代转圈圈。
+
+---
+
+## 2026-08-03 UX 架构重构
+
+### 目标
+
+用户点击搜索结果/书架书籍后**立刻进入阅读界面**，不等任何网络请求。加载状态用顶部进度细条表示，切走时立刻取消所有加载，任何时候 UI 能响应操作。
+
+### 改造内容
+
+| 任务 | 文件 | 改动 |
+|------|------|------|
+| ReaderPage 入口化 | ReaderPage.ets (799→795) | 新增 `isAlive` + `loadChapterList()` + `onPageShow()` + `listLoading` 状态，chapterList 为空时异步加载，错误覆盖层加"换源"按钮，所有 async 回调检查 `isAlive` |
+| 顶部进度条 | ProgressBar.ets (新建, 30行) | 2px 脉动蓝色细条，`playMode: Alternate` 无限循环，absolute overlay 不占布局 |
+| 直接路由 ReaderPage | BookshelfView.ets (346→352) | 3 处调用点（openSearchResult/openBookshelfItem/pickLocalFile）改为 `router.pushUrl(ReaderPage)`，不再经过 ChapterListPage |
+| ChapterListPage 薄化 | ChapterListPage.ets (230→96) | 移除 loadChapters/tryLoadFromSource/15s 超时/自动换源逻辑，改为直接显示 params.chapterList，选章用 `router.back()` + `BookshelfManager.updatePosition()`，ReaderPage `onPageShow` 检测变化并加载 |
+| 章节列表加载提取 | ChapterListLoader.ets (新建, 138行) | `loadChapterListWithFallback()`（缓存→当前源→自动换源）+ `fetchChapterListForSource()`（换源用）+ `preloadAdjacentChapters()`（方向感知预加载，从 ReaderPage 提取） |
+
+### 架构变化
+
+**旧流程**：BookshelfView → ChapterListPage (loadChapters: 3 次网络请求 × 13 源遍历, 15s 超时) → ReaderPage
+**新流程**：BookshelfView → ReaderPage (立刻显示, 异步 loadChapterList) → ProgressBar + 内容加载
+
+### 关键设计
+
+- `isAlive` 机制：`aboutToDisappear` 设 `false`，所有 async 回调开头 `if (!this.isAlive) return`
+- `onPageShow`：从 ChapterListPage 返回时检测 `BookshelfManager.lastChapterIndex` 变化，自动加载新章节（避免双 ReaderPage 实例）
+- `loadChapterListWithFallback`：复用 `verifyAndLoadChapters` 纯函数，提取自动换源回退逻辑
+- ProgressBar：脉动 opacity（`Alternate` playMode），不依赖屏幕宽度，设备无关
+- 错误覆盖层：`重试`（智能判断 reload chapterList 还是 content）+ `换源`按钮
+
+### 编译验证
+
+- `CompileArkTS` (main): ✅ BUILD SUCCESSFUL (0 错误)
+- `OhosTestCompileArkTS`: ✅ BUILD SUCCESSFUL (0 错误)
+- `SignHap`: ✅ PASS
+
+### 新增/修改文件清单
+
+| 类型 | 文件 | 行数 |
+|------|------|------|
+| 新建 | `common/ChapterListLoader.ets` | 138 |
+| 新建 | `pages/components/ProgressBar.ets` | 30 |
+| 修改 | `pages/ReaderPage.ets` | 799→795 |
+| 修改 | `pages/BookshelfView.ets` | 346→352 |
+| 修改 | `pages/ChapterListPage.ets` | 230→96 |
+| 修改 | `docs/usecases/M02-阅读翻页.md` | B01/B02/B15 更新 + B16-B20 新增 |
+| 修改 | `docs/analysis/02-architecture-constraints.md` | 新文件登记 + 行数刷新 |
+
+### 待模拟器验证
+
+1. ⏳ B01: 点击搜索结果立刻进 ReaderPage（零等待 + 进度条）
+2. ⏳ B02: 自动换源在 ReaderPage 内异步进行
+3. ⏳ B16: 立刻进入阅读界面（<100ms）
+4. ⏳ B17: 顶部进度细条（不转圈）
+5. ⏳ B18: 切走时取消加载（isAlive）
+6. ⏳ B19: 加载失败错误覆盖层（重试+换源）
+7. ⏳ B20: 加载期间 UI 可响应（返回/目录/换源）
+8. ⏳ B15: 目录选章跳转（router.back + onPageShow）
+9. ⏳ ProgressBar 脉动动画视觉效果
 
 ---
 

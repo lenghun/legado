@@ -10,6 +10,8 @@ import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { SwitchSourceManager, SourceOption } from '../common/SwitchSourceManager';
 import { findChapterByName } from '../common/ChapterMatch';
+import { loadChapterListWithFallback, fetchChapterListForSource, preloadAdjacentChapters } from '../common/ChapterListLoader';
+import { ProgressBar } from './components/ProgressBar';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ReaderPage';
@@ -75,12 +77,15 @@ struct ReaderPage {
   private readonly PAGE_INDICATOR_HEIGHT: number = 20; // approximate page indicator area
   private charsPerLine: number = 38; // calculated at runtime
   private linesPerPage: number = 20; // calculated at runtime
-  private isSwipping: boolean = false;
-  private savedPage: number = 0;
+  @State isSwipping: boolean = false;
+  @State savedPage: number = 0;
+  @State listLoading: boolean = false; // chapter list loading (separate from content loading)
+  private isAlive: boolean = true; // UX: cancel async work when page disappears
 
   async aboutToAppear() {
     const args = router.getParams() as ReaderParams;
-    hilog.info(0x9901, TAG, 'aboutToAppear: chapterIndex=%d startChunk=%d startPage=%d', args?.chapterIndex, args?.startChunk, args?.startPage);
+    hilog.info(0x9901, TAG, 'aboutToAppear: chapterIndex=%d startChunk=%d startPage=%d chapterListLen=%d',
+      args?.chapterIndex, args?.startChunk, args?.startPage, args?.chapterList?.length || 0);
     if (args) {
       this.params = args;
       this.currentIdx = args.chapterIndex;
@@ -88,7 +93,14 @@ struct ReaderPage {
       this.savedPage = args.startPage || 0;
       hilog.info(0x9901, TAG, 'aboutToAppear: savedPage=%d', this.savedPage);
       this.calcPageLayout();
-      this.loadContent();
+      // UX refactor: if chapterList provided (cache/bookshelf), load content directly.
+      // If empty (new search/import), load chapter list async — UI shows immediately with progress bar.
+      if (args.chapterList && args.chapterList.length > 0) {
+        this.loadContent();
+      } else {
+        this.loading = false;
+        this.loadChapterList();
+      }
     } else {
       this.loading = false;
       this.errorMsg = '参数错误：无法加载章节';
@@ -127,6 +139,44 @@ struct ReaderPage {
     );
   }
 
+  /** UX: Load chapter list async — called when params.chapterList is empty. Shows progress bar, doesn't block UI. */
+  private async loadChapterList(): Promise<void> {
+    this.listLoading = true;
+    this.errorMsg = '';
+    try {
+      const r = await loadChapterListWithFallback(this.engine, this.params.sourceCode, this.params.bookUrl, this.params.bookKey);
+      if (!this.isAlive) return;
+      if (r.ok) {
+        this.params.chapterList = r.chapters;
+        this.params.totalChapters = r.chapters.length;
+        this.params.sourceCode = r.sourceCode;
+        this.params.bookUrl = r.bookUrl;
+        this.currentIdx = Math.min(this.currentIdx, r.chapters.length - 1);
+        this.loadContent();
+      } else {
+        this.errorMsg = r.error;
+      }
+    } catch (e) {
+      if (!this.isAlive) return;
+      this.errorMsg = '章节加载失败: ' + (e as Error).message;
+      hilog.error(0x9901, TAG, 'loadChapterList failed: %s', (e as Error).message);
+    } finally {
+      if (this.isAlive) this.listLoading = false;
+    }
+  }
+
+  /** UX: Detect chapter change when returning from ChapterListPage (user selected a chapter). */
+  onPageShow(): void {
+    if (!this.params.bookKey || !this.params.chapterList?.length) return;
+    const item = BookshelfManager.getInstance().getItem(this.params.bookKey);
+    if (item && item.lastChapterIndex !== this.currentIdx && item.lastChapterIndex < this.params.totalChapters) {
+      hilog.info(0x9901, TAG, 'onPageShow: chapter changed %d→%d', this.currentIdx, item.lastChapterIndex);
+      this.currentIdx = item.lastChapterIndex;
+      this.savedPage = item.lastPageIndex || 0;
+      this.loadContent();
+    }
+  }
+
   private nextChapter(): void {
     if (this.currentIdx < this.params.totalChapters - 1) {
       this.currentIdx++;
@@ -158,6 +208,7 @@ struct ReaderPage {
   }
 
   aboutToDisappear() {
+    this.isAlive = false; // UX: cancel all pending async callbacks
     this.stopSleepTimer();
     this.tts.onChapterComplete(() => {});
     this.tts.onStateChange(() => {});
@@ -197,6 +248,7 @@ struct ReaderPage {
           if (text) cache.putChapterContent(url, text);
         }
       }
+      if (!this.isAlive) return; // UX: cancel if user navigated away during fetch
       this.content = text;
       this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
       // Prepend chapter title as first paragraph — same format as body text
@@ -339,23 +391,8 @@ struct ReaderPage {
     });
   }
 
-  private async preloadAdjacent(): Promise<void> {
-    if (this.params.sourceCode === 'local') return;
-    const cache = ContentCache.getInstance();
-    const total = this.params.totalChapters;
-    // Direction-aware: 5 ahead (flip direction), 1 behind
-    const offsets: number[] = this.preloadForward ? [1, 2, 3, 4, 5, -1] : [-1, -2, -3, -4, -5, 1];
-    for (const offset of offsets) {
-      const idx = this.currentIdx + offset;
-      if (idx < 0 || idx >= total) continue;
-      const url = this.params.chapterList[idx].url;
-      if (!cache.getChapterContent(url)) {
-        try {
-          const text = await this.engine.chapterContent(this.params.sourceCode, url);
-          if (text) cache.putChapterContent(url, text);
-        } catch (e) { hilog.error(0x9901, TAG, 'preload failed: %s', (e as Error).message); }
-      }
-    }
+  private preloadAdjacent(): void {
+    preloadAdjacentChapters(this.engine, this.params.sourceCode, this.params.chapterList, this.currentIdx, this.params.totalChapters, this.preloadForward);
   }
 
   private flipLeft(): void {
@@ -405,24 +442,25 @@ struct ReaderPage {
 
   @Builder ReaderContent() {
     Stack() {
-      // Content — always full screen, never affected by controls
-      if (this.loading) {
-        Column({ space: 8 }) {
-          LoadingProgress().width(40).height(40)
-          Text('正在加载...').fontSize(14).fontColor('#888')
-          Button('返回', { type: ButtonType.Normal })
-            .height(36).margin({ top: 8 })
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
-            .onClick(() => { router.back({ url: 'pages/MainPage' }); })
-        }
-        .width('100%').height('100%').justifyContent(FlexAlign.Center)
+      // UX: top progress bar — 2px overlay, doesn't block UI
+      ProgressBar({ active: this.listLoading || this.loading })
+      if (this.listLoading) {
+        Column() { Text('正在加载目录...').fontSize(14).fontColor('#888') }
+          .width('100%').height('100%').justifyContent(FlexAlign.Center)
+      } else if (this.loading && !this.content) {
+        Column() { Text('正在加载...').fontSize(14).fontColor('#888') }
+          .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else if (this.errorMsg) {
-        Column({ space: 8 }) {
-          Text(this.errorMsg).fontSize(14).fontColor('#ef5350')
-          Button('重试', { type: ButtonType.Normal })
-            .height(36)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
-            .onClick(() => { this.loadContent(); })
+        Column({ space: 12 }) {
+          Text(this.errorMsg).fontSize(14).fontColor('#ef5350').textAlign(TextAlign.Center)
+          Row({ space: 8 }) {
+            Button('重试', { type: ButtonType.Normal }).height(36)
+              .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+              .onClick(() => { if (this.params.totalChapters === 0) { this.loadChapterList(); } else { this.loadContent(); } })
+            Button('换源', { type: ButtonType.Normal }).height(36)
+              .backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8)
+              .onClick(() => { this.openSwitchPanel(); })
+          }
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else {
@@ -453,26 +491,19 @@ struct ReaderPage {
         .width('100%').height('100%')
         .alignItems(HorizontalAlign.Start)
         .justifyContent(FlexAlign.Start)
-        .onClick(() => {
-          if (!this.isSwipping) { this.showControls = !this.showControls; }
-        })
+        .onClick(() => { if (!this.isSwipping) { this.showControls = !this.showControls; } })
         .parallelGesture(
           SwipeGesture({ direction: SwipeDirection.Horizontal })
             .onAction((e: GestureEvent) => {
-              this.isSwipping = true;
-              this.showControls = false;
-              if (Math.abs(e.angle) < 90) {
-                this.flipLeft();
-              } else {
-                this.flipRight();
-              }
+              this.isSwipping = true; this.showControls = false;
+              if (Math.abs(e.angle) < 90) { this.flipLeft(); } else { this.flipRight(); }
               setTimeout(() => { this.isSwipping = false; }, 500);
             })
         )
       }
 
       // Top bar overlay — visible when controls shown OR loading OR error
-      if (this.showControls || this.loading || !!this.errorMsg) {
+      if (this.showControls || this.listLoading || this.loading || !!this.errorMsg) {
         Column() {
           Row() {
             Button('返回', { type: ButtonType.Normal })
@@ -480,7 +511,7 @@ struct ReaderPage {
               .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
               .onClick(() => { router.back({ url: 'pages/MainPage' }); })
 
-            if (!this.loading && !this.errorMsg) {
+            if (!this.listLoading && !this.loading && !this.errorMsg) {
               Button('目录', { type: ButtonType.Normal })
                 .height(36).layoutWeight(1).margin({ left: 8, right: 8 })
                 .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
@@ -494,19 +525,14 @@ struct ReaderPage {
           }
           .width('100%').padding({ left: 8, right: 8, top: this.statusBarInset })
 
-          if (!this.loading && !this.errorMsg) {
+          if (!this.listLoading && !this.loading && !this.errorMsg) {
             Row() {
               Column() {
                 Text(this.params.chapterList?.[this.currentIdx]?.name || '')
                   .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
-                Row({ space: 8 }) {
-                  Text(this.params.bookName || '')
-                    .fontSize(12).fontColor('#666').maxLines(1).layoutWeight(1)
-                  Text(`${this.currentIdx + 1}/${this.params.totalChapters}章`)
+                Text(`${this.params.bookName || ''} · ${this.currentIdx + 1}/${this.params.totalChapters}章`)
                   .fontSize(12).fontColor('#666').maxLines(1)
-              }
-            }
-            .alignItems(HorizontalAlign.Start).layoutWeight(1)
+              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
             }
             .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 8 })
           }
@@ -522,43 +548,29 @@ struct ReaderPage {
         Row() {
             if (this.isPlaying) {
               Button(`${SPEEDS[this.speedIdx]}x`, { type: ButtonType.Normal })
-                .width(72).height(44)
-                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
-                .fontSize(15)
+                .width(72).height(44).backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8).fontSize(15)
                 .onClick(() => { this.cycleSpeed(); })
-
               Button('暂停', { type: ButtonType.Normal })
-                .layoutWeight(1).height(48)
-                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(12)
-                .fontSize(18).margin({ left: 8, right: 8 })
-                .enabled(!this.isToggling)
-                .onClick(() => { this.togglePlay(); })
+                .layoutWeight(1).height(48).backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(12).fontSize(18)
+                .margin({ left: 8, right: 8 }).enabled(!this.isToggling).onClick(() => { this.togglePlay(); })
 
               if (this.sleepMinutes > 0) {
                 Button(`${this.sleepRemaining}min`, { type: ButtonType.Normal })
-                  .width(72).height(44)
-                  .backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8)
-                  .fontSize(13)
+                  .width(72).height(44).backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8).fontSize(13)
                   .onClick(() => { this.toggleSleepTimer(); })
               } else if (this.sleepMinutes === -1) {
                 Button('本节后', { type: ButtonType.Normal })
-                  .width(72).height(44)
-                  .backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8)
-                  .fontSize(13)
+                  .width(72).height(44).backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8).fontSize(13)
                   .onClick(() => { this.toggleSleepTimer(); })
               } else {
                 Button('定时', { type: ButtonType.Normal })
-                  .width(72).height(44)
-                  .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+                  .width(72).height(44).backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
                   .onClick(() => { this.toggleSleepTimer(); })
               }
             } else {
               Button('听书', { type: ButtonType.Normal })
-                .width('100%').height(48)
-                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(12)
-                .fontSize(18)
-                .enabled(!this.isToggling)
-                .onClick(() => { this.togglePlay(); })
+                .width('100%').height(48).backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(12).fontSize(18)
+                .enabled(!this.isToggling).onClick(() => { this.togglePlay(); })
             }
           }
           .width('100%')
@@ -572,14 +584,9 @@ struct ReaderPage {
 
       // Status message overlay
       if (this.statusMsg) {
-        Text(this.statusMsg)
-          .fontSize(13).fontColor('#888')
-          .backgroundColor('#000000')
-          .padding({ left: 12, right: 12, top: 4, bottom: 4 })
-          .borderRadius(4)
-          .position({ x: '50%', y: '100%' })
-          .markAnchor({ x: '50%', y: '100%' })
-          .offset({ y: -70 })
+        Text(this.statusMsg).fontSize(13).fontColor('#888').backgroundColor('#000000')
+          .padding({ left: 12, right: 12, top: 4, bottom: 4 }).borderRadius(4)
+          .position({ x: '50%', y: '100%' }).markAnchor({ x: '50%', y: '100%' }).offset({ y: -70 })
       }
     }
     .width('100%').height('100%').expandSafeArea()
@@ -726,45 +733,34 @@ struct ReaderPage {
       'lastChapterIndex': this.currentIdx,
       'lastChapterName': chapterName,
       'lastChunkIndex': this.tts.getCurrentChunk(),
+      'chapterList': this.params.chapterList,
       'autoOpenReader': false,
     };
     router.pushUrl({ url: 'pages/ChapterListPage', params: params });
   }
 
   private async switchSource(bookKey: string, newSourceUrl: string): Promise<void> {
-    // 保存当前章节名（换源前），用于在新源章节列表中按名匹配
     const savedChapterName = this.params.chapterList?.[this.currentIdx]?.name || '';
     BookshelfManager.getInstance().switchSource(bookKey, newSourceUrl);
-    const srcMgr = BookSourceManager.getInstance();
-    const newSourceCode = srcMgr.getSourceCode(newSourceUrl);
+    const newSourceCode = BookSourceManager.getInstance().getSourceCode(newSourceUrl);
     const newBookUrl = BookshelfManager.getInstance().getBookUrl(bookKey, newSourceUrl);
     this.params.sourceCode = newSourceCode;
     this.params.bookUrl = newBookUrl;
-    this.loading = true;
-    try {
-      const info = await this.engine.bookInfo(newSourceCode, newBookUrl);
-      const tocUrl = (info && info.tocUrl) ? info.tocUrl : newBookUrl;
-      const list = await this.engine.chapterList(newSourceCode, tocUrl);
-      if (list.length > 0) {
-        this.params.chapterList = list;
-        this.params.totalChapters = list.length;
-        // 按章节名在新源列表中匹配位置
-        const matchedIdx = findChapterByName(list, savedChapterName);
-        this.currentIdx = matchedIdx >= 0 ? matchedIdx : 0;
-        if (matchedIdx >= 0) {
-          hilog.info(0x9901, TAG, 'findChapterByName: matched at %d: %s', matchedIdx, savedChapterName);
-        } else {
-          hilog.info(0x9901, TAG, 'findChapterByName: no match for %s, reset to 0', savedChapterName);
-        }
-        BookshelfManager.getInstance().updatePosition(bookKey, this.currentIdx, list[this.currentIdx].name, 0);
-        this.loadContent();
-      } else {
-        this.loading = false;
-        this.statusMsg = '该书源未返回章节';
-      }
-    } catch (e) {
-      this.loading = false;
-      this.statusMsg = '换源失败: ' + (e as Error).message;
+    this.listLoading = true;
+    const r = await fetchChapterListForSource(this.engine, newSourceCode, newBookUrl);
+    if (!this.isAlive) return;
+    this.listLoading = false;
+    if (r.ok) {
+      this.params.chapterList = r.chapters;
+      this.params.totalChapters = r.chapters.length;
+      ContentCache.getInstance().putChapterList(bookKey, JSON.stringify(r.chapters));
+      const matchedIdx = findChapterByName(r.chapters, savedChapterName);
+      this.currentIdx = matchedIdx >= 0 ? matchedIdx : 0;
+      hilog.info(0x9901, TAG, 'findChapterByName: matched at %d for %s', matchedIdx, savedChapterName);
+      BookshelfManager.getInstance().updatePosition(bookKey, this.currentIdx, r.chapters[this.currentIdx].name, 0);
+      this.loadContent();
+    } else {
+      this.statusMsg = r.error;
     }
   }
 
