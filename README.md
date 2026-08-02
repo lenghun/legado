@@ -20,28 +20,33 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 ```
 read-listen/              ← git 根目录 = DevEco 工程根目录
 ├── build-profile.json5   ← DevEco 工程配置
-├── hvigorw               ← 构建工具
+├── hvigorfile.ts         ← 构建脚本
 ├── oh-package.json5      ← 依赖管理
 ├── AppScope/             ← 应用级资源
 ├── entry/                ← 主模块
-│   ├── build-profile.json5
-│   ├── oh-package.json5
 │   └── src/
 │       ├── main/ets/
 │       │   ├── common/   ← 业务逻辑（纯函数 + 单例，可测试）
 │       │   ├── entryability/
 │       │   └── pages/    ← UI 组件（薄，委托给 common/）
 │       └── ohosTest/ets/ ← 测试代码（108 项）
-│           ├── test/          ← Ability.test.ets
-│           ├── testability/   ← TestAbility
-│           └── testrunner/    ← OpenHarmonyTestRunner
-├── AGENTS.md             ← 项目指令（agent 自动发现）
+├── AGENTS.md             ← 项目指令索引（agent 自动发现）
 ├── CLAUDE.md             ← 指向 AGENTS.md
 ├── run-tests.ps1         ← 强制验证脚本
-├── docs/                 ← 设计文档 + 技术约束
+├── docs/                 ← 文档体系（三类：用例/分析/设计 + 流程/报告）
+│   ├── README.md         ← 文档体系总索引
+│   ├── usecases/         ← 用例文档（按模块拆，7字段全细节）
+│   ├── analysis/         ← 分析文档（需求/风险/数据模型/约束/ADR）
+│   ├── design/           ← 设计文档（架构/接口契约/数据流/算法）
+│   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
+│   ├── reports/          ← 验证报告（覆盖率/验证结果）
+│   └── _legacy/          ← 旧文档归档（迁移参考）
+├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 ├── PROGRESS.md           ← 进度跟踪（已知限制 + 模拟器验证状态）
-└── README.md
+└── README.md             ← 本文件
 ```
+
+> **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/workflow/05-doc-first-flow.md`。
 
 ## 快速开始
 
