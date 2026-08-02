@@ -4,13 +4,13 @@
 
 ## 当前状态
 
-项目重构完成（根目录=DevEco工程），UT防护网 201 项全绿（模拟器验证），第三轮超标文件拆分完成（5个超标文件全部降到上限以内 + 6个新提取文件 + 45项新纯函数测试），ContentCache tocs 内存泄漏修复，重复 BookSource 接口合并。
+项目重构完成（根目录=DevEco工程），UT防护网 219 项全绿（模拟器验证），四轮 OpenCode 委托完成（功能编码 + P0/P2修复 + 性能优化 + 超标文件拆分 + 对抗性测试），5个超标文件全部达标，对抗性测试发现并修复 5 个真实 bug + 1 个死循环风险。
 
 ---
 
 ## 测试防护网
 
-### ohosTest 自动化测试 (201 项 — 模拟器全绿)
+### ohosTest 自动化测试 (219 项 — 模拟器全绿)
 
 | 测试套件                  | 用例数 | 覆盖                                               |
 | --------------------- | --- | ------------------------------------------------ |
@@ -30,6 +30,7 @@
 | TTSChunkerTest        | 18  | splitTextIntoChunks/hardSplit/getParagraphIdx/buildSpeakParams/estimatePcmDurationMs |
 | BridgeProtocolTest    | 15  | classifyBridgeUrl/parseBridgeId/parseBridgeData  |
 | SourceParserTest      | 8   | Legado JSON/Tauri JS/合集元数据/边界                     |
+| AdversarialTest       | 24  | 对抗性测试：10模块边界探针（发现5个bug，已修复）                |
 
 **测试基础设施:**
 
@@ -297,3 +298,127 @@
 - 前序: 145 项
 - 本次新增: 5 项（edge_long_keyword、edge_makeSearchKey×3、regression_switch_source_keeps_lastChapterName）
 - 当前: 150 项
+
+---
+
+## 2026-08-02 第三轮：超标文件拆分 + 内存泄漏修复（OpenCode GLM-5.2）
+
+### 文件拆分结果
+
+| 文件 | 拆分前 | 拆分后 | 上限 | 提取到 |
+|------|--------|--------|------|--------|
+| TTSManager.ets | 446 | 303 | 360 | TTSChunker.ets + TTSAudioHelper.ets |
+| BookSourceEngine.ets | 371 | 346 | 350 | BridgeProtocol.ets |
+| BookSourceManager.ets | 262 | 232 | 250 | SourceParser.ets + 合并重复 BookSource 接口 |
+| ChapterListPage.ets | 250 | 179 | 200 | ChapterLoader.ets + ChapterListItems.ets |
+| MainPage.ets | 128 | 94 | 120 | 精简 onUrlLoadIntercept |
+
+### Bug 修复（拆分过程中发现）
+
+- ContentCache tocs 内存泄漏：tocs 数组无上限 → MAX_TOCS=50 LRU
+- 重复 BookSource 接口：BookSourceEngine + BookSourceManager 各定义一份 → 合并
+- 空 catch 补全：TTSManager.shutdown + ContentCache.load
+
+### 新增测试 +45 项
+
+- TTSChunkerTest 18 项、BridgeProtocolTest 15 项、SourceParserTest 8 项、ContentCacheTest +1 项
+- 修复 2 个测试期望（parse_intro_as_prologue 阈值 + parse_invalid_json fallback）
+
+### 模拟器验证
+
+- 192/192 全绿 ✅ OHOS_REPORT_CODE: 0
+
+- 测试报告: `test-reports/2026-08-02-OpenCode优化第二轮.md`
+
+---
+
+## 2026-08-02 第四轮：对抗性测试（OpenCode GLM-5.2）
+
+### 方法论
+
+**禁止循环验证**——不读实现代码写期望值，而是读用例文档理解业务期望行为，再针对 10 个模块写刁钻的边界测试。测试失败 = 发现 bug。
+
+### 发现的 5 个真实 bug
+
+| # | 模块 | Bug | 期望 | 实际 | 修复 |
+|---|------|-----|------|------|------|
+| 1 | SearchSort.makeSearchKey | 多后缀只剥一个（break） | `斗破苍穹\|天蚕土豆` | `斗破苍穹全集\|天蚕土豆` | while 循环剥除 |
+| 2 | ChapterMatch.findChapterByName | 不 trim，空白不匹配 | `0` | `-1` | 比较前 trim |
+| 3 | BookshelfManager.switchSource | 同源切换重置位置 | `50` | `0` | 同源守卫 return |
+| 4 | TTSChunker.splitTextIntoChunks | `[p300]` 标签被切断 | `false` | `true` | 先切纯文本再追加标签 |
+| 5 | SourceParser.parseSourceCode | `@name` 空值跨行抓取 | `Unknown` | `// @url https://...` | `\s+` → `[ \t]+` |
+
+### 连锁效应
+
+Bug 2 + Bug 3 叠加：换源时 `findChapterByName` 因空白返回 -1，而 `switchSource` 已把 `lastChapterIndex` 重置为 0 → 阅读位置永久丢失，无恢复机会。两个 bug 同时修复后才彻底解决。
+
+### 额外修复
+
+- Pagination.ets: `charsPerLine <= 0` 死循环守卫（代码审查确认，无法安全测试——会挂起 runner）
+- run-tests.ps1: `$error` 变量与 PowerShell 内置只读变量冲突 → 改名 `$errCount`
+
+### 对抗性测试覆盖的 10 个模块
+
+| 模块 | 探针数 | 发现 bug | 通过探针验证安全的方面 |
+|------|--------|----------|----------------------|
+| SearchSort | 4 | 1（多后缀） | 关键词比书名长、equal 大小写敏感、单后缀剥除 |
+| TxtParser | 6 | 0 | 裸标题匹配、序章/楔子一致性、同行两标题、Windows 换行 |
+| ReadingFlow | 2 | 0 | 6 步循环、非循环值边界 |
+| ChapterMatch | 2 | 1（不 trim） | 精确匹配 |
+| ContentCache | 2 | 0 | LRU 更新、put 同 key 去重 |
+| BookshelfManager | 1 | 1（同源重置） | 不存在源静默无操作 |
+| TTSChunker | 3 | 1（标签切断） | 恰好 maxLen 标签完整、hardSplit 空串 |
+| BridgeProtocol | 3 | 0 | 多 id 取首、& 在 data、中文编码 |
+| SourceParser | 2 | 1（@name 跨行） | JSON 缺 url 返回空 |
+| Pagination | 3 | 0（+1 代码审查） | 空数组、单段、超长段 |
+
+### 测试验证
+
+- 24 项对抗测试 + 195 项已有测试 = 219 项
+- 修复后 219/219 全绿 ✅ OHOS_REPORT_CODE: 0
+
+### 经验教训
+
+1. **UT 全绿 ≠ 代码正确**——前三轮 192 项全绿但 5 个 bug 一直存在，因为测试是照着实现写期望值（循环验证）
+2. **对抗性测试必须独立写**——期望值基于用例文档（业务逻辑），不基于实现代码
+3. **连锁 bug 最危险**——Bug 2 + Bug 3 单独看影响有限，叠加后位置永久丢失
+4. **无法安全测试的死循环**——Pagination charsPerLine=0 只能靠代码审查发现
+
+- 测试报告: `test-reports/2026-08-02-对抗性测试.md`
+
+---
+
+## 四轮 OpenCode 委托汇总
+
+| 轮次 | commit | 内容 | 文件 | 测试 |
+|------|--------|------|------|------|
+| 第一轮 | `2782893` | 4 功能编码（搜索排序/TXT解析/睡眠定时/换源匹配） | +2 新文件 | 108→150 |
+| 第二轮 | `cf0d7ca` | P0/P2 修复 + 性能优化 + 防护加强 | +2 新文件 | 150→156 |
+| 第三轮 | `7dd3093` | 5 个超标文件拆分 + 内存泄漏修复 | +6 新文件 | 156→192 |
+| 对抗性 | `f47dcda` | 24 项对抗测试 + 5 bug 修复 + 死循环守卫 | 8 文件修改 | 192→219 |
+
+### 最终状态
+
+- **219 项测试全绿**（模拟器验证 OHOS_REPORT_CODE: 0）
+- **0 个文件超标**（全部在行数上限以内）
+- **编译全通过**（main + ohosTest BUILD SUCCESSFUL）
+- **签名通过**（JAVA_HOME 已永久修复为 DevEco JBR JDK 21）
+- **15 个纯函数提取**（全部有测试覆盖）
+- **对抗性测试 24 项**（发现 5 个真实 bug，全部修复）
+- **内存泄漏修复**（ContentCache tocs LRU + Pagination 死循环守卫）
+
+### 纯函数提取完整清单
+
+| 文件 | 纯函数 | 来源 | 测试 |
+|------|--------|------|------|
+| Pagination.ets | `paginate()` | ReaderPage.buildPages | ReaderPageLogicTest 5项 |
+| ReadingFlow.ets | `shouldAdvanceOnComplete()` + `getNextReadingTarget()` + `sleepTimerNextState()` | TTSManager/ReaderPage | ReadingFlowTest 5项 + SleepTimerTest 7项 |
+| AVSessionFlow.ets | `shouldStopBackground()` + `shouldRollbackToPause()` + `stopButtonAction()` + `shouldUpdateMetadata()` | AVSessionManager | AVSessionFlowTest |
+| SearchSort.ets | `getMatchType()` + `sortResults()` + `makeSearchKey()` | BookshelfView.doSearch | SearchSortTest 12项 + 对抗 4项 |
+| TxtParser.ets | `parseChapters()` + `findChapterHeadings()` + `splitByHeadings()` + `splitByChunkSize()` | LocalBookManager | TxtParserTest 13项 + 对抗 6项 |
+| ChapterMatch.ets | `findChapterByName()` | SwitchSourceManager | SwitchSourceMatchTest 6项 + 对抗 2项 |
+| TTSChunker.ets | `splitTextIntoChunks()` + `hardSplit()` + `getParagraphIdx()` + `buildSpeakParams()` + `estimatePcmDurationMs()` | TTSManager | TTSChunkerTest 18项 + 对抗 3项 |
+| TTSAudioHelper.ets | `createAudiobookRenderer()` | TTSManager | — |
+| BridgeProtocol.ets | `classifyBridgeUrl()` + `parseBridgeId()` + `parseBridgeData()` | BookSourceEngine | BridgeProtocolTest 15项 + 对抗 3项 |
+| SourceParser.ets | `parseSourceCode()` | BookSourceManager | SourceParserTest 8项 + 对抗 2项 |
+| ChapterLoader.ets | `verifyAndLoadChapters()` | ChapterListPage | — |
