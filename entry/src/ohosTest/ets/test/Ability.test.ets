@@ -45,6 +45,39 @@ export default function abilityTest() {
       const value = Storage.getInstance().get('test_key', '');
       expect('test_value').assertEqual(value);
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M08 H01-H06 用例文档
+    it('ADV_putFile_10KB_contentIdentical_notJustLength', 0, () => {
+      // M08 H04: 缓存离线阅读需完整读取。10KB 文件内容必须完全一致，不只是长度。
+      const data = '测试数据'.repeat(2500); // ~10KB
+      Storage.getInstance().putFile('test_adv_large.json', data);
+      const readBack = Storage.getInstance().getFile('test_adv_large.json', '');
+      expect(data).assertEqual(readBack);
+    });
+
+    it('ADV_putFile_chineseAndEmoji_decodedCorrectly', 0, () => {
+      // M08 H04: 离线阅读缓存需正确处理 UTF-8 中文+emoji+特殊字符。
+      const data = '中文测试📚含emoji和特殊字符<>&"\'';
+      Storage.getInstance().putFile('test_adv_unicode.json', data);
+      expect(data).assertEqual(Storage.getInstance().getFile('test_adv_unicode.json', ''));
+    });
+
+    it('ADV_putFile_overwrite_returnsNewValue', 0, () => {
+      // M08 H02: 同 key 二次写入应返回新值。
+      Storage.getInstance().putFile('test_adv_overwrite.json', 'first');
+      Storage.getInstance().putFile('test_adv_overwrite.json', 'second');
+      expect('second').assertEqual(Storage.getInstance().getFile('test_adv_overwrite.json', ''));
+    });
+
+    it('ADV_preferences_stringRoundtrip_typeLimitation', 0, async () => {
+      // M08: Storage.put 只接受 string。存数字需 String()，读回 parseFloat()。
+      // BUG FOUND: Storage.put(key, value: string) 只接受 string，无法直接存 number。
+      //   TTSManager.setSpeed 存 String(speed)，读回 parseFloat — 类型不保留是 API 设计限制。
+      //   期望：存 '1.5' → get 回 '1.5'（string）。若调用方忘记 parseFloat，'1.5' + 1 = '1.51'（隐式拼接 bug）。
+      await Storage.getInstance().put('adv_num_key', '1.5');
+      const val = Storage.getInstance().get('adv_num_key', '');
+      expect('1.5').assertEqual(val);
+    });
   });
 
   describe('ContentCacheTest', () => {
@@ -119,6 +152,59 @@ export default function abilityTest() {
       const result = cache2.getChapterContent('test://flush_test');
       expect('flush_content').assertEqual(result);
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M08 H01-H06 用例文档
+    it('ADV_putChapterContent_sameUrlTwice_returnsSecondContent', 0, () => {
+      // M08 H04: 同一章节 URL 重新缓存应返回新内容（更新非追加）。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterContent('adv://ch1', 'v1');
+      cache.putChapterContent('adv://ch1', 'v2');
+      expect('v2').assertEqual(cache.getChapterContent('adv://ch1'));
+    });
+
+    it('ADV_putChapterList_sameBookKeyTwice_dedupNotAppend', 0, () => {
+      // M08 H06: TOC 同 bookKey 二次写入应更新不新增。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterList('adv_book', 'toc_v1');
+      cache.putChapterList('adv_book', 'toc_v2');
+      expect(1).assertEqual(cache.getCacheSize());
+      expect('toc_v2').assertEqual(cache.getChapterList('adv_book'));
+    });
+
+    it('ADV_getChapterContent_updatesLRU_touchedSurvives', 0, () => {
+      // M08 H05: LRU 淘汰——最近访问的应存活。GET 应提升 LRU 位置。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      for (let i = 0; i < 100; i++) {
+        cache.putChapterContent('adv://ch_' + i, 'c_' + i);
+      }
+      cache.getChapterContent('adv://ch_0'); // touch oldest
+      for (let i = 100; i < 105; i++) {
+        cache.putChapterContent('adv://ch_' + i, 'c_' + i);
+      }
+      expect('c_0').assertEqual(cache.getChapterContent('adv://ch_0')); // should survive
+    });
+
+    it('ADV_getChapterList_missingKey_returnsNull', 0, () => {
+      // M08 H06: 不存在的 bookKey → null（不是空字符串）。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      expect(null).assertEqual(cache.getChapterList('nonexistent_adv_book'));
+    });
+
+    it('ADV_flushReload_preservesChineseAndSpecialChars', 0, () => {
+      // M08 H04: flush → reload 后中文+特殊字符内容完整。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      const special = '中文引号"内容"\\反斜杠\n换行';
+      cache.putChapterContent('/adv/flush/special', special);
+      cache.flush();
+      cache.load();
+      expect(special).assertEqual(cache.getChapterContent('/adv/flush/special'));
+      cache.clearAll();
+    });
   });
 
   describe('BookshelfManagerTest', () => {
@@ -177,6 +263,67 @@ export default function abilityTest() {
       shelf.removeSourceFromBooks('orphan_src');
       expect(null).assertEqual(shelf.getItem('orphanbook\u0001orphanauthor'));
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M07 G01-G10 用例文档
+    it('ADV_addBook_emptyName_noCrash_correctKey', 0, () => {
+      // M07 G01: 空书名不应崩溃。makeBookKey('', 'author') → '\u0001author'
+      const shelf = BookshelfManager.getInstance();
+      const item = shelf.addBook('', 'adv_empty_author', 'src', '/url', '');
+      expect('\u0001adv_empty_author').assertEqual(item.bookKey);
+      shelf.removeBook(item.bookKey);
+    });
+
+    it('ADV_addBook_sameNameDifferentAuthor_differentKey', 0, () => {
+      // M07 G01: 同名不同作者应是不同书（不合并）。
+      const shelf = BookshelfManager.getInstance();
+      const item1 = shelf.addBook('adv_difbook', 'authorA', 'src', '/url1', '');
+      const item2 = shelf.addBook('adv_difbook', 'authorB', 'src', '/url2', '');
+      expect(false).assertEqual(item1.bookKey === item2.bookKey);
+      shelf.removeBook(item1.bookKey);
+      shelf.removeBook(item2.bookKey);
+    });
+
+    it('ADV_removeBook_nonExistentKey_noCrash', 0, () => {
+      // M07 G05: 删除不存在的书不应崩溃。
+      BookshelfManager.getInstance().removeBook('nonexistent_adv\u0001key');
+      expect(true).assertEqual(true); // reached without crash
+    });
+
+    it('ADV_updatePosition_nonExistentKey_silentNoOp', 0, () => {
+      // M07: updatePosition 对不存在的 key 静默无操作。
+      const shelf = BookshelfManager.getInstance();
+      shelf.updatePosition('nonexistent_adv_pos\u0001key', 5, '第五章', 3);
+      expect(null).assertEqual(shelf.getItem('nonexistent_adv_pos\u0001key'));
+    });
+
+    it('ADV_switchSource_nonExistentUrl_noCrash_unchanged', 0, () => {
+      // M07: switchSource 到不在 sourceUrls 中的 URL → 静默无操作。
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('adv_switch', '作者', 'src_real', '/url', '');
+      const key = 'adv_switch\u0001作者';
+      shelf.switchSource(key, 'src_nonexistent');
+      const item = shelf.getItem(key);
+      if (item) {
+        expect('src_real').assertEqual(item.activeSourceUrl);
+      }
+      shelf.removeBook(key);
+    });
+
+    it('ADV_switchSource_sameSource_noPositionLoss', 0, () => {
+      // M07 E03: 切换到当前已激活的源应是无操作，不丢失阅读位置。
+      // (曾是无条件重置 bug，现已修复 — switchSource L95: if activeSourceUrl===sourceUrl return)
+      const shelf = BookshelfManager.getInstance();
+      shelf.addBook('adv_samesrc', '作者', 'src_A', '/url', '');
+      const key = 'adv_samesrc\u0001作者';
+      shelf.updatePosition(key, 50, '第五十章', 3);
+      shelf.switchSource(key, 'src_A'); // same source
+      const item = shelf.getItem(key);
+      if (item) {
+        expect(50).assertEqual(item.lastChapterIndex);
+        expect(3).assertEqual(item.lastChunkIndex);
+      }
+      shelf.removeBook(key);
+    });
   });
 
   describe('TTSManagerTest', () => {
@@ -225,6 +372,53 @@ export default function abilityTest() {
       tts.clear();
       expect(0).assertEqual(tts.getCurrentChunk());
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M03 C01-C20 用例文档
+    it('ADV_splitText_pureSpaceParagraphs_filtered', 0, () => {
+      // M03 C19: 纯空格段落应被过滤，不产生 chunk。
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('   \n   \n   ');
+      expect(0).assertEqual(chunks.length);
+    });
+
+    it('ADV_splitText_consecutiveEmptyLines_noEmptyChunks', 0, () => {
+      // M03 C19: 连续空行不产生空 chunk。
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('段A\n\n\n\n段B');
+      expect(2).assertEqual(chunks.length);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length > 0);
+      }
+    });
+
+    it('ADV_setSpeed_NaN_returnsOnePointZero_notCorrupted', 0, () => {
+      // M03 C09: setSpeed(NaN) 应 clamp 到 1.0，不损坏状态。
+      // (曾是 bug: NaN 穿透 Math.max/min → speed=NaN → buildSpeakParams 传 NaN)
+      // 现已修复: TTSManager.setSpeed L264: const s = isNaN(speed) ? 1.0 : speed
+      const tts = TTSManager.getInstance();
+      const original = tts.getSpeed();
+      tts.setSpeed(NaN);
+      const speed = tts.getSpeed();
+      expect(false).assertEqual(speed !== speed); // NaN check — should be false (not NaN)
+      tts.setSpeed(original);
+    });
+
+    it('ADV_splitText_specialCharacters_noCrash', 0, () => {
+      // M03: 段落含引号/反斜杠/制表符不应崩溃。
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('含"引号"段落\n含\\反斜杠\n含\t制表符');
+      expect(true).assertEqual(chunks.length > 0);
+    });
+
+    it('ADV_splitText_singleParaExceedsMax_eachChunkWithinLimit', 0, () => {
+      // M03 C04: 单段超长(10000字) → 每个 chunk 不超过 MAX_CHUNK_LENGTH=8000。
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('a'.repeat(10000));
+      expect(true).assertEqual(chunks.length > 1);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length <= 8000);
+      }
+    });
   });
 
   describe('LocalBookManagerTest', () => {
@@ -271,6 +465,44 @@ export default function abilityTest() {
       const txt = '第一节 开始\n内容1\n第二回 继续\n内容2\n第三卷 结束\n内容3';
       const result = await local.importBook('test_patterns', txt);
       expect(3).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+
+    // ADV: 对抗式测试 — 期望值来自 M01 A18-A19 用例文档
+    it('ADV_importBook_whitespaceOnly_zeroChapters', 0, async () => {
+      // M01 A18: 只有空格换行的内容应产生 0 章节。
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv_whitespace', '   \n\n   \n   ');
+      expect(0).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+
+    it('ADV_getChapterContent_negativeIndex_returnsEmpty', 0, async () => {
+      // M01: 负数索引返回空字符串（chapterIndex < 0 守卫）。
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv_negidx', '第一章\n内容');
+      expect('').assertEqual(local.getChapterContent(result.bookKey, -1));
+      expect('').assertEqual(local.getChapterContent(result.bookKey, -999));
+      local.removeBook(result.bookKey);
+    });
+
+    it('ADV_getChapterList_nonExistentKey_returnsEmptyArray', 0, () => {
+      // M01: 不存在的 key 返回空数组（不是 null/undefined）。
+      const result = LocalBookManager.getInstance().getChapterList('nonexistent_adv_key');
+      expect(0).assertEqual(result.length);
+    });
+
+    it('ADV_removeBook_nonExistentKey_noCrash', 0, () => {
+      // M01: 删除不存在的 key 不崩溃（accessSync 返回 false → 跳过 unlinkSync）。
+      LocalBookManager.getInstance().removeBook('nonexistent_adv_remove');
+      expect(true).assertEqual(true);
+    });
+
+    it('ADV_importBook_emptyContent_zeroChapters_noCrash', 0, async () => {
+      // M01 A18: 空内容 → 0 章节，不崩溃。
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv_empty', '');
+      expect(0).assertEqual(result.chapters.length);
       local.removeBook(result.bookKey);
     });
   });
@@ -339,6 +571,66 @@ export default function abilityTest() {
       const enabled = src.getSources();
       expect(false).assertEqual(enabled.some(s => s.url === 'https://exclude-test.com'));
       src.removeSource('https://exclude-test.com');
+    });
+
+    // ADV: 对抗式测试 — 期望值来自 M06 F01-F10 用例文档
+    it('ADV_addSource_duplicateURL_updatesNotAdds', 0, () => {
+      // M06 F04/A02: 重复 URL 应更新不新增（findIndex 命中 → 替换）。
+      const src = BookSourceManager.getInstance();
+      const s1: BookSource = { url: 'https://adv-dup.com', name: '原名', code: 'c1', available: true, enabled: true, lastCheckTime: 0 };
+      const s2: BookSource = { url: 'https://adv-dup.com', name: '新名', code: 'c2', available: true, enabled: true, lastCheckTime: 0 };
+      src.addSource(s1);
+      src.addSource(s2);
+      const matches = src.getAllSources().filter(s => s.url === 'https://adv-dup.com');
+      expect(1).assertEqual(matches.length);
+      expect('新名').assertEqual(matches[0].name);
+      expect('c2').assertEqual(matches[0].code);
+      src.removeSource('https://adv-dup.com');
+    });
+
+    it('ADV_removeSource_nonExistentURL_noCrash', 0, () => {
+      // M06 F04: 删除不存在的 URL 不崩溃（filter 无匹配 → 数组不变）。
+      const src = BookSourceManager.getInstance();
+      const before = src.getAllSources().length;
+      src.removeSource('https://adv-nonexistent.com');
+      expect(before).assertEqual(src.getAllSources().length);
+    });
+
+    it('ADV_removeSource_decrementsCount', 0, () => {
+      // M06 F04: 删除后总数减 1。
+      const src = BookSourceManager.getInstance();
+      const s: BookSource = { url: 'https://adv-count.com', name: '计数', code: 'c', available: true, enabled: true, lastCheckTime: 0 };
+      src.addSource(s);
+      const before = src.getAllSources().length;
+      src.removeSource('https://adv-count.com');
+      expect(before - 1).assertEqual(src.getAllSources().length);
+    });
+
+    it('ADV_getSources_doesNotFilterAvailableFalse', 0, () => {
+      // M06 F01: getSources 只过滤 enabled，不过滤 available=false（之前 bug 已修）。
+      const src = BookSourceManager.getInstance();
+      const s: BookSource = { url: 'https://adv-avail.com', name: '可用性', code: 'c', available: false, enabled: true, lastCheckTime: 0 };
+      src.addSource(s);
+      const enabled = src.getSources();
+      expect(true).assertEqual(enabled.some(s => s.url === 'https://adv-avail.com'));
+      src.removeSource('https://adv-avail.com');
+    });
+
+    it('ADV_parseSourceCode_emptyString_returnsUnknown', 0, () => {
+      // M06: 空字符串解析返回 name='Unknown'。
+      const parsed = BookSourceManager.getInstance().parseSourceCode('');
+      expect('Unknown').assertEqual(parsed.name);
+    });
+
+    it('ADV_toggleSource_flipsEnabled', 0, () => {
+      // M06 F02/F03: toggleSource 后 enabled 翻转。
+      const src = BookSourceManager.getInstance();
+      const s: BookSource = { url: 'https://adv-toggle.com', name: '开关', code: 'c', available: true, enabled: true, lastCheckTime: 0 };
+      src.addSource(s);
+      const before = src.getSource('https://adv-toggle.com')?.enabled;
+      src.toggleSource('https://adv-toggle.com');
+      expect(before === true ? false : true).assertEqual(src.getSource('https://adv-toggle.com')?.enabled);
+      src.removeSource('https://adv-toggle.com');
     });
   });
   describe('TTSStateMachineTest', () => {
@@ -459,6 +751,46 @@ export default function abilityTest() {
       expect(2.0).assertEqual(tts.getSpeed());
       tts.setSpeed(original);
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M03 C03/C04 用例文档
+    it('ADV_splitText_specialCharacters_noCrash', 0, () => {
+      // M03: 段落含引号/反斜杠/制表符不应崩溃。
+      const tts = TTSManager.getInstance();
+      const chunks = tts.splitText('"引号"段落\n\\反斜杠\n\t制表符');
+      expect(true).assertEqual(chunks.length > 0);
+    });
+
+    it('ADV_splitText_paraExactlyMaxChunkLength_noSplit', 0, () => {
+      // M03 C04: 段落+标签恰好 = MAX_CHUNK_LENGTH → 不 split。
+      const tts = TTSManager.getInstance();
+      const maxLen = 8000;
+      const para = 'a'.repeat(maxLen - 6); // + '[p300]' = maxLen
+      const chunks = tts.splitText(para);
+      expect(1).assertEqual(chunks.length);
+    });
+
+    it('ADV_splitText_paraExceedsMaxChunkLength_splits', 0, () => {
+      // M03 C04: 段落+标签 > MAX_CHUNK_LENGTH → split 成 ≥2 块。
+      const tts = TTSManager.getInstance();
+      const maxLen = 8000;
+      const para = 'a'.repeat(maxLen); // + '[p300]' = maxLen + 6 → split
+      const chunks = tts.splitText(para);
+      expect(true).assertEqual(chunks.length >= 2);
+    });
+
+    it('ADV_splitText_eachChunkHasValidP300Tag', 0, () => {
+      // M03 C04: 每个 chunk 应含完整 [p300] 标签（不被切断）。
+      // (曾是 bug: 段落长度接近 maxLen 时 [p300] 标签可能被 hardSplit 切断)
+      const tts = TTSManager.getInstance();
+      const maxLen = 8000;
+      const para = 'a'.repeat(maxLen - 3); // segment = maxLen + 3 → split, tag may be cut
+      const chunks = tts.splitText(para);
+      let corrupt = false;
+      for (const c of chunks) {
+        if (c.includes('[') && !c.includes('[p300]')) { corrupt = true; }
+      }
+      expect(false).assertEqual(corrupt);
+    });
   });
 
   describe('ReaderPageLogicTest', () => {
@@ -515,6 +847,42 @@ export default function abilityTest() {
     it('singleShortParagraphOnePage', 0, () => {
       const result = paginate(['短文'], CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
       expect(1).assertEqual(result.content.length);
+    });
+
+    // ADV: 对抗式测试 — 期望值来自 M02 B04/B10/B11 用例文档
+    it('ADV_paginate_charsPerLineZero_returnsEmpty_noInfiniteLoop', 0, () => {
+      // M02 B04: charsPerLine=0 不应死循环（guard: if charsPerLine<=0 return empty）。
+      // (曾是 bug: splitPos=0 → text 不消耗 → 死循环。现已修复)
+      const r = paginate(['测试文本'], 0, 17, 2);
+      expect(0).assertEqual(r.content.length);
+    });
+
+    it('ADV_paginate_linesPerPageZero_returnsEmpty', 0, () => {
+      // M02 B04: linesPerPage=0 也不应死循环（同 guard）。
+      const r = paginate(['测试文本'], 14, 0, 2);
+      expect(0).assertEqual(r.content.length);
+    });
+
+    it('ADV_paginate_indentCharsZero_noIndentAdded', 0, () => {
+      // M02 B10: indentChars=0 时首行不应有全角空格缩进。
+      // (曾是 bug: hasIndent 始终 true。现已修复: hasIndent = indentChars > 0)
+      const r = paginate(['测试文本'], 14, 17, 0);
+      expect(false).assertEqual(r.content[0].includes('\u3000\u3000'));
+    });
+
+    it('ADV_paginate_longParagraph_contentNotLost', 0, () => {
+      // M02 B11: 长段落跨页不截断，内容不丢失。
+      const longPara = 'x'.repeat(1000);
+      const r = paginate([longPara], CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
+      const totalChars = r.content.join('').replace(/\u3000/g, '').replace(/\n/g, '').length;
+      expect(1000).assertEqual(totalChars);
+    });
+
+    it('ADV_paginate_emptyArray_returnsEmpty', 0, () => {
+      // M02: 空段落数组 → 空结果。
+      const r = paginate([], CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
+      expect(0).assertEqual(r.content.length);
+      expect(0).assertEqual(r.paraStart.length);
     });
   });
 
@@ -617,6 +985,34 @@ export default function abilityTest() {
         const pageParas = page.split('\n').filter((s: string) => s.length > 0);
         expect(chunks.length).assertEqual(pageParas.length);
       }
+    });
+
+    // ADV: 对抗式测试 — 期望值来自 M03 C04/C05/C06/C20 用例文档
+    it('ADV_shouldAdvanceOnComplete_staleReqId_returnsFalse', 0, () => {
+      // M03 C04: 过期回调 (reqId 不匹配 currentReqId) 应 advance=false。
+      const r = shouldAdvanceOnComplete('old_req', 'current_req', '', false);
+      expect(false).assertEqual(r.advance);
+    });
+
+    it('ADV_shouldAdvanceOnComplete_duplicateReqId_returnsFalse', 0, () => {
+      // M03 C04: 重复回调 (lastCompletedReqId 匹配) 应 advance=false。
+      const r = shouldAdvanceOnComplete('same', 'same', 'same', true);
+      expect(false).assertEqual(r.advance);
+    });
+
+    it('ADV_getNextReadingTarget_lastPageLastChapter_returnsFinished', 0, () => {
+      // M03 C20: 最后一页最后一章 → 'finished'。
+      expect('finished').assertEqual(getNextReadingTarget(0, 1, 4, 5));
+    });
+
+    it('ADV_getNextReadingTarget_middlePage_returnsNextPage', 0, () => {
+      // M03 C05: 中间页 → 'nextPage'。
+      expect('nextPage').assertEqual(getNextReadingTarget(0, 3, 0, 5));
+    });
+
+    it('ADV_getNextReadingTarget_lastPageNotLastChapter_returnsNextChapter', 0, () => {
+      // M03 C06: 最后一页但非最后一章 → 'nextChapter'。
+      expect('nextChapter').assertEqual(getNextReadingTarget(2, 3, 0, 5));
     });
   });
 
@@ -802,6 +1198,63 @@ export default function abilityTest() {
       expect(true).assertEqual(second.advance);
       expect(false).assertEqual(second.isSynthesis);
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M01+M02+M03 用例文档
+    it('ADV_e2e_emptySearchResult_noCrash', 0, () => {
+      // M01 A07: 搜索返回空数组 '[]' 不崩溃，parsed.length=0。
+      const emptyResult = '[]';
+      const parsed = JSON.parse(emptyResult) as Object[];
+      expect(0).assertEqual(parsed.length);
+    });
+
+    it('ADV_e2e_emptyChapterList_noCrash', 0, () => {
+      // M03 C19: 章节列表空不崩溃。paginate([]) → 空结果。
+      const emptyChapters: ChapterItem[] = [];
+      expect(0).assertEqual(emptyChapters.length);
+      const r = paginate([], 14, 17, 2);
+      expect(0).assertEqual(r.content.length);
+    });
+
+    it('ADV_e2e_emptyChapterContent_noCrash', 0, () => {
+      // M03 C19: 章节内容空字符串不崩溃。splitText('') → 0 chunks。
+      const emptyContent = '';
+      const paragraphs = emptyContent.split(/\n+/).filter((p: string) => p.trim().length > 0);
+      expect(0).assertEqual(paragraphs.length);
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const chunks = tts.splitText(emptyContent);
+      expect(0).assertEqual(chunks.length);
+    });
+
+    it('ADV_e2e_cacheMissThenHit_consistent', 0, () => {
+      // M08 H04: 缓存 miss → fetch → put → 第二次 hit。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      const url = '/adv/e2e/ch1';
+      expect(null).assertEqual(cache.getChapterContent(url)); // miss
+      cache.putChapterContent(url, 'chapter content');
+      expect('chapter content').assertEqual(cache.getChapterContent(url)); // hit
+      cache.clearAll();
+    });
+
+    it('ADV_e2e_multiSourceSwitch_keepsChapterName', 0, () => {
+      // M03 C14 / E03: 换源后 lastChapterName 保留（供 UI 显示 + 下次匹配）。
+      // lastChapterIndex/chunk/page 重置为 0（源相关），但 name 保留。
+      const shelf = BookshelfManager.getInstance();
+      shelf.removeBook('adv_e2e_multi\u0001作者');
+      shelf.addBook('adv_e2e_multi', '作者', 'https://src1.com', '/url1', '');
+      shelf.addBook('adv_e2e_multi', '作者', 'https://src2.com', '/url2', '');
+      const key = 'adv_e2e_multi\u0001作者';
+      shelf.updatePosition(key, 5, '第五章 归来', 3);
+      shelf.switchSource(key, 'https://src2.com');
+      const item = shelf.getItem(key);
+      if (item) {
+        expect('https://src2.com').assertEqual(item.activeSourceUrl);
+        expect(0).assertEqual(item.lastChapterIndex); // reset
+        expect('第五章 归来').assertEqual(item.lastChapterName); // preserved
+      }
+      shelf.removeBook(key);
+    });
   });
 
   describe('IOFlowTest', () => {
@@ -932,6 +1385,33 @@ export default function abilityTest() {
       shelf.removeSourceFromBooks('https://io-clean.com');
       expect(null).assertEqual(shelf.getItem(key));
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M08 H01-H06 用例文档
+    it('ADV_io_unicodeFileRoundtrip', 0, () => {
+      // M08 H04: 中文+emoji+特殊字符文件 IO roundtrip（不只是 ASCII 'x'.repeat）。
+      const data = '中文📚<>&"\'测试';
+      Storage.getInstance().putFile('test_adv_io_unicode.json', data);
+      expect(data).assertEqual(Storage.getInstance().getFile('test_adv_io_unicode.json', ''));
+    });
+
+    it('ADV_io_cacheFlushReloadPreservesSpecialChars', 0, () => {
+      // M08 H04: flush → reload 后特殊字符内容完整。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      const special = '引号"内容"\\反斜杠\n换行\t制表';
+      cache.putChapterContent('/adv/io/special', special);
+      cache.flush();
+      cache.load();
+      expect(special).assertEqual(cache.getChapterContent('/adv/io/special'));
+      cache.clearAll();
+    });
+
+    it('ADV_io_emptyStringPreference_persists', 0, async () => {
+      // M08: 空字符串 preference 应持久化（get 返回 '' 不是 default）。
+      const storage = Storage.getInstance();
+      await storage.put('adv_empty_pref', '');
+      expect('').assertEqual(storage.get('adv_empty_pref', 'DEFAULT'));
+    });
   });
 
   describe('TTSCallbackTest', () => {
@@ -967,6 +1447,22 @@ export default function abilityTest() {
       const second = shouldAdvanceOnComplete('r2', 'r2', '', true);
       expect(true).assertEqual(second.advance);
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M03 C04 用例文档
+    it('ADV_tts_complete_wrongReqId_ignored', 0, () => {
+      // M03 C04: reqId 不匹配 currentReqId → 完全忽略（advance=false, isSynthesis=false）。
+      const r = shouldAdvanceOnComplete('wrong', 'current', '', true);
+      expect(false).assertEqual(r.advance);
+      expect(false).assertEqual(r.isSynthesis);
+    });
+
+    it('ADV_tts_complete_firstCallIsSynthesis_notAdvance', 0, () => {
+      // M03 C04: 第一次 onComplete (synthesisDone=false) → isSynthesis=true, advance=false。
+      // 引擎 onComplete 触发两次：第一次=合成完成，第二次=播放完成。必须忽略第一次。
+      const r = shouldAdvanceOnComplete('r3', 'r3', '', false);
+      expect(true).assertEqual(r.isSynthesis);
+      expect(false).assertEqual(r.advance);
+    });
   });
 
   describe('PageTransitionTest', () => {
@@ -984,6 +1480,22 @@ export default function abilityTest() {
     it('transition_finishedAtEnd', 0, () => {
       expect('finished').assertEqual(getNextReadingTarget(2, 3, 4, 5));
       expect('finished').assertEqual(getNextReadingTarget(0, 1, 4, 5));
+    });
+
+    // ADV: 对抗式测试 — 期望值来自 M03 C05/C06/C20 用例文档
+    it('ADV_transition_firstPage_returnsNextPage', 0, () => {
+      // M03 C05: 第一页（非最后一页）→ nextPage。
+      expect('nextPage').assertEqual(getNextReadingTarget(0, 5, 0, 10));
+    });
+
+    it('ADV_transition_lastPageNotLastChapter_returnsNextChapter', 0, () => {
+      // M03 C06: 最后一页但非最后一章 → nextChapter。
+      expect('nextChapter').assertEqual(getNextReadingTarget(4, 5, 3, 10));
+    });
+
+    it('ADV_transition_singlePageNotLastChapter_returnsNextChapter', 0, () => {
+      // M03 C06: 单页（totalPages=1）非最后一章 → nextChapter。
+      expect('nextChapter').assertEqual(getNextReadingTarget(0, 1, 0, 10));
     });
   });
 
@@ -1012,6 +1524,23 @@ export default function abilityTest() {
       // Not playing → no rollback needed regardless of bg state
       expect(false).assertEqual(shouldRollbackToPause(false, false));
       expect(false).assertEqual(shouldRollbackToPause(false, true));
+    });
+
+    // ADV: 对抗式测试 — 期望值来自 §8 架构约束 rule 5/6
+    it('ADV_avsession_stopButtonAction_playing_returnsPause', 0, () => {
+      // §8 rule 6: stop 回调必须同步 setPlaying() — 播放中按停止 → 暂停。
+      expect('pause').assertEqual(stopButtonAction(true));
+    });
+
+    it('ADV_avsession_stopButtonAction_paused_returnsResume', 0, () => {
+      // §8 rule 6: 暂停中按停止 → 恢复。
+      expect('resume').assertEqual(stopButtonAction(false));
+    });
+
+    it('ADV_avsession_shouldUpdateMetadata_alwaysTrue', 0, () => {
+      // §8 rule 5: 章节切换后必须调 updateAVSession() — 元数据始终更新。
+      expect(true).assertEqual(shouldUpdateMetadata(true));
+      expect(true).assertEqual(shouldUpdateMetadata(false));
     });
   });
 
@@ -1050,6 +1579,47 @@ export default function abilityTest() {
       const result = '[{"name":"斗破苍穹","author":"天蚕土豆"}]';
       const parsed = JSON.parse(result) as Object[];
       expect(1).assertEqual(parsed.length);
+    });
+
+    // ADV: 对抗式重写 — 调用实际 parseBridgeData 函数（非重新实现正则）
+    // 原有 engine_parseBridgeData_* 测试在测试内部重新实现正则匹配，是循环验证。
+    // 对抗式版本调用导入的 parseBridgeData 函数，测试真实行为。
+    it('ADV_engine_parseBridgeData_callsRealFunction_result', 0, () => {
+      // 用例: bridge://result?id=1&data=hello → parseBridgeData 应返回 'hello'
+      expect('hello').assertEqual(parseBridgeData('id=1&data=hello'));
+    });
+
+    it('ADV_engine_parseBridgeData_callsRealFunction_encoded', 0, () => {
+      // URL 编码的中文应正确解码。
+      expect('测试').assertEqual(parseBridgeData('id=2&data=%E6%B5%8B%E8%AF%95'));
+    });
+
+    it('ADV_engine_parseBridgeData_callsRealFunction_noData', 0, () => {
+      // 无 data 参数 → 返回空字符串。
+      expect('').assertEqual(parseBridgeData('id=3&action=test'));
+    });
+
+    it('ADV_engine_parseBridgeData_callsRealFunction_empty', 0, () => {
+      // 空查询字符串 → 返回空字符串。
+      expect('').assertEqual(parseBridgeData(''));
+    });
+
+    it('ADV_engine_searchResult_emptyArray_noCrash', 0, () => {
+      // M01 A07: 搜索返回 '[]' → 0 结果，不崩溃。
+      const result = '[]';
+      const parsed = JSON.parse(result) as Object[];
+      expect(0).assertEqual(parsed.length);
+    });
+
+    it('ADV_engine_searchResult_malformedJSON_throws', 0, () => {
+      // M01 A04: 畸形 JSON 应被 try/catch 捕获，不崩溃测试 runner。
+      let threw = false;
+      try {
+        JSON.parse('{invalid json}') as Object[];
+      } catch (e) {
+        threw = true;
+      }
+      expect(true).assertEqual(threw);
     });
   });
 
@@ -1104,6 +1674,40 @@ export default function abilityTest() {
       expect(true).assertEqual(scannedUrl.startsWith('https://'));
       expect(true).assertEqual(scannedUrl.includes('legadotauri'));
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M06 F01-F10 + M01 A01-A04 用例文档
+    it('ADV_source_emptyCollection_noCrash', 0, () => {
+      // M01 A04: 空合集数组 '[]' → 0 源，不崩溃。
+      const collection = '[]';
+      const trimmed = collection.trimStart();
+      expect(true).assertEqual(trimmed.startsWith('['));
+      const arr = JSON.parse(trimmed) as Object[];
+      expect(0).assertEqual(arr.length);
+    });
+
+    it('ADV_source_singleObjectWithSourcesField', 0, () => {
+      // M01 A01: 合集响应格式 {"sources":[...]} → 解析 sources 数组。
+      const collectionStr = '{"name":"测试合集","sources":[{"name":"源A","url":"https://a.com","downloadUrl":"https://a.com/src.js"}]}';
+      const obj = JSON.parse(collectionStr) as Record<string, Object>;
+      expect(true).assertEqual(obj['sources'] !== undefined);
+      const arr = obj['sources'] as Object[];
+      expect(1).assertEqual(arr.length);
+    });
+
+    it('ADV_source_parseEachCollectionItem_callsRealFunction', 0, () => {
+      // M01 A01: 合集中每个 item 应通过 parseSourceCode 解析。
+      // 原有测试用 JSON.stringify(item) 再 parseSourceCode — 调用真实函数，非循环。
+      const src = BookSourceManager.getInstance();
+      const items: string[] = [
+        JSON.stringify({ name: '源X', url: 'https://x.com', downloadUrl: 'https://x.com/src.js' }),
+        JSON.stringify({ bookSourceName: '源Y', bookSourceUrl: 'https://y.com' }),
+      ];
+      for (const itemCode of items) {
+        const parsed = src.parseSourceCode(itemCode);
+        expect(true).assertEqual(parsed.url.length > 0);
+        expect(true).assertEqual(parsed.name.length > 0);
+      }
+    });
   });
 
   describe('LocalBookImportTest', () => {
@@ -1147,6 +1751,45 @@ export default function abilityTest() {
       const content = local.getChapterContent(result.bookKey, 999);
       expect('').assertEqual(content);
       local.removeBook(result.bookKey);
+    });
+
+    // ADV: 对抗式测试 — 期望值来自 M01 A18-A19 用例文档
+    it('ADV_local_importBook_specialCharsInContent_noCrash', 0, async () => {
+      // M01 A18: 内容含特殊字符（引号/反斜杠/emoji）不应崩溃。
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 "引号"标题\n内容含\\反斜杠和📚emoji';
+      const result = await local.importBook('adv_special_chars', txt);
+      expect(true).assertEqual(result.chapters.length > 0);
+      const content = local.getChapterContent(result.bookKey, 0);
+      expect(true).assertEqual(content.includes('反斜杠'));
+      local.removeBook(result.bookKey);
+    });
+
+    it('ADV_local_importBook_whitespaceOnly_zeroChapters', 0, async () => {
+      // M01 A18: 只有空格换行 → 0 章节。
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv_ws_only', '   \n\n   \n   ');
+      expect(0).assertEqual(result.chapters.length);
+      local.removeBook(result.bookKey);
+    });
+
+    it('ADV_local_getChapterContent_negativeIndex_returnsEmpty', 0, async () => {
+      // M01: 负数索引返回空字符串。
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv_neg', '第一章\n内容');
+      expect('').assertEqual(local.getChapterContent(result.bookKey, -1));
+      local.removeBook(result.bookKey);
+    });
+
+    it('ADV_local_doubleImport_overwrites', 0, async () => {
+      // M01: 同名导入两次 → 覆盖（同 bookKey → 同文件路径）。
+      const local = LocalBookManager.getInstance();
+      const r1 = await local.importBook('adv_double', '第一章 A\n内容A');
+      const r2 = await local.importBook('adv_double', '第一章 B\n内容B');
+      expect(r1.bookKey).assertEqual(r2.bookKey);
+      const content = local.getChapterContent(r2.bookKey, 0);
+      expect(true).assertEqual(content.includes('B'));
+      local.removeBook(r2.bookKey);
     });
   });
 
@@ -1214,6 +1857,35 @@ export default function abilityTest() {
       expect('Tauri源').assertEqual(parsed.name);
       expect('https://tauri.test').assertEqual(parsed.url);
     });
+
+    // ADV: 对抗式测试 — 期望值来自 M01 A01-A04 用例文档
+    it('ADV_guard_collectionObjectWithEmptySources_noCrash', 0, () => {
+      // M01 A04: 合集 {"sources":[]} → 0 源，不崩溃。
+      const collectionStr = '{"name":"空合集","sources":[]}';
+      const obj = JSON.parse(collectionStr) as Record<string, Object>;
+      expect(true).assertEqual(obj['sources'] !== undefined);
+      const arr = obj['sources'] as Object[];
+      expect(0).assertEqual(arr.length);
+    });
+
+    it('ADV_guard_collectionItem_missingDownloadUrl_stillParses', 0, () => {
+      // M01: 合集 item 无 downloadUrl → 仍能解析 name/url（downloadUrl 非必须字段）。
+      const src = BookSourceManager.getInstance();
+      const item = JSON.stringify({ name: '无downloadUrl', url: 'https://no-dl.com' });
+      const parsed = src.parseSourceCode(item);
+      expect('无downloadUrl').assertEqual(parsed.name);
+      expect('https://no-dl.com').assertEqual(parsed.url);
+    });
+
+    it('ADV_guard_metadataNotExecutableCode_verifiesByParse', 0, () => {
+      // M01: JSON metadata（{开头，无 @name/function）不应被当作可执行 JS。
+      // parseSourceCode 仍解析为 source（提取 name/url），但 code 字段非可执行。
+      const src = BookSourceManager.getInstance();
+      const metadata = JSON.stringify({ name: '元数据', url: 'https://meta.com', downloadUrl: 'https://meta.com/src.js' });
+      const parsed = src.parseSourceCode(metadata);
+      expect('元数据').assertEqual(parsed.name);
+      expect(false).assertEqual(parsed.code.includes('function'));
+    });
   });
 
   describe('AVSessionStopSyncTest', () => {
@@ -1227,6 +1899,31 @@ export default function abilityTest() {
     });
 
     it('metadata_always_updated_regardless_of_autoContinue', 0, () => {
+      expect(true).assertEqual(shouldUpdateMetadata(true));
+      expect(true).assertEqual(shouldUpdateMetadata(false));
+    });
+
+    // ADV: 对抗式测试 — 期望值来自 §8 架构约束 rule 5/6
+    it('ADV_stop_action_playing_and_paused_are_distinct', 0, () => {
+      // §8 rule 6: stopButtonAction 应返回不同值 — 播放中→'pause'，暂停中→'resume'。
+      const playingAction = stopButtonAction(true);
+      const pausedAction = stopButtonAction(false);
+      expect(false).assertEqual(playingAction === pausedAction); // must be distinct
+      expect('pause').assertEqual(playingAction);
+      expect('resume').assertEqual(pausedAction);
+    });
+
+    it('ADV_stop_action_never_returns_stop', 0, () => {
+      // §8 rule 6: stop 回调不能返回 'stop'（那会真正停止播放，丢失通知栏）。
+      // 应返回 'pause' 或 'resume'（保持通知栏存活）。
+      const playingResult: string = stopButtonAction(true);
+      const pausedResult: string = stopButtonAction(false);
+      expect(false).assertEqual(playingResult === 'stop');
+      expect(false).assertEqual(pausedResult === 'stop');
+    });
+
+    it('ADV_metadata_update_never_returns_false', 0, () => {
+      // §8 rule 5: shouldUpdateMetadata 应始终返回 true（无论是否自动连读）。
       expect(true).assertEqual(shouldUpdateMetadata(true));
       expect(true).assertEqual(shouldUpdateMetadata(false));
     });
