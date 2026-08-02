@@ -78,11 +78,13 @@ struct ReaderPage {
 
   async aboutToAppear() {
     const args = router.getParams() as ReaderParams;
+    hilog.info(0x9901, TAG, 'aboutToAppear: chapterIndex=%d startChunk=%d startPage=%d', args?.chapterIndex, args?.startChunk, args?.startPage);
     if (args) {
       this.params = args;
       this.currentIdx = args.chapterIndex;
       this.resumeChunkIndex = args.startChunk || 0;
       this.savedPage = args.startPage || 0;
+      hilog.info(0x9901, TAG, 'aboutToAppear: savedPage=%d', this.savedPage);
       this.calcPageLayout();
       this.loadContent();
     } else {
@@ -202,6 +204,7 @@ struct ReaderPage {
         : `第${this.currentIdx + 1}章 ${chName}`;
       this.paragraphs.unshift(titleLine);
       this.buildPages();
+      hilog.info(0x9901, TAG, 'loadContent: savedPage=%d totalPages=%d → currentPage=%d', this.savedPage, this.totalPages, Math.min(this.savedPage, Math.max(0, this.totalPages - 1)));
       this.currentPage = Math.min(this.savedPage, Math.max(0, this.totalPages - 1));
       this.savedPage = 0;
       // Preload adjacent chapters
