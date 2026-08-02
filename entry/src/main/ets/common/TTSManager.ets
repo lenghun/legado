@@ -3,6 +3,8 @@ import { audio } from '@kit.AudioKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
+import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from './TTSChunker';
+import { createAudiobookRenderer } from './TTSAudioHelper';
 
 const TAG = 'TTSManager';
 const DOMAIN = 0x9902;
@@ -15,18 +17,20 @@ export interface TTSState {
   totalChunks: number;
   speed: number;
 }
-
 export type TTSStateCallback = (state: TTSState) => void;
 
 /**
  * TTSManager — singleton wrapping HarmonyOS Core Speech Kit.
  * Handles text chunking, sequential playback, and state management.
+ * Chunking/params/duration logic extracted to TTSChunker.ets (pure, tested).
+ * AudioRenderer setup extracted to TTSAudioHelper.ets.
  */
 export class TTSManager {
   private static instance: TTSManager | null = null;
   private engine: textToSpeech.TextToSpeechEngine | null = null;
   private audioRenderer: audio.AudioRenderer | null = null;
   private chunks: string[] = [];
+  private chunkParaMap: number[][] = [];
   private currentChunkIndex: number = 0;
   private speed: number = 1.0;
   private pitch: number = 1.0;
@@ -38,58 +42,40 @@ export class TTSManager {
   private lastCompletedReqId: string = '';
   private synthesisDone: boolean = false;
   private pcmBytesWritten: number = 0;
+  private lastStopTime: number = 0;
+  private lastStartTime: number = 0;
+  private recoveryTimerId: number = -1;
+  private pendingText: string = '';
+  private pendingStartChunk: number = 0;
+  private static readonly ENGINE_RECOVERY_MS: number = 200;
 
   private constructor() {}
 
   static getInstance(): TTSManager {
-    if (!TTSManager.instance) {
-      TTSManager.instance = new TTSManager();
-    }
+    if (!TTSManager.instance) { TTSManager.instance = new TTSManager(); }
     return TTSManager.instance;
   }
 
-  onStateChange(callback: TTSStateCallback): void {
-    this.stateCallback = callback;
-  }
-
-  onChapterComplete(callback: () => void): void {
-    this.chapterCompleteCallback = callback;
-  }
+  onStateChange(callback: TTSStateCallback): void { this.stateCallback = callback; }
+  onChapterComplete(callback: () => void): void { this.chapterCompleteCallback = callback; }
 
   private notifyState(): void {
     if (this.stateCallback) {
-      this.stateCallback({
-        isPlaying: this.isPlaying,
-        currentChunk: this.currentChunkIndex,
-        totalChunks: this.chunks.length,
-        speed: this.speed,
-      });
+      this.stateCallback({ isPlaying: this.isPlaying, currentChunk: this.currentChunkIndex, totalChunks: this.chunks.length, speed: this.speed });
     }
   }
 
   async init(): Promise<void> {
     if (this.engine) return;
-    // Restore saved speed
     try {
       const saved = Storage.getInstance().get(SPEED_KEY, '1.0');
       this.speed = parseFloat(saved) || 1.0;
-    } catch (e) {
-      this.speed = 1.0;
-    }
-
-    const extraParam: Record<string, Object> = {
-      'style': 'interaction-broadcast',
-      'locate': 'CN',
-      'name': 'EngineName',
-    };
+    } catch (e) { this.speed = 1.0; }
 
     const initParams: textToSpeech.CreateEngineParams = {
-      language: 'zh-CN',
-      person: 0,
-      online: 1, // 1 = online mode
-      extraParams: extraParam,
+      language: 'zh-CN', person: 0, online: 1,
+      extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'EngineName' } as Record<string, Object>,
     };
-
     try {
       this.engine = await textToSpeech.createEngine(initParams);
       this.engine.setListener({
@@ -99,16 +85,13 @@ export class TTSManager {
           this.notifyState();
         },
         onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
-          // playType:0 → onComplete fires once when synthesis is done (all PCM delivered via onData)
-          // Calculate PCM playback duration and set timer to advance when audio finishes
+          // playType:0 → onComplete fires once when synthesis done (all PCM delivered via onData)
           hilog.info(DOMAIN, TAG, 'TTS onComplete (synthesis done): %s, PCM bytes: %d', reqId, this.pcmBytesWritten);
           if (reqId !== this.requestId) return;
           if (reqId === this.lastCompletedReqId) return;
           this.synthesisDone = true;
           this.lastCompletedReqId = reqId;
-          // Calculate playback duration: bytes / (sampleRate * channels * bytesPerSample) * 1000
-          // 16000Hz, 1 channel, S16LE (2 bytes) = 32000 bytes/sec
-          const durationMs = Math.ceil(this.pcmBytesWritten / 32) + 200; // +200ms safety margin
+          const durationMs = estimatePcmDurationMs(this.pcmBytesWritten);
           hilog.info(DOMAIN, TAG, 'Estimated playback duration: %dms, setting timer', durationMs);
           setTimeout(() => {
             if (this.synthesisDone && reqId === this.requestId && this.isPlaying) {
@@ -123,16 +106,13 @@ export class TTSManager {
           hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
         },
         onData: (reqId: string, audioData: ArrayBuffer, response: textToSpeech.SynthesisResponse) => {
-          // PCM audio data from TTS — write to AudioRenderer for STREAM_USAGE_AUDIOBOOK playback
           if (reqId !== this.requestId) return;
           if (this.audioRenderer) {
             try {
               this.audioRenderer.write(audioData);
               this.pcmBytesWritten += audioData.byteLength;
               hilog.info(DOMAIN, TAG, 'onData: %d bytes written (total: %d)', audioData.byteLength, this.pcmBytesWritten);
-            } catch (e) {
-              hilog.error(DOMAIN, TAG, 'AudioRenderer write failed: %s', String(e));
-            }
+            } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer write failed: %s', String(e)); }
           }
         },
         onError: (reqId: string, errorCode: number, errorMessage: string) => {
@@ -153,34 +133,7 @@ export class TTSManager {
           }
         },
       });
-
-      // Create AudioRenderer with STREAM_USAGE_AUDIOBOOK for AVSession notification
-      const audioStreamInfo: audio.AudioStreamInfo = {
-        samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_16000,
-        channels: audio.AudioChannel.CHANNEL_1,
-        sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE,
-        encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW,
-      };
-      const audioRendererInfo: audio.AudioRendererInfo = {
-        usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK,
-        rendererFlags: 0,
-      };
-      const audioRendererOptions: audio.AudioRendererOptions = {
-        streamInfo: audioStreamInfo,
-        rendererInfo: audioRendererInfo,
-      };
-      this.audioRenderer = await audio.createAudioRenderer(audioRendererOptions);
-      this.audioRenderer.on('stateChange', (state: audio.AudioState) => {
-        hilog.info(DOMAIN, TAG, 'AudioRenderer state: %d', state);
-        if (state === audio.AudioState.STATE_STOPPED || state === audio.AudioState.STATE_PAUSED) {
-          // AudioRenderer finished playing current chunk's PCM data
-          if (this.synthesisDone && this.isPlaying) {
-            this.synthesisDone = false;
-            setTimeout(() => { this.onChunkComplete(); }, 100);
-          }
-        }
-      });
-      await this.audioRenderer.start();
+      this.audioRenderer = await createAudiobookRenderer((state: audio.AudioState) => this.handleAudioStateChange(state));
       hilog.info(DOMAIN, TAG, 'TTS engine + AudioRenderer(AUDIOBOOK) created');
       if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
     } catch (e) {
@@ -190,10 +143,17 @@ export class TTSManager {
     }
   }
 
-  /**
-   * Start speaking text. Long text is split into chunks.
-   * startChunk: resume from a specific chunk index (for position restore).
-   */
+  private handleAudioStateChange(state: audio.AudioState): void {
+    hilog.info(DOMAIN, TAG, 'AudioRenderer state: %d', state);
+    if (state === audio.AudioState.STATE_STOPPED || state === audio.AudioState.STATE_PAUSED) {
+      if (this.synthesisDone && this.isPlaying) {
+        this.synthesisDone = false;
+        setTimeout(() => { this.onChunkComplete(); }, 100);
+      }
+    }
+  }
+
+  /** Start speaking text. Long text is split into chunks. startChunk: resume from index. */
   speak(text: string, startChunk: number = 0): void {
     if (!this.engine) {
       hilog.info(DOMAIN, TAG, 'Engine not ready, queueing text (%d chars)', text.length);
@@ -201,69 +161,31 @@ export class TTSManager {
       this.pendingStartChunk = startChunk;
       return;
     }
-
-    this.chunks = this.splitText(text);
+    const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
+    this.chunks = r.chunks;
+    this.chunkParaMap = r.chunkParaMap;
     this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
     this.speakCurrentChunk();
   }
 
-  private chunkParaMap: number[][] = []; // chunkIdx -> [startParaIdx, endParaIdx]
-
-  /**
-   * Split text into chunks — ONE paragraph per chunk.
-   * Each paragraph gets its own chunk so onStart/onComplete fires per paragraph,
-   * enabling accurate highlight sync. Paragraphs >8000 chars are hard-split.
-   */
+  /** Split text into chunks (public wrapper for tests + external callers). */
   splitText(text: string): string[] {
-    const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 0);
-    const chunks: string[] = [];
-    this.chunkParaMap = [];
-
-    for (let i = 0; i < paragraphs.length; i++) {
-      const segment = paragraphs[i].trim() + '[p300]';
-      if (segment.length > MAX_CHUNK_LENGTH) {
-        for (const sc of this.hardSplit(segment)) {
-          chunks.push(sc);
-          this.chunkParaMap.push([i, i]);
-        }
-      } else {
-        chunks.push(segment);
-        this.chunkParaMap.push([i, i]);
-      }
-    }
-    this.chunks = chunks;
-    return chunks;
+    const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
+    this.chunks = r.chunks;
+    this.chunkParaMap = r.chunkParaMap;
+    return r.chunks;
   }
 
   /** Returns the paragraph index (relative to TTS text) currently being read */
   getCurrentParagraphIdx(): number {
-    if (this.currentChunkIndex < 0 || this.currentChunkIndex >= this.chunkParaMap.length) return -1;
-    return this.chunkParaMap[this.currentChunkIndex][0];
+    return getParagraphIdx(this.chunkParaMap, this.currentChunkIndex);
   }
-
-  // ponytail: char-boundary split — simplest guarantee no chunk exceeds limit
-  private hardSplit(text: string): string[] {
-    const chunks: string[] = [];
-    let pos = 0;
-    while (pos < text.length) {
-      chunks.push(text.substring(pos, Math.min(pos + MAX_CHUNK_LENGTH, text.length)));
-      pos += MAX_CHUNK_LENGTH;
-    }
-    return chunks.length > 0 ? chunks : [text];
-  }
-
-  private lastStopTime: number = 0;
-  private lastStartTime: number = 0;
-  private static readonly ENGINE_RECOVERY_MS: number = 200;
 
   private speakCurrentChunk(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) {
-      this.isPlaying = false;
-      this.notifyState();
-      return;
+      this.isPlaying = false; this.notifyState(); return;
     }
-
     // Engine needs recovery time after stop() — if recently stopped, delay speak
     const timeSinceStop = Date.now() - this.lastStopTime;
     if (timeSinceStop < TTSManager.ENGINE_RECOVERY_MS) {
@@ -276,37 +198,16 @@ export class TTSManager {
 
   private doSpeak(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) {
-      this.isPlaying = false;
-      this.notifyState();
-      return;
+      this.isPlaying = false; this.notifyState(); return;
     }
-
-    const chunk = this.chunks[this.currentChunkIndex];
-    this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
-
-    const extraParam: Record<string, Object> = {
-      'queueMode': 0, // FLUSH mode — replace current, we control timing
-      'speed': this.speed,
-      'volume': this.volume,
-      'pitch': this.pitch,
-      'languageContext': 'zh-CN',
-      'audioType': 'pcm',
-      'soundChannel': 3,
-      'playType': 0, // 0 = synthesize only, return PCM via onData (NOT play internally)
-    };
-
-    const params: textToSpeech.SpeakParams = {
-      requestId: this.requestId,
-      extraParams: extraParam,
-    };
-
     // notifyState moved to onStart callback — highlight updates when audio actually plays
+    this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
+    const params = buildSpeakParams(this.speed, this.volume, this.pitch, this.requestId);
     try {
-      this.engine.speak(chunk, params);
+      this.engine.speak(this.chunks[this.currentChunkIndex], params);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e));
-      this.isPlaying = false;
-      this.notifyState();
+      this.isPlaying = false; this.notifyState();
     }
   }
 
@@ -320,9 +221,7 @@ export class TTSManager {
       this.isPlaying = false;
       this.lastStopTime = Date.now();
       this.notifyState();
-      if (this.chapterCompleteCallback) {
-        this.chapterCompleteCallback();
-      }
+      if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
     }
     // If paused mid-chunk, just stop — don't advance or trigger callback
   }
@@ -334,9 +233,7 @@ export class TTSManager {
       this.lastCompletedReqId = this.requestId;
       this.lastStopTime = Date.now();
       this.engine.stop();
-      if (this.audioRenderer) {
-        try { this.audioRenderer.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer pause failed: %s', String(e)); }
-      }
+      if (this.audioRenderer) { try { this.audioRenderer.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer pause failed: %s', String(e)); } }
       this.notifyState();
     }
   }
@@ -345,25 +242,21 @@ export class TTSManager {
   resume(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) return;
     this.isPlaying = true;
-    if (this.audioRenderer) {
-      try { this.audioRenderer.start(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer start failed: %s', String(e)); }
-    }
+    if (this.audioRenderer) { try { this.audioRenderer.start(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer start failed: %s', String(e)); } }
     this.speakCurrentChunk();
   }
 
   /** Skip to next chunk */
   next(): void {
     if (this.currentChunkIndex < this.chunks.length - 1) {
-      const wasPlaying = this.isPlaying;
-      this.stopAndSpeak(() => { this.currentChunkIndex++; }, wasPlaying);
+      this.stopAndSpeak(() => { this.currentChunkIndex++; }, this.isPlaying);
     }
   }
 
   /** Go back to previous chunk */
   previous(): void {
     if (this.currentChunkIndex > 0) {
-      const wasPlaying = this.isPlaying;
-      this.stopAndSpeak(() => { this.currentChunkIndex--; }, wasPlaying);
+      this.stopAndSpeak(() => { this.currentChunkIndex--; }, this.isPlaying);
     }
   }
 
@@ -372,75 +265,39 @@ export class TTSManager {
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
     if (this.isPlaying && this.chunks.length > 0 && this.currentChunkIndex < this.chunks.length) {
       this.stopAndSpeak(() => {}, true);
-    } else {
-      this.notifyState();
-    }
+    } else { this.notifyState(); }
   }
 
-  /**
-   * Centralized stop→speak pattern.
-   * Engine recovery delay is handled by speakCurrentChunk() — callers don't need to delay.
-   */
+  /** Centralized stop→speak pattern. Engine recovery delay handled by speakCurrentChunk(). */
   private stopAndSpeak(afterStop: () => void, shouldSpeak: boolean): void {
     this.lastCompletedReqId = this.requestId;
     this.lastStopTime = Date.now();
     if (this.engine) this.engine.stop();
     afterStop();
-    if (shouldSpeak) {
-      this.speakCurrentChunk(); // speakCurrentChunk handles the delay
-    } else {
-      this.notifyState();
-    }
+    if (shouldSpeak) { this.speakCurrentChunk(); } else { this.notifyState(); }
   }
 
-  getSpeed(): number {
-    return this.speed;
-  }
-
-  getCurrentChunk(): number {
-    return this.currentChunkIndex;
-  }
-
-  isEngineReady(): boolean {
-    return this.engine !== null;
-  }
-
-  hasContent(): boolean {
-    return this.chunks.length > 0;
-  }
-
-  isCurrentlyPlaying(): boolean {
-    return this.isPlaying;
-  }
-
-  private recoveryTimerId: number = -1;
-  private pendingText: string = ''; private pendingStartChunk: number = 0;
+  getSpeed(): number { return this.speed; }
+  getCurrentChunk(): number { return this.currentChunkIndex; }
+  isEngineReady(): boolean { return this.engine !== null; }
+  hasContent(): boolean { return this.chunks.length > 0; }
+  isCurrentlyPlaying(): boolean { return this.isPlaying; }
 
   clear(): void {
-    this.chunks = [];
-    this.chunkParaMap = [];
-    this.currentChunkIndex = 0;
-    this.isPlaying = false;
-    if (this.recoveryTimerId !== -1) {
-      clearTimeout(this.recoveryTimerId);
-      this.recoveryTimerId = -1;
-    }
+    this.chunks = []; this.chunkParaMap = []; this.currentChunkIndex = 0; this.isPlaying = false;
+    if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
   }
 
   shutdown(): void {
-    if (this.recoveryTimerId !== -1) {
-      clearTimeout(this.recoveryTimerId);
-      this.recoveryTimerId = -1;
-    }
+    if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
     if (this.audioRenderer) {
-      try { this.audioRenderer.stop(); this.audioRenderer.release(); } catch (e) { /* ignore */ }
+      try { this.audioRenderer.stop(); this.audioRenderer.release(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer release failed: %s', String(e)); }
       this.audioRenderer = null;
     }
     if (this.engine) {
-      try { this.engine.shutdown(); } catch (e) { /* ignore */ }
+      try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'engine shutdown failed: %s', String(e)); }
       this.engine = null;
     }
-    this.isPlaying = false;
-    this.chunks = [];
+    this.isPlaying = false; this.chunks = [];
   }
 }

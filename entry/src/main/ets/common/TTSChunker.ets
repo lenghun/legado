@@ -1,0 +1,78 @@
+/**
+ * TTSChunker — pure functions extracted from TTSManager for testable
+ * text chunking, param building, and PCM duration estimation.
+ * No side effects, no `this`, safe to call from tests.
+ */
+import { textToSpeech } from '@kit.CoreSpeechKit';
+
+const PCM_BYTES_PER_MS = 32; // 16000Hz * 1ch * 2 bytes(S16LE) / 1000ms = 32 bytes/ms
+const PLAYBACK_SAFETY_MS = 200;
+
+export interface ChunkResult {
+  chunks: string[];
+  chunkParaMap: number[][];
+}
+
+/**
+ * Split text into chunks — ONE paragraph per chunk.
+ * Each paragraph gets its own chunk so onStart/onComplete fires per paragraph,
+ * enabling accurate highlight sync. Paragraphs >maxLen are hard-split.
+ */
+export function splitTextIntoChunks(text: string, maxLen: number): ChunkResult {
+  const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 0);
+  const chunks: string[] = [];
+  const chunkParaMap: number[][] = [];
+
+  for (let i = 0; i < paragraphs.length; i++) {
+    const segment = paragraphs[i].trim() + '[p300]';
+    if (segment.length > maxLen) {
+      for (const sc of hardSplit(segment, maxLen)) {
+        chunks.push(sc);
+        chunkParaMap.push([i, i]);
+      }
+    } else {
+      chunks.push(segment);
+      chunkParaMap.push([i, i]);
+    }
+  }
+  return { chunks: chunks, chunkParaMap: chunkParaMap };
+}
+
+// ponytail: char-boundary split — simplest guarantee no chunk exceeds limit.
+// Ceiling: O(n) chars, no paragraph-aware boundary; upgrade to sentence-boundary if TTS cuts mid-sentence audibly.
+export function hardSplit(text: string, maxLen: number): string[] {
+  const chunks: string[] = [];
+  let pos = 0;
+  while (pos < text.length) {
+    chunks.push(text.substring(pos, Math.min(pos + maxLen, text.length)));
+    pos += maxLen;
+  }
+  return chunks.length > 0 ? chunks : [text];
+}
+
+/** Returns paragraph index for current chunk, or -1 if out of range. */
+export function getParagraphIdx(chunkParaMap: number[][], currentChunkIndex: number): number {
+  if (currentChunkIndex < 0 || currentChunkIndex >= chunkParaMap.length) return -1;
+  return chunkParaMap[currentChunkIndex][0];
+}
+
+/** Estimate PCM playback duration in ms from byte count. 16000Hz/1ch/S16LE = 32 bytes/ms. */
+export function estimatePcmDurationMs(pcmBytes: number): number {
+  return Math.ceil(pcmBytes / PCM_BYTES_PER_MS) + PLAYBACK_SAFETY_MS;
+}
+
+/** Build SpeakParams for a chunk. queueMode:0 = FLUSH (replace current, we control timing). */
+export function buildSpeakParams(speed: number, volume: number, pitch: number, requestId: string): textToSpeech.SpeakParams {
+  const extraParam: Record<string, Object> = {
+    'queueMode': 0,
+    'speed': speed,
+    'volume': volume,
+    'pitch': pitch,
+    'languageContext': 'zh-CN',
+    'audioType': 'pcm',
+    'soundChannel': 3,
+    'playType': 0, // 0 = synthesize only, return PCM via onData (NOT play internally)
+  };
+  const params: textToSpeech.SpeakParams = { requestId: requestId, extraParams: extraParam };
+  return params;
+}

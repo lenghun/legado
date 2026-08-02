@@ -1,0 +1,44 @@
+/**
+ * ChapterLoader — pure-ish function for verifying a book source can load chapters.
+ * Extracted from ChapterListPage: fetches bookInfo + chapterList + tests first chapter
+ * content, returns result without touching UI state. Caller handles state mutation.
+ */
+import { BookSourceEngine, BookInfo, ChapterItem } from './BookSourceEngine';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+
+const TAG = 'ChapterLoader';
+const DOMAIN = 0x9901;
+
+export interface ChapterLoadResult {
+  ok: boolean;
+  chapters: ChapterItem[];
+  firstContent: string;
+}
+
+/**
+ * Verify a source can load chapters: fetch bookInfo → chapterList → test first chapter content.
+ * Returns {ok, chapters, firstContent}. ok=false if <2 chapters or content <100 chars.
+ */
+export async function verifyAndLoadChapters(
+  engine: BookSourceEngine, sourceCode: string, bookUrl: string
+): Promise<ChapterLoadResult> {
+  try {
+    const info: BookInfo = await engine.bookInfo(sourceCode, bookUrl);
+    const tocUrl: string = (info && info.tocUrl) ? info.tocUrl : bookUrl;
+    const list = await engine.chapterList(sourceCode, tocUrl);
+    if (list.length < 2) {
+      hilog.warn(DOMAIN, TAG, 'Source returned too few chapters: %d, skipping', list.length);
+      return { ok: false, chapters: [], firstContent: '' };
+    }
+    const testContent = await engine.chapterContent(sourceCode, list[0].url);
+    if (!testContent || testContent.length < 100) {
+      hilog.warn(DOMAIN, TAG, 'Source returned short content: %d chars, skipping', testContent ? testContent.length : 0);
+      return { ok: false, chapters: [], firstContent: '' };
+    }
+    hilog.info(DOMAIN, TAG, 'Source verified OK: %d chapters, content len=%d', list.length, testContent.length);
+    return { ok: true, chapters: list, firstContent: testContent };
+  } catch (e) {
+    hilog.warn(DOMAIN, TAG, 'Source failed: %s', (e as Error).message);
+    return { ok: false, chapters: [], firstContent: '' };
+  }
+}

@@ -14,6 +14,9 @@ import { BookItem, ChapterItem } from '../../../main/ets/common/BookSourceEngine
 import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
+import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from '../../../main/ets/common/TTSChunker';
+import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from '../../../main/ets/common/BridgeProtocol';
+import { parseSourceCode as parseSourceCodePure } from '../../../main/ets/common/SourceParser';
 
 const DOMAIN = 0x9901;
 const TAG = 'ohosTest';
@@ -83,6 +86,17 @@ export default function abilityTest() {
       }
       const toc = cache.getChapterList('toc_key');
       expect(true).assertEqual(toc !== null);
+    });
+
+    it('cacheTOCLRUEviction', 0, () => {
+      // Regression: tocs had NO eviction (unbounded memory growth). MAX_TOCS=50 caps it.
+      const cache = ContentCache.getInstance();
+      for (let i = 0; i < 55; i++) {
+        cache.putChapterList('toc_lru_' + i, 'toc_data_' + i);
+      }
+      // 55 puts, MAX_TOCS=50 → 5 oldest evicted; chapters=0, tocs=50
+      expect(50).assertEqual(cache.getCacheSize());
+      expect(true).assertEqual(cache.getChapterList('toc_lru_54') !== null);
     });
 
     it('cacheClearAll', 0, () => {
@@ -1370,7 +1384,8 @@ export default function abilityTest() {
 
     // 首标题前的引言作为序章
     it('parse_intro_as_prologue', 0, () => {
-      const intro = '这是故事开始前的引言，介绍背景和设定。';
+      // 引言 >20 字才作为序章（parseChapters 的 intro.length > 20 阈值）
+      const intro = '这是故事开始前的引言，介绍背景和设定，超过二十个字才会被识别为序章。';
       const txt = intro + '\n第一章 开始\n内容';
       const chapters = parseChapters(txt);
       expect(2).assertEqual(chapters.length);
@@ -1516,6 +1531,254 @@ export default function abilityTest() {
         expect('第五章 归来').assertEqual(item?.lastChapterName);
         shelf.removeBook(key);
       });
+    });
+  });
+
+  describe('TTSChunkerTest', () => {
+    // Pure functions extracted from TTSManager — testable without engine/AudioRenderer.
+    it('splitTextIntoChunks_one_chunk_per_paragraph', 0, () => {
+      const r = splitTextIntoChunks('段A\n段B\n段C', 8000);
+      expect(3).assertEqual(r.chunks.length);
+      expect(3).assertEqual(r.chunkParaMap.length);
+      // Each chunk maps to its own paragraph index
+      expect(0).assertEqual(r.chunkParaMap[0][0]);
+      expect(1).assertEqual(r.chunkParaMap[1][0]);
+      expect(2).assertEqual(r.chunkParaMap[2][0]);
+    });
+
+    it('splitTextIntoChunks_appends_p300_marker', 0, () => {
+      const r = splitTextIntoChunks('段A', 8000);
+      expect(true).assertEqual(r.chunks[0].endsWith('[p300]'));
+    });
+
+    it('splitTextIntoChunks_filters_empty_lines', 0, () => {
+      const r = splitTextIntoChunks('段A\n\n\n段B\n   \n段C', 8000);
+      expect(3).assertEqual(r.chunks.length);
+    });
+
+    it('splitTextIntoChunks_trims_whitespace', 0, () => {
+      const r = splitTextIntoChunks('  段A  \n  段B  ', 8000);
+      expect('段A[p300]').assertEqual(r.chunks[0]);
+      expect('段B[p300]').assertEqual(r.chunks[1]);
+    });
+
+    it('splitTextIntoChunks_empty_returns_empty', 0, () => {
+      const r = splitTextIntoChunks('', 8000);
+      expect(0).assertEqual(r.chunks.length);
+      expect(0).assertEqual(r.chunkParaMap.length);
+    });
+
+    it('splitTextIntoChunks_long_paragraph_hard_splits', 0, () => {
+      const longPara = 'X'.repeat(20000);
+      const r = splitTextIntoChunks(longPara, 8000);
+      // 20000 chars + '[p300]' (5) = 20005, /8000 = 3 chunks
+      expect(3).assertEqual(r.chunks.length);
+      // All chunks map to the same paragraph index 0
+      expect(0).assertEqual(r.chunkParaMap[0][0]);
+      expect(0).assertEqual(r.chunkParaMap[2][0]);
+      // No chunk exceeds limit
+      expect(true).assertEqual(r.chunks[0].length <= 8000);
+      expect(true).assertEqual(r.chunks[2].length <= 8000);
+    });
+
+    it('hardSplit_respects_maxLen', 0, () => {
+      const chunks = hardSplit('abcdefghij', 4);
+      expect(3).assertEqual(chunks.length);
+      expect('abcd').assertEqual(chunks[0]);
+      expect('efgh').assertEqual(chunks[1]);
+      expect('ij').assertEqual(chunks[2]);
+    });
+
+    it('hardSplit_empty_returns_single_empty', 0, () => {
+      const chunks = hardSplit('', 4);
+      expect(1).assertEqual(chunks.length);
+      expect('').assertEqual(chunks[0]);
+    });
+
+    it('hardSplit_short_text_one_chunk', 0, () => {
+      const chunks = hardSplit('abc', 100);
+      expect(1).assertEqual(chunks.length);
+      expect('abc').assertEqual(chunks[0]);
+    });
+
+    it('getParagraphIdx_valid_index', 0, () => {
+      const map: number[][] = [[0, 0], [1, 1], [2, 2]];
+      expect(1).assertEqual(getParagraphIdx(map, 1));
+    });
+
+    it('getParagraphIdx_out_of_range_returns_minus_one', 0, () => {
+      const map: number[][] = [[0, 0]];
+      expect(-1).assertEqual(getParagraphIdx(map, -1));
+      expect(-1).assertEqual(getParagraphIdx(map, 5));
+    });
+
+    it('getParagraphIdx_empty_map_returns_minus_one', 0, () => {
+      const map: number[][] = [];
+      expect(-1).assertEqual(getParagraphIdx(map, 0));
+    });
+
+    it('estimatePcmDurationMs_32bytes_per_ms_plus_safety', 0, () => {
+      // 3200 bytes = 100ms + 200ms safety = 300ms
+      expect(300).assertEqual(estimatePcmDurationMs(3200));
+    });
+
+    it('estimatePcmDurationMs_zero_bytes_returns_safety', 0, () => {
+      expect(200).assertEqual(estimatePcmDurationMs(0));
+    });
+
+    it('estimatePcmDurationMs_rounds_up', 0, () => {
+      // 33 bytes → ceil(33/32)=2 → 2+200=202ms
+      expect(202).assertEqual(estimatePcmDurationMs(33));
+    });
+
+    it('buildSpeakParams_has_correct_requestId', 0, () => {
+      const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-123');
+      expect('req-123').assertEqual(params.requestId);
+    });
+
+    it('buildSpeakParams_queueMode_is_flush', 0, () => {
+      const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-1');
+      const ep = params.extraParams as Record<string, Object>;
+      expect(0).assertEqual(ep['queueMode']);
+    });
+
+    it('buildSpeakParams_carries_speed_volume_pitch', 0, () => {
+      const params = buildSpeakParams(1.5, 0.5, 0.9, 'req-1');
+      const ep = params.extraParams as Record<string, Object>;
+      expect(1.5).assertEqual(ep['speed']);
+      expect(0.5).assertEqual(ep['volume']);
+      expect(0.9).assertEqual(ep['pitch']);
+    });
+
+    it('buildSpeakParams_playType_is_synthesize_only', 0, () => {
+      // playType:0 = synthesize only, return PCM via onData (NOT play internally)
+      const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-1');
+      const ep = params.extraParams as Record<string, Object>;
+      expect(0).assertEqual(ep['playType']);
+    });
+  });
+
+  describe('BridgeProtocolTest', () => {
+    // Pure functions for WebView bridge:// URL routing — testable without WebView.
+    it('classify_ready_url', 0, () => {
+      const info = classifyBridgeUrl('bridge://ready');
+      expect('ready').assertEqual(info.type);
+      expect('').assertEqual(info.query);
+    });
+
+    it('classify_req_url_extracts_payload', 0, () => {
+      const info = classifyBridgeUrl('bridge://req?%7B%22id%22%3A1%7D');
+      expect('req').assertEqual(info.type);
+      expect('%7B%22id%22%3A1%7D').assertEqual(info.query);
+    });
+
+    it('classify_result_url_extracts_query', 0, () => {
+      const info = classifyBridgeUrl('bridge://result?id=5&data=hello');
+      expect('result').assertEqual(info.type);
+      expect('id=5&data=hello').assertEqual(info.query);
+    });
+
+    it('classify_error_url_extracts_query', 0, () => {
+      const info = classifyBridgeUrl('bridge://error?id=9&data=fail');
+      expect('error').assertEqual(info.type);
+      expect('id=9&data=fail').assertEqual(info.query);
+    });
+
+    it('classify_non_bridge_url_returns_unknown', 0, () => {
+      const info = classifyBridgeUrl('https://example.com/page');
+      expect('unknown').assertEqual(info.type);
+    });
+
+    it('classify_empty_url_returns_unknown', 0, () => {
+      const info = classifyBridgeUrl('');
+      expect('unknown').assertEqual(info.type);
+    });
+
+    it('parseBridgeId_extracts_id', 0, () => {
+      expect(123).assertEqual(parseBridgeId('id=123&data=abc'));
+    });
+
+    it('parseBridgeId_extracts_id_from_middle', 0, () => {
+      expect(42).assertEqual(parseBridgeId('foo=bar&id=42&data=x'));
+    });
+
+    it('parseBridgeId_returns_zero_when_missing', 0, () => {
+      expect(0).assertEqual(parseBridgeId('data=only'));
+    });
+
+    it('parseBridgeId_returns_zero_for_empty', 0, () => {
+      expect(0).assertEqual(parseBridgeId(''));
+    });
+
+    it('parseBridgeData_extracts_and_decodes', 0, () => {
+      expect('hello world').assertEqual(parseBridgeData('id=1&data=hello%20world'));
+    });
+
+    it('parseBridgeData_handles_special_chars', 0, () => {
+      expect('{"key":"value"}').assertEqual(parseBridgeData('id=1&data=%7B%22key%22%3A%22value%22%7D'));
+    });
+
+    it('parseBridgeData_returns_empty_when_missing', 0, () => {
+      expect('').assertEqual(parseBridgeData('id=1'));
+    });
+
+    it('parseBridgeData_returns_empty_for_empty', 0, () => {
+      expect('').assertEqual(parseBridgeData(''));
+    });
+  });
+
+  describe('SourceParserTest', () => {
+    // Pure function for source code parsing — testable without Manager/Storage.
+    it('parse_legado_json_format', 0, () => {
+      const code = JSON.stringify({ bookSourceName: '起点', bookSourceUrl: 'https://qidian.com' });
+      const src = parseSourceCodePure(code);
+      expect('起点').assertEqual(src.name);
+      expect('https://qidian.com').assertEqual(src.url);
+      expect(true).assertEqual(src.enabled);
+      expect(true).assertEqual(src.available);
+    });
+
+    it('parse_collection_metadata_name_url', 0, () => {
+      const code = JSON.stringify({ name: '合集源', url: 'https://col.com' });
+      const src = parseSourceCodePure(code);
+      expect('合集源').assertEqual(src.name);
+      expect('https://col.com').assertEqual(src.url);
+    });
+
+    it('parse_tauri_js_format', 0, () => {
+      const code = '// @name 天涯书源\n// @url https://tianya.com\nfunction search(){}';
+      const src = parseSourceCodePure(code);
+      expect('天涯书源').assertEqual(src.name);
+      expect('https://tianya.com').assertEqual(src.url);
+    });
+
+    it('parse_missing_name_returns_unknown', 0, () => {
+      const src = parseSourceCodePure('// no name here');
+      expect('Unknown').assertEqual(src.name);
+    });
+
+    it('parse_missing_url_returns_empty', 0, () => {
+      const src = parseSourceCodePure('// @name only\nfunction search(){}');
+      expect('only').assertEqual(src.name);
+      expect('').assertEqual(src.url);
+    });
+
+    it('parse_empty_string_returns_unknown', 0, () => {
+      const src = parseSourceCodePure('');
+      expect('Unknown').assertEqual(src.name);
+      expect('').assertEqual(src.url);
+    });
+
+    it('parse_invalid_json_falls_back_to_tauri', 0, () => {
+      // Starts with { but not valid JSON → catch → falls through to @name/@url regex
+      // Input has @name on same line → regex extracts 'fallback' as name
+      const src = parseSourceCodePure('{ invalid json @name fallback');
+      expect('fallback').assertEqual(src.name);
+    });
+
+    it('parse_sets_lastCheckTime_zero', 0, () => {
+      const src = parseSourceCodePure('// @name test\n// @url http://t.com');
+      expect(0).assertEqual(src.lastCheckTime);
     });
   });
 }

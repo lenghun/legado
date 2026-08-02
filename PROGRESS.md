@@ -1,21 +1,21 @@
 ﻿# 项目进度
 
-> 最后更新: 2026-07-31
+> 最后更新: 2026-08-02
 
 ## 当前状态
 
-项目重构完成（根目录=DevEco工程），UT防护网 108 项全绿（模拟器验证），书源合集导入修复，搜索流式batch优化，AVSession通知栏章节导航+stop状态同步，UX优化（换源排序+听书隐藏控件+校验提示+导入进度）。
+项目重构完成（根目录=DevEco工程），UT防护网 201 项全绿（模拟器验证），第三轮超标文件拆分完成（5个超标文件全部降到上限以内 + 6个新提取文件 + 45项新纯函数测试），ContentCache tocs 内存泄漏修复，重复 BookSource 接口合并。
 
 ---
 
 ## 测试防护网
 
-### ohosTest 自动化测试 (108 项 — 模拟器 108/108 全绿)
+### ohosTest 自动化测试 (201 项 — 模拟器全绿)
 
 | 测试套件                  | 用例数 | 覆盖                                               |
 | --------------------- | --- | ------------------------------------------------ |
 | StorageTest           | 3   | 文件读写/preferences                                 |
-| ContentCacheTest      | 6   | 缓存/LRU/flush持久化                                  |
+| ContentCacheTest      | 7   | 缓存/LRU/flush持久化/tocs LRU淘汰                       |
 | BookshelfManagerTest  | 5   | 增删/多源/位置/换源/孤儿                                   |
 | TTSManagerTest        | 6   | splitText/clamp/hasContent/chunkParaMap/clear    |
 | LocalBookManagerTest  | 5   | 解析/越界/节回卷                                        |
@@ -27,6 +27,9 @@
 | IOFlowTest            | 12  | 文件IO + 缓存IO + 书源IO                               |
 | TTSCallbackTest       | 5   | shouldAdvanceOnComplete：合成/推进/过期/重复/完整流程         |
 | PageTransitionTest    | 3   | getNextReadingTarget：翻页/切章/读完                    |
+| TTSChunkerTest        | 18  | splitTextIntoChunks/hardSplit/getParagraphIdx/buildSpeakParams/estimatePcmDurationMs |
+| BridgeProtocolTest    | 15  | classifyBridgeUrl/parseBridgeId/parseBridgeData  |
+| SourceParserTest      | 8   | Legado JSON/Tauri JS/合集元数据/边界                     |
 
 **测试基础设施:**
 
@@ -41,6 +44,22 @@
 
 - `common/Pagination.ets` — `paginate()` 从 ReaderPage.buildPages 提取
 - `common/ReadingFlow.ets` — `shouldAdvanceOnComplete()` + `getNextReadingTarget()` 从 TTSManager/ReaderPage 提取
+- `common/TTSChunker.ets` — `splitTextIntoChunks()` + `hardSplit()` + `getParagraphIdx()` + `buildSpeakParams()` + `estimatePcmDurationMs()` 从 TTSManager 提取（18 项测试）
+- `common/TTSAudioHelper.ets` — `createAudiobookRenderer()` 从 TTSManager 提取
+- `common/BridgeProtocol.ets` — `classifyBridgeUrl()` + `parseBridgeId()` + `parseBridgeData()` 从 BookSourceEngine 提取（15 项测试）
+- `common/SourceParser.ets` — `parseSourceCode()` 从 BookSourceManager 提取（8 项测试）
+- `common/ChapterLoader.ets` — `verifyAndLoadChapters()` 从 ChapterListPage 提取
+
+### 第三轮拆分（2026-08-02）
+
+| 文件 | 前 | 后 | 上限 | 提取到 |
+|------|-----|-----|------|--------|
+| TTSManager.ets | 446 | 303 | 360 | TTSChunker.ets + TTSAudioHelper.ets |
+| BookSourceEngine.ets | 371 | 346 | 350 | BridgeProtocol.ets |
+| BookSourceManager.ets | 262 | 232 | 250 | SourceParser.ets (+ 修复重复 BookSource 接口) |
+| ChapterListPage.ets | 250 | 179 | 200 | ChapterLoader.ets + ChapterListItems.ets 子组件 |
+| MainPage.ets | 128 | 94 | 120 | 简化 onUrlLoadIntercept (BridgeProtocol 复用) + 压缩 |
+| ContentCache.ets | 140 | 138 | 140 | 修复 tocs 无淘汰内存泄漏 (+MAX_TOCS=50 LRU) |
 
 ---
 

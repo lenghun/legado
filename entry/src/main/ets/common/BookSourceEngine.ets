@@ -2,6 +2,7 @@ import { webview } from '@kit.ArkWeb';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
+import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from './BridgeProtocol';
 
 const TAG = 'BookSourceEngine';
 const DOMAIN = 0x9901;
@@ -117,45 +118,30 @@ export class BookSourceEngine {
 
   /** Handle URL interception from WebView — returns true to intercept */
   handleUrl(url: string): boolean {
-    if (url.startsWith('bridge://ready')) {
-      this.ready = true;
-      hilog.info(DOMAIN, TAG, 'Bridge ready (URL)');
-      return true;
+    const info = classifyBridgeUrl(url);
+    switch (info.type) {
+      case 'ready':
+        this.ready = true;
+        hilog.info(DOMAIN, TAG, 'Bridge ready (URL)');
+        return true;
+      case 'req':
+        this.handleBridgeRequest(decodeURIComponent(info.query));
+        return true;
+      case 'result': {
+        const id = parseBridgeId(info.query);
+        const data = parseBridgeData(info.query);
+        this.onExecuteResult(id, data);
+        return true;
+      }
+      case 'error': {
+        const id = parseBridgeId(info.query);
+        const data = parseBridgeData(info.query);
+        this.onExecuteError(id, data);
+        return true;
+      }
+      default:
+        return false;
     }
-
-    if (url.startsWith('bridge://req?')) {
-      const payload = decodeURIComponent(url.substring('bridge://req?'.length));
-      this.handleBridgeRequest(payload);
-      return true;
-    }
-
-    if (url.startsWith('bridge://result?')) {
-      const query = url.substring('bridge://result?'.length);
-      const id = this.parseBridgeId(query);
-      const data = this.parseBridgeData(query);
-      this.onExecuteResult(id, data);
-      return true;
-    }
-
-    if (url.startsWith('bridge://error?')) {
-      const query = url.substring('bridge://error?'.length);
-      const id = this.parseBridgeId(query);
-      const data = this.parseBridgeData(query);
-      this.onExecuteError(id, data);
-      return true;
-    }
-
-    return false;
-  }
-
-  private parseBridgeId(query: string): number {
-    const match = query.match(/(?:^|&)id=(\d+)/);
-    return match ? parseInt(match[1], 10) : 0;
-  }
-
-  private parseBridgeData(query: string): string {
-    const match = query.match(/(?:^|&)data=(.*)$/);
-    return match ? decodeURIComponent(match[1]) : '';
   }
 
   handleBridgeRequest(payload: string): void {
@@ -204,12 +190,8 @@ export class BookSourceEngine {
   private async httpBatchGet(urls: string[]): Promise<string> {
     const results: Record<string, Object>[] = [];
     for (let i = 0; i < urls.length; i++) {
-      try {
-        const data = await this.fetchUrl(urls[i], 'GET', '', '{}');
-        results.push({ 'ok': true, 'data': data });
-      } catch {
-        results.push({ 'ok': false, 'data': '' });
-      }
+      try { results.push({ 'ok': true, 'data': await this.fetchUrl(urls[i], 'GET', '', '{}') }); }
+      catch (e) { hilog.error(DOMAIN, TAG, 'batchGet %s failed: %s', urls[i], String(e)); results.push({ 'ok': false, 'data': '' }); }
     }
     return JSON.stringify(results);
   }
@@ -263,18 +245,11 @@ export class BookSourceEngine {
           // Filter out headers that HarmonyOS HTTP module rejects
           for (const key of Object.keys(parsed)) {
             const lower = key.toLowerCase();
-            if (lower !== 'origin' && lower !== 'referer' && lower !== 'host') {
-              headers[key] = parsed[key];
-            }
+            if (lower !== 'origin' && lower !== 'referer' && lower !== 'host') headers[key] = parsed[key];
           }
-        } catch (e) {
-          hilog.error(DOMAIN, TAG, 'fetchUrl headers parse failed: %s', String(e));
-        }
+        } catch (e) { hilog.error(DOMAIN, TAG, 'fetchUrl headers parse failed: %s', String(e)); }
       }
-      // Default User-Agent — some servers reject requests without it
-      if (!headers['User-Agent'] && !headers['user-agent']) {
-        headers['User-Agent'] = DEFAULT_UA;
-      }
+      if (!headers['User-Agent'] && !headers['user-agent']) headers['User-Agent'] = DEFAULT_UA;
       const options: http.HttpRequestOptions = {
         method: method === 'POST' ? http.RequestMethod.POST : http.RequestMethod.GET,
         header: headers,

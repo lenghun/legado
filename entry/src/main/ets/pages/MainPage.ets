@@ -21,7 +21,7 @@ const TAG = 'MainPage';
 struct MainPage {
   @State currentTab: number = 0;
   @State refreshTrigger: number = 0;
-  @State statusBarInset: number = 36; // vp, dynamic from system
+  @State statusBarInset: number = 36;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
   private webController: webview.WebviewController = new webview.WebviewController();
@@ -30,38 +30,23 @@ struct MainPage {
     const ctx = getContext(this) as common.UIAbilityContext;
     await Storage.getInstance().init(ctx);
     LocalBookManager.getInstance().init(ctx);
-
-    // Load local data FIRST — bookshelf should appear instantly
+    // Load local data FIRST — bookshelf appears instantly. refreshTrigger only for later updates.
     BookSourceManager.getInstance().load();
     BookshelfManager.getInstance().load();
     ContentCache.getInstance().load();
-    // refreshTrigger++ removed — BookshelfView.aboutToAppear loads data directly
-    // refreshTrigger still used for later updates (source check, tab switch)
 
-    // Get status bar height in background — don't block UI
     window.getLastWindow(ctx).then((win: window.Window) => {
-      const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-      this.statusBarInset = px2vp(area.topRect.height);
-    }).catch((e: Error) => {
-      hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', e.message);
-    });
+      this.statusBarInset = px2vp(win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height);
+    }).catch((e: Error) => { hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', e.message); });
 
-    AVSessionManager.getInstance().init(ctx).catch((e: Error) => {
-      hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message);
-    });
+    AVSessionManager.getInstance().init(ctx).catch((e: Error) => { hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message); });
 
-    // Source check in background — only refresh after it completes
     if (BookSourceManager.getInstance().getAllSources().length > 0) {
-      BookSourceManager.getInstance().checkAllSources().then(() => {
-        this.refreshTrigger++; // refresh after source availability changes
-      });
+      BookSourceManager.getInstance().checkAllSources().then(() => { this.refreshTrigger++; });
     }
 
-    this.tts.init().then(() => {
-      hilog.info(0x9901, TAG, 'TTS ready');
-    }).catch((e: Error) => {
-      hilog.error(0x9901, TAG, 'TTS init failed: %s', e.message);
-    });
+    this.tts.init().then(() => { hilog.info(0x9901, TAG, 'TTS ready'); })
+      .catch((e: Error) => { hilog.error(0x9901, TAG, 'TTS init failed: %s', e.message); });
   }
 
   aboutToDisappear() {
@@ -84,39 +69,20 @@ struct MainPage {
       Web({ src: $rawfile('bridge.html'), controller: this.webController })
         .width('1px')
         .height('1px')
-        .onControllerAttached(() => {
-          this.engine.setController(this.webController);
-        })
+        .onControllerAttached(() => { this.engine.setController(this.webController); })
         .onUrlLoadIntercept((e) => {
+          // handleUrl returns true for bridge:// URLs (intercept), false otherwise (load normally)
           if (!e) { return false; }
-          const url: string = typeof e.data === 'string' ? e.data : '';
-          if (url.startsWith('bridge://')) {
-            return this.engine.handleUrl(url);
-          }
-          return false;
+          return this.engine.handleUrl(typeof e.data === 'string' ? e.data : '');
         })
 
       Tabs({ barPosition: BarPosition.End }) {
-        TabContent() {
-          BookshelfView({ refreshTrigger: this.refreshTrigger })
-        }
-        .tabBar(this.tabBuilder('书架', 0))
-
-        TabContent() {
-          SourceView({ refreshTrigger: this.refreshTrigger })
-        }
-        .tabBar(this.tabBuilder('书源', 1))
-
-        TabContent() {
-          SettingsView({ refreshTrigger: this.refreshTrigger })
-        }
-        .tabBar(this.tabBuilder('设置', 2))
+        TabContent() { BookshelfView({ refreshTrigger: this.refreshTrigger }) }.tabBar(this.tabBuilder('书架', 0))
+        TabContent() { SourceView({ refreshTrigger: this.refreshTrigger }) }.tabBar(this.tabBuilder('书源', 1))
+        TabContent() { SettingsView({ refreshTrigger: this.refreshTrigger }) }.tabBar(this.tabBuilder('设置', 2))
       }
       .barMode(BarMode.Fixed)
-      .onChange((index: number) => {
-        this.currentTab = index;
-        this.refreshTrigger++;
-      })
+      .onChange((index: number) => { this.currentTab = index; this.refreshTrigger++; })
       .barWidth('100%')
       .barHeight(56)
       .backgroundColor('#121212')

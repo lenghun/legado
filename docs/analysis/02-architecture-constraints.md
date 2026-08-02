@@ -23,35 +23,41 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | 文件                      | 职责                         | 上限  | 当前    |
 | ----------------------- | -------------------------- | --- | ----- |
 | **pages/**              |                            |     |       |
-| MainPage.ets            | Tab 导航 + WebView 初始化       | 120 | 128 ⚠️ |
+| MainPage.ets            | Tab 导航 + WebView 初始化       | 120 | 94 ✅ |
 | BookshelfView.ets       | 书架 UI + 搜索 + 本地导入          | 380 | 379 ✅ |
 | pages/components/SearchResultsList.ets | 搜索结果列表子组件（从 BookshelfView 提取） | 100 | 76 ✅ |
+| pages/components/ChapterListItems.ets | 章节列表子组件（从 ChapterListPage 提取） | 60 | 32 ✅ |
 | SourceView.ets          | 书源管理 UI + 导入 + 校验          | 380 | 377 ✅ |
 | ReaderPage.ets          | 阅读 + TTS + 翻页 + 换源面板       | 800 | 799 ✅ |
-| ChapterListPage.ets     | 章节目录                       | 200 | 250 ⚠️ |
+| ChapterListPage.ets     | 章节目录                       | 200 | 179 ✅ |
 | SettingsView.ets        | 设置 + 缓存 + 自测 + 测试书         | 200 | 81 ✅ |
 | **common/ Managers**    |                            |     |       |
-| BookSourceManager.ets   | 书源解析 + 导入 + 校验             | 250 | 262 ⚠️ |
-| BookSourceEngine.ets    | WebView bridge + HTTP + 执行 | 350 | 371 ⚠️ |
-| TTSManager.ets          | TTS 引擎 + 分块 + 状态机          | 360 | 446 ⚠️ |
+| BookSourceManager.ets   | 书源解析 + 导入 + 校验             | 250 | 232 ✅ |
+| BookSourceEngine.ets    | WebView bridge + HTTP + 执行 | 350 | 346 ✅ |
+| TTSManager.ets          | TTS 引擎 + 状态机               | 360 | 303 ✅ |
 | BookshelfManager.ets    | 书架 CRUD + 多源 + 位置          | 200 | 170 ✅ |
-| ContentCache.ets        | LRU 缓存 + 防抖 + 命中率统计          | 140 | 140 ✅ |
+| ContentCache.ets        | LRU 缓存 + 防抖 + 命中率统计          | 140 | 138 ✅ |
 | LocalBookManager.ets    | TXT 解析 + 文件存储              | 200 | 131 ✅ |
 | AVSessionManager.ets    | 锁屏 + 后台 + 通知栏              | 200 | 200 ✅ |
 | SwitchSourceManager.ets | 换源逻辑                       | 120 | 107 ✅ |
 | Storage.ets             | preferences + 文件           | 110 | 104 ✅ |
 | SelfTest.ets            | 设备端自测                      | 不限  | 525   |
-| **common/ 纯函数**         |                            |     |       |
+| **common/ 纯函数 + 辅助**        |                            |     |       |
 | Pagination.ets          | paginate() 分页              | 80  | 75 ✅ |
 | ReadingFlow.ets         | TTS决策 + 翻页决策 + 睡眠定时状态机      | 80  | 66 ✅ |
 | AVSessionFlow.ets       | AVSession决策                | 60  | 25 ✅ |
 | SearchSort.ets          | 搜索四级排序 + makeSearchKey 去重   | 80  | 71 ✅ |
 | TxtParser.ets           | TXT 章节解析（组合正则）              | 100 | 84 ✅ |
 | ChapterMatch.ets        | 章节按名匹配（从 SwitchSourceManager 提取） | 60  | 17 ✅ |
+| TTSChunker.ets          | TTS 分块 + 参数构建 + PCM 时长（纯函数，从 TTSManager 提取） | 100 | 78 ✅ |
+| TTSAudioHelper.ets      | AudioRenderer 创建（从 TTSManager 提取） | 60 | 31 ✅ |
+| BridgeProtocol.ets      | bridge:// URL 路由 + 查询解析（纯函数，从 BookSourceEngine 提取） | 60 | 38 ✅ |
+| SourceParser.ets        | 书源代码解析（纯函数，从 BookSourceManager 提取） | 60 | 42 ✅ |
+| ChapterLoader.ets       | 章节加载验证逻辑（从 ChapterListPage 提取） | 60 | 44 ✅ |
 
 > **拆分原则**：纯逻辑文件 >250 行必须拆分。UI 文件允许到 800（ReaderPage 例外）。高度内聚的文件（BookSourceEngine/TTSManager）不超过 360。
 >
-> ⚠️ 标记的文件超出行数上限（部分为前序会话遗留，部分为本次优化新增 3-5 行）。后续需拆分：BookSourceEngine（iframe 清理+网络错误分类）、TTSManager（pendingText 队列）、BookSourceManager、ChapterListPage、MainPage。
+> 2026-08-02 第三轮拆分：所有超标文件已降至上限以内。TTSManager 446→303（提取 TTSChunker + TTSAudioHelper），BookSourceEngine 371→346（提取 BridgeProtocol），BookSourceManager 262→232（提取 SourceParser + 修复重复 BookSource 接口），ChapterListPage 250→179（提取 ChapterLoader + ChapterListItems 子组件），MainPage 128→94（简化 onUrlLoadIntercept + 压缩 aboutToAppear）。ContentCache 修复 tocs 无淘汰内存泄漏（+MAX_TOCS=50 LRU）。
 
 ---
 
@@ -264,6 +270,17 @@ export class XxxManager {
 | `shouldStopBackground()`             | AVSessionManager.setPlaying   | AVSessionFlow.ets       |
 | `shouldRollbackToPause()`            | AVSessionManager.setPlaying   | AVSessionFlow.ets       |
 | `SwitchSourceManager.buildOptions()` | ReaderPage.openSwitchPanel    | SwitchSourceManager.ets |
+| `splitTextIntoChunks()`              | TTSManager.splitText          | TTSChunker.ets          |
+| `hardSplit()`                        | TTSManager.hardSplit          | TTSChunker.ets          |
+| `getParagraphIdx()`                  | TTSManager.getCurrentParagraphIdx | TTSChunker.ets       |
+| `buildSpeakParams()`                 | TTSManager.doSpeak            | TTSChunker.ets          |
+| `estimatePcmDurationMs()`            | TTSManager.onComplete         | TTSChunker.ets          |
+| `classifyBridgeUrl()`                | BookSourceEngine.handleUrl    | BridgeProtocol.ets      |
+| `parseBridgeId()`                    | BookSourceEngine.parseBridgeId | BridgeProtocol.ets     |
+| `parseBridgeData()`                  | BookSourceEngine.parseBridgeData | BridgeProtocol.ets   |
+| `parseSourceCode()`                  | BookSourceManager.parseSourceCode | SourceParser.ets    |
+| `createAudiobookRenderer()`          | TTSManager.init               | TTSAudioHelper.ets      |
+| `verifyAndLoadChapters()`            | ChapterListPage.tryLoadFromSource | ChapterLoader.ets   |
 
 ---
 

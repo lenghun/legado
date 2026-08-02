@@ -1,22 +1,18 @@
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
-import { BookSourceEngine } from './BookSourceEngine';
+import { BookSourceEngine, BookSource } from './BookSourceEngine';
+import { parseSourceCode as parseSourceCodeImpl } from './SourceParser';
+
+// Re-export BookSource so existing `import { BookSource } from './BookSourceManager'` still works
+// (single source of truth now in BookSourceEngine — was duplicated here pre-refactor)
+export { BookSource };
 
 const TAG = 'BookSourceManager';
 const DOMAIN = 0x9901;
 const KEY = 'sources';
 const CHECK_TIMEOUT = 10000; // ponytail: was 3000 — engine.search internally awaits readyPromise (~2s bridge load), so 3s budget left only ~1s for real network (needs 1-2s) → intermittent false FAIL. 10s matches documented search timeout; upgrade path: await engine.ready before starting the race.
 const DEFAULT_UA = 'Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
-
-export interface BookSource {
-  name: string;
-  url: string;
-  code: string;
-  enabled: boolean;
-  available: boolean;
-  lastCheckTime: number;
-}
 
 /**
  * BookSourceManager — 独立模块，管理书源生命周期。
@@ -97,33 +93,7 @@ export class BookSourceManager {
   }
 
   parseSourceCode(code: string): BookSource {
-    const trimmed = code.trimStart();
-    if (trimmed.startsWith('{')) {
-      try {
-        const src = JSON.parse(trimmed) as Record<string, Object>;
-        return {
-          name: (src['bookSourceName'] as string) || (src['name'] as string) || 'Unknown',
-          url: (src['bookSourceUrl'] as string) || (src['url'] as string) || '',
-          code: trimmed,
-          enabled: true,
-          available: true,
-          lastCheckTime: 0,
-        };
-      } catch (e) {
-        hilog.error(DOMAIN, TAG, 'Parse Legado JSON failed: %s', String(e));
-      }
-    }
-    // Tauri .js format
-    const nameMatch = code.match(/@name\s+(.+)/);
-    const urlMatch = code.match(/@url\s+(.+)/);
-    return {
-      name: nameMatch ? nameMatch[1].trim() : 'Unknown',
-      url: urlMatch ? urlMatch[1].trim() : '',
-      code: code,
-      enabled: true,
-      available: true,
-      lastCheckTime: 0,
-    };
+    return parseSourceCodeImpl(code);
   }
 
   private importProgressCallback: ((current: number, total: number) => void) | null = null;

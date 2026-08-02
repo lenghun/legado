@@ -4,6 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 const TAG = 'ContentCache';
 const DOMAIN = 0x9901;
 const MAX_CHAPTERS = 100;
+const MAX_TOCS = 50; // ponytail: tocs had no eviction (unbounded growth for heavy browsers); 50 books' chapter lists is ample, same LRU pattern as chapters.
 
 interface CacheEntry {
   key: string;
@@ -38,10 +39,7 @@ export class ContentCache {
       const tocJson = Storage.getInstance().getFile('cache_tocs.json', '[]');
       this.tocs = JSON.parse(tocJson) as CacheEntry[];
       hilog.info(DOMAIN, TAG, 'Loaded: %d chapters, %d tocs', this.chapters.length, this.tocs.length);
-    } catch (e) {
-      this.chapters = [];
-      this.tocs = [];
-    }
+    } catch (e) { hilog.error(DOMAIN, TAG, 'Cache load failed: %s', String(e)); this.chapters = []; this.tocs = []; }
   }
 
   getChapterContent(chapterUrl: string): string | null {
@@ -81,10 +79,10 @@ export class ContentCache {
 
   putChapterList(bookKey: string, data: string): void {
     const idx = this.tocs.findIndex(e => e.key === bookKey);
-    if (idx >= 0) {
-      this.tocs[idx].data = data;
-    } else {
+    if (idx >= 0) { this.tocs[idx].data = data; this.tocs[idx].timestamp = Date.now(); }
+    else {
       this.tocs.push({ key: bookKey, data: data, timestamp: Date.now() });
+      if (this.tocs.length > MAX_TOCS) { this.tocs.sort((a, b) => a.timestamp - b.timestamp); this.tocs = this.tocs.slice(-MAX_TOCS); }
     }
     this.saveTocs();
   }
