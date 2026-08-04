@@ -28,7 +28,7 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | pages/components/SearchResultsList.ets | 搜索结果列表子组件（从 BookshelfView 提取） | 100 | 76 ✅ |
 | pages/components/ChapterListItems.ets | 章节列表子组件（从 ChapterListPage 提取） | 60 | 32 ✅ |
 | SourceView.ets          | 书源管理 UI + 导入 + 校验          | 380 | 324 ✅ |
-| ReaderPage.ets          | 阅读 + TTS + 翻页 + 换源面板 + 异步章节加载 | 800 | 793 ✅ |
+| ReaderPage.ets          | 阅读 + TTS + 翻页 + 换源面板 + 异步章节加载 | 800 | 796 ✅ |
 | ChapterListPage.ets     | 章节目录（薄查看器，UX重构后不做加载）       | 200 | 96 ✅  |
 | SettingsView.ets        | 设置 + 缓存 + 自测 + 测试书         | 200 | 69 ✅ |
 | pages/components/ProgressBar.ets | 顶部 2px 进度细条（不确定进度，脉动动画） | 50 | 30 ✅ |

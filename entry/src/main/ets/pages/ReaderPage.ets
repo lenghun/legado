@@ -120,17 +120,8 @@ struct ReaderPage {
     this.tts.onStateChange((state: TTSState) => {
       this.isPlaying = state.isPlaying;
       if (state.isPlaying) {
-        // 整章 speak: getCurrentParagraphIdx returns GLOBAL para idx (0=title, 1+=body)
         this.readingParaIdx = this.tts.getCurrentParagraphIdx();
-        // Auto-flip to the page containing the current reading paragraph
-        const targetPage = this.findPageForPara(this.readingParaIdx);
-        if (targetPage !== this.currentPage) {
-          hilog.info(0x9901, TAG, 'Auto-flip to page %d for para %d', targetPage, this.readingParaIdx);
-          this.currentPage = targetPage;
-          this.updatePageParas(); // rebuild + applyHighlight
-        } else {
-          this.applyHighlight();
-        }
+        this.applyHighlight();
       } else {
         this.readingParaIdx = -1;
         this.applyHighlight();
@@ -298,9 +289,8 @@ struct ReaderPage {
 
   /** TTS finished current page — flip to next page or next chapter */
   private handlePageComplete(): void {
-    // 整章 speak: chapter complete = all chunks played → advance to next chapter (no page branch)
-    hilog.info(0x9901, TAG, 'handlePageComplete: chapter=%d/%d sleep=%d',
-      this.currentIdx, this.params.totalChapters, this.sleepMinutes);
+    hilog.info(0x9901, TAG, 'handlePageComplete: page=%d/%d chapter=%d/%d sleep=%d',
+      this.currentPage, this.totalPages, this.currentIdx, this.params.totalChapters, this.sleepMinutes);
     if (this.sleepMinutes === -1) {
       this.autoContinue = false;
       this.stopSleepTimer();
@@ -310,13 +300,21 @@ struct ReaderPage {
       this.statusMsg = '本节已播完，定时停止';
       return;
     }
-    if (this.currentIdx < this.params.totalChapters - 1) {
+    if (this.currentPage < this.totalPages - 1) {
+      // Next page in same chapter
+      this.currentPage++;
+      this.updatePageParas();
+      hilog.info(0x9901, TAG, 'Auto-flip to page %d, speaking', this.currentPage);
+      this.isPlaying = true;
+      this.speakChapter();
+    } else if (this.currentIdx < this.params.totalChapters - 1) {
+      // Last page — go to next chapter
       hilog.info(0x9901, TAG, 'Chapter complete, loading next');
       this.autoContinue = true;
       this.currentIdx++;
       this.loadContent();
     } else {
-      // Last chapter finished
+      // Last page of last chapter
       this.autoContinue = false;
       this.isPlaying = false;
       this.statusMsg = '本书已读完';
@@ -325,16 +323,19 @@ struct ReaderPage {
 
   /** Speak entire chapter text (all paragraphs including title) — 整章一次性 speak */
   private speakChapter(): void {
-    const text = this.paragraphs.join('\n');
-    hilog.info(0x9901, TAG, 'speakChapter: paraCount=%d textLen=%d engineReady=%s',
-      this.paragraphs.length, text.length, this.tts.isEngineReady());
-    if (!text) return;
+    // 逐页 speak：当前页内容交给 TTS
+    // 整章 speak 会导致 chunk 过多累积偏差 → 吞字
+    // 逐页 speak 每次只有几个 chunk，更可靠
+    const pageText = this.pageContent[this.currentPage] || '';
+    hilog.info(0x9901, TAG, 'speakPage: page=%d textLen=%d engineReady=%s',
+      this.currentPage, pageText.length, this.tts.isEngineReady());
+    if (!pageText) return;
     this.updateAVSession();
     if (this.tts.isEngineReady()) {
-      this.tts.speak(text);
+      this.tts.speak(pageText);
     } else {
       this.tts.init().then(() => {
-        this.tts.speak(text);
+        this.tts.speak(pageText);
       }).catch((e: Error) => {
         this.errorMsg = 'TTS初始化失败: ' + e.message;
         this.isPlaying = false;
@@ -409,7 +410,7 @@ struct ReaderPage {
     if (this.currentPage > 0) {
       this.currentPage--;
       this.updatePageParas();
-      // 整章 speak: flipping doesn't interrupt TTS — just changes displayed page
+      if (this.isPlaying) { this.speakChapter(); }
     } else if (this.currentIdx > 0) {
       this.currentIdx--;
       this.preloadForward = false;
@@ -417,6 +418,7 @@ struct ReaderPage {
       this.loadContent().then(() => {
         this.currentPage = this.totalPages - 1;
         this.updatePageParas();
+        if (this.isPlaying) { this.speakChapter(); }
       });
     }
   }
@@ -425,7 +427,7 @@ struct ReaderPage {
     if (this.currentPage < this.totalPages - 1) {
       this.currentPage++;
       this.updatePageParas();
-      // 整章 speak: flipping doesn't interrupt TTS — just changes displayed page
+      if (this.isPlaying) { this.speakChapter(); }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.currentIdx++;
       this.preloadForward = true;
@@ -433,6 +435,7 @@ struct ReaderPage {
       this.loadContent().then(() => {
         this.currentPage = 0;
         this.updatePageParas();
+        if (this.isPlaying) { this.speakChapter(); }
       });
     }
   }
@@ -697,9 +700,9 @@ struct ReaderPage {
     } else {
       this.autoContinue = true;
       this.isPlaying = true;
-      this.showControls = false; // Hide controls when starting playback
+      this.showControls = false;
       this.updateAVSession();
-      // 整章 speak: resume if paused mid-chapter, else start fresh chapter speak
+      // 逐页 speak: resume if paused mid-page, else start fresh page speak
       if (this.tts.isEngineReady() && this.tts.hasContent()) {
         this.tts.resume();
       } else {
