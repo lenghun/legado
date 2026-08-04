@@ -3456,4 +3456,857 @@ export default function abilityTest() {
       expect(null).assertEqual(src.getSource('https://adv4-nonexistent-toggle.com'));
     });
   });
+
+  // ===========================================================================
+  // IndustryAdversarialTest — 业界对抗测试（110项）
+  // 期望值基于业界小说App标准行为（用例文档+常识），不基于实现代码。
+  // 目标：找 bug —— 实现与业界标准不一致即为 bug。
+  // 每项标注 // IND-ADV: 说明对应业界场景。
+  // ===========================================================================
+  describe('IndustryAdversarialTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+    });
+
+    // ===== A. 搜索边界 (15项) =====
+
+    it('INDADV_search_emptyKeyword_noCrash_returnsOther', 0, () => {
+      // IND-ADV: 用户搜空字符串 → 不执行搜索，不崩溃
+      const t = getMatchType('斗破苍穹', '');
+      expect(MatchType.OTHER).assertEqual(t);
+    });
+
+    it('INDADV_search_superLongKeyword_noCrash', 0, () => {
+      // IND-ADV: 用户搜超长关键词(1000字) → 不崩溃
+      const longKeyword = 'a'.repeat(1000);
+      const t = getMatchType('test', longKeyword);
+      expect(MatchType.OTHER).assertEqual(t);
+    });
+
+    it('INDADV_search_sqlInjectionChars_noCrash', 0, () => {
+      // IND-ADV: 用户搜含SQL注入字符 → 不崩溃
+      const t = getMatchType('斗破苍穹', "' OR 1=1;--");
+      expect(MatchType.OTHER).assertEqual(t);
+    });
+
+    it('INDADV_search_xssChars_noCrash', 0, () => {
+      // IND-ADV: 用户搜含XSS字符 → 不崩溃
+      const t = getMatchType('斗破苍穹', '<script>alert(1)</script>');
+      expect(MatchType.OTHER).assertEqual(t);
+    });
+
+    it('INDADV_search_pureSpaces_equalsEmptySearch', 0, () => {
+      // IND-ADV: 用户搜纯空格 → 等同空搜索（trim后为空）
+      const t = getMatchType('斗破苍穹', '   ');
+      expect(MatchType.OTHER).assertEqual(t);
+    });
+
+    it('INDADV_search_keywordWithSpaces_trimmed', 0, () => {
+      // IND-ADV: 用户搜关键词前后有空格 → 应trim后匹配
+      const t = getMatchType('斗破苍穹', '  斗破苍穹  ');
+      expect(MatchType.EQUAL).assertEqual(t);
+    });
+
+    it('INDADV_makeSearchKey_multiSuffix_allStripped', 0, () => {
+      // IND-ADV: 同书不同源带"全集完结版精校版"多后缀，去重应全剥
+      const key1 = makeSearchKey('斗破苍穹全集完结版精校版', '天蚕土豆');
+      const key2 = makeSearchKey('斗破苍穹', '天蚕土豆');
+      expect(key2).assertEqual(key1);
+    });
+
+    it('INDADV_makeSearchKey_emptyAuthor_noCrash', 0, () => {
+      // IND-ADV: 空作者不崩溃
+      const key = makeSearchKey('斗破苍穹', '');
+      expect(true).assertEqual(key.includes('斗破苍穹'));
+    });
+
+    it('INDADV_makeSearchKey_emptyName_noCrash', 0, () => {
+      // IND-ADV: 空书名不崩溃
+      const key = makeSearchKey('', '天蚕土豆');
+      expect(true).assertEqual(key.includes('天蚕土豆'));
+    });
+
+    it('INDADV_getMatchType_partialMatch_returnsContains', 0, () => {
+      // IND-ADV: 用户搜"斗破"应搜到"斗破苍穹" → contains（不是equal）
+      const t = getMatchType('斗破苍穹', '斗破');
+      expect(MatchType.CONTAINS).assertEqual(t);
+    });
+
+    it('INDADV_getMatchType_emptyKeyword_returnsOther', 0, () => {
+      // IND-ADV: 空关键词 → other
+      const t = getMatchType('斗破苍穹', '');
+      expect(MatchType.OTHER).assertEqual(t);
+    });
+
+    it('INDADV_getMatchType_emptyName_returnsOther', 0, () => {
+      // IND-ADV: 空书名 + 非空关键词 → other
+      const t = getMatchType('', '斗破苍穹');
+      expect(MatchType.OTHER).assertEqual(t);
+    });
+
+    it('INDADV_sortResults_emptyArray_returnsEmpty', 0, () => {
+      // IND-ADV: sortResults 空数组 → 返回空数组
+      const sorted = sortResults([], '斗破');
+      expect(0).assertEqual(sorted.length);
+    });
+
+    it('INDADV_sortResults_singleElement_returnsSingle', 0, () => {
+      // IND-ADV: sortResults 单元素 → 返回单元素
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+      ];
+      const sorted = sortResults(results, '斗破');
+      expect(1).assertEqual(sorted.length);
+    });
+
+    it('INDADV_sortResults_sameMatchType_bySourceCountDesc', 0, () => {
+      // IND-ADV: 全部same matchType → 按 sourceCount 降序
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect(5).assertEqual(sorted[0].sourceCount);
+      expect(3).assertEqual(sorted[1].sourceCount);
+      expect(2).assertEqual(sorted[2].sourceCount);
+    });
+
+    // ===== B. 分页边界 (15项) =====
+
+    it('INDADV_paginate_emptyParagraphs_emptyResult', 0, () => {
+      // IND-ADV: 空段落 → 空结果
+      const r = paginate([], 14, 17, 2);
+      expect(0).assertEqual(r.content.length);
+      expect(0).assertEqual(r.paraStart.length);
+    });
+
+    it('INDADV_paginate_singleChar_atLeastOnePage', 0, () => {
+      // IND-ADV: 单字段落 → 至少1页
+      const r = paginate(['字'], 14, 17, 2);
+      expect(true).assertEqual(r.content.length >= 1);
+    });
+
+    it('INDADV_paginate_charsPerLine1_noCrash', 0, () => {
+      // IND-ADV: charsPerLine=1 → 不崩溃，每行1字
+      const r = paginate(['AB', 'CD'], 1, 5, 2);
+      expect(true).assertEqual(r.content.length > 0);
+    });
+
+    it('INDADV_paginate_charsPerLine0_emptyResult_noInfiniteLoop', 0, () => {
+      // IND-ADV: charsPerLine=0 → 空结果（不死循环）
+      const r = paginate(['测试文本'], 0, 17, 2);
+      expect(0).assertEqual(r.content.length);
+    });
+
+    it('INDADV_paginate_linesPerPage1_eachPageOneLine', 0, () => {
+      // IND-ADV: linesPerPage=1 → 每页1行
+      const r = paginate(['AB', 'CD', 'EF'], 14, 1, 2);
+      expect(true).assertEqual(r.content.length >= 3);
+    });
+
+    it('INDADV_paginate_linesPerPage0_emptyResult', 0, () => {
+      // IND-ADV: linesPerPage=0 → 空结果（不死循环）
+      const r = paginate(['测试文本'], 14, 0, 2);
+      expect(0).assertEqual(r.content.length);
+    });
+
+    it('INDADV_paginate_indentCharsGreaterThanCharsPerLine_noCrash', 0, () => {
+      // IND-ADV: indentChars > charsPerLine → 不崩溃
+      const r = paginate(['测试文本'], 2, 17, 5);
+      expect(true).assertEqual(r.content.length >= 0);
+    });
+
+    it('INDADV_paginate_indentChars0_noIndent', 0, () => {
+      // IND-ADV: indentChars=0 → 不加缩进
+      const r = paginate(['测试文本'], 14, 17, 0);
+      expect(false).assertEqual(r.content[0].includes('\u3000\u3000'));
+    });
+
+    it('INDADV_paginate_superLongParagraph_multiplePages_contentNotLost', 0, () => {
+      // IND-ADV: 超长段落(10000字) → 多页，内容不丢
+      const r = paginate(['a'.repeat(10000)], 14, 17, 2);
+      expect(true).assertEqual(r.content.length > 1);
+      const totalChars = r.content.join('').replace(/\u3000/g, '').replace(/\n/g, '').length;
+      expect(10000).assertEqual(totalChars);
+    });
+
+    it('INDADV_paginate_exactlyFillsOnePage_onePage', 0, () => {
+      // IND-ADV: 所有段落恰好填满一页 → 1页
+      // charsPerLine=10, linesPerPage=5, indentChars=2 → firstCap=8
+      // 段落长度=48=8+10*4 → 恰好5行填满一页
+      const r = paginate(['x'.repeat(48)], 10, 5, 2);
+      expect(1).assertEqual(r.content.length);
+    });
+
+    it('INDADV_paginate_paragraphSpans3Pages_paraStartCorrect', 0, () => {
+      // IND-ADV: 段落跨3页 → paraStart每页正确
+      const r = paginate(['A', 'B'.repeat(100), 'C'], 10, 5, 2);
+      expect(true).assertEqual(r.content.length >= 2);
+      for (let i = 0; i < r.paraStart.length; i++) {
+        expect(true).assertEqual(r.paraStart[i] >= 0 && r.paraStart[i] <= 2);
+      }
+    });
+
+    it('INDADV_paginate_contentTotalNotLessThanInput', 0, () => {
+      // IND-ADV: 拼接所有页面 ≥ 输入字符数
+      const paras = ['第一段内容', '第二段比较长的内容用来测试分页', '第三段短'];
+      let inputChars = 0;
+      for (const p of paras) { inputChars += p.length; }
+      const r = paginate(paras, 14, 17, 2);
+      const pageChars = r.content.join('').replace(/\u3000/g, '').replace(/\n/g, '').length;
+      expect(true).assertEqual(pageChars >= inputChars);
+    });
+
+    it('INDADV_paginate_emptyStringParagraphs_skipped', 0, () => {
+      // IND-ADV: 空字符串段落被跳过（不产生空白页）
+      const r = paginate(['', '有内容', ''], 14, 17, 2);
+      expect(1).assertEqual(r.content.length);
+      expect(true).assertEqual(r.content[0].includes('有内容'));
+    });
+
+    it('INDADV_paginate_contentLengthEqualsParaStartLength', 0, () => {
+      // IND-ADV: 页面数 = content.length = paraStart.length（不变式）
+      const r = paginate(['段A', '段B比较长', 'a'.repeat(300), '段D'], 14, 17, 2);
+      expect(r.content.length).assertEqual(r.paraStart.length);
+    });
+
+    it('INDADV_paginate_singleParaExactlyCharsPerLine_oneLineOnePage', 0, () => {
+      // IND-ADV: 单段落恰好firstCap长度 → 1行1页
+      // charsPerLine=14, indentChars=2 → firstCap=12. 段落长12 → 1行 → 1页
+      const r = paginate(['a'.repeat(12)], 14, 17, 2);
+      expect(1).assertEqual(r.content.length);
+    });
+
+    // ===== C. TTS边界 (15项) =====
+
+    it('INDADV_splitText_emptyText_zeroChunks', 0, () => {
+      // IND-ADV: 空文本 → 0 chunks
+      const r = splitTextIntoChunks('', 8000);
+      expect(0).assertEqual(r.chunks.length);
+    });
+
+    it('INDADV_splitText_pureEmptyLines_zeroChunks', 0, () => {
+      // IND-ADV: 纯空行 → 0 chunks
+      const r = splitTextIntoChunks('   \n   \n   ', 8000);
+      expect(0).assertEqual(r.chunks.length);
+    });
+
+    it('INDADV_splitText_singleParaUnderLimit_oneChunkWithP300', 0, () => {
+      // IND-ADV: 单段不超限 → 1 chunk含[p300]
+      const r = splitTextIntoChunks('段A', 8000);
+      expect(1).assertEqual(r.chunks.length);
+      expect(true).assertEqual(r.chunks[0].includes('[p300]'));
+    });
+
+    it('INDADV_splitText_emojiInPara_noCrash', 0, () => {
+      // IND-ADV: 段落含emoji → 不崩溃
+      const r = splitTextIntoChunks('📚emoji段A', 8000);
+      expect(1).assertEqual(r.chunks.length);
+    });
+
+    it('INDADV_splitText_zeroWidthChar_noCrash', 0, () => {
+      // IND-ADV: 段落含零宽字符 → 不崩溃
+      const r = splitTextIntoChunks('含有\u200B零宽\u200C字符', 8000);
+      expect(1).assertEqual(r.chunks.length);
+    });
+
+    it('INDADV_hardSplit_emptyString_returnsSingletonEmpty', 0, () => {
+      // IND-ADV: hardSplit 空字符串 → 返回[""]（至少1块）
+      const result = hardSplit('', 100);
+      expect(1).assertEqual(result.length);
+      expect('').assertEqual(result[0]);
+    });
+
+    it('INDADV_hardSplit_exactMaxLen_oneChunk', 0, () => {
+      // IND-ADV: hardSplit 恰好maxLen → 1块
+      const result = hardSplit('a'.repeat(100), 100);
+      expect(1).assertEqual(result.length);
+    });
+
+    it('INDADV_hardSplit_maxLenPlus1_twoChunks_firstIsMaxLen', 0, () => {
+      // IND-ADV: hardSplit maxLen+1 → 2块，第一块=maxLen
+      const result = hardSplit('a'.repeat(101), 100);
+      expect(2).assertEqual(result.length);
+      expect(100).assertEqual(result[0].length);
+    });
+
+    it('INDADV_hardSplit_superLong_eachChunkWithinMaxLen', 0, () => {
+      // IND-ADV: hardSplit 超长(10000) → 每块≤maxLen
+      const result = hardSplit('a'.repeat(10000), 100);
+      for (const chunk of result) {
+        expect(true).assertEqual(chunk.length <= 100);
+      }
+    });
+
+    it('INDADV_estimatePcmDurationMs_zeroBytes_returnsSafety', 0, () => {
+      // IND-ADV: 0字节 → 返回safety值(200ms)
+      expect(200).assertEqual(estimatePcmDurationMs(0));
+    });
+
+    it('INDADV_estimatePcmDurationMs_negativeBytes_returnsSafetyOrZero', 0, () => {
+      // IND-ADV: 负数 → 不崩溃，返回safety或0（业界标准：无效输入回退安全值）
+      const result = estimatePcmDurationMs(-100);
+      expect(true).assertEqual(result === 200 || result === 0);
+    });
+
+    it('INDADV_buildSpeakParams_speedHalf_containsSpeed', 0, () => {
+      // IND-ADV: buildSpeakParams speed=0.5 → 参数含0.5
+      const params = buildSpeakParams(0.5, 0.8, 1.0, 'req-1');
+      const ep = params.extraParams as Record<string, Object>;
+      expect(0.5).assertEqual(ep['speed']);
+    });
+
+    it('INDADV_buildSpeakParams_speedTwo_containsSpeed', 0, () => {
+      // IND-ADV: buildSpeakParams speed=2.0 → 参数含2.0
+      const params = buildSpeakParams(2.0, 0.8, 1.0, 'req-1');
+      const ep = params.extraParams as Record<string, Object>;
+      expect(2.0).assertEqual(ep['speed']);
+    });
+
+    it('INDADV_sleepTimer_sixStepsFromZero_backToZero', 0, () => {
+      // IND-ADV: 连续6次从0 → 回到0（业界标准：定时器循环可回到初始态）
+      let state = 0;
+      for (let i = 0; i < 6; i++) {
+        state = sleepTimerNextState(state);
+      }
+      expect(0).assertEqual(state);
+    });
+
+    it('INDADV_sleepTimer_outOfCycleValue_returnsZero', 0, () => {
+      // IND-ADV: 不在循环中的值(-2) → 返回0（业界标准：非法状态回退到初始态）
+      expect(0).assertEqual(sleepTimerNextState(-2));
+    });
+
+    // ===== D. 缓存边界 (10项) =====
+
+    it('INDADV_cache_putEmptyString_storedSuccessfully', 0, () => {
+      // IND-ADV: putChapterContent 空字符串 → 存储成功
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterContent('indadv://empty', '');
+      expect('').assertEqual(cache.getChapterContent('indadv://empty'));
+      cache.clearAll();
+    });
+
+    it('INDADV_cache_putLargeContent100KB_storedSuccessfully', 0, () => {
+      // IND-ADV: putChapterContent 超大内容(100KB) → 存储成功
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      const large = 'x'.repeat(100 * 1024);
+      cache.putChapterContent('indadv://large', large);
+      expect(large).assertEqual(cache.getChapterContent('indadv://large'));
+      cache.clearAll();
+    });
+
+    it('INDADV_cache_getNonExistentUrl_returnsNull', 0, () => {
+      // IND-ADV: getChapterContent 不存在URL → null
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      expect(null).assertEqual(cache.getChapterContent('indadv://nonexistent'));
+    });
+
+    it('INDADV_cache_LRU_putMaxPlus1_firstEvicted', 0, () => {
+      // IND-ADV: LRU 放MAX+1个 → 第一个被淘汰
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      for (let i = 0; i < 101; i++) {
+        cache.putChapterContent('indadv://ch_' + i, 'content_' + i);
+      }
+      expect(null).assertEqual(cache.getChapterContent('indadv://ch_0'));
+      expect(true).assertEqual(cache.getChapterContent('indadv://ch_100') !== null);
+      cache.clearAll();
+    });
+
+    it('INDADV_cache_LRU_getKeepsEntryFromEviction', 0, () => {
+      // IND-ADV: LRU get后该条不被淘汰（最近使用）
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      for (let i = 0; i < 100; i++) {
+        cache.putChapterContent('indadv://ch_' + i, 'content_' + i);
+      }
+      cache.getChapterContent('indadv://ch_0');
+      for (let i = 100; i < 105; i++) {
+        cache.putChapterContent('indadv://ch_' + i, 'content_' + i);
+      }
+      expect('content_0').assertEqual(cache.getChapterContent('indadv://ch_0'));
+      cache.clearAll();
+    });
+
+    it('INDADV_cache_putChapterListEmptyString_storedSuccessfully', 0, () => {
+      // IND-ADV: putChapterList 空字符串 → 存储成功
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterList('indadv_toc_empty', '');
+      expect('').assertEqual(cache.getChapterList('indadv_toc_empty'));
+      cache.clearAll();
+    });
+
+    it('INDADV_cache_getChapterListNonExistentKey_returnsNull', 0, () => {
+      // IND-ADV: getChapterList 不存在key → null
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      expect(null).assertEqual(cache.getChapterList('indadv_nonexistent_toc'));
+    });
+
+    it('INDADV_cache_tocsLRU_putMaxTocsPlus1_oldestEvicted', 0, () => {
+      // IND-ADV: tocs LRU 放MAX_TOCS+1个 → 最旧淘汰
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      for (let i = 0; i < 51; i++) {
+        cache.putChapterList('indadv_toc_' + i, 'data_' + i);
+      }
+      expect(null).assertEqual(cache.getChapterList('indadv_toc_0'));
+      expect(true).assertEqual(cache.getChapterList('indadv_toc_50') !== null);
+      cache.clearAll();
+    });
+
+    it('INDADV_cache_tocsLRU_getUpdatesTimestamp_survivesEviction', 0, () => {
+      // IND-ADV: tocs LRU getChapterList后更新时间戳 → 不被淘汰
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      for (let i = 0; i < 50; i++) {
+        cache.putChapterList('indadv_toc_' + i, 'data_' + i);
+      }
+      cache.getChapterList('indadv_toc_0');
+      cache.putChapterList('indadv_toc_50', 'data_50');
+      expect('data_0').assertEqual(cache.getChapterList('indadv_toc_0'));
+      cache.clearAll();
+    });
+
+    it('INDADV_cache_clearAll_allGetsReturnNull', 0, () => {
+      // IND-ADV: clearAll 后所有get返回null
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('indadv://ch1', 'content1');
+      cache.putChapterList('indadv_toc1', 'toc1');
+      cache.clearAll();
+      expect(null).assertEqual(cache.getChapterContent('indadv://ch1'));
+      expect(null).assertEqual(cache.getChapterList('indadv_toc1'));
+    });
+
+    // ===== E. 书架边界 (10项) =====
+
+    it('INDADV_addBook_emptyName_noCrash', 0, () => {
+      // IND-ADV: addBook 空书名 → 不崩溃
+      const shelf = BookshelfManager.getInstance();
+      const item = shelf.addBook('', 'indadv_author', 'src', '/url', '');
+      expect(true).assertEqual(item.bookKey.length > 0);
+      shelf.removeBook(item.bookKey);
+    });
+
+    it('INDADV_addBook_emptyAuthor_noCrash', 0, () => {
+      // IND-ADV: addBook 空作者 → 不崩溃
+      const shelf = BookshelfManager.getInstance();
+      const item = shelf.addBook('indadv_name', '', 'src', '/url', '');
+      expect(true).assertEqual(item.bookKey.length > 0);
+      shelf.removeBook(item.bookKey);
+    });
+
+    it('INDADV_addBook_sameNameAuthorDifferentSource_mergesSourceUrls', 0, () => {
+      // IND-ADV: 同名同作者不同源 → 合并sourceUrls
+      const shelf = BookshelfManager.getInstance();
+      const key = BookshelfManager.makeBookKey('indadv_merge', '作者');
+      shelf.removeBook(key);
+      shelf.addBook('indadv_merge', '作者', 'src1', '/url1', '');
+      const item = shelf.addBook('indadv_merge', '作者', 'src2', '/url2', '');
+      expect(2).assertEqual(item.sourceUrls.length);
+      shelf.removeBook(key);
+    });
+
+    it('INDADV_addBook_sameNameDifferentAuthor_differentBookKey', 0, () => {
+      // IND-ADV: 同名不同作者 → 不同bookKey
+      const key1 = BookshelfManager.makeBookKey('indadv_dif', 'authorA');
+      const key2 = BookshelfManager.makeBookKey('indadv_dif', 'authorB');
+      expect(false).assertEqual(key1 === key2);
+    });
+
+    it('INDADV_removeBook_nonExistentKey_noCrash', 0, () => {
+      // IND-ADV: removeBook 不存在key → 不崩溃
+      BookshelfManager.getInstance().removeBook('indadv_nonexistent\u0001key');
+      expect(true).assertEqual(true);
+    });
+
+    it('INDADV_removeSourceFromBooks_deleteActiveSource_switchesToRemaining', 0, () => {
+      // IND-ADV: 删激活源 → 切换到剩余源
+      const shelf = BookshelfManager.getInstance();
+      const key = 'indadv_delsrc\u0001作者';
+      shelf.removeBook(key);
+      shelf.addBook('indadv_delsrc', '作者', 'src_active', '/url_a', '');
+      shelf.addBook('indadv_delsrc', '作者', 'src_other', '/url_b', '');
+      shelf.switchSource(key, 'src_active');
+      shelf.removeSourceFromBooks('src_active');
+      const item = shelf.getItem(key);
+      if (item) {
+        expect('src_other').assertEqual(item.activeSourceUrl);
+        expect(1).assertEqual(item.sourceUrls.length);
+      }
+      shelf.removeBook(key);
+    });
+
+    it('INDADV_removeSourceFromBooks_deleteAllSource_itemRemoved', 0, () => {
+      // IND-ADV: 全删 → item移除
+      const shelf = BookshelfManager.getInstance();
+      const key = 'indadv_delall\u0001作者';
+      shelf.removeBook(key);
+      shelf.addBook('indadv_delall', '作者', 'src_only', '/url', '');
+      shelf.removeSourceFromBooks('src_only');
+      expect(null).assertEqual(shelf.getItem(key));
+    });
+
+    it('INDADV_switchSource_nonExistentUrl_noCrash', 0, () => {
+      // IND-ADV: switchSource 不存在URL → 不崩溃
+      const shelf = BookshelfManager.getInstance();
+      const key = 'indadv_switchnon\u0001作者';
+      shelf.removeBook(key);
+      shelf.addBook('indadv_switchnon', '作者', 'src_real', '/url', '');
+      shelf.switchSource(key, 'src_nonexistent');
+      const item = shelf.getItem(key);
+      if (item) {
+        expect('src_real').assertEqual(item.activeSourceUrl);
+      }
+      shelf.removeBook(key);
+    });
+
+    it('INDADV_switchSource_sameSource_noPositionLoss', 0, () => {
+      // IND-ADV: switchSource 同源 → 无操作（位置不变）
+      const shelf = BookshelfManager.getInstance();
+      const key = 'indadv_switchsame\u0001作者';
+      shelf.removeBook(key);
+      shelf.addBook('indadv_switchsame', '作者', 'src_A', '/url', '');
+      shelf.updatePosition(key, 50, '第五十章', 3);
+      shelf.switchSource(key, 'src_A');
+      const item = shelf.getItem(key);
+      if (item) {
+        expect(50).assertEqual(item.lastChapterIndex);
+        expect(3).assertEqual(item.lastChunkIndex);
+      }
+      shelf.removeBook(key);
+    });
+
+    it('INDADV_makeBookKey_specialCharsInName_noCollision', 0, () => {
+      // IND-ADV: 含特殊字符的书名 → 不碰撞（\u0001 分隔符防碰撞）
+      const key1 = BookshelfManager.makeBookKey('A|B', 'C');
+      const key2 = BookshelfManager.makeBookKey('A', 'B|C');
+      expect(false).assertEqual(key1 === key2);
+    });
+
+    // ===== F. 书源解析边界 (10项) =====
+
+    it('INDADV_parseSourceCode_legadoJSONFull_correctParse', 0, () => {
+      // IND-ADV: Legado JSON完整 → 正确解析
+      const code = JSON.stringify({ bookSourceName: '起点', bookSourceUrl: 'https://qidian.com', enabled: true });
+      const src = parseSourceCodePure(code);
+      expect('起点').assertEqual(src.name);
+      expect('https://qidian.com').assertEqual(src.url);
+    });
+
+    it('INDADV_parseSourceCode_tauriJSFull_correctParse', 0, () => {
+      // IND-ADV: Tauri JS完整 → 正确解析
+      const code = '// @name 天涯书源\n// @url https://tianya.com\nfunction search(){}';
+      const src = parseSourceCodePure(code);
+      expect('天涯书源').assertEqual(src.name);
+      expect('https://tianya.com').assertEqual(src.url);
+    });
+
+    it('INDADV_parseSourceCode_emptyString_returnsUnknown', 0, () => {
+      // IND-ADV: 空字符串 → name="Unknown"
+      const src = parseSourceCodePure('');
+      expect('Unknown').assertEqual(src.name);
+    });
+
+    it('INDADV_parseSourceCode_nameOnlyNoUrl_returnsEmptyUrl', 0, () => {
+      // IND-ADV: 只有{name}无{url} → url=""
+      const code = JSON.stringify({ name: '无URL源' });
+      const src = parseSourceCodePure(code);
+      expect('无URL源').assertEqual(src.name);
+      expect('').assertEqual(src.url);
+    });
+
+    it('INDADV_parseSourceCode_tauriEmptyName_doesNotGrabNextLine', 0, () => {
+      // IND-ADV: @name后无内容 → name="Unknown"（不跨行抓取）
+      const code = '// @name \n// @url https://example.com\nfunction search(){}';
+      const src = parseSourceCodePure(code);
+      expect('Unknown').assertEqual(src.name);
+    });
+
+    it('INDADV_parseSourceCode_jsonExtraFields_ignored', 0, () => {
+      // IND-ADV: JSON有额外字段 → 忽略额外字段
+      const code = JSON.stringify({ bookSourceName: '测试', bookSourceUrl: 'https://t.com', extra: 'ignore', enabled: false });
+      const src = parseSourceCodePure(code);
+      expect('测试').assertEqual(src.name);
+      expect('https://t.com').assertEqual(src.url);
+    });
+
+    it('INDADV_parseSourceCode_tauriNameTwice_takesFirst', 0, () => {
+      // IND-ADV: @name出现两次 → 取第一个
+      const code = '// @name 第一个\n// @name 第二个\n// @url https://t.com';
+      const src = parseSourceCodePure(code);
+      expect('第一个').assertEqual(src.name);
+    });
+
+    it('INDADV_parseSourceCode_pureDigits_noCrash', 0, () => {
+      // IND-ADV: 纯数字 → name="Unknown"（不崩溃）
+      const src = parseSourceCodePure('1234567890');
+      expect('Unknown').assertEqual(src.name);
+    });
+
+    it('INDADV_parseSourceCode_superLongCode100KB_noCrash', 0, () => {
+      // IND-ADV: 超长代码(100KB) → 不崩溃
+      const code = 'a'.repeat(100 * 1024);
+      const src = parseSourceCodePure(code);
+      expect(true).assertEqual(src.name.length >= 0);
+    });
+
+    it('INDADV_parseSourceCode_nullByte_noCrash', 0, () => {
+      // IND-ADV: 含null字节 → 不崩溃或优雅处理
+      const src = parseSourceCodePure('a\0b');
+      expect(true).assertEqual(src.name.length >= 0);
+    });
+
+    // ===== G. Bridge协议边界 (10项) =====
+
+    it('INDADV_classifyBridgeUrl_ready_type', 0, () => {
+      // IND-ADV: "bridge://ready" → type="ready"
+      const info = classifyBridgeUrl('bridge://ready');
+      expect('ready').assertEqual(info.type);
+    });
+
+    it('INDADV_classifyBridgeUrl_req_type', 0, () => {
+      // IND-ADV: "bridge://req?data=xxx" → type="req"
+      const info = classifyBridgeUrl('bridge://req?data=xxx');
+      expect('req').assertEqual(info.type);
+    });
+
+    it('INDADV_classifyBridgeUrl_result_type', 0, () => {
+      // IND-ADV: "bridge://result?id=1&data=xxx" → type="result"
+      const info = classifyBridgeUrl('bridge://result?id=1&data=xxx');
+      expect('result').assertEqual(info.type);
+    });
+
+    it('INDADV_classifyBridgeUrl_error_type', 0, () => {
+      // IND-ADV: "bridge://error?id=1&data=xxx" → type="error"
+      const info = classifyBridgeUrl('bridge://error?id=1&data=xxx');
+      expect('error').assertEqual(info.type);
+    });
+
+    it('INDADV_classifyBridgeUrl_nonBridge_unknown', 0, () => {
+      // IND-ADV: "https://example.com" → type="unknown"
+      const info = classifyBridgeUrl('https://example.com');
+      expect('unknown').assertEqual(info.type);
+    });
+
+    it('INDADV_classifyBridgeUrl_emptyString_unknown', 0, () => {
+      // IND-ADV: "" → type="unknown"
+      const info = classifyBridgeUrl('');
+      expect('unknown').assertEqual(info.type);
+    });
+
+    it('INDADV_parseBridgeId_normalFormat', 0, () => {
+      // IND-ADV: "id=123&data=xxx" → 123
+      expect(123).assertEqual(parseBridgeId('id=123&data=xxx'));
+    });
+
+    it('INDADV_parseBridgeId_idInMiddle', 0, () => {
+      // IND-ADV: "data=xxx&id=456" → 456（从中间匹配）
+      expect(456).assertEqual(parseBridgeId('data=xxx&id=456'));
+    });
+
+    it('INDADV_parseBridgeId_noId_returnsZero', 0, () => {
+      // IND-ADV: "no_id_here" → 0
+      expect(0).assertEqual(parseBridgeId('no_id_here'));
+    });
+
+    it('INDADV_parseBridgeData_urlEncoded_decoded', 0, () => {
+      // IND-ADV: "data=hello%20world" → "hello world"（URL解码）
+      expect('hello world').assertEqual(parseBridgeData('data=hello%20world'));
+    });
+
+    // ===== H. TXT解析边界 (10项) =====
+
+    it('INDADV_parseChapters_standardHeading_oneChapter', 0, () => {
+      // IND-ADV: "第一章 开始\n内容" → 1章
+      const chapters = parseChapters('第一章 开始\n内容');
+      expect(1).assertEqual(chapters.length);
+    });
+
+    it('INDADV_parseChapters_prologueAndChapter_twoChapters', 0, () => {
+      // IND-ADV: "序章\n内容\n第一章\n内容" → 2章（序章+第一章）
+      const chapters = parseChapters('序章\n内容\n第一章\n内容');
+      expect(2).assertEqual(chapters.length);
+    });
+
+    it('INDADV_parseChapters_xieziHeading_oneChapter', 0, () => {
+      // IND-ADV: "楔子 起源\n内容" → 1章
+      const chapters = parseChapters('楔子 起源\n内容');
+      expect(1).assertEqual(chapters.length);
+    });
+
+    it('INDADV_parseChapters_englishChapter_oneChapter', 0, () => {
+      // IND-ADV: "Chapter 1\n内容" → 1章
+      const chapters = parseChapters('Chapter 1\n内容');
+      expect(1).assertEqual(chapters.length);
+    });
+
+    it('INDADV_parseChapters_firstLetter_notMatchedAsChapter', 0, () => {
+      // IND-ADV: "第一封信" → 不匹配"第一封"为章节（"封"非章节量词）
+      const chapters = parseChapters('第一封信\n内容正文段落足够长用来测试分块机制');
+      expect('第1节').assertEqual(chapters[0].name);
+    });
+
+    it('INDADV_parseChapters_juanxincai_notMatchedAsVolume', 0, () => {
+      // IND-ADV: "第一卷心菜" → 不匹配（卷后需空格）
+      const chapters = parseChapters('第一卷心菜\n内容\n第一章 正式\n正文');
+      expect(1).assertEqual(chapters.length);
+      expect('第一章 正式').assertEqual(chapters[0].name);
+    });
+
+    it('INDADV_parseChapters_emptyString_zeroChapters', 0, () => {
+      // IND-ADV: 空字符串 → 0章
+      const chapters = parseChapters('');
+      expect(0).assertEqual(chapters.length);
+    });
+
+    it('INDADV_parseChapters_pureEmptyLines_zeroChapters', 0, () => {
+      // IND-ADV: 纯空行 → 0章
+      const chapters = parseChapters('   \n\n   \n   ');
+      expect(0).assertEqual(chapters.length);
+    });
+
+    it('INDADV_parseChapters_windowsCRLF_correctParse', 0, () => {
+      // IND-ADV: Windows换行\r\n → 正确解析
+      const chapters = parseChapters('第一章 开始\r\n内容1\r\n第二章 继续\r\n内容2');
+      expect(2).assertEqual(chapters.length);
+      expect('第一章 开始').assertEqual(chapters[0].name);
+    });
+
+    it('INDADV_parseChapters_superLongContent100KB_noCrash', 0, () => {
+      // IND-ADV: 超长内容(100KB) → 不崩溃
+      const content = '第一章 开始\n' + 'a'.repeat(100 * 1024);
+      const chapters = parseChapters(content);
+      expect(true).assertEqual(chapters.length >= 1);
+    });
+
+    // ===== I. 章节匹配边界 (5项) =====
+
+    it('INDADV_findChapterByName_exactMatch_correctIndex', 0, () => {
+      // IND-ADV: 精确匹配 → 正确索引
+      const list: ChapterItem[] = [
+        { name: '第一章 开始', url: '/u1' },
+        { name: '第二章 继续', url: '/u2' },
+      ];
+      expect(1).assertEqual(findChapterByName(list, '第二章 继续'));
+    });
+
+    it('INDADV_findChapterByName_nameWithSpaces_trimmedMatch', 0, () => {
+      // IND-ADV: 前后空格 → trim后匹配
+      const list: ChapterItem[] = [{ name: '第一章', url: '/u1' }];
+      expect(0).assertEqual(findChapterByName(list, '  第一章  '));
+    });
+
+    it('INDADV_findChapterByName_notFound_returnsMinusOne', 0, () => {
+      // IND-ADV: 不存在 → -1
+      const list: ChapterItem[] = [{ name: '第一章', url: '/u1' }];
+      expect(-1).assertEqual(findChapterByName(list, '不存在的章节'));
+    });
+
+    it('INDADV_findChapterByName_emptyString_returnsMinusOne', 0, () => {
+      // IND-ADV: 空字符串 → -1
+      const list: ChapterItem[] = [{ name: '第一章', url: '/u1' }];
+      expect(-1).assertEqual(findChapterByName(list, ''));
+    });
+
+    it('INDADV_findChapterByName_duplicateNames_returnsFirst', 0, () => {
+      // IND-ADV: 重复章节名 → 返回第一个
+      const list: ChapterItem[] = [
+        { name: '重复章', url: '/u1' },
+        { name: '重复章', url: '/u2' },
+      ];
+      expect(0).assertEqual(findChapterByName(list, '重复章'));
+    });
+
+    // ===== J. 变异/不变式 (10项) =====
+
+    it('INDINV_sortResults_lengthEqualsInput', 0, () => {
+      // IND-ADV: 排序后长度=输入长度（不变式）
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+      ];
+      const sorted = sortResults(results, '斗破');
+      expect(results.length).assertEqual(sorted.length);
+    });
+
+    it('INDINV_sortResults_doesNotMutateInput', 0, () => {
+      // IND-ADV: 不修改入参（不变式）
+      const results: SearchResult[] = [
+        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
+      ];
+      const originalFirst = results[0].name;
+      sortResults(results, 'A');
+      expect(originalFirst).assertEqual(results[0].name);
+    });
+
+    it('INDINV_paginate_contentLengthEqualsParaStartLength', 0, () => {
+      // IND-ADV: content.length = paraStart.length（不变式）
+      const r = paginate(['段A', '段B比较长', 'a'.repeat(300), '段D'], 14, 17, 2);
+      expect(r.content.length).assertEqual(r.paraStart.length);
+    });
+
+    it('INDINV_hardSplit_eachChunkWithinMaxLen', 0, () => {
+      // IND-ADV: 每块 ≤ maxLen（不变式）
+      const chunks = hardSplit('a'.repeat(100), 30);
+      for (const chunk of chunks) {
+        expect(true).assertEqual(chunk.length <= 30);
+      }
+    });
+
+    it('INDINV_findChapterByName_resultInBoundsOrMinusOne', 0, () => {
+      // IND-ADV: 返回值 < length 或 == -1（不变式）
+      const list: ChapterItem[] = [
+        { name: '第一章', url: '/u1' },
+        { name: '第二章', url: '/u2' },
+      ];
+      const idx = findChapterByName(list, '第一章');
+      expect(true).assertEqual(idx >= 0 && idx < list.length);
+      expect(-1).assertEqual(findChapterByName(list, '不存在'));
+    });
+
+    it('INDINV_sleepTimerNextState_sixStepsBackToZero', 0, () => {
+      // IND-ADV: 6次回到0（不变式）
+      let state = 0;
+      for (let i = 0; i < 6; i++) {
+        state = sleepTimerNextState(state);
+      }
+      expect(0).assertEqual(state);
+    });
+
+    it('INDINV_makeSearchKey_sameBookDifferentSuffix_sameKey', 0, () => {
+      // IND-ADV: 同书不同后缀 → 相同key（不变式）
+      const key1 = makeSearchKey('斗破苍穹全集完结版', '天蚕土豆');
+      const key2 = makeSearchKey('斗破苍穹', '天蚕土豆');
+      expect(key2).assertEqual(key1);
+    });
+
+    it('INDINV_splitTextIntoChunks_eachChunkHasP300', 0, () => {
+      // IND-ADV: 每个chunk含[p300]（不变式）
+      const r = splitTextIntoChunks('段A\n段B\n段C', 8000);
+      for (const chunk of r.chunks) {
+        expect(true).assertEqual(chunk.includes('[p300]'));
+      }
+    });
+
+    it('INDINV_estimatePcmDurationMs_positiveBytes_positiveResult', 0, () => {
+      // IND-ADV: 结果 > 0（当pcmBytes>0）（不变式）
+      const result = estimatePcmDurationMs(3200);
+      expect(true).assertEqual(result > 0);
+    });
+
+    it('INDINV_parseChapters_nonEmptyWithHeadings_positiveChapterCount', 0, () => {
+      // IND-ADV: 章节数 > 0（当输入非空且有标题）（不变式）
+      const chapters = parseChapters('第一章 开始\n内容\n第二章 继续\n内容');
+      expect(true).assertEqual(chapters.length > 0);
+    });
+  });
 }

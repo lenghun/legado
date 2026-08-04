@@ -57,6 +57,7 @@ export function getParagraphIdx(chunkParaMap: number[][], currentChunkIndex: num
 
 /** Estimate PCM playback duration in ms from byte count. 16000Hz/1ch/S16LE = 32 bytes/ms. */
 export function estimatePcmDurationMs(pcmBytes: number): number {
+  if (pcmBytes <= 0) return PLAYBACK_SAFETY_MS;
   return Math.ceil(pcmBytes / PCM_BYTES_PER_MS) + PLAYBACK_SAFETY_MS;
 }
 

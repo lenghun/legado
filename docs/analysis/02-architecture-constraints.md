@@ -51,7 +51,7 @@ UI 层 (pages/)              → 薄组件，只调 Manager，不直接操作 St
 | SearchSort.ets          | 搜索四级排序 + makeSearchKey 去重   | 80  | 77 ✅ |
 | TxtParser.ets           | TXT 章节解析（组合正则）              | 100 | 84 ✅ |
 | ChapterMatch.ets        | 章节按名匹配（从 SwitchSourceManager 提取） | 60  | 18 ✅ |
-| TTSChunker.ets          | TTS 分块 + 参数构建 + PCM 时长（纯函数，从 TTSManager 提取） | 100 | 77 ✅ |
+| TTSChunker.ets          | TTS 分块 + 参数构建 + PCM 时长（纯函数，从 TTSManager 提取） | 100 | 78 ✅ |
 | TTSAudioHelper.ets      | AudioRenderer 创建（从 TTSManager 提取） | 60 | 36 ✅ |
 | BridgeProtocol.ets      | bridge:// URL 路由 + 查询解析（纯函数，从 BookSourceEngine 提取） | 60 | 38 ✅ |
 | SourceParser.ets        | 书源代码解析（纯函数，从 BookSourceManager 提取） | 60 | 42 ✅ |
