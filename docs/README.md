@@ -40,31 +40,31 @@ docs/
 │   ├── 08-章节目录.md            ← ChapterListPage + ChapterListLoader
 │   ├── 09-书源管理.md            ← SourceView + BookSourceManager + SourceParser
 │   ├── 10-设置与自测.md          ← SettingsView + SelfTest + ohosTest
-│   ├── 11-TTS听书引擎.md         ← TTSManager + TTSChunker + ReadingFlow（错题#1/#7）
+│   ├── 11-语音听书引擎.md         ← TTSManager + TTSChunker + ReadingFlow（错题#1/#7）
 │   ├── 12-书源引擎.md            ← BookSourceEngine + BridgeProtocol + bridge.html
 │   ├── 13-书架与位置管理.md      ← BookshelfManager + Storage（错题#9）
 │   ├── 14-缓存与预加载.md        ← ContentCache（错题#6）
-│   ├── 15-AVSession与后台播放.md ← AVSessionManager + AVSessionFlow
+│   ├── 15-媒体会话与后台播放.md ← AVSessionManager + AVSessionFlow
 │   ├── 16-本地书籍与TXT解析.md   ← LocalBookManager + TxtParser
 │   └── 17-测试体系与对抗式验证.md ← 473项测试 + 11个bug + 对抗方法论
 │
 ├── workflow/                    ← 流程规范（01-11连续编号）
-│   ├── 01-workflow.md            ← 9阶段研发流程
+│   ├── 01-研发流程.md            ← 9阶段研发流程
 │   ├── 02-设计评审.md            ← 设计评审流程
 │   ├── 03-代码评审.md            ← 代码评审流程（ArkTS规范/分层/行数/举一反三）
 │   ├── 04-部署流程.md            ← 部署流程（编译→签名→安装→验证→hilog）
-│   ├── 05-doc-first-flow.md      ← 文档优先流程（硬约束）
-│   ├── 06-codegraph-rules.md     ← CodeGraph 使用规则
-│   ├── 07-test-constraints.md    ← 测试约束
-│   ├── 08-bug修复流程.md         ← Bug修复流程（复现→溯源→grep→修复→错题→防护）
+│   ├── 05-文档优先流程.md      ← 文档优先流程（硬约束）
+│   ├── 06-代码图谱规则.md     ← CodeGraph 使用规则
+│   ├── 07-测试约束.md    ← 测试约束
+│   ├── 08-缺陷修复流程.md         ← Bug修复流程（复现→溯源→grep→修复→错题→防护）
 │   ├── 09-性能审计.md            ← 性能审计流程
-│   ├── 10-ai-slop-checklist.md   ← Slop 检查清单
-│   └── 11-quality-gates.md       ← 质量门禁
+│   ├── 10-人工智能代码质量检查.md   ← Slop 检查清单
+│   └── 11-质量门禁.md       ← 质量门禁
 │
 ├── reports/                     ← 验证报告
 │   ├── 01-功能验证报告.md        ← 123项用例验证状态（45已验证/78待验证）
 │   ├── 02-对抗测试报告.md        ← 6轮对抗测试 + 11个bug + 变异测试7/7
-│   └── 09-test-coverage.md      ← 覆盖率报告
+│   └── 03-测试覆盖率.md      ← 覆盖率报告
 ```
 
 ## 用例文档完成度
@@ -85,7 +85,7 @@ docs/
 
 ## 文档优先流程
 
-> **改功能必须先改文档，再编码。** 详见 `workflow/05-doc-first-flow.md`。
+> **改功能必须先改文档，再编码。** 详见 `workflow/05-文档优先流程.md`。
 
 ```
 用例先行 → 分析跟进 → 设计落地 → 编码 → 验证回填 → 文档同步

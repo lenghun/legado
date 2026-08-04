@@ -46,8 +46,16 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 
 ### 文档优先硬约束
 
-> **改功能必须先改文档，再编码。** 详见 `docs/workflow/05-doc-first-flow.md`。
+> **改功能必须先改文档，再编码。** 详见 `docs/workflow/05-文档优先流程.md`。
 > 流程：用例先行 → 分析跟进 → 设计落地 → 编码 → 验证回填 → 文档同步。
+
+### 文档命名硬约束
+
+> **docs/ 下所有 .md 文件名必须用中文，编号必须连续无缺口。**
+> - design/analysis/workflow/reports 目录全部中文命名，不混英文
+> - 新增文件接续最大编号，不预留空号
+> - 新增文件时必须同时更新 `docs/README.md` 索引——无孤岛原则
+> - 代码文件（.ets/.ts/.js）和脚本文件（.sh/.ps1）保持英文
 
 ### 渐进式文档读取
 
@@ -55,8 +63,8 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 
 | 文档 | 路径 | 何时读 |
 |------|------|--------|
-| **文档优先流程** | `docs/workflow/05-doc-first-flow.md` | **改任何功能前必读** — 先文档后编码硬约束 |
-| 研发工作流 | `docs/workflow/01-workflow.md` | 开始工作前 — 9 阶段研发流程 + TDD + 模拟器闭环 |
+| **文档优先流程** | `docs/workflow/05-文档优先流程.md` | **改任何功能前必读** — 先文档后编码硬约束 |
+| 研发工作流 | `docs/workflow/01-研发流程.md` | 开始工作前 — 9 阶段研发流程 + TDD + 模拟器闭环 |
 | 用例总索引 | `docs/usecases/` | 改功能前 — 找对应模块用例，先改用例再编码 |
 | 用例模板范例 | `docs/usecases/M03-听书播放.md` | 写用例时参考 7 字段模板 |
 | 架构约束 | `docs/analysis/02-架构约束.md` | **修改代码前必读** — 分层/ArkTS/通信机制 |
@@ -64,10 +72,10 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 | 踩坑笔记 | `docs/analysis/03-踩坑笔记.md` | 修改代码前 — 踩过的坑 |
 | 错题记录 | `docs/analysis/04-错题记录.md` | 修改代码前 — 错题记录 |
 | 系统总览 | `docs/design/00-系统总览.md` | 了解项目全貌 — 架构 + 功能 + 使用指南 |
-| CodeGraph 规则 | `docs/workflow/06-codegraph-rules.md` | 修改代码前 — CodeGraph 使用规则 |
-| 测试约束 | `docs/workflow/07-test-constraints.md` | 写测试/声称完成前 — 防虚假UT |
-| Slop 检查 | `docs/workflow/10-ai-slop-checklist.md` | 3+文件改动后 — Slop 9类检查 |
-| 覆盖率报告 | `docs/reports/09-test-coverage.md` | 修改代码后 — 覆盖率 |
+| CodeGraph 规则 | `docs/workflow/06-代码图谱规则.md` | 修改代码前 — CodeGraph 使用规则 |
+| 测试约束 | `docs/workflow/07-测试约束.md` | 写测试/声称完成前 — 防虚假UT |
+| Slop 检查 | `docs/workflow/10-人工智能代码质量检查.md` | 3+文件改动后 — Slop 9类检查 |
+| 覆盖率报告 | `docs/reports/03-测试覆盖率.md` | 修改代码后 — 覆盖率 |
 | `PROGRESS.md` | 根目录 | 了解当前进度 + 待验证项 |
 
 ## 核心约束
@@ -81,7 +89,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 - 修一个 bug 后必须 grep 所有同类调用方（举一反三）
 - 改代码前先 `codegraph_explore` 查 blast radius
 - 改代码后必须 `run-tests.ps1` 验证
-- **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/workflow/05-doc-first-flow.md`
+- **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/workflow/05-文档优先流程.md`
 
 ## 架构原则
 
