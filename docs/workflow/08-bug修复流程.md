@@ -1,7 +1,7 @@
 # Bug 修复流程
 
 > **地位**：硬约束。同类问题出现第 2 次时，不再直接修复症状，必须走本流程。
-> **关联**：docs/analysis/04-mistake-notebook.md（错题本）、docs/analysis/03-mistake-prevention.md（防护规则）。
+> **关联**：docs/analysis/04-错题记录.md（错题本）、docs/analysis/03-踩坑笔记.md（防护规则）。
 
 ---
 
@@ -12,7 +12,7 @@
 - 防止同一类 bug 反复出现（错题本记录的 TTS 时序问题出现 4 次、状态栏硬编码 3 次、页码丢失 3 次）
 - 修一个实例时 grep 同类，避免"修一个漏一个"
 - 修复后用对抗测试验证，加错题记录，建立防护（UT/集成测试/架构约束）
-- 防护规则参考 docs/analysis/04-mistake-notebook.md 末尾"防护规则"节
+- 防护规则参考 docs/analysis/04-错题记录.md 末尾"防护规则"节
 
 ---
 
@@ -40,7 +40,7 @@ Bug 报告
 【步骤 2：溯源根因】
   - codegraph_explore("相关函数") 查实现 + blast radius
   - 追问"为什么反复出现"而不是"这次哪里错了"
-  - 查 docs/analysis/04-mistake-notebook.md 是否属于已踩坑类别
+  - 查 docs/analysis/04-错题记录.md 是否属于已踩坑类别
   - 如涉及平台 API → 先文档化回调语义（触发时机/次数/用途）
   - 判断是否为同类第 2 次：
     是 → 进入错题本流程（步骤 3-7 全部执行）
@@ -71,7 +71,7 @@ Bug 报告
     （教训：if(!loading) 守卫看似安全，但 loading 时 currentPage 不是 stale）
   ↓
 【步骤 6：错题记录】（同类第 2 次时强制）
-  在 docs/analysis/04-mistake-notebook.md 新增错题条目：
+  在 docs/analysis/04-错题记录.md 新增错题条目：
   - 错题编号 + 标题
   - 出现次数 + 每次的位置/表现/当时修复/为什么不够
   - 根因分析（为什么反复出现）
@@ -83,8 +83,8 @@ Bug 报告
   建立多层防护，防止再次遗漏：
   a. ohosTest 集成测试（如可测）— 验证修复逻辑
   b. SelfTest 单元测试（如纯逻辑）— 验证纯函数
-  c. docs/analysis/02-architecture-constraints.md 新增架构约束
-  d. docs/analysis/03-mistake-prevention.md 新增错题预防条目
+  c. docs/analysis/02-架构约束.md 新增架构约束
+  d. docs/analysis/03-踩坑笔记.md 新增错题预防条目
   e. hilog 增强关键路径日志（便于下次快速定位）
   ↓
 【步骤 8：全量验证】
@@ -135,8 +135,8 @@ Bug 报告
 
 - [ ] 错题本已新增条目（同类第 2 次时）
 - [ ] ohosTest / SelfTest 已加防护测试
-- [ ] 架构约束已更新（02-architecture-constraints.md）
-- [ ] 错题预防已更新（03-mistake-prevention.md）
+- [ ] 架构约束已更新（02-架构约束.md）
+- [ ] 错题预防已更新（03-踩坑笔记.md）
 - [ ] hilog 关键路径已增强
 
 ---
@@ -147,8 +147,8 @@ Bug 报告
 |--------|------|------|
 | 修复代码 | 源文件 | 集中化修复 + hilog |
 | 测试代码 | ohosTest / SelfTest | 对抗测试 + 防护测试 |
-| 错题记录 | `docs/analysis/04-mistake-notebook.md` | 新增错题条目（同类第 2 次时） |
-| 防护规则 | `docs/analysis/02-architecture-constraints.md` + `03-mistake-prevention.md` | 新增架构约束 + 错题预防条目 |
+| 错题记录 | `docs/analysis/04-错题记录.md` | 新增错题条目（同类第 2 次时） |
+| 防护规则 | `docs/analysis/02-架构约束.md` + `03-踩坑笔记.md` | 新增架构约束 + 错题预防条目 |
 | 测试报告 | `test-reports/YYYY-MM-DD-bug修复.md` | 复现→修复→对抗测试全链路证据 |
 
 **核心原则**（来自错题本防护规则）：
@@ -161,7 +161,7 @@ Bug 报告
 5. 建立防护:
    a. ohosTest 集成测试（如果可测）
    b. SelfTest 单元测试（如果纯逻辑）
-   c. 02-architecture-constraints.md 新增约束
-   d. 03-mistake-prevention.md 新增错题条目
+   c. 02-架构约束.md 新增约束
+   d. 03-踩坑笔记.md 新增错题条目
 6. 全量验证: 编译 + SelfTest + 设备验证
 ```

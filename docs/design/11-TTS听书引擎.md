@@ -546,7 +546,7 @@ onData: (reqId, audioData, response) => {
 
 ## 8. 错题记录
 
-> 引用 `docs/design/04-mistake-notebook.md`（错题本）。本节记录 TTS 模块在开发过程中反复出现的两类时序问题，是本模块最需要文档化的教训。
+> 引用 `docs/design/04-错题记录.md`（错题本）。本节记录 TTS 模块在开发过程中反复出现的两类时序问题，是本模块最需要文档化的教训。
 
 ### 错题 #1：TTS stop→speak 时序问题（反复 4 次）
 

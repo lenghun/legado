@@ -35,7 +35,7 @@ TDD 测试先行，红→绿→重构
   ↓
 拆解为可验证的子需求（每个子需求有明确的"完成"判定标准）
   ↓
-查 docs/05-module-features-matrix.md（业界方案调研）；若涉及架构变更，查 docs/02-architecture-constraints.md
+查 docs/05-模块特性矩阵.md（业界方案调研）；若涉及架构变更，查 docs/02-架构约束.md
   ↓
 codegraph_explore("相关函数名")（查 blast radius + 测试覆盖）
   ↓
@@ -271,4 +271,4 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 
 - 版本号记录在 `AppScope/app.json5` 的 `versionCode`/`versionName`
 - 已知问题记录在 `PROGRESS.md` 的"已知限制"节
-- 用户反馈的 bug 记录在 `docs/04-mistake-notebook.md`
+- 用户反馈的 bug 记录在 `docs/04-错题记录.md`

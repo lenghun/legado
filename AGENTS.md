@@ -59,10 +59,10 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 | 研发工作流 | `docs/workflow/01-workflow.md` | 开始工作前 — 9 阶段研发流程 + TDD + 模拟器闭环 |
 | 用例总索引 | `docs/usecases/` | 改功能前 — 找对应模块用例，先改用例再编码 |
 | 用例模板范例 | `docs/usecases/M03-听书播放.md` | 写用例时参考 7 字段模板 |
-| 架构约束 | `docs/analysis/02-architecture-constraints.md` | **修改代码前必读** — 分层/ArkTS/通信机制 |
-| 模块特性矩阵 | `docs/analysis/05-module-features-matrix.md` | 修改BUG/增加特性前 — 先查业界方案 |
-| 踩坑笔记 | `docs/analysis/03-mistake-prevention.md` | 修改代码前 — 踩过的坑 |
-| 错题记录 | `docs/analysis/04-mistake-notebook.md` | 修改代码前 — 错题记录 |
+| 架构约束 | `docs/analysis/02-架构约束.md` | **修改代码前必读** — 分层/ArkTS/通信机制 |
+| 模块特性矩阵 | `docs/analysis/05-模块特性矩阵.md` | 修改BUG/增加特性前 — 先查业界方案 |
+| 踩坑笔记 | `docs/analysis/03-踩坑笔记.md` | 修改代码前 — 踩过的坑 |
+| 错题记录 | `docs/analysis/04-错题记录.md` | 修改代码前 — 错题记录 |
 | 系统总览 | `docs/design/00-系统总览.md` | 了解项目全貌 — 架构 + 功能 + 使用指南 |
 | CodeGraph 规则 | `docs/workflow/06-codegraph-rules.md` | 修改代码前 — CodeGraph 使用规则 |
 | 测试约束 | `docs/workflow/07-test-constraints.md` | 写测试/声称完成前 — 防虚假UT |

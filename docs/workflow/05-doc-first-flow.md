@@ -125,7 +125,7 @@ docs/
 【2. 分析跟进】
   - 在 docs/analysis/ 更新需求/风险/数据模型
   - 如有架构决策，写 ADR
-  - 查 docs/analysis/05-module-features-matrix.md 业界方案
+  - 查 docs/analysis/05-模块特性矩阵.md 业界方案
   ↓
 【3. 设计落地】
   - 在 docs/design/ 更新接口契约/数据流/算法

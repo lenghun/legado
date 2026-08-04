@@ -21,9 +21,9 @@ echo ""
 # ─── 1. 行数表 vs 实际行数 ───
 echo "[1/3] 行数表 vs 实际行数"
 
-# 从 02-architecture-constraints.md 提取行数表中的文件和行数
+# 从 02-架构约束.md 提取行数表中的文件和行数
 # 格式: | xxx.ets | ... | N ✅ |
-CONSTRAINTS_FILE="docs/analysis/02-architecture-constraints.md"
+CONSTRAINTS_FILE="docs/analysis/02-架构约束.md"
 if [ ! -f "$CONSTRAINTS_FILE" ]; then
   echo -e "  ${RED}✗ 架构约束文件不存在: $CONSTRAINTS_FILE${NC}"
   ERRORS=$((ERRORS + 1))

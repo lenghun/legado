@@ -53,7 +53,7 @@
 | 修改 | `pages/BookshelfView.ets` | 346→352 |
 | 修改 | `pages/ChapterListPage.ets` | 230→96 |
 | 修改 | `docs/usecases/M02-阅读翻页.md` | B01/B02/B15 更新 + B16-B20 新增 |
-| 修改 | `docs/analysis/02-architecture-constraints.md` | 新文件登记 + 行数刷新 |
+| 修改 | `docs/analysis/02-架构约束.md` | 新文件登记 + 行数刷新 |
 
 ### 待模拟器验证
 
@@ -351,7 +351,7 @@
 | 新建 | `pages/components/SearchResultsList.ets`、`common/ChapterMatch.ets` |
 | 修改（main） | BookshelfView.ets、ReaderPage.ets、SwitchSourceManager.ets、ContentCache.ets、LocalBookManager.ets、BookSourceEngine.ets、TTSManager.ets、SearchSort.ets |
 | 修改（test） | Ability.test.ets（+5 测试，1482→1521 行） |
-| 修改（docs） | architecture-constraints.md、M05-换源.md、PROGRESS.md |
+| 修改（docs） | 架构约束.md、M05-换源.md、PROGRESS.md |
 
 ### 编译验证
 

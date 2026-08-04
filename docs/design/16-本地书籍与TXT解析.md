@@ -435,7 +435,7 @@ getChapterContent(bookKey, chapterIndex):
 
 ## 8. 错题记录
 
-> 引用 `docs/analysis/04-mistake-notebook.md` 的错题本机制。本模块相关条目如下。
+> 引用 `docs/analysis/04-错题记录.md` 的错题本机制。本模块相关条目如下。
 
 ### 8.1 直接相关错题
 
