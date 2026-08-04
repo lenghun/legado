@@ -165,25 +165,27 @@ export class XxxManager {
 
 ## 七、TTS 回调约束（实测确认，不可违反）
 
-### 回调模型
+### 回调模型（playType:0 = 仅合成，PCM 经 onData 交给 AudioRenderer 播放）
 
 | 回调               | 触发时机              | 次数       | 处理                          |
 | ---------------- | ----------------- | -------- | --------------------------- |
-| `onStart`        | 音频开始播放            | 1次/chunk | 更新高亮                        |
-| `onComplete` 第一次 | 合成完成（~0.4s）       | 忽略       | 设 `synthesisDone=true`，等第二次 |
-| `onComplete` 第二次 | 播放完成（~3-4s）       | 推进       | `onChunkComplete()` → 下一段   |
+| `onStart`        | 音频开始播放            | 1次/chunk | 更新高亮（`lastStartTime=now` + `notifyState`） |
+| `onData`         | PCM 数据就绪          | N次/chunk | `audioRenderer.write` + `pcmBytesWritten += byteLength` |
+| `onComplete`     | **合成完成**（PCM 全部交付） | **1次**   | `synthesisDone=true` + 估算播放时长 + `setTimeout(durationMs)` 推进 |
 | `onStop`         | `engine.stop()` 后 | 1次       | 仅 informational，不修改状态       |
 | `onError`        | 合成/播放出错           | 1次       | 跳过当前 chunk                  |
 
+> **完整语义详见 `docs/design/06-tts-design.md`**。下表为关键规则摘要。
+
 ### 关键规则
 
-1. `onComplete` 触发**两次**：第一次忽略，第二次推进
-2. **有回调时不估算** — 第二次 onComplete 就是播放完成
-3. 第二次 onComplete 后加 150ms 安全延迟再推进
-4. 兜底：若第二次未触发，`textLen/3.0*1000/speed + 3000ms` 后强制推进
-5. `onComplete` 去重：`lastCompletedReqId` 防重复处理
-6. 引擎 `stop()` 后需 ~200ms 恢复（`ENGINE_RECOVERY_MS`）
-7. `queueMode: 0`（FLUSH）— 每次 speak 替换当前
+1. `playType: 0`（仅合成）— `onComplete` **仅触发一次** = 合成完成（非播放完成）
+2. **估算播放时长** — `estimatePcmDurationMs(pcmBytesWritten)` = `ceil(bytes/32) + 200ms`（16000Hz/1ch/S16LE = 32 bytes/ms）
+3. **估算 + 兜底双保险** — 主定时器 `setTimeout(durationMs)` + `handleAudioStateChange(STATE_STOPPED)` 100ms 兜底
+4. `onComplete` 去重：`lastCompletedReqId` + `reqId !== this.requestId` 双守卫防重复处理
+5. 引擎 `stop()` 后需 ~200ms 恢复（`ENGINE_RECOVERY_MS`，集中化在 `speakCurrentChunk`）
+6. `queueMode: 0`（FLUSH）— 每次 speak 替换当前
+7. `pause()` 用 `audioRenderer.stop()` 不用 `pause()` — 清空 PCM 缓冲，立即静音
 
 ### 高亮同步
 
