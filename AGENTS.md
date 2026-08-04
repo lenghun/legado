@@ -63,7 +63,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 | 模块特性矩阵 | `docs/analysis/05-module-features-matrix.md` | 修改BUG/增加特性前 — 先查业界方案 |
 | 踩坑笔记 | `docs/analysis/03-mistake-prevention.md` | 修改代码前 — 踩过的坑 |
 | 错题记录 | `docs/analysis/04-mistake-notebook.md` | 修改代码前 — 错题记录 |
-| 系统总览 | `docs/design/00-software-overview.md` | 了解项目全貌 — 架构 + 功能 + 使用指南 |
+| 系统总览 | `docs/design/00-系统总览.md` | 了解项目全貌 — 架构 + 功能 + 使用指南 |
 | CodeGraph 规则 | `docs/workflow/06-codegraph-rules.md` | 修改代码前 — CodeGraph 使用规则 |
 | 测试约束 | `docs/workflow/07-test-constraints.md` | 写测试/声称完成前 — 防虚假UT |
 | Slop 检查 | `docs/workflow/10-ai-slop-checklist.md` | 3+文件改动后 — Slop 9类检查 |

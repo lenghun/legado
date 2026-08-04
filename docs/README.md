@@ -28,27 +28,27 @@ docs/
 │   ├── 04-mistake-notebook.md   ← 错题记录（9条）
 │   └── 05-module-features-matrix.md  ← 模块特性 × 业界对比
 │
-├── design/                      ← 设计手册（"怎么做"，渐进式多本）
-│   ├── 00-software-overview.md  ← 系统总览（全局架构 + 使用指南）
+├── design/                      ← 设计手册（"怎么做"，渐进式，00-17连续编号）
+│   ├── 00-系统总览.md            ← 全局架构 + 使用指南
 │   ├── 01-架构设计.md            ← 分层架构 + 通信机制 + 状态管理
 │   ├── 02-数据流.md              ← 7条数据流（搜索/导入/阅读/TTS/换源/后台/页码）
 │   ├── 03-状态机.md              ← 4套状态机（TTS/ReaderPage/搜索/睡眠定时）
 │   ├── 04-算法设计.md            ← 8个核心算法（分页/排序/解析/分块/LRU等）
-│   ├── 07-adversarial-review.md ← 设计与代码一致性审核
-│   ├── 10-书架与搜索.md          ← BookshelfView + SearchSort + AlertDialogHelper
-│   ├── 11-阅读器.md              ← ReaderPage + ProgressBar + Pagination
-│   ├── 12-章节目录.md            ← ChapterListPage + ChapterListLoader
-│   ├── 13-书源管理.md            ← SourceView + BookSourceManager + SourceParser
-│   ├── 14-设置与自测.md          ← SettingsView + SelfTest + ohosTest
-│   ├── 20-TTS听书引擎.md         ← TTSManager + TTSChunker + ReadingFlow（错题#1/#7）
-│   ├── 21-书源引擎.md            ← BookSourceEngine + BridgeProtocol + bridge.html
-│   ├── 22-书架与位置管理.md      ← BookshelfManager + Storage（错题#9）
-│   ├── 23-缓存与预加载.md        ← ContentCache（错题#6）
-│   ├── 24-AVSession与后台播放.md ← AVSessionManager + AVSessionFlow
-│   ├── 25-本地书籍与TXT解析.md   ← LocalBookManager + TxtParser
-│   └── 30-测试体系与对抗式验证.md ← 473项测试 + 11个bug + 对抗方法论
+│   ├── 05-对抗审核.md            ← 设计与代码一致性审核
+│   ├── 06-书架与搜索.md          ← BookshelfView + SearchSort + AlertDialogHelper
+│   ├── 07-阅读器.md              ← ReaderPage + ProgressBar + Pagination
+│   ├── 08-章节目录.md            ← ChapterListPage + ChapterListLoader
+│   ├── 09-书源管理.md            ← SourceView + BookSourceManager + SourceParser
+│   ├── 10-设置与自测.md          ← SettingsView + SelfTest + ohosTest
+│   ├── 11-TTS听书引擎.md         ← TTSManager + TTSChunker + ReadingFlow（错题#1/#7）
+│   ├── 12-书源引擎.md            ← BookSourceEngine + BridgeProtocol + bridge.html
+│   ├── 13-书架与位置管理.md      ← BookshelfManager + Storage（错题#9）
+│   ├── 14-缓存与预加载.md        ← ContentCache（错题#6）
+│   ├── 15-AVSession与后台播放.md ← AVSessionManager + AVSessionFlow
+│   ├── 16-本地书籍与TXT解析.md   ← LocalBookManager + TxtParser
+│   └── 17-测试体系与对抗式验证.md ← 473项测试 + 11个bug + 对抗方法论
 │
-├── workflow/                    ← 流程规范
+├── workflow/                    ← 流程规范（01-11连续编号）
 │   ├── 01-workflow.md            ← 9阶段研发流程
 │   ├── 02-设计评审.md            ← 设计评审流程
 │   ├── 03-代码评审.md            ← 代码评审流程（ArkTS规范/分层/行数/举一反三）
@@ -69,18 +69,6 @@ docs/
 └── _legacy/                     ← 旧文档归档
     └── 08-test-cases-old.md     ← 旧用例（已拆分到 usecases/）
 ```
-
-## 设计手册编号规则
-
-| 编号段 | 含义 | 文件数 |
-|--------|------|--------|
-| 00-06 | 全局设计（总览/架构/数据流/状态机/算法） | 5本 |
-| 07-09 | 设计审核 | 1本 |
-| 10-19 | 前台模块（UI层） | 5本 |
-| 20-29 | 后台模块（业务层） | 6本 |
-| 30-39 | 质量保障 | 1本 |
-
-> 编号预留：05-06（全局设计扩展）、08-09（审核扩展）、15-19（前台扩展）、26-29（后台扩展）
 
 ## 用例文档完成度
 
@@ -106,7 +94,7 @@ docs/
 用例先行 → 分析跟进 → 设计落地 → 编码 → 验证回填 → 文档同步
 ```
 
-## 三类文档边界
+## 五类文档边界
 
 | 类型 | 用途 | 颗粒度 | 位置 |
 |------|------|--------|------|
