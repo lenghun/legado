@@ -191,6 +191,34 @@
 
 ---
 
+## 错题 #9：阅读页码返回书架后丢失（反复出现 3 次）
+
+**出现次数**：3 次
+
+| 第几次 | 场景 | 当时修复 | 为什么不够 |
+| --- | --- | --- | --- |
+| 1 | aboutToDisappear 不保存 currentPage | 加 updatePage 调用 | 只在 !loading 时保存 |
+| 2 | loading 状态下退出页码丢失 | 加 if(!loading) 守卫跳过保存 | 守卫本身引入新 bug——loading 时完全不保存 |
+| 3 | loadContent 成功后不保存 page | loadContent 加 updatePage | ✅ 根因修复 |
+
+**根因**：两个独立的 bug 叠加：
+1. `aboutToDisappear` 的 `if (!this.loading)` 守卫——loading=true 时跳过保存，但 loading 时 currentPage 是上次成功加载的值（不是 0），应该保存
+2. `loadContent` 成功后只调 `updatePosition`（章节+chunk），没调 `updatePage`（页码）——位置数据不完整
+
+**最终修复**：
+1. 去掉 `if (!this.loading)` 守卫——总是保存 currentPage
+2. `loadContent` 成功后也调 `updatePage`——确保位置一致
+3. 加 hilog 记录保存的 chapter+page，便于排查
+
+**防护**：
+- 此错题记录
+- aboutToDisappear hilog: `saved chapter=%d page=%d`
+- 对抗测试验证：updatePage 后 getPage 一致
+
+**教训**：修 bug 时加的"防护守卫"可能引入新 bug。`if(!loading)` 看似安全（避免保存 stale 值），但实际 currentPage 在 loading 时不是 stale——它是上次成功加载的值。**加守卫前必须理解变量的实际语义。**
+
+---
+
 ## 防护规则（新问题出现时必须执行）
 
 当同一个问题第 2 次出现时：

@@ -226,14 +226,16 @@ export class TTSManager {
     // If paused mid-chunk, just stop — don't advance or trigger callback
   }
 
-  /** Pause = stop TTS + stop AudioRenderer */
+  /** Pause = stop TTS + stop AudioRenderer (flush PCM buffer so sound stops immediately) */
   pause(): void {
     if (this.engine) {
       this.isPlaying = false;
       this.lastCompletedReqId = this.requestId;
       this.lastStopTime = Date.now();
       this.engine.stop();
-      if (this.audioRenderer) { try { this.audioRenderer.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer pause failed: %s', String(e)); } }
+      // ponytail: stop() not pause() — flushes buffered PCM so no residual playback after pause.
+      // resume() calls start() which re-initializes rendering; tested fine on AudioRenderer state machine.
+      if (this.audioRenderer) { try { this.audioRenderer.stop(); } catch (e) { hilog.error(DOMAIN, TAG, 'AudioRenderer stop failed: %s', String(e)); } }
       this.notifyState();
     }
   }

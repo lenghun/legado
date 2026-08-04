@@ -41,7 +41,6 @@ interface ReaderParams {
 struct ReaderPage {
   @State content: string = '';
   @State paragraphs: string[] = [];
-  @State currentParagraph: number = -1;
   @State loading: boolean = true;
   @State errorMsg: string = '';
   @State statusMsg: string = '';
@@ -121,9 +120,17 @@ struct ReaderPage {
     this.tts.onStateChange((state: TTSState) => {
       this.isPlaying = state.isPlaying;
       if (state.isPlaying) {
-        // TTS speaks current page only — paragraph index is direct, no offset
+        // 整章 speak: getCurrentParagraphIdx returns GLOBAL para idx (0=title, 1+=body)
         this.readingParaIdx = this.tts.getCurrentParagraphIdx();
-        this.applyHighlight();
+        // Auto-flip to the page containing the current reading paragraph
+        const targetPage = this.findPageForPara(this.readingParaIdx);
+        if (targetPage !== this.currentPage) {
+          hilog.info(0x9901, TAG, 'Auto-flip to page %d for para %d', targetPage, this.readingParaIdx);
+          this.currentPage = targetPage;
+          this.updatePageParas(); // rebuild + applyHighlight
+        } else {
+          this.applyHighlight();
+        }
       } else {
         this.readingParaIdx = -1;
         this.applyHighlight();
@@ -217,8 +224,9 @@ struct ReaderPage {
       BookshelfManager.getInstance().updatePosition(
         this.params.bookKey, this.currentIdx, chapterName, this.tts.getCurrentChunk()
       );
-      // Save current page
+      // 总是保存当前页码——loading 时 currentPage 是上次成功加载的值，不是 stale 0
       BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
+      hilog.info(0x9901, TAG, 'aboutToDisappear: saved chapter=%d page=%d', this.currentIdx, this.currentPage);
     }
     this.tts.pause();
     AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
@@ -229,8 +237,8 @@ struct ReaderPage {
   async loadContent() {
     this.loading = true;
     this.errorMsg = '';
-    this.currentParagraph = -1;
     this.tts.pause();
+    this.tts.clear(); // clear old chapter chunks so resume won't replay previous chapter
     try {
       const url = this.params.chapterList[this.currentIdx].url;
       let text: string = '';
@@ -268,11 +276,13 @@ struct ReaderPage {
           this.params.bookKey, this.currentIdx,
           this.params.chapterList[this.currentIdx].name, 0
         );
+        // 同步保存页码——确保 loadContent 后位置一致
+        BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
       }
       // Always update AVSession metadata (even when paused — notification should show current chapter)
       this.updateAVSession();
       if (this.autoContinue && this.content) {
-        this.speakCurrentPage();
+        this.speakChapter();
         this.isPlaying = true;
         AVSessionManager.getInstance().setPlaying(true);
       } else if (this.autoContinue && !this.content) {
@@ -288,8 +298,9 @@ struct ReaderPage {
 
   /** TTS finished current page — flip to next page or next chapter */
   private handlePageComplete(): void {
-    hilog.info(0x9901, TAG, 'handlePageComplete: page=%d/%d chapter=%d/%d sleep=%d',
-      this.currentPage, this.totalPages, this.currentIdx, this.params.totalChapters, this.sleepMinutes);
+    // 整章 speak: chapter complete = all chunks played → advance to next chapter (no page branch)
+    hilog.info(0x9901, TAG, 'handlePageComplete: chapter=%d/%d sleep=%d',
+      this.currentIdx, this.params.totalChapters, this.sleepMinutes);
     if (this.sleepMinutes === -1) {
       this.autoContinue = false;
       this.stopSleepTimer();
@@ -299,44 +310,45 @@ struct ReaderPage {
       this.statusMsg = '本节已播完，定时停止';
       return;
     }
-    if (this.currentPage < this.totalPages - 1) {
-      // Next page in same chapter
-      this.currentPage++;
-      this.updatePageParas();
-      hilog.info(0x9901, TAG, 'Auto-flip to page %d, speaking', this.currentPage);
-      this.isPlaying = true;
-      this.speakCurrentPage();
-    } else if (this.currentIdx < this.params.totalChapters - 1) {
-      // Last page — go to next chapter
+    if (this.currentIdx < this.params.totalChapters - 1) {
       hilog.info(0x9901, TAG, 'Chapter complete, loading next');
       this.autoContinue = true;
       this.currentIdx++;
       this.loadContent();
     } else {
-      // Last page of last chapter
+      // Last chapter finished
       this.autoContinue = false;
       this.isPlaying = false;
       this.statusMsg = '本书已读完';
     }
   }
 
-  /** Speak current page text only */
-  private speakCurrentPage(): void {
-    const pageText = this.pageContent[this.currentPage] || '';
-    hilog.info(0x9901, TAG, 'speakCurrentPage: page=%d textLen=%d engineReady=%s',
-      this.currentPage, pageText.length, this.tts.isEngineReady());
-    if (!pageText) return;
+  /** Speak entire chapter text (all paragraphs including title) — 整章一次性 speak */
+  private speakChapter(): void {
+    const text = this.paragraphs.join('\n');
+    hilog.info(0x9901, TAG, 'speakChapter: paraCount=%d textLen=%d engineReady=%s',
+      this.paragraphs.length, text.length, this.tts.isEngineReady());
+    if (!text) return;
     this.updateAVSession();
     if (this.tts.isEngineReady()) {
-      this.tts.speak(pageText);
+      this.tts.speak(text);
     } else {
       this.tts.init().then(() => {
-        this.tts.speak(pageText);
+        this.tts.speak(text);
       }).catch((e: Error) => {
         this.errorMsg = 'TTS初始化失败: ' + e.message;
         this.isPlaying = false;
       });
     }
+  }
+
+  /** Find which page contains the given global paragraph index. Returns currentPage if not found. */
+  private findPageForPara(paraIdx: number): number {
+    if (paraIdx < 0 || this.totalPages === 0) return this.currentPage;
+    for (let p = this.totalPages - 1; p >= 0; p--) {
+      if (this.pageParaStart[p] <= paraIdx) return p;
+    }
+    return 0;
   }
 
   /** Calculate exact charsPerLine and linesPerPage from actual screen dimensions */
@@ -380,14 +392,12 @@ struct ReaderPage {
   }
 
   private applyHighlight(): void {
-    if (this.readingParaIdx < 0 || this.readingParaIdx >= this.currentPageParas.length) {
-      this.currentPageParas = this.currentPageParas.map((p: PagePara): PagePara => {
-        return { text: p.text, isReading: false };
-      });
-      return;
-    }
+    // 整章 speak: readingParaIdx is GLOBAL para idx; map to local idx on current page
+    const pageStart = this.pageParaStart[this.currentPage] || 0;
+    const localIdx = this.readingParaIdx >= 0 ? this.readingParaIdx - pageStart : -1;
+    const highlightIdx = (localIdx >= 0 && localIdx < this.currentPageParas.length) ? localIdx : -1;
     this.currentPageParas = this.currentPageParas.map((p: PagePara, idx: number): PagePara => {
-      return { text: p.text, isReading: idx === this.readingParaIdx };
+      return { text: p.text, isReading: idx === highlightIdx };
     });
   }
 
@@ -399,7 +409,7 @@ struct ReaderPage {
     if (this.currentPage > 0) {
       this.currentPage--;
       this.updatePageParas();
-      if (this.isPlaying) { this.speakCurrentPage(); }
+      // 整章 speak: flipping doesn't interrupt TTS — just changes displayed page
     } else if (this.currentIdx > 0) {
       this.currentIdx--;
       this.preloadForward = false;
@@ -407,7 +417,6 @@ struct ReaderPage {
       this.loadContent().then(() => {
         this.currentPage = this.totalPages - 1;
         this.updatePageParas();
-        if (this.isPlaying) { this.speakCurrentPage(); }
       });
     }
   }
@@ -416,7 +425,7 @@ struct ReaderPage {
     if (this.currentPage < this.totalPages - 1) {
       this.currentPage++;
       this.updatePageParas();
-      if (this.isPlaying) { this.speakCurrentPage(); }
+      // 整章 speak: flipping doesn't interrupt TTS — just changes displayed page
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.currentIdx++;
       this.preloadForward = true;
@@ -424,7 +433,6 @@ struct ReaderPage {
       this.loadContent().then(() => {
         this.currentPage = 0;
         this.updatePageParas();
-        if (this.isPlaying) { this.speakCurrentPage(); }
       });
     }
   }
@@ -484,7 +492,8 @@ struct ReaderPage {
           // Page indicator
           if (this.totalPages > 1) {
             Text(`${this.currentPage + 1}/${this.totalPages}`)
-              .fontSize(11).fontColor('#555')
+              .fontSize(12).fontColor('#555')
+              .width('100%').textAlign(TextAlign.Center)
               .margin({ bottom: 16 })
           }
         }
@@ -682,7 +691,6 @@ struct ReaderPage {
     if (this.isPlaying) {
       this.autoContinue = false;
       this.isPlaying = false;
-      this.currentParagraph = -1;
       this.readingParaIdx = -1;
       this.tts.pause();
       AVSessionManager.getInstance().setPlaying(false);
@@ -691,21 +699,11 @@ struct ReaderPage {
       this.isPlaying = true;
       this.showControls = false; // Hide controls when starting playback
       this.updateAVSession();
-      // TTS reads current page only — simple, no cross-page mapping
-      const pageText = this.pageContent[this.currentPage] || this.content;
-      if (this.tts.isEngineReady()) {
-        if (this.tts.hasContent()) {
-          this.tts.resume();
-        } else {
-          this.tts.speak(pageText);
-        }
+      // 整章 speak: resume if paused mid-chapter, else start fresh chapter speak
+      if (this.tts.isEngineReady() && this.tts.hasContent()) {
+        this.tts.resume();
       } else {
-        this.tts.init().then(() => {
-          this.tts.speak(pageText);
-        }).catch((e: Error) => {
-          this.errorMsg = 'TTS初始化失败: ' + e.message;
-          this.isPlaying = false;
-        });
+        this.speakChapter();
       }
       AVSessionManager.getInstance().setPlaying(true);
     }
