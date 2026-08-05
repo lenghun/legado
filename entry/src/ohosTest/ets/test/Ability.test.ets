@@ -10,7 +10,7 @@ import { BookshelfManager } from '../../../main/ets/common/BookshelfManager';
 import { BookSourceManager, BookSource } from '../../../main/ets/common/BookSourceManager';
 import { TTSManager } from '../../../main/ets/common/TTSManager';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
-import { BookItem, ChapterItem } from '../../../main/ets/common/BookSourceEngine';
+import { BookItem, ChapterItem, BookSourceEngine } from '../../../main/ets/common/BookSourceEngine';
 import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
@@ -18,6 +18,7 @@ import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, esti
 import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from '../../../main/ets/common/BridgeProtocol';
 import { parseSourceCode as parseSourceCodePure } from '../../../main/ets/common/SourceParser';
 import { validateChapterResult } from '../../../main/ets/common/ChapterLoader';
+import { loadChapterListWithFallback, preloadAdjacentChapters } from '../../../main/ets/common/ChapterListLoader';
 import { buildAudioRendererOptions } from '../../../main/ets/common/TTSAudioHelper';
 import { audio } from '@kit.AudioKit';
 
@@ -3002,9 +3003,9 @@ export default function abilityTest() {
     // --- Pagination 覆盖 ---
 
     it('ADV2_paginate_charsPerLine_one_noCrash', 0, () => {
-      // 覆盖：charsPerLine=1 → 不崩溃，产生 ≥1 页
+      // 覆盖：charsPerLine=1, indentChars=2 → indentChars>=charsPerLine 守卫返回空（错题#10）
       const r = paginate(['AB', 'CD'], 1, 5, 2);
-      expect(true).assertEqual(r.content.length > 0);
+      expect(0).assertEqual(r.content.length);
     });
 
     it('ADV2_paginate_paragraphExactlyFillsPage', 0, () => {
@@ -3589,9 +3590,9 @@ export default function abilityTest() {
     });
 
     it('INDADV_paginate_charsPerLine1_noCrash', 0, () => {
-      // IND-ADV: charsPerLine=1 → 不崩溃，每行1字
+      // IND-ADV: charsPerLine=1, indentChars=2 → indentChars>=charsPerLine 守卫返回空（错题#10）
       const r = paginate(['AB', 'CD'], 1, 5, 2);
-      expect(true).assertEqual(r.content.length > 0);
+      expect(0).assertEqual(r.content.length);
     });
 
     it('INDADV_paginate_charsPerLine0_emptyResult_noInfiniteLoop', 0, () => {
@@ -4307,6 +4308,357 @@ export default function abilityTest() {
       // IND-ADV: 章节数 > 0（当输入非空且有标题）（不变式）
       const chapters = parseChapters('第一章 开始\n内容\n第二章 继续\n内容');
       expect(true).assertEqual(chapters.length > 0);
+    });
+  });
+
+  // ============================================================
+  // 对抗式测试补齐 — AdversarialFillTest (40项)
+  // 基于 OPENCODE_ADV_FILL.md，期望值来源：
+  //   docs/design/07-阅读器.md, 08-章节目录.md, 09-书源管理.md,
+  //   14-缓存与预加载.md, 15-媒体会话与后台播放.md
+  //   docs/usecases/M09-异常边界.md
+  // 测试原则：调用实际代码，期望值基于设计文档接口规格。
+  // ============================================================
+  describe('AdversarialFillTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+      LocalBookManager.getInstance().init(ctx);
+    });
+
+    beforeEach(() => {
+      ContentCache.getInstance().clearAll();
+      TTSManager.getInstance().clear();
+    });
+
+    // === A. ReaderPage 决策逻辑 (10项) ===
+    // ReaderPage 是 @Component，私有方法不可直接测试（测试约束 #5）。
+    // 通过其委托的纯函数（Pagination / ReadingFlow）验证决策逻辑。
+    // 来源：docs/design/07-阅读器.md §3.2, §4.3
+
+    it('ADV_RP_paginate_indentCharsOneBelowCharsPerLine_firstCapOne_noCrash', 0, () => {
+      // 设计 §4.1: firstCap = charsPerLine - indentChars。indentChars = charsPerLine-1 时 firstCap=1（最小正容量）。
+      expect(true).assertEqual(paginate(['测试段落内容'], 4, 3, 3).content.length > 0);
+    });
+
+    it('ADV_RP_paginate_charsPerLineOne_indentZero_producesValidPages', 0, () => {
+      // 设计 §4.1: charsPerLine=1 时每行1字符。indentChars=0 避免 firstCap 为负。
+      const result = paginate(['abc'], 1, 2, 0);
+      expect(true).assertEqual(result.content.length > 0);
+      expect(true).assertEqual(result.paraStart.length === result.content.length);
+    });
+
+    it('ADV_RP_paginate_longParaSpanningManyPages_paraStartMonotonic', 0, () => {
+      // 设计 §3.2: paraStart[i] = 第i页起始段落的全局索引。多页拆分时 paraStart 非递减。
+      const result = paginate(['a'.repeat(50), 'b'.repeat(20)], 10, 3, 0);
+      expect(true).assertEqual(result.content.length >= 2);
+      for (let i = 1; i < result.paraStart.length; i++) {
+        expect(true).assertEqual(result.paraStart[i] >= result.paraStart[i - 1]);
+      }
+    });
+
+    it('ADV_RP_paginate_whitespaceOnlyParagraph_keptAsContent', 0, () => {
+      // 设计 §4.1: paginate 不过滤空白段落——text.length > 0 即入页。
+      const result = paginate(['   '], 10, 3, 0);
+      expect(1).assertEqual(result.content.length);
+      expect(true).assertEqual(result.content[0].includes('   '));
+    });
+
+    it('ADV_RP_paginate_paragraphWithInternalNewlines_preservedInContent', 0, () => {
+      // 设计 §4.1: 段落内的换行符原样保留在页面内容中。
+      const result = paginate(['line1\nline2'], 20, 3, 0);
+      expect(1).assertEqual(result.content.length);
+      expect(true).assertEqual(result.content[0].includes('line1'));
+      expect(true).assertEqual(result.content[0].includes('line2'));
+    });
+
+    it('ADV_RP_getNextReadingTarget_singleChapterLastPage_returnsFinished', 0, () => {
+      // 设计 §4.3: 末章末页 → 'finished'。单章书 lastPage + lastChapter → finished。
+      expect('finished').assertEqual(getNextReadingTarget(4, 5, 0, 1));
+    });
+
+    it('ADV_RP_getNextReadingTarget_currentPageExceedsTotal_returnsNextChapter', 0, () => {
+      // 对抗：currentPage 超过 totalPages（stale 状态）。getNextReadingTarget 无守卫，
+      // currentPage < totalPages-1 为 false → 落到 currentIdx < totalChapters-1 分支。
+      expect('nextChapter').assertEqual(getNextReadingTarget(10, 5, 0, 3));
+    });
+
+    it('ADV_RP_sleepTimerNextState_fullCycle_allStatesVisited', 0, () => {
+      // 设计 §03-状态机: 睡眠定时循环 0→30→60→90→120→-1→0。
+      expect(30).assertEqual(sleepTimerNextState(0));
+      expect(60).assertEqual(sleepTimerNextState(30));
+      expect(90).assertEqual(sleepTimerNextState(60));
+      expect(120).assertEqual(sleepTimerNextState(90));
+      expect(-1).assertEqual(sleepTimerNextState(120));
+      expect(0).assertEqual(sleepTimerNextState(-1));
+    });
+
+    it('ADV_RP_sleepTimerNextState_unexpectedValue_resetsToZero', 0, () => {
+      // 设计 §03-状态机: prev 不是循环中的任何值时 → 0（关闭）。
+      expect(0).assertEqual(sleepTimerNextState(999));
+      expect(0).assertEqual(sleepTimerNextState(15));
+      expect(0).assertEqual(sleepTimerNextState(-2));
+    });
+
+    it('ADV_RP_shouldAdvanceOnComplete_synthesisFirstCall_isSynthesisTrue', 0, () => {
+      // 设计 §4.3: TTS onComplete 触发两次。第1次 = synthesis complete（不推进）。
+      const r = shouldAdvanceOnComplete('req1', 'req1', '', false);
+      expect(false).assertEqual(r.advance);
+      expect(true).assertEqual(r.isSynthesis);
+    });
+
+    // === B. BookSourceManager (8项) ===
+    // 来源：docs/design/09-书源管理.md §3.2 SourceParser, §3.3 BookSourceManager
+
+    it('ADV_BSM_parseSourceCode_collectionItemMetadata_extractsNameUrl', 0, () => {
+      // 设计 §4.3: 合集每项是元数据 {name, url, downloadUrl}。parseSourceCode 从 JSON 提取 name/url。
+      const collectionItem = JSON.stringify({
+        name: '合集源A', url: 'https://collection-a.test', downloadUrl: 'https://collection-a.test/src.js'
+      });
+      const parsed = parseSourceCodePure(collectionItem);
+      expect('合集源A').assertEqual(parsed.name);
+      expect('https://collection-a.test').assertEqual(parsed.url);
+    });
+
+    it('ADV_BSM_parseSourceCode_legadoJson_extractsBookSourceNameUrl', 0, () => {
+      // 设计 §3.2: Legado JSON 用 bookSourceName/bookSourceUrl 字段。
+      const legadoJson = JSON.stringify({ bookSourceName: 'Legado测试源', bookSourceUrl: 'https://legado.test' });
+      const parsed = parseSourceCodePure(legadoJson);
+      expect('Legado测试源').assertEqual(parsed.name);
+      expect('https://legado.test').assertEqual(parsed.url);
+    });
+
+    it('ADV_BSM_parseSourceCode_invalidJson_fallsToTauri_returnsUnknown', 0, () => {
+      // 设计 §3.2: JSON.parse 失败时走 Tauri JS 正则兜底。无 @name/@url → Unknown。
+      const parsed = parseSourceCodePure('{invalid json missing closing');
+      expect('Unknown').assertEqual(parsed.name);
+      expect('').assertEqual(parsed.url);
+    });
+
+    it('ADV_BSM_addSource_emptyUrl_notDeduplicated', 0, () => {
+      // 设计 §4.2: url === '' 时不参与去重——findIndex 条件含 source.url !== '' 守卫。
+      const src = BookSourceManager.getInstance();
+      const s1: BookSource = { name: 'ADV_FILL_TEST_empty1', url: '', code: 't1', enabled: true, available: false, lastCheckTime: 0 };
+      const s2: BookSource = { name: 'ADV_FILL_TEST_empty2', url: '', code: 't2', enabled: true, available: false, lastCheckTime: 0 };
+      src.addSource(s1);
+      src.addSource(s2);
+      const emptyCount = src.getAllSources().filter(s => s.url === '').length;
+      expect(2).assertEqual(emptyCount);
+      src.removeSource('');
+    });
+
+    it('ADV_BSM_getSource_nonExistentUrl_returnsNull', 0, () => {
+      // 设计 §3.3: getSource(url) 未找到返回 null。
+      expect(null).assertEqual(BookSourceManager.getInstance().getSource('https://non-existent-adv-fill.test'));
+    });
+
+    it('ADV_BSM_toggleSource_nonExistentUrl_noCrash', 0, () => {
+      // 设计 §4.2: toggleSource 对不存在的 URL 不崩溃（filter 无匹配，no-op）。
+      BookSourceManager.getInstance().toggleSource('https://non-existent-adv-fill.test');
+      expect(true).assertEqual(true);
+    });
+
+    it('ADV_BSM_removeSource_thenGetSources_excludesIt', 0, () => {
+      // 设计 §4.2: removeSource 后 getSources 不包含。
+      const src = BookSourceManager.getInstance();
+      const testUrl = 'https://adv-fill-test-remove.test';
+      const testSource: BookSource = { name: 'ADV_FILL_TEST_remove', url: testUrl, code: '{}', enabled: true, available: false, lastCheckTime: 0 };
+      src.addSource(testSource);
+      expect(true).assertEqual(src.getSource(testUrl) !== null);
+      src.removeSource(testUrl);
+      expect(null).assertEqual(src.getSource(testUrl));
+    });
+
+    it('ADV_BSM_parseSourceCode_tauriJsEmptyName_returnsUnknown_notCrossLine', 0, () => {
+      // 设计 §8.1 R3 修复: @name 空值时 [ \t]+ 不跨行，name='Unknown' 而非抓取下一行。
+      const parsed = parseSourceCodePure('// @name\n// @url https://tauri-empty.test');
+      expect('Unknown').assertEqual(parsed.name);
+      expect('https://tauri-empty.test').assertEqual(parsed.url);
+    });
+
+    // === C. ContentCache (5项) ===
+    // 来源：docs/design/14-缓存与预加载.md §3.2, §7.1
+
+    it('ADV_CC_clearBook_removesTocEntry_otherBooksPreserved', 0, () => {
+      // 设计 §3.2: clearBook(bookKey) 清除指定书的章节列表缓存。
+      const cache = ContentCache.getInstance();
+      cache.putChapterList('adv-fill-book-a', '[{"name":"ch1","url":"/1"}]');
+      cache.putChapterList('adv-fill-book-b', '[{"name":"ch2","url":"/2"}]');
+      cache.clearBook('adv-fill-book-a');
+      expect(null).assertEqual(cache.getChapterList('adv-fill-book-a'));
+      expect(true).assertEqual(cache.getChapterList('adv-fill-book-b') !== null);
+    });
+
+    it('ADV_CC_clearBook_nonExistentKey_noCrash', 0, () => {
+      // 设计 §3.2: clearBook 对不存在的 key 不崩溃。
+      ContentCache.getInstance().clearBook('non-existent-book-key');
+      expect(true).assertEqual(true);
+    });
+
+    it('ADV_CC_clearBook_doesNotRemoveChapterContent_documentedLimitation', 0, () => {
+      // 设计 §7.1: clearBook 只清 tocs，不清 chapters（chapterUrl 索引，非 bookKey）。
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('/adv-fill/ch/1', 'chapter content text');
+      cache.putChapterList('adv-fill-book', '[{"name":"ch1","url":"/adv-fill/ch/1"}]');
+      cache.clearBook('adv-fill-book');
+      const content = cache.getChapterContent('/adv-fill/ch/1');
+      expect(true).assertEqual(content !== null);
+      expect('chapter content text').assertEqual(content);
+    });
+
+    it('ADV_CC_clearAll_emptiesBothChaptersAndTocs', 0, () => {
+      // 设计 §3.2: clearAll 清除全部缓存（chapters + tocs）。
+      const cache = ContentCache.getInstance();
+      cache.putChapterContent('/adv-fill/ch/1', 'content');
+      cache.putChapterList('adv-fill-book', '[{"name":"ch1","url":"/1"}]');
+      cache.clearAll();
+      expect(null).assertEqual(cache.getChapterContent('/adv-fill/ch/1'));
+      expect(null).assertEqual(cache.getChapterList('adv-fill-book'));
+    });
+
+    it('ADV_CC_putChapterList_thenGetChapterList_roundtrip_contentIdentical', 0, () => {
+      // 设计 §3.2: putChapterList + getChapterList roundtrip 内容完全一致。
+      const cache = ContentCache.getInstance();
+      const data = '[{"name":"第一章","url":"/ch/1"},{"name":"第二章","url":"/ch/2"}]';
+      cache.putChapterList('adv-fill-roundtrip', data);
+      expect(data).assertEqual(cache.getChapterList('adv-fill-roundtrip'));
+    });
+
+    // === D. AVSessionFlow (4项) ===
+    // 来源：docs/design/15-媒体会话与后台播放.md §3.3, §7.4, §7.5
+
+    it('ADV_AV_shouldStopBackground_alwaysFalse_regardlessOfPlayState', 0, () => {
+      // 设计 §7.4: 固定返回 false——暂停时不停后台任务。
+      expect(false).assertEqual(shouldStopBackground(true));
+      expect(false).assertEqual(shouldStopBackground(false));
+    });
+
+    it('ADV_AV_shouldRollbackToPause_truthTable_allCombinations', 0, () => {
+      // 设计 §3.3: isPlaying && !bgStartSucceeded → true。其余 → false。
+      expect(true).assertEqual(shouldRollbackToPause(true, false));
+      expect(false).assertEqual(shouldRollbackToPause(true, true));
+      expect(false).assertEqual(shouldRollbackToPause(false, false));
+      expect(false).assertEqual(shouldRollbackToPause(false, true));
+    });
+
+    it('ADV_AV_stopButtonAction_onlyReturnsPauseOrResume_neverStop', 0, () => {
+      // 设计 §4.3: stop 事件复用为 toggle——播放→'pause'，暂停→'resume'。永不返回 'stop'。
+      expect('pause').assertEqual(stopButtonAction(true));
+      expect('resume').assertEqual(stopButtonAction(false));
+    });
+
+    it('ADV_AV_shouldUpdateMetadata_paramIgnored_alwaysTrue', 0, () => {
+      // 设计 §7.5: 固定返回 true，autoContinue 参数当前不影响结果。
+      expect(true).assertEqual(shouldUpdateMetadata(true));
+      expect(true).assertEqual(shouldUpdateMetadata(false));
+    });
+
+    // === E. ChapterListLoader (5项) ===
+    // 来源：docs/design/08-章节目录.md §3.3, §4.3, §4.5
+
+    it('ADV_CLL_loadChapterListWithFallback_cacheHit_returnsCachedChapters', 0, async () => {
+      // 设计 §4.3: 缓存优先——命中时直接返回，不调引擎。
+      const cache = ContentCache.getInstance();
+      const bookKey = 'adv-fill-cll-cache';
+      const chapters: ChapterItem[] = [{ name: '第一章', url: '/ch/1' }, { name: '第二章', url: '/ch/2' }];
+      cache.putChapterList(bookKey, JSON.stringify(chapters));
+      const result = await loadChapterListWithFallback(
+        BookSourceEngine.getInstance(), 'fake_source', '/book/1', bookKey);
+      expect(true).assertEqual(result.ok);
+      expect(2).assertEqual(result.chapters.length);
+      expect('第一章').assertEqual(result.chapters[0].name);
+    });
+
+    it('ADV_CLL_loadChapterListWithFallback_localSource_emptyBook_returnsError', 0, async () => {
+      // 设计 §4.3: 本地书路径——getChapterList 返回空时报 '本地书籍数据损坏'。
+      const result = await loadChapterListWithFallback(
+        BookSourceEngine.getInstance(), 'local', 'non-existent-adv-fill', 'non-existent-adv-fill');
+      expect(false).assertEqual(result.ok);
+      expect(0).assertEqual(result.chapters.length);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    it('ADV_CLL_preloadAdjacentChapters_localSource_returnsImmediately', 0, async () => {
+      // 设计 §4.5: sourceCode === 'local' 直接 return。
+      const chapters: ChapterItem[] = [{ name: 'ch1', url: '/ch/1' }, { name: 'ch2', url: '/ch/2' }];
+      await preloadAdjacentChapters(BookSourceEngine.getInstance(), 'local', chapters, 0, 2, true);
+      expect(true).assertEqual(true);
+    });
+
+    it('ADV_CLL_preloadAdjacentChapters_allCached_noNewFetches', 0, async () => {
+      // 设计 §4.5: 已缓存的章节跳过。offsets [1,2,3,4,5,-1] currentIdx=0 total=3 → idx 1,2 in range。
+      const cache = ContentCache.getInstance();
+      const chapters: ChapterItem[] = [
+        { name: 'ch0', url: '/adv-fill/ch/0' },
+        { name: 'ch1', url: '/adv-fill/ch/1' },
+        { name: 'ch2', url: '/adv-fill/ch/2' },
+      ];
+      cache.putChapterContent('/adv-fill/ch/1', 'cached1');
+      cache.putChapterContent('/adv-fill/ch/2', 'cached2');
+      const sizeBefore = cache.getCacheSize();
+      await preloadAdjacentChapters(BookSourceEngine.getInstance(), 'fake_source', chapters, 0, 3, true);
+      expect(sizeBefore).assertEqual(cache.getCacheSize());
+    });
+
+    it('ADV_CLL_preloadAdjacentChapters_outOfRangeOffsets_skippedNoCrash', 0, async () => {
+      // 设计 §4.5: 越界 offset 跳过。total=2 → offsets [1,2,3,4,5,-1] 只有 idx=1 in range。
+      const cache = ContentCache.getInstance();
+      const chapters: ChapterItem[] = [{ name: 'ch0', url: '/adv-fill/ch/0' }, { name: 'ch1', url: '/adv-fill/ch/1' }];
+      cache.putChapterContent('/adv-fill/ch/1', 'cached');
+      await preloadAdjacentChapters(BookSourceEngine.getInstance(), 'fake_source', chapters, 0, 2, true);
+      expect(true).assertEqual(true);
+    });
+
+    // === F. 边界对抗 (8项) ===
+    // 来源：docs/usecases/M09-异常边界.md + 设计文档边界规格
+
+    it('ADV_BND_setSpeed_negative_clampedToMinimum', 0, () => {
+      // 设计 TTSManager: setSpeed 用 Math.max(0.5, Math.min(2.0, s)) 钳位。负数 → 0.5。
+      TTSManager.getInstance().setSpeed(-1);
+      expect(0.5).assertEqual(TTSManager.getInstance().getSpeed());
+    });
+
+    it('ADV_BND_setSpeed_infinity_clampedToMaximum', 0, () => {
+      // Infinity → Math.min(2.0, Infinity)=2.0 → Math.max(0.5, 2.0)=2.0。
+      TTSManager.getInstance().setSpeed(Number.POSITIVE_INFINITY);
+      expect(2.0).assertEqual(TTSManager.getInstance().getSpeed());
+    });
+
+    it('ADV_BND_makeSearchKey_dedupSuffix_stripped', 0, () => {
+      // 设计 SearchSort: makeSearchKey 剥除 '全集' 等后缀后合并去重。
+      expect(makeSearchKey('斗破苍穹全集', '天蚕土豆')).assertEqual(makeSearchKey('斗破苍穹', '天蚕土豆'));
+    });
+
+    it('ADV_BND_makeSearchKey_emojiAndSpecialChars_deterministic', 0, () => {
+      // M09 I12: 特殊字符书名不应导致崩溃或不确定 key。
+      const key1 = makeSearchKey('📚测试<>&"\'', '作者');
+      const key2 = makeSearchKey('📚测试<>&"\'', '作者');
+      expect(key1).assertEqual(key2);
+      expect(true).assertEqual(key1.length > 0);
+    });
+
+    it('ADV_BND_makeSearchKey_emptyStrings_returnsSeparator', 0, () => {
+      // 空书名+空作者 → '\u0001'。不崩溃。
+      expect('\u0001').assertEqual(makeSearchKey('', ''));
+    });
+
+    it('ADV_BND_parseSourceCode_singleChar_noCrash', 0, () => {
+      // M09 边界: 极短输入不崩溃。1 字符 → Unknown。
+      const parsed = parseSourceCodePure('x');
+      expect('Unknown').assertEqual(parsed.name);
+      expect('').assertEqual(parsed.url);
+    });
+
+    it('ADV_BND_validateChapterResult_exactlyTwoChapters_exactly100Chars_returnsTrue', 0, () => {
+      // 设计 §08 ChapterLoader: 阈值 ≥2 章 + ≥100 字。边界值：恰好 2 章 + 100 字 → true。
+      const list: ChapterItem[] = [{ name: 'ch1', url: '/1' }, { name: 'ch2', url: '/2' }];
+      expect(true).assertEqual(validateChapterResult(list, 'a'.repeat(100)));
+    });
+
+    it('ADV_BND_validateChapterResult_oneChapter_returnsFalse', 0, () => {
+      // 设计 §08 ChapterLoader: <2 章 → false。单章 + 100 字仍为 false。
+      const list: ChapterItem[] = [{ name: 'ch1', url: '/1' }];
+      expect(false).assertEqual(validateChapterResult(list, 'a'.repeat(100)));
     });
   });
 }
