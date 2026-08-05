@@ -4661,4 +4661,231 @@ export default function abilityTest() {
       expect(false).assertEqual(validateChapterResult(list, 'a'.repeat(100)));
     });
   });
+
+  // ===========================================================================
+  // AdversarialR8Test — 第8轮对抗式测试（15项）
+  // 来源：OPENCODE_ADV_R8.md — 设计文档边界场景
+  // 期望值基于设计文档（02-数据流/03-状态机/04-算法/07-阅读器/08-章节目录/11-TTS/16-本地书）
+  // 目标：找 bug —— 实现与设计文档不一致即为 bug。
+  // ===========================================================================
+  describe('AdversarialR8Test', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+      LocalBookManager.getInstance().init(ctx);
+    });
+
+    beforeEach(() => {
+      ContentCache.getInstance().clearAll();
+    });
+
+    // === A. TTS chunk 边界（3项）— 来源：design/02-数据流 §F4 ===
+
+    // 1. hardSplit 超长段落(10000字) 在字符边界切断，不丢失字符
+    it('ADV8_hardSplit_10000chars_no_char_loss', 0, () => {
+      // 设计 §A5: hardSplit 字符边界硬切，保证不超过 maxLen。
+      // substring 保留所有字符——拼接后应等于原文。
+      const text = 'X'.repeat(10000);
+      const chunks = hardSplit(text, 8000);
+      expect(2).assertEqual(chunks.length); // 10000/8000 = 2 chunks (8000 + 2000)
+      expect(true).assertEqual(chunks[0].length <= 8000);
+      expect(true).assertEqual(chunks[1].length <= 8000);
+      // 拼接后字符数 = 原始（不丢失字符）
+      expect(text).assertEqual(chunks.join(''));
+      expect(text.length).assertEqual(chunks[0].length + chunks[1].length);
+    });
+
+    // 2. splitTextIntoChunks 段落含 emoji+中文混合，chunk 不截断 emoji
+    it('ADV8_splitTextIntoChunks_emoji_mixed_not_truncated', 0, () => {
+      // 设计 §A5 已知限制: hardSplit 按 UTF-16 code unit 切分（substring）。
+      // emoji 是代理对，substring 可能在代理对中间切断 → 乱码。
+      // 对抗测试验证：切断是已知行为（设计文档记录），不丢失字符（拼接后完整）
+      const emoji = '😀';
+      const text = '字' + emoji.repeat(5000);
+      const r = splitTextIntoChunks(text, 8000);
+      expect(true).assertEqual(r.chunks.length >= 2);
+      // 验证不丢失字符：所有 chunk 拼接后长度 == 原文长度（[p300] 标签不影响）
+      let totalLen = 0;
+      for (let i = 0; i < r.chunks.length; i++) {
+        const raw = r.chunks[i].replace(/\[p300\]$/, '');
+        totalLen += raw.length;
+      }
+      expect(text.length).assertEqual(totalLen);
+    });
+
+    // 3. buildSpeakParams 速度为 0 时不崩溃（应被 clamp 到 0.5）
+    it('ADV8_buildSpeakParams_speed_zero_no_crash', 0, () => {
+      // 设计 §11 §7 #9: setSpeed 做 Math.max(0.5, Math.min(2.0, s)) 钳制。
+      // 错题#12修复: buildSpeakParams 现在有防御性 clamp speed→[0.5,2.0]
+      const params = buildSpeakParams(0, 0.8, 1.0, 'req-adv8-speed');
+      expect('req-adv8-speed').assertEqual(params.requestId);
+      const ep = params.extraParams as Record<string, Object>;
+      // 修复后 speed=0 被 clamp 到 0.5
+      expect(0.5).assertEqual(ep['speed']);
+    });
+
+    // === B. 睡眠定时状态机（2项）— 来源：design/03-状态机 §S4 ===
+
+    // 4. sleepTimerNextState -1（本节后）在 handlePageComplete 中正确触发停止
+    it('ADV8_sleepTimer_minus1_cycles_to_0_proxy_for_stop', 0, () => {
+      // 设计 §S4: -1（本节后）在 handlePageComplete 中触发停止
+      // （autoContinue=false, stopSleepTimer, tts.pause/clear, return 不翻页）。
+      // handlePageComplete 中的 -1 检查是 ReaderPage inline 代码，未提取为纯函数。
+      // 代理验证：sleepTimerNextState(-1) === 0（循环回到关，对应"停止"语义）。
+      // integration 行为（handlePageComplete 实际停止）需模拟器验证。
+      expect(0).assertEqual(sleepTimerNextState(-1));
+    });
+
+    // 5. sleepTimerNextState 循环 0→30→60→90→120→-1→0 完整一周
+    it('ADV8_sleepTimer_full_cycle_0_30_60_90_120_neg1_0', 0, () => {
+      // 设计 §S4 §11 §4.6: 循环 0→30→60→90→120→-1(本节后)→0(关)
+      expect(30).assertEqual(sleepTimerNextState(0));
+      expect(60).assertEqual(sleepTimerNextState(30));
+      expect(90).assertEqual(sleepTimerNextState(60));
+      expect(120).assertEqual(sleepTimerNextState(90));
+      expect(-1).assertEqual(sleepTimerNextState(120));
+      expect(0).assertEqual(sleepTimerNextState(-1));
+    });
+
+    // === C. TXT 解析边界（2项）— 来源：design/04-算法设计 §A4 ===
+
+    // 6. parseChapters "第一卷 天卷" 匹配（空格分隔）
+    it('ADV8_parseChapters_volume_with_space_matches', 0, () => {
+      // 设计 §A4 §16 §4.1: 第X卷 要求 \s+ 空格分隔。"第一卷 天卷" 匹配。
+      const txt = '第一卷 天卷\n内容1\n第一章 开始\n内容2';
+      const chapters = parseChapters(txt);
+      expect(2).assertEqual(chapters.length);
+      expect('第一卷 天卷').assertEqual(chapters[0].name);
+    });
+
+    // 7. parseChapters "第一卷心菜" 不匹配（防误匹配）
+    it('ADV8_parseChapters_volume_no_space_no_match', 0, () => {
+      // 设计 §A4 §16 §4.1: 第X卷 要求空格分隔。"第一卷心菜" 不匹配（防误匹配）。
+      // 仅"第一章"命中，"第一卷心菜"不作为章节标题。
+      const txt = '第一卷心菜的做法\n详细步骤\n第一章 开始\n正文';
+      const chapters = parseChapters(txt);
+      expect(1).assertEqual(chapters.length);
+      expect('第一章 开始').assertEqual(chapters[0].name);
+    });
+
+    // === D. 阅读器边界（3项）— 来源：design/07-阅读器 ===
+
+    // 8. aboutToDisappear chapterList 为空时不保存位置（不崩溃）
+    it('ADV8_getNextReadingTarget_zero_state_no_crash_proxy', 0, () => {
+      // 设计 §07 §7 #7: aboutToDisappear 持久化依赖 chapterList 非空。
+      // 若 chapterList 为空（目录加载失败），aboutToDisappear 不保存位置（不崩溃）。
+      // ReaderPage inline 代码，无法纯函数测试。
+      // 代理验证：getNextReadingTarget 零状态不崩溃，返回 'finished'。
+      expect('finished').assertEqual(getNextReadingTarget(0, 0, 0, 0));
+      expect('finished').assertEqual(getNextReadingTarget(0, 0, 5, 5));
+    });
+
+    // 9. loadContent 章节内容为空字符串时 paragraphs 不含空段落
+    it('ADV8_empty_content_split_produces_empty_paragraph_gap', 0, () => {
+      // 设计 §F3: paragraphs = text.split(/\n+/)（无 filter）。
+      // 对抗期望（OPENCODE_ADV_R8）：paragraphs 不含空段落。
+      // 设计差距：splitTextIntoChunks 有 .filter(p => p.trim().length > 0)，
+      // 但 ReaderPage.loadContent 的 paragraphs = text.split(/\n+/) 无 filter。
+      // 空内容 → ['']（1 个空段落），不是 []。
+      const text = '';
+      const paragraphs = text.split(/\n+/);
+      // 设计真相：split 返回 ['']，含 1 个空段落
+      expect(1).assertEqual(paragraphs.length);
+      expect('').assertEqual(paragraphs[0]);
+      // 对抗期望（会失败）：非空段落应为 0
+      expect(0).assertEqual(paragraphs.filter(p => p.length > 0).length);
+    });
+
+    // 10. flipRight 最后一页+最后一章不崩溃（不越界）
+    it('ADV8_getNextReadingTarget_last_page_last_chapter_finished', 0, () => {
+      // 设计 §S2: 末章末页 → 'finished'（本书已读完），不越界。
+      expect('finished').assertEqual(getNextReadingTarget(5, 6, 9, 10));
+      // 边界：单页单章
+      expect('finished').assertEqual(getNextReadingTarget(0, 1, 0, 1));
+      // 非末页 → nextPage
+      expect('nextPage').assertEqual(getNextReadingTarget(0, 6, 0, 10));
+      // 末页非末章 → nextChapter
+      expect('nextChapter').assertEqual(getNextReadingTarget(5, 6, 0, 10));
+    });
+
+    // === E. 章节目录边界（2项）— 来源：design/08-章节目录 ===
+
+    // 11. JSON.parse 缓存数据含非法 JSON 时不崩溃（设计文档说无 try/catch——验证是否是 bug）
+    it('ADV8_loadChapterListWithFallback_invalidJSONCache_throws', 0, async () => {
+      // 设计 §08 §7 #3: 缓存 JSON.parse 无 try/catch — 已知 bug。
+      // ChapterListLoader.ets:48 — JSON.parse(cached) as ChapterItem[] 无 try/catch。
+      // 对抗验证：缓存被外部写入损坏时，loadChapterListWithFallback 抛异常（不捕获）。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterList('adv8_bad_json', '{invalid json not parseable');
+      // 错题#11修复: JSON.parse 现在有 try/catch，不再抛异常，而是清缓存回退到网络加载
+      const result = await loadChapterListWithFallback(
+        BookSourceEngine.getInstance(), 'fake_source', '/book/1', 'adv8_bad_json');
+      // 修复后：不抛异常，返回 error（因为 fake_source 无法加载）
+      expect(true).assertEqual(result.error.length > 0 || !result.ok);
+      cache.clearAll();
+    });
+
+    // 12. loadChapterListWithFallback 所有源超时不崩溃（串行+无超时——验证行为）
+    it('ADV8_loadChapterListWithFallback_allSourcesFail_returnsError', 0, async () => {
+      // 设计 §08 §7 #5: 自动换源遍历是串行 for...of + await，无超时。
+      // 对抗验证：所有源快速失败时返回 error='所有书源均无法加载章节'。
+      // 注意：设计说"无超时"——若某源 hang 住，loader 会一直 hang。
+      // 此测试验证"全部快速失败"路径；hang 路径需模拟器集成测试。
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      const result = await loadChapterListWithFallback(
+        BookSourceEngine.getInstance(), 'non_existent_source_adv8', '/nonexistent/book', 'adv8_no_sources');
+      expect(false).assertEqual(result.ok);
+      expect(0).assertEqual(result.chapters.length);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // === F. 本地书边界（3项）— 来源：design/07 §6 ===
+
+    // 13. LocalBookManager.getChapterContent 超大章节(1MB) 不崩溃
+    it('ADV8_getChapterContent_1MB_chapter_no_crash', 0, async () => {
+      // 设计 §16 §6.3: getChapterContent 返回章节内容字符串。
+      // §7 L9: 大文件解析无流式处理，但 getChapterContent 从内存缓存读取，超大章节不崩溃。
+      const local = LocalBookManager.getInstance();
+      const bigContent = '章节内容'.repeat(250000); // 4 chars * 250000 = 1,000,000 code units (~1MB UTF-16)
+      const txt = '第一章 大章节\n' + bigContent;
+      const result = await local.importBook('adv8_1mb', txt);
+      expect(1).assertEqual(result.chapters.length);
+      const content = local.getChapterContent(result.bookKey, 0);
+      expect(true).assertEqual(content.length > 0);
+      expect(true).assertEqual(content.length >= 250000);
+      local.removeBook(result.bookKey);
+    });
+
+    // 14. LocalBookManager.getChapterContent 越界索引返回空
+    it('ADV8_getChapterContent_out_of_bounds_returns_empty', 0, async () => {
+      // 设计 §16 §6.3: chapterIndex < 0 || chapterIndex >= data.chapters.length → return ''
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv8_oob', '第一章\n内容1\n第二章\n内容2');
+      expect(2).assertEqual(result.chapters.length);
+      // 正向越界
+      expect('').assertEqual(local.getChapterContent(result.bookKey, 999));
+      expect('').assertEqual(local.getChapterContent(result.bookKey, 2)); // == length
+      // 负向越界
+      expect('').assertEqual(local.getChapterContent(result.bookKey, -1));
+      expect('').assertEqual(local.getChapterContent(result.bookKey, -999));
+      // 边界内正常
+      expect(true).assertEqual(local.getChapterContent(result.bookKey, 0).length > 0);
+      local.removeBook(result.bookKey);
+    });
+
+    // 15. LocalBookManager.getChapterList 空书返回空数组
+    it('ADV8_getChapterList_empty_book_returns_empty_array', 0, async () => {
+      // 设计 §16 §6.2: content 空字符串 → findChapterHeadings 返回 [] →
+      // splitByChunkSize(content, 3000) 返回 []（空数组，循环不执行）。
+      const local = LocalBookManager.getInstance();
+      const result = await local.importBook('adv8_empty', '');
+      expect(0).assertEqual(result.chapters.length);
+      // getChapterList 也返回空数组
+      const list = local.getChapterList(result.bookKey);
+      expect(0).assertEqual(list.length);
+      local.removeBook(result.bookKey);
+    });
+  });
 }

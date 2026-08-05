@@ -63,9 +63,11 @@ export function estimatePcmDurationMs(pcmBytes: number): number {
 
 /** Build SpeakParams for a chunk. queueMode:0 = FLUSH (replace current, we control timing). */
 export function buildSpeakParams(speed: number, volume: number, pitch: number, requestId: string): textToSpeech.SpeakParams {
+  // 防御性 clamp — 调用方 setSpeed 已 clamp，但直接调用 buildSpeakParams 时需保护
+  const safeSpeed = Math.max(0.5, Math.min(2.0, speed));
   const extraParam: Record<string, Object> = {
     'queueMode': 0,
-    'speed': speed,
+    'speed': safeSpeed,
     'volume': volume,
     'pitch': pitch,
     'languageContext': 'zh-CN',
