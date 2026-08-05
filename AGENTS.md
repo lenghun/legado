@@ -89,6 +89,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 - 修一个 bug 后必须 grep 所有同类调用方（举一反三）
 - 改代码前先 `codegraph_explore` 查 blast radius
 - 改代码后必须 `run-tests.ps1` 验证
+- **UI 交互类用例优先用模拟器多轮验证到没问题为止，最后才上真机**
 - **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/workflow/05-文档优先流程.md`
 
 ## 架构原则
