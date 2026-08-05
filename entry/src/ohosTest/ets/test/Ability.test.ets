@@ -2,7 +2,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
 import { TestContext } from './TestContext';
 import { paginate } from '../../../main/ets/common/Pagination';
-import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState } from '../../../main/ets/common/ReadingFlow';
+import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState, computeFlipLeftAction } from '../../../main/ets/common/ReadingFlow';
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata } from '../../../main/ets/common/AVSessionFlow';
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
@@ -18,8 +18,9 @@ import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, esti
 import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from '../../../main/ets/common/BridgeProtocol';
 import { parseSourceCode as parseSourceCodePure } from '../../../main/ets/common/SourceParser';
 import { validateChapterResult } from '../../../main/ets/common/ChapterLoader';
-import { loadChapterListWithFallback, preloadAdjacentChapters } from '../../../main/ets/common/ChapterListLoader';
+import { loadChapterListWithFallback, preloadAdjacentChapters, fetchChapterListForSource } from '../../../main/ets/common/ChapterListLoader';
 import { buildAudioRendererOptions } from '../../../main/ets/common/TTSAudioHelper';
+import { buildAlertConfig } from '../../../main/ets/common/AlertDialogHelper';
 import { audio } from '@kit.AudioKit';
 
 const DOMAIN = 0x9901;
@@ -4886,6 +4887,222 @@ export default function abilityTest() {
       const list = local.getChapterList(result.bookKey);
       expect(0).assertEqual(list.length);
       local.removeBook(result.bookKey);
+    });
+  });
+
+  // ==================================================================
+  // 对抗式测试第9轮 — 残余缺口 + 用例覆盖（OPENCODE_ADV_R9.md）
+  // A. 未覆盖纯函数(5) + B. 用例可提取测试(5) + C. 设计限制锁定(5)
+  // ==================================================================
+  describe('AdversarialR9Test', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+      LocalBookManager.getInstance().init(ctx);
+    });
+
+    beforeEach(() => {
+      ContentCache.getInstance().clearAll();
+    });
+
+    // === A. 未覆盖纯函数（5项）— 来源：OPENCODE_ADV_R9 A1-A5 ===
+
+    // 1. fetchChapterListForSource 调用返回结构化结果，不崩溃
+    //    设计 §08 §4.2: try/catch 包裹 engine.bookInfo + engine.chapterList
+    it('ADV9_fetchChapterListForSource_badSource_returnsStructuredError', 0, async () => {
+      // bad source → engine 抛异常 → catch → {ok:false, error:'换源失败: ...'}
+      // happy path（返回章节列表）需真实书源+WebView，模拟器验证。
+      const r = await fetchChapterListForSource(BookSourceEngine.getInstance(), 'adv9_fake_src', '/book/1');
+      expect(false).assertEqual(r.ok);
+      expect(0).assertEqual(r.chapters.length);
+      expect('adv9_fake_src').assertEqual(r.sourceCode); // sourceCode 回显
+      expect('/book/1').assertEqual(r.bookUrl); // bookUrl 回显
+      expect(true).assertEqual(r.error.length > 0);
+    });
+
+    // 2. fetchChapterListForSource 空URL不崩溃
+    it('ADV9_fetchChapterListForSource_emptyBookUrl_noCrash', 0, async () => {
+      // 空URL → engine.bookInfo 抛异常 → catch → 返回 error
+      const r = await fetchChapterListForSource(BookSourceEngine.getInstance(), 'adv9_src', '');
+      expect(false).assertEqual(r.ok);
+      expect(true).assertEqual(r.error.length > 0);
+    });
+
+    // 3. fetchChapterListForSource 引擎异常返回错误（含 '换源失败' 前缀）
+    it('ADV9_fetchChapterListForSource_engineError_prefixedWith换源失败', 0, async () => {
+      // 设计 §08: catch (e) → error = '换源失败: ' + (e as Error).message
+      const r = await fetchChapterListForSource(BookSourceEngine.getInstance(), 'adv9_err_src', '/nonexistent');
+      expect(false).assertEqual(r.ok);
+      expect(true).assertEqual(r.error.startsWith('换源失败'));
+    });
+
+    // 4. buildAlertConfig 信息提示模式参数正确（isDestructive=false）
+    //    设计 §06 AlertDialogHelper: 信息提示 → primaryButton 无 fontColor
+    it('ADV9_buildAlertConfig_infoMode_noFontColor', 0, () => {
+      const cfg = buildAlertConfig('标题', '消息', '知道了', () => {}, '', false);
+      expect('标题').assertEqual(cfg.title);
+      expect('消息').assertEqual(cfg.message);
+      expect('知道了').assertEqual(cfg.primaryButton.value);
+      expect('').assertEqual(cfg.secondaryButton.value);
+      // 非危险模式不应设置 fontColor（optional 未赋值 → undefined）
+      expect(true).assertEqual(cfg.primaryButton.fontColor === undefined);
+    });
+
+    // 5. buildAlertConfig 危险确认模式参数正确（isDestructive=true）
+    //    设计 §06: 危险确认 → primaryButton.fontColor = '#ef5350'（红色）
+    it('ADV9_buildAlertConfig_destructiveMode_redFontColor', 0, () => {
+      const cfg = buildAlertConfig('警告', '确认删除？', '删除', () => {}, '取消', true);
+      expect('删除').assertEqual(cfg.primaryButton.value);
+      expect('#ef5350').assertEqual(cfg.primaryButton.fontColor);
+      expect('取消').assertEqual(cfg.secondaryButton.value);
+    });
+
+    // === B. 用例可提取测试（5项）— 来源：OPENCODE_ADV_R9 B6-B10 ===
+
+    // 6. makeSearchKey 多后缀去重正确（A06 搜索"剑徒之路"）
+    //    设计 §06 SearchSort: 循环剥除后缀直到无后缀可剥（修复多后缀只剥一个的 bug）
+    it('ADV9_makeSearchKey_multiSuffix_allStripped', 0, () => {
+      // A06: 搜索"剑徒之路" → "剑徒之路全集完结版" 应去重到 "剑徒之路"
+      const key1 = makeSearchKey('剑徒之路全集完结版', '作者');
+      const key2 = makeSearchKey('剑徒之路', '作者');
+      expect(key1).assertEqual(key2); // 多后缀剥除后 == 无后缀
+      expect(true).assertEqual(key1.startsWith('剑徒之路\u0001'));
+      // 双后缀：完整版+精校版
+      const key3 = makeSearchKey('斗破苍穹完整版精校版', '天蚕土豆');
+      const key4 = makeSearchKey('斗破苍穹', '天蚕土豆');
+      expect(key3).assertEqual(key4);
+    });
+
+    // 7. speakChapter 调用验证（C11 翻页时TTS切换到新页）— 代理测试
+    //    设计 §07: speakChapter(private) 取 pageContent[currentPage] 喂给 tts.speak
+    it('ADV9_speakChapter_newPageContent_chunksReflectNewPage', 0, () => {
+      // C11: 翻页时TTS应切换到新页内容。speakChapter 整体调用需模拟器验证。
+      // 代理: splitTextIntoChunks(新页) 产出的 chunks 反映新页文本，不同于旧页。
+      const oldPage = '第一章内容\n段落A';
+      const newPage = '第二章内容\n段落C\n段落D';
+      const oldChunks = splitTextIntoChunks(oldPage, 8000);
+      const newChunks = splitTextIntoChunks(newPage, 8000);
+      expect(false).assertEqual(oldChunks.chunks[0] === newChunks.chunks[0]);
+      expect(true).assertEqual(newChunks.chunks.join('').includes('第二章内容'));
+      expect(true).assertEqual(newChunks.chunks.join('').includes('段落C'));
+      expect(true).assertEqual(newChunks.chunks.join('').includes('段落D'));
+      // 旧页文本不应出现在新页 chunks 中
+      expect(false).assertEqual(newChunks.chunks.join('').includes('段落A'));
+    });
+
+    // 8. setSpeed + buildSpeakParams 联动（C13 速度切换）
+    //    设计 §11 §7 #9: setSpeed clamp [0.5,2.0]，buildSpeakParams 防御性 clamp 一致
+    it('ADV9_setSpeed_buildSpeakParams_linkage_clampConsistent', 0, () => {
+      const tts = TTSManager.getInstance();
+      const original = tts.getSpeed();
+      // 正常速度联动
+      tts.setSpeed(1.5);
+      const p1 = buildSpeakParams(tts.getSpeed(), 0.8, 1.0, 'req-adv9-1');
+      const ep1 = p1.extraParams as Record<string, Object>;
+      expect(1.5).assertEqual(ep1['speed']);
+      // 超上限钳制一致：setSpeed 和 buildSpeakParams 都 clamp 到 2.0
+      tts.setSpeed(3.0);
+      expect(2.0).assertEqual(tts.getSpeed());
+      const p2 = buildSpeakParams(tts.getSpeed(), 0.8, 1.0, 'req-adv9-2');
+      const ep2 = p2.extraParams as Record<string, Object>;
+      expect(2.0).assertEqual(ep2['speed']);
+      tts.setSpeed(original);
+    });
+
+    // 9. findChapterByName 换源后跨源索引匹配（D06 换源后位置匹配）
+    //    设计 §05 换源: 新源章节列表顺序可能不同 → 索引可能变
+    it('ADV9_findChapterByName_d06_crossSourceIndexDiffers', 0, () => {
+      // D06: 换源后在新源章节列表中按名匹配。新列表多了楔子 → 索引变。
+      const oldList: ChapterItem[] = [
+        { name: '第一章', url: '/old/1' },
+        { name: '第二章', url: '/old/2' },
+        { name: '第三章 目标章', url: '/old/3' },
+      ];
+      const newList: ChapterItem[] = [
+        { name: '楔子', url: '/new/0' },
+        { name: '第一章', url: '/new/1' },
+        { name: '第二章', url: '/new/2' },
+        { name: '第三章 目标章', url: '/new/3' },
+      ];
+      const oldIdx = findChapterByName(oldList, '第三章 目标章');
+      const newIdx = findChapterByName(newList, '第三章 目标章');
+      expect(2).assertEqual(oldIdx);
+      expect(3).assertEqual(newIdx); // 新列表多了楔子 → 索引变 3
+      expect(false).assertEqual(oldIdx === newIdx); // 索引不同，调用方需用 newIdx
+    });
+
+    // 10. flipLeft 边界不越界（B07 首页前翻）
+    //     设计 §07: flipLeft(private) → 提取 computeFlipLeftAction 纯函数
+    it('ADV9_computeFlipLeftAction_boundaryNoOverflow', 0, () => {
+      // B07: 首页首章前翻 → noop（不越界）
+      expect('noop').assertEqual(computeFlipLeftAction(0, 0)); // 首页首章
+      expect('prevChapter').assertEqual(computeFlipLeftAction(0, 1)); // 首页非首章 → 前章末页
+      expect('decrementPage').assertEqual(computeFlipLeftAction(1, 0)); // 非首页 → 翻页
+      expect('decrementPage').assertEqual(computeFlipLeftAction(5, 3)); // 中间页
+    });
+
+    // === C. 设计文档已知限制锁定（5项）— 来源：OPENCODE_ADV_R9 C11-C15 ===
+
+    // 11. hardSplit 字符边界切割→拼接完整（已知限制锁定）
+    //     设计 §A5: hardSplit 字符边界硬切（O(n), 非段落感知）
+    it('ADV9_hardSplit_charBoundary_joinComplete', 0, () => {
+      // 25000 / 8000 = 4 chunks (8000+8000+8000+1000)
+      const text = 'A'.repeat(25000);
+      const chunks = hardSplit(text, 8000);
+      expect(4).assertEqual(chunks.length);
+      for (const c of chunks) {
+        expect(true).assertEqual(c.length <= 8000);
+      }
+      expect(text).assertEqual(chunks.join('')); // 拼接完整
+    });
+
+    // 12. clearBook 不清章节内容（设计限制锁定）
+    //     设计 §14: clearBook(bookKey) 只清 TOC，不清章节内容
+    //     原因：章节内容按 chapterUrl 缓存，无法按 bookKey 反向映射清除
+    it('ADV9_clearBook_preservesChapterContent_designLimit', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      cache.putChapterContent('adv9://ch1', '章节内容1');
+      cache.putChapterList('adv9_book', 'toc_data');
+      cache.clearBook('adv9_book');
+      expect(null).assertEqual(cache.getChapterList('adv9_book')); // TOC 已清
+      expect('章节内容1').assertEqual(cache.getChapterContent('adv9://ch1')); // 章节内容仍在
+    });
+
+    // 13. getNextReadingTarget stale currentPage（设计行为锁定）
+    //     设计 §S2: 纯函数信任入参，不校验 currentPage 与实际状态一致性
+    it('ADV9_getNextReadingTarget_trustsInput_staleSafe', 0, () => {
+      expect('nextPage').assertEqual(getNextReadingTarget(0, 10, 0, 10));
+      expect('nextChapter').assertEqual(getNextReadingTarget(9, 10, 0, 10));
+      expect('finished').assertEqual(getNextReadingTarget(9, 10, 9, 10));
+      // stale 场景：传入 currentPage=0 但实际可能 5 → 仍返回 nextPage（信任入参）
+      expect('nextPage').assertEqual(getNextReadingTarget(0, 10, 5, 10));
+    });
+
+    // 14. 自动换源串行无超时（设计限制锁定）
+    //     设计 §08 §7 #5: 串行 for...of + await，无超时参数
+    it('ADV9_loadChapterListWithFallback_serialNoTimeout_returnsOnError', 0, async () => {
+      // 全部源快速失败时返回 error='所有书源均无法加载章节'，不 hang。
+      // （若某源 hang 住，loader 会一直 await — 需模拟器集成测试验证 hang 路径）
+      const cache = ContentCache.getInstance();
+      cache.clearAll();
+      const r = await loadChapterListWithFallback(
+        BookSourceEngine.getInstance(), 'adv9_no_src', '/nonexistent', 'adv9_no_book');
+      expect(false).assertEqual(r.ok);
+      expect('所有书源均无法加载章节').assertEqual(r.error);
+    });
+
+    // 15. pageParaStart 高亮漂移（设计限制锁定）
+    //     设计 §07 §A2: pageParaStart[p] = 页p起始段落索引，单调非递减
+    //     已知限制：高亮用 pageParaStart 映射，TTS chunk para idx 可能漂移
+    it('ADV9_pageParaStart_monotonicNonDecreasing_highlightDriftKnown', 0, () => {
+      const paras = ['x'.repeat(300), 'y'.repeat(300), 'z'.repeat(100)];
+      const r = paginate(paras, 14, 17, 2);
+      expect(true).assertEqual(r.paraStart.length === r.content.length);
+      for (let i = 1; i < r.paraStart.length; i++) {
+        expect(true).assertEqual(r.paraStart[i] >= r.paraStart[i - 1]); // 单调非递减
+      }
+      expect(0).assertEqual(r.paraStart[0]); // 首页起始段落 = 0
     });
   });
 }
