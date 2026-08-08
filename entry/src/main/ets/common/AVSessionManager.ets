@@ -21,6 +21,7 @@ export class AVSessionManager {
   private isBgRunning: boolean = false;
   private playStartTime: number = 0;
   private lastPauseTime: number = 0;
+  private totalChars: number = 1;
   private chapterNextCallback: (() => void) | null = null;
   private chapterPrevCallback: (() => void) | null = null;
 
@@ -41,7 +42,10 @@ export class AVSessionManager {
 
       this.session.on('play', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: play → resume');
-        try { this.tts.resume(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession play callback: %s', String(e)); }
+        try {
+          this.tts.resume();
+          this.setPlaying(true);
+        } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession play callback: %s', String(e)); }
       });
       this.session.on('pause', () => {
         // 锁屏时系统会连续发多个 pause 事件 — 用时间窗口去抖
@@ -105,18 +109,19 @@ export class AVSessionManager {
 
   async setMetadata(bookName: string, chapterName: string, totalChars: number = 1000): Promise<void> {
     if (!this.session) return;
+    this.totalChars = Math.max(1, totalChars);
+    // 系统把 duration/elapsedTime 当毫秒处理 → 用字数×300ms 估算（每字约300ms朗读）
+    // 进度条比例 = elapsedTime/duration = 已读字数/总字数
     try {
       const metadata: avSession.AVMetadata = {
         assetId: '1',
         title: chapterName,
         artist: bookName,
         album: '开源听书',
-        duration: Math.max(1, totalChars), // 用字数作为 duration，进度条按字数比例显示
+        duration: this.totalChars * 300, // 字数×300ms，进度条按比例显示
       };
       await this.session.setAVMetadata(metadata);
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, 'setMetadata: %s', String(e));
-    }
+    } catch (e) { hilog.error(DOMAIN, TAG, 'setMetadata: %s', String(e)); }
   }
 
   async setPlaying(isPlaying: boolean, readChars: number = 0): Promise<void> {
@@ -128,7 +133,7 @@ export class AVSessionManager {
       const now = new Date().getTime();
       const state: avSession.AVPlaybackState = {
         state: isPlaying ? avSession.PlaybackState.PLAYBACK_STATE_PLAY : avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
-        position: { elapsedTime: readChars, updateTime: now }, // 已读字数作为进度
+        position: { elapsedTime: readChars * 300, updateTime: now }, // 已读字数×300ms，比例对应进度条
         speed: this.tts.getSpeed(),
         bufferedTime: 0,
         loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
