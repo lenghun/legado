@@ -5143,15 +5143,20 @@ export default function abilityTest() {
       expect(1).assertEqual(ep['playType']);
     });
 
-    it('v2_no_audioRenderer_needed', 0, () => {
-      // v2: 不再创建 AudioRenderer
-      // buildSpeakParams 只需要 requestId/speed/volume/pitch
-      // 不需要 AudioRendererOptions 相关参数
-      const params = buildSpeakParams(2.0, 1.0, 1.0, 'req-v2-4');
-      expect('req-v2-4').assertEqual(params.requestId);
+    it('v2_buildSpeakParams_queueMode_default_flush', 0, () => {
+      // 默认 queueMode=0 (FLUSH) — 替换当前播放
+      const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-qm-0');
       const ep = params.extraParams as Record<string, Object>;
-      expect(2.0).assertEqual(ep['speed']);
-      expect(1).assertEqual(ep['playType']); // 系统播放
+      expect(0).assertEqual(ep['queueMode']); // FLUSH
+      expect(1).assertEqual(ep['playType']);
+    });
+
+    it('v2_buildSpeakParams_queueMode_1_queue', 0, () => {
+      // queueMode=1 (QUEUE) — 预热排队，不打断当前播放
+      const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-qm-1', 1);
+      const ep = params.extraParams as Record<string, Object>;
+      expect(1).assertEqual(ep['queueMode']); // QUEUE
+      expect(1).assertEqual(ep['playType']);
     });
 
     it('v2_speed_clamp_in_buildSpeakParams', 0, () => {
