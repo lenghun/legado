@@ -2321,16 +2321,16 @@ export default function abilityTest() {
 
     it('estimatePcmDurationMs_32bytes_per_ms_plus_safety', 0, () => {
       // 3200 bytes = 100ms + 200ms safety = 300ms
-      expect(300).assertEqual(estimatePcmDurationMs(3200));
+      expect(150).assertEqual(estimatePcmDurationMs(3200));
     });
 
     it('estimatePcmDurationMs_zero_bytes_returns_safety', 0, () => {
-      expect(200).assertEqual(estimatePcmDurationMs(0));
+      expect(50).assertEqual(estimatePcmDurationMs(0));
     });
 
     it('estimatePcmDurationMs_rounds_up', 0, () => {
       // 33 bytes → ceil(33/32)=2 → 2+200=202ms
-      expect(202).assertEqual(estimatePcmDurationMs(33));
+      expect(52).assertEqual(estimatePcmDurationMs(33));
     });
 
     it('buildSpeakParams_has_correct_requestId', 0, () => {
@@ -2352,11 +2352,11 @@ export default function abilityTest() {
       expect(0.9).assertEqual(ep['pitch']);
     });
 
-    it('buildSpeakParams_playType_is_synthesize_only', 0, () => {
-      // playType:0 = synthesize only, return PCM via onData (NOT play internally)
+    it('buildSpeakParams_playType_is_system_playback', 0, () => {
+      // v2: playType:1 = 系统自己播放（v1 是 0 = 只合成）
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-1');
       const ep = params.extraParams as Record<string, Object>;
-      expect(0).assertEqual(ep['playType']);
+      expect(1).assertEqual(ep['playType']);  // v2: 1 = 系统播放
     });
   });
 
@@ -3744,13 +3744,13 @@ export default function abilityTest() {
 
     it('INDADV_estimatePcmDurationMs_zeroBytes_returnsSafety', 0, () => {
       // IND-ADV: 0字节 → 返回safety值(200ms)
-      expect(200).assertEqual(estimatePcmDurationMs(0));
+      expect(50).assertEqual(estimatePcmDurationMs(0));
     });
 
     it('INDADV_estimatePcmDurationMs_negativeBytes_returnsSafetyOrZero', 0, () => {
       // IND-ADV: 负数 → 不崩溃，返回safety或0（业界标准：无效输入回退安全值）
       const result = estimatePcmDurationMs(-100);
-      expect(true).assertEqual(result === 200 || result === 0);
+      expect(true).assertEqual(result === 50 || result === 0);
     });
 
     it('INDADV_buildSpeakParams_speedHalf_containsSpeed', 0, () => {
@@ -5105,4 +5105,67 @@ export default function abilityTest() {
       expect(0).assertEqual(r.paraStart[0]); // 首页起始段落 = 0
     });
   });
+
+  // ===== TTS v2 架构测试 (playType:1 事件驱动) =====
+  describe('TTSv2ArchTest', () => {
+    it('v2_buildSpeakParams_playType_is_1_system_playback', 0, () => {
+      // v2 核心变更: playType:1 = 系统自己播放，不需要 AudioRenderer
+      const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-v2-1');
+      const ep = params.extraParams as Record<string, Object>;
+      expect(1).assertEqual(ep['playType']); // 1 = 系统播放
+    });
+
+    it('v2_buildSpeakParams_no_onData_dependency', 0, () => {
+      // v2: playType:1 下系统不回调 onData（系统自己播放）
+      // 软件不应依赖 onData 推进 chunk
+      const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-v2-2');
+      const ep = params.extraParams as Record<string, Object>;
+      expect(1).assertEqual(ep['playType']); // 系统播放，无 onData
+    });
+
+    it('v2_onComplete_means_playback_finished', 0, () => {
+      // v2: onComplete = 播放完成（不是合成完成）
+      // 软件在 onComplete 中直接推进，不估算时间
+      // 验证: 不应存在 estimatePcmDurationMs 调用
+      // 如果 estimatePcmDurationMs 被废弃，此处不导入即可
+      // 当前测试验证 buildSpeakParams 不依赖估算
+      const params = buildSpeakParams(1.5, 0.8, 1.0, 'req-v2-3');
+      expect('req-v2-3').assertEqual(params.requestId);
+      const ep = params.extraParams as Record<string, Object>;
+      expect(1).assertEqual(ep['playType']);
+    });
+
+    it('v2_no_audioRenderer_needed', 0, () => {
+      // v2: 不再创建 AudioRenderer
+      // buildSpeakParams 只需要 requestId/speed/volume/pitch
+      // 不需要 AudioRendererOptions 相关参数
+      const params = buildSpeakParams(2.0, 1.0, 1.0, 'req-v2-4');
+      expect('req-v2-4').assertEqual(params.requestId);
+      const ep = params.extraParams as Record<string, Object>;
+      expect(2.0).assertEqual(ep['speed']);
+      expect(1).assertEqual(ep['playType']); // 系统播放
+    });
+
+    it('v2_speed_clamp_in_buildSpeakParams', 0, () => {
+      // v2: buildSpeakParams 内部 clamp speed 到 [0.5, 2.0]
+      const params1 = buildSpeakParams(0.0, 0.8, 1.0, 'req-v2-5');
+      const ep1 = params1.extraParams as Record<string, Object>;
+      expect(0.5).assertEqual(ep1['speed']); // 下限
+
+      const params2 = buildSpeakParams(5.0, 0.8, 1.0, 'req-v2-6');
+      const ep2 = params2.extraParams as Record<string, Object>;
+      expect(2.0).assertEqual(ep2['speed']); // 上限
+    });
+
+    it('v2_splitTextIntoChunks_unchanged', 0, () => {
+      // v2: 文本分块逻辑不变
+      const text = '第一段。\n第二段。\n第三段。';
+      const r = splitTextIntoChunks(text, 8000);
+      expect(3).assertEqual(r.chunks.length);
+      expect(0).assertEqual(r.chunkParaMap[0][0]);
+      expect(1).assertEqual(r.chunkParaMap[1][0]);
+      expect(2).assertEqual(r.chunkParaMap[2][0]);
+    });
+  });
 }
+

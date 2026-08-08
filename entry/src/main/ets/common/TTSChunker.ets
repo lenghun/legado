@@ -6,7 +6,7 @@
 import { textToSpeech } from '@kit.CoreSpeechKit';
 
 const PCM_BYTES_PER_MS = 32; // 16000Hz * 1ch * 2 bytes(S16LE) / 1000ms = 32 bytes/ms
-const PLAYBACK_SAFETY_MS = 200;
+const PLAYBACK_SAFETY_MS = 50;
 
 export interface ChunkResult {
   chunks: string[];
@@ -61,7 +61,7 @@ export function estimatePcmDurationMs(pcmBytes: number): number {
   return Math.ceil(pcmBytes / PCM_BYTES_PER_MS) + PLAYBACK_SAFETY_MS;
 }
 
-/** Build SpeakParams for a chunk. queueMode:0 = FLUSH (replace current, we control timing). */
+/** Build SpeakParams for a chunk. playType:1 = 系统播放（v2 事件驱动）。 */
 export function buildSpeakParams(speed: number, volume: number, pitch: number, requestId: string): textToSpeech.SpeakParams {
   // 防御性 clamp — 调用方 setSpeed 已 clamp，但直接调用 buildSpeakParams 时需保护
   const safeSpeed = Math.max(0.5, Math.min(2.0, speed));
@@ -73,7 +73,7 @@ export function buildSpeakParams(speed: number, volume: number, pitch: number, r
     'languageContext': 'zh-CN',
     'audioType': 'pcm',
     'soundChannel': 3,
-    'playType': 0, // 0 = synthesize only, return PCM via onData (NOT play internally)
+    'playType': 1, // v2: 1 = 系统播放（v1 是 0 = 只合成），onComplete = 播放完成
   };
   const params: textToSpeech.SpeakParams = { requestId: requestId, extraParams: extraParam };
   return params;

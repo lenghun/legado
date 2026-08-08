@@ -82,7 +82,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 
 - ArkTS 严格模式，禁止 `any`/`unknown`/`delete`/`Set`
 - WebView 1x1 像素，URL 拦截通信（javaScriptProxy 不可用）
-- TTS 每段一个 chunk，onComplete 后用 PCM 字节数计算播放时长设定时器推进（AudioRenderer 不触发 STATE_STOPPED）
+- TTS playType:1（系统播放），onComplete=播放完成直接推进，不估算时间不用AudioRenderer
 - bridge 返回结果必须带请求 ID
 - 子组件必须在自身 aboutToAppear 中加载数据
 - openSync 后必须 try/finally closeSync（防 fd 泄漏）

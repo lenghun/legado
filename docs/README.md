@@ -46,7 +46,7 @@ docs/
 │   ├── 14-缓存与预加载.md        ← ContentCache（错题#6）
 │   ├── 15-媒体会话与后台播放.md ← AVSessionManager + AVSessionFlow
 │   ├── 16-本地书籍与TXT解析.md   ← LocalBookManager + TxtParser
-│   └── 17-测试体系与对抗式验证.md ← 543项测试 + 11个bug + 对抗方法论
+│   └── 17-测试体系与对抗式验证.md ← 549项测试 + 11个bug + 对抗方法论
 │
 ├── workflow/                    ← 流程规范（01-11连续编号）
 │   ├── 01-研发流程.md            ← 9阶段研发流程
