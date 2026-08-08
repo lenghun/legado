@@ -78,8 +78,10 @@ export class TTSManager {
           this.notifyState();
         },
         onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
-          // v2: playType:1 → onComplete = 播放完成，直接推进
-          hilog.info(DOMAIN, TAG, 'TTS onComplete (playback finished): %s', reqId);
+          // CompleteResponse.type: 0=合成完成, 1=朗读完成
+          // 只有 type=1（朗读完成）才推进到下一个 chunk
+          hilog.info(DOMAIN, TAG, 'TTS onComplete: type=%d reqId=%s', response.type, reqId);
+          if (response.type !== 1) return; // type=0 合成完成，忽略
           if (reqId !== this.requestId) return;
           if (reqId === this.lastCompletedReqId) return;
           this.lastCompletedReqId = reqId;

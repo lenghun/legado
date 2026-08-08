@@ -215,14 +215,11 @@ struct ReaderPage {
       BookshelfManager.getInstance().updatePosition(
         this.params.bookKey, this.currentIdx, chapterName, this.tts.getCurrentChunk()
       );
-      // 总是保存当前页码——loading 时 currentPage 是上次成功加载的值，不是 stale 0
       BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
       hilog.info(0x9901, TAG, 'aboutToDisappear: saved chapter=%d page=%d', this.currentIdx, this.currentPage);
     }
-    this.tts.pause();
-    AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
-      hilog.error(0x9901, TAG, 'aboutToDisappear setPlaying failed: %s', e.message);
-    });
+    // 不暂停 TTS — 后台继续播放（用户返回书架/主屏幕时听书不中断）
+    // 只有 shutdown 时才停止
   }
 
   async loadContent() {
@@ -393,10 +390,8 @@ struct ReaderPage {
   }
 
   private applyHighlight(): void {
-    // 整章 speak: readingParaIdx is GLOBAL para idx; map to local idx on current page
-    const pageStart = this.pageParaStart[this.currentPage] || 0;
-    const localIdx = this.readingParaIdx >= 0 ? this.readingParaIdx - pageStart : -1;
-    const highlightIdx = (localIdx >= 0 && localIdx < this.currentPageParas.length) ? localIdx : -1;
+    // 逐页 speak: readingParaIdx 是当前页内局部段落索引（speakChapter 每次从 0 开始）
+    const highlightIdx = (this.readingParaIdx >= 0 && this.readingParaIdx < this.currentPageParas.length) ? this.readingParaIdx : -1;
     this.currentPageParas = this.currentPageParas.map((p: PagePara, idx: number): PagePara => {
       return { text: p.text, isReading: idx === highlightIdx };
     });

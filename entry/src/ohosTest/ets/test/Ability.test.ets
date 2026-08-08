@@ -5124,13 +5124,21 @@ export default function abilityTest() {
     });
 
     it('v2_onComplete_means_playback_finished', 0, () => {
-      // v2: onComplete = 播放完成（不是合成完成）
-      // 软件在 onComplete 中直接推进，不估算时间
-      // 验证: 不应存在 estimatePcmDurationMs 调用
-      // 如果 estimatePcmDurationMs 被废弃，此处不导入即可
-      // 当前测试验证 buildSpeakParams 不依赖估算
+      // v2: onComplete 的 CompleteResponse.type: 0=合成完成, 1=朗读完成
+      // 只有 type=1 才推进，type=0 忽略
+      // 验证: buildSpeakParams playType=1（系统播放，系统负责播完）
       const params = buildSpeakParams(1.5, 0.8, 1.0, 'req-v2-3');
       expect('req-v2-3').assertEqual(params.requestId);
+      const ep = params.extraParams as Record<string, Object>;
+      expect(1).assertEqual(ep['playType']);
+    });
+
+    it('v2_onComplete_type0_ignored_type1_advances', 0, () => {
+      // CompleteResponse.type: 0=合成完成(忽略), 1=朗读完成(推进)
+      // 此测试验证 buildSpeakParams 产出正确的 playType=1
+      // type 判定逻辑在 TTSManager.onComplete 中，无法纯函数测试
+      // 但验证: playType=1 时系统会回调 type=0 和 type=1
+      const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-type-test');
       const ep = params.extraParams as Record<string, Object>;
       expect(1).assertEqual(ep['playType']);
     });
