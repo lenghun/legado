@@ -1,6 +1,7 @@
 import { avSession } from '@kit.AVSessionKit';
 import { common, wantAgent } from '@kit.AbilityKit';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
@@ -19,6 +20,7 @@ export class AVSessionManager {
   private context: common.UIAbilityContext | null = null;
   private isBgRunning: boolean = false;
   private playStartTime: number = 0;
+  private lastPauseTime: number = 0;
   private chapterNextCallback: (() => void) | null = null;
   private chapterPrevCallback: (() => void) | null = null;
 
@@ -42,11 +44,16 @@ export class AVSessionManager {
         try { this.tts.resume(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession play callback: %s', String(e)); }
       });
       this.session.on('pause', () => {
-        // 锁屏时系统会自动发 pause — 如果 TTS 正在播放，说明是系统自动暂停，忽略
-        // 用户通过通知栏暂停时 TTS 也在播放，但这是用户意图——无法区分
-        // 解决方案：只在前台时响应 pause，后台时忽略（后台由 TTS 自己控制）
-        hilog.info(DOMAIN, TAG, 'AVSession: pause (ignored — system auto-pause on lockscreen)');
-        // 不调 tts.pause() — 锁屏后继续播放
+        // 锁屏时系统会连续发多个 pause 事件 — 用时间窗口去抖
+        // 用户手动点通知栏暂停只会发一次
+        const now = Date.now();
+        if (now - this.lastPauseTime < 3000) {
+          hilog.info(DOMAIN, TAG, 'AVSession: pause (ignored — debounce, lockscreen auto-pause)');
+          return;
+        }
+        this.lastPauseTime = now;
+        hilog.info(DOMAIN, TAG, 'AVSession: pause → tts.pause()');
+        try { this.tts.pause(); this.setPlaying(false); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession pause callback: %s', String(e)); }
       });
       this.session.on('playNext', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: next → next chapter');
@@ -166,7 +173,9 @@ export class AVSessionManager {
       this.isBgRunning = true;
       hilog.info(DOMAIN, TAG, 'Background running started (AUDIO_PLAYBACK)');
     } catch (e) {
-      hilog.error(DOMAIN, TAG, 'startBackground failed: %s', String(e));
+      const err = e as BusinessError;
+      hilog.error(DOMAIN, TAG, 'startBackground failed: code=%d msg=%s', err.code, err.message);
+      this.isBgRunning = false;
     }
   }
 

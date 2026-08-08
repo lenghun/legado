@@ -270,9 +270,8 @@ struct ReaderPage {
       // Always update AVSession metadata (even when paused — notification should show current chapter)
       this.updateAVSession();
       if (this.autoContinue && this.content) {
-        this.speakChapter();
+        this.speakChapter(); // speakChapter 内部已调 setPlaying(true, readChars)
         this.isPlaying = true;
-        AVSessionManager.getInstance().setPlaying(true);
       } else if (this.autoContinue && !this.content) {
         setTimeout(() => { this.handlePageComplete(); }, 0);
       }
@@ -706,10 +705,12 @@ struct ReaderPage {
       // 逐页 speak: resume if paused mid-page, else start fresh page speak
       if (this.tts.isEngineReady() && this.tts.hasContent()) {
         this.tts.resume();
+        let rc = 0;
+        for (let i = 0; i < this.currentPage; i++) rc += (this.pageContent[i] || '').replace(/\s/g, '').length;
+        AVSessionManager.getInstance().setPlaying(true, rc);
       } else {
-        this.speakChapter();
+        this.speakChapter(); // speakChapter 内部已调 setPlaying
       }
-      AVSessionManager.getInstance().setPlaying(true);
     }
     setTimeout(() => { this.isToggling = false; }, 100);
   }
