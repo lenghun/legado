@@ -44,6 +44,11 @@ export struct BookshelfView {
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
   }
 
+  onPageShow(): void {
+    // 从 ReaderPage 返回时刷新书架数据——确保 lastPageIndex/lastChapterIndex 是最新值
+    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+  }
+
   onBackPress(): boolean {
     if (this.searchResults.length > 0) {
       this.searchResults = [];
