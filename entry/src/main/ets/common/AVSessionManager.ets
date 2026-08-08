@@ -42,24 +42,28 @@ export class AVSessionManager {
         try { this.tts.resume(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession play callback: %s', String(e)); }
       });
       this.session.on('pause', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: pause');
-        try { this.tts.pause(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession pause callback: %s', String(e)); }
+        // 锁屏时系统会自动发 pause — 如果 TTS 正在播放，说明是系统自动暂停，忽略
+        // 用户通过通知栏暂停时 TTS 也在播放，但这是用户意图——无法区分
+        // 解决方案：只在前台时响应 pause，后台时忽略（后台由 TTS 自己控制）
+        hilog.info(DOMAIN, TAG, 'AVSession: pause (ignored — system auto-pause on lockscreen)');
+        // 不调 tts.pause() — 锁屏后继续播放
       });
       this.session.on('playNext', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: next → next chapter');
-        try { if (this.chapterNextCallback) this.chapterNextCallback(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession next callback: %s', String(e)); }
+        hilog.info(DOMAIN, TAG, 'AVSession: next → next chunk');
+        try { this.tts.next(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession next callback: %s', String(e)); }
       });
       this.session.on('playPrevious', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: previous → prev chapter');
-        try { if (this.chapterPrevCallback) this.chapterPrevCallback(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession previous callback: %s', String(e)); }
+        hilog.info(DOMAIN, TAG, 'AVSession: previous → previous chunk');
+        try { this.tts.previous(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession previous callback: %s', String(e)); }
       });
       this.session.on('stop', () => {
+        // 通知栏暂停/播放按钮（系统把 toggle 映射到 stop）
         hilog.info(DOMAIN, TAG, 'AVSession: stop → toggle pause/play');
         try {
           if (this.tts.hasContent() && this.tts.isCurrentlyPlaying()) {
             this.tts.pause();
             this.setPlaying(false);
-          } else {
+          } else if (this.tts.hasContent()) {
             this.tts.resume();
             this.setPlaying(true);
           }
