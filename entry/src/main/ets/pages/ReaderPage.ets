@@ -328,8 +328,14 @@ struct ReaderPage {
       this.currentPage, pageText.length, this.tts.isEngineReady());
     if (!pageText) return;
     this.updateAVSession();
+    // 已读字数 = 当前页之前所有页的字数
+    let readChars = 0;
+    for (let i = 0; i < this.currentPage; i++) {
+      readChars += (this.pageContent[i] || '').replace(/\s/g, '').length;
+    }
     if (this.tts.isEngineReady()) {
       this.tts.speak(pageText);
+      AVSessionManager.getInstance().setPlaying(true, readChars);
     } else {
       this.tts.init().then(() => {
         this.tts.speak(pageText);
@@ -715,7 +721,8 @@ struct ReaderPage {
 
   private updateAVSession(): void {
     const chapterName = this.params.chapterList?.[this.currentIdx]?.name || '';
-    AVSessionManager.getInstance().setMetadata(this.params.bookName || '听书', chapterName);
+    const totalChars = this.pageContent.join('').replace(/\s/g, '').length;
+    AVSessionManager.getInstance().setMetadata(this.params.bookName || '听书', chapterName, totalChars);
   }
 
   private openChapterList(): void {

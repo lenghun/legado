@@ -49,12 +49,12 @@ export class AVSessionManager {
         // 不调 tts.pause() — 锁屏后继续播放
       });
       this.session.on('playNext', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: next → next chunk');
-        try { this.tts.next(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession next callback: %s', String(e)); }
+        hilog.info(DOMAIN, TAG, 'AVSession: next → next chapter');
+        try { if (this.chapterNextCallback) this.chapterNextCallback(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession next callback: %s', String(e)); }
       });
       this.session.on('playPrevious', () => {
-        hilog.info(DOMAIN, TAG, 'AVSession: previous → previous chunk');
-        try { this.tts.previous(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession previous callback: %s', String(e)); }
+        hilog.info(DOMAIN, TAG, 'AVSession: previous → prev chapter');
+        try { if (this.chapterPrevCallback) this.chapterPrevCallback(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession previous callback: %s', String(e)); }
       });
       this.session.on('stop', () => {
         // 通知栏暂停/播放按钮（系统把 toggle 映射到 stop）
@@ -96,7 +96,7 @@ export class AVSessionManager {
     }
   }
 
-  async setMetadata(bookName: string, chapterName: string): Promise<void> {
+  async setMetadata(bookName: string, chapterName: string, totalChars: number = 1000): Promise<void> {
     if (!this.session) return;
     try {
       const metadata: avSession.AVMetadata = {
@@ -104,7 +104,7 @@ export class AVSessionManager {
         title: chapterName,
         artist: bookName,
         album: '开源听书',
-        duration: 999999, // ponytail: positive placeholder — system requires positive duration to render notification card
+        duration: Math.max(1, totalChars), // 用字数作为 duration，进度条按字数比例显示
       };
       await this.session.setAVMetadata(metadata);
     } catch (e) {
@@ -112,7 +112,7 @@ export class AVSessionManager {
     }
   }
 
-  async setPlaying(isPlaying: boolean): Promise<void> {
+  async setPlaying(isPlaying: boolean, readChars: number = 0): Promise<void> {
     if (!this.session) {
       hilog.error(DOMAIN, TAG, 'setPlaying: session is null, skip');
       return;
@@ -121,7 +121,7 @@ export class AVSessionManager {
       const now = new Date().getTime();
       const state: avSession.AVPlaybackState = {
         state: isPlaying ? avSession.PlaybackState.PLAYBACK_STATE_PLAY : avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
-        position: { elapsedTime: isPlaying ? 0 : (now - this.playStartTime), updateTime: now },
+        position: { elapsedTime: readChars, updateTime: now }, // 已读字数作为进度
         speed: this.tts.getSpeed(),
         bufferedTime: 0,
         loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
