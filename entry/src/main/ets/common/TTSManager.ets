@@ -88,7 +88,16 @@ export class TTSManager {
           this.onChunkComplete();
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-          hilog.info(DOMAIN, TAG, 'TTS onStop: %s', reqId);
+          hilog.info(DOMAIN, TAG, 'TTS onStop: %s type=%d', reqId, response.type);
+          // 锁屏后系统可能在 onComplete(type=1) 后发 onStop
+          // 如果 isPlaying=true（用户没暂停），说明是系统异常停止 → 重新 speak
+          if (this.isPlaying && reqId === this.requestId && response.type === 0) {
+            hilog.info(DOMAIN, TAG, 'System auto-stop detected, re-speaking chunk %d', this.currentChunkIndex);
+            this.lastStopTime = Date.now();
+            setTimeout(() => {
+              if (this.isPlaying) { this.speakCurrentChunk(); }
+            }, TTSManager.ENGINE_RECOVERY_MS);
+          }
         },
         onData: (reqId: string, audioData: ArrayBuffer, response: textToSpeech.SynthesisResponse) => {
           // v2: playType:1 不回调 onData，此处保留只为兼容
