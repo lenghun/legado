@@ -186,7 +186,7 @@ export class TTSManager {
     const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId); // queueMode:0 = FLUSH
     try {
       this.engine.speak(this.chunks[this.currentChunkIndex], params);
-      this.preloadNextChunk(); // 首次播放也预热下一段
+      // 不在此预提交 — 在 onStart 回调中预提交（确保当前段已开始播放）
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e));
       this.isPlaying = false; this.notifyState();
@@ -197,10 +197,7 @@ export class TTSManager {
     this.lastCompletedReqId = this.requestId;
     this.currentChunkIndex++;
     if (this.isPlaying && this.currentChunkIndex < this.chunks.length) {
-      // 不调 speakCurrentChunk — 预提交的下一段已在系统缓冲（queueMode:1）
-      // 只预提交下下段，系统自动连续播放
-      this.preloadNextChunk();
-      this.notifyState(); // 更新高亮
+      this.speakCurrentChunk();
     } else if (this.currentChunkIndex >= this.chunks.length) {
       this.isPlaying = false;
       this.notifyState();
@@ -208,12 +205,12 @@ export class TTSManager {
     }
   }
 
-  /** 预热：用 queueMode:1 提交下一段到系统内部缓冲，段间无间隙 */
+  /** 预热：用 queueMode:1 提交下一段到系统内部缓冲（实验性，当前 TTS 引擎不可靠，未启用） */
   private preloadNextChunk(): void {
     const next = this.currentChunkIndex + 1;
     if (!this.engine || next >= this.chunks.length) return;
     const preReqId = Date.now().toString() + '-' + next + '-pre';
-    const params = buildSpeakParams(this.speed, 0.8, 1.0, preReqId, 1); // queueMode:1 = QUEUE
+    const params = buildSpeakParams(this.speed, 0.8, 1.0, preReqId, 1);
     try {
       this.engine.speak(this.chunks[next], params);
       hilog.info(DOMAIN, TAG, 'preloadNextChunk: chunk %d queued (queueMode:1)', next);
