@@ -131,7 +131,14 @@ export class TTSManager {
     this.chunkParaMap = r.chunkParaMap;
     this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
-    this.speakCurrentChunk();
+    // 翻页场景：引擎可能正在播放上一页 → 先 stop 再 speak（错题#1: stop→speak 时序）
+    // 首次播放（lastStopTime=0）直接 speak
+    if (this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId) {
+      // 引擎可能正在播放 → stopAndSpeak 会处理 ENGINE_RECOVERY_MS 延迟
+      this.stopAndSpeak(() => {}, true);
+    } else {
+      this.speakCurrentChunk();
+    }
   }
 
   /** Split text into chunks (public wrapper for tests + external callers). */
