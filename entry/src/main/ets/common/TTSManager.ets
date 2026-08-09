@@ -96,11 +96,11 @@ export class TTSManager {
           this.onChunkComplete();
         },
         onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-          hilog.info(DOMAIN, TAG, 'TTS onStop: %s type=%d', reqId, response.type);
-          // 锁屏后系统可能在 onComplete(type=1) 后发 onStop
-          // 如果 isPlaying=true（用户没暂停），说明是系统异常停止 → 重新 speak
-          if (this.isPlaying && reqId === this.requestId && response.type === 0) {
-            hilog.info(DOMAIN, TAG, 'System auto-stop detected, re-speaking chunk %d', this.currentChunkIndex);
+          hilog.info(DOMAIN, TAG, 'onStop: reqId=%s type=%d', reqId, response.type);
+          // 只有系统自动停止（非 stopAndSpeak 主动触发）才重播
+          // stopAndSpeak 主动 stop 时 lastCompletedReqId===reqId → 不重播
+          if (this.isPlaying && reqId !== this.lastCompletedReqId && response.type === 0) {
+            hilog.info(DOMAIN, TAG, 'onStop: system auto-stop detected, re-speaking chunk %d', this.currentChunkIndex);
             this.lastStopTime = Date.now();
             setTimeout(() => {
               if (this.isPlaying) { this.speakCurrentChunk(); }
@@ -152,9 +152,12 @@ export class TTSManager {
     this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
     // 翻页场景：引擎可能正在播放上一页 → 先 stop 再 speak（错题#1: stop→speak 时序）
-    // 首次播放（lastStopTime=0）直接 speak
-    if (this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId) {
-      // 引擎可能正在播放 → stopAndSpeak 会处理 ENGINE_RECOVERY_MS 延迟
+    // 判断：当前 chunk 是否还在播放（reqId 未完成）
+    const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
+    hilog.info(DOMAIN, TAG, '[speak] isEngineBusy=%s lastStopTime=%d lastCompletedReqId=%s requestId=%s',
+      String(isEngineBusy), this.lastStopTime, this.lastCompletedReqId, this.requestId);
+    if (isEngineBusy) {
+      // 引擎正在播放 → stopAndSpeak 处理 ENGINE_RECOVERY_MS 延迟
       this.stopAndSpeak(() => {}, true);
     } else {
       this.speakCurrentChunk();
@@ -275,6 +278,7 @@ export class TTSManager {
   private stopAndSpeak(afterStop: () => void, shouldSpeak: boolean): void {
     const timeSinceStop = Date.now() - this.lastStopTime;
     hilog.info(DOMAIN, TAG, '[stopAndSpeak] engine.stop → recoveryDelay=%dms shouldSpeak=%s', timeSinceStop < TTSManager.ENGINE_RECOVERY_MS ? TTSManager.ENGINE_RECOVERY_MS - timeSinceStop : 0, String(shouldSpeak));
+    // 先使旧 reqId 失效，防止 onStop 回调时 reqId===this.requestId 触发重播
     this.lastCompletedReqId = this.requestId;
     this.lastStopTime = Date.now();
     if (this.engine) this.engine.stop();
@@ -310,7 +314,7 @@ export class TTSManager {
     if (this.isPlaying) { this.pause(); }
     // 重新创建引擎
     if (this.engine) {
-      try { this.engine.shutdown(); } catch (e) { /* ignore */ }
+      try { this.engine.shutdown(); } catch (e) { hilog.warn(DOMAIN, TAG, 'setPerson: engine.shutdown failed: %s', (e as Error).message); }
       this.engine = null;
     }
     await this.init();

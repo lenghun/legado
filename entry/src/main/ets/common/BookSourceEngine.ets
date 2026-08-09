@@ -2,6 +2,7 @@ import { webview } from '@kit.ArkWeb';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from './BridgeProtocol';
+import { httpFetch } from './HttpHelper';
 
 const TAG = 'BookSourceEngine';
 const DOMAIN = 0x9901;
@@ -234,50 +235,7 @@ export class BookSourceEngine {
   }
 
   async fetchUrl(url: string, method: string, body: string, headersStr: string): Promise<string> {
-    // 安全：只允许 http/https 协议，阻止 file:// data: ftp: 等
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      hilog.warn(DOMAIN, TAG, 'fetchUrl blocked: non-http protocol, url=%s', url.substring(0, 30));
-      return '';
-    }
-    hilog.info(DOMAIN, TAG, 'fetchUrl: %s %s', method, url);
-    const httpRequest = http.createHttp();
-    try {
-      let headers: Record<string, string> = {};
-      if (headersStr && headersStr !== '{}') {
-        try {
-          const parsed = JSON.parse(headersStr) as Record<string, string>;
-          // Filter out headers that HarmonyOS HTTP module rejects
-          for (const key of Object.keys(parsed)) {
-            const lower = key.toLowerCase();
-            if (lower !== 'origin' && lower !== 'referer' && lower !== 'host') headers[key] = parsed[key];
-          }
-        } catch (e) { hilog.error(DOMAIN, TAG, 'fetchUrl headers parse failed: %s', String(e)); }
-      }
-      if (!headers['User-Agent'] && !headers['user-agent']) headers['User-Agent'] = DEFAULT_UA;
-      const options: http.HttpRequestOptions = {
-        method: method === 'POST' ? http.RequestMethod.POST : http.RequestMethod.GET,
-        header: headers,
-        expectDataType: http.HttpDataType.STRING,
-        usingCache: false,
-        priority: 0,
-        connectTimeout: 15000,
-        readTimeout: 15000,
-      };
-      if (body && method === 'POST') {
-        options.extraData = body;
-      }
-      const response = await httpRequest.request(url, options);
-      const result = response.result as string;
-      hilog.info(DOMAIN, TAG, 'fetchUrl OK: %s, len=%d', url, result.length);
-      return result;
-    } catch (e) {
-      const es = JSON.stringify(e).substring(0, 200);
-      const et = es.includes('timeout') || es.includes('Timeout') ? 'timeout' : es.includes('DNS') || es.includes('resolve') ? 'dns' : /\b[45]\d\d\b/.test(es) ? 'http' : 'unknown';
-      hilog.error(DOMAIN, TAG, 'fetchUrl FAIL [%s]: %s err=%s', et, url, es);
-      return '';
-    } finally {
-      httpRequest.destroy();
-    }
+    return httpFetch(url, method, body, headersStr);
   }
 
   async execute(sourceCode: string, functionName: string, args: Object[]): Promise<Object> {

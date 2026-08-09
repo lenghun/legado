@@ -511,10 +511,11 @@ struct ReaderPage {
         .width('100%').height('100%')
         .alignItems(HorizontalAlign.Start)
         .justifyContent(FlexAlign.Start)
-        .onClick(() => { if (!this.isSwipping) { this.showControls = !this.showControls; } })
-        .parallelGesture(
-          SwipeGesture({ direction: SwipeDirection.Horizontal })
+        .onClick(() => { if (!this.isSwipping) { hilog.info(0x9901, TAG, '[onClick] toggle controls'); this.showControls = !this.showControls; } })
+        .gesture(
+          SwipeGesture({ direction: SwipeDirection.Horizontal, speed: 0.1 })
             .onAction((e: GestureEvent) => {
+              hilog.info(0x9901, TAG, '[swipe] angle=%d → flipLeft or flipRight', e.angle);
               this.isSwipping = true; this.showControls = false;
               if (Math.abs(e.angle) < 90) { this.flipLeft(); } else { this.flipRight(); }
               setTimeout(() => { this.isSwipping = false; }, 500);
