@@ -1,4 +1,4 @@
-import { BookSourceEngine } from './BookSourceEngine';
+import type { BookSourceEngine } from './BookSourceEngine';
 
 /**
  * BridgeObject — proxy object exposed to WebView JS.

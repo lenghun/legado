@@ -11,3 +11,6 @@ export interface TTSState {
 }
 
 export type TTSStateCallback = (state: TTSState) => void;
+
+/** Engine recovery delay (ms) after stop before re-speaking — used by TTSManager (listener inlined). */
+export const ENGINE_RECOVERY_MS: number = 200;

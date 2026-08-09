@@ -1,7 +1,7 @@
 import { textToSpeech } from '@kit.CoreSpeechKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
-import { TTSManager } from './TTSManager';
+import type { TTSManager } from './TTSManager';
 
 const TAG = 'VoiceSelector';
 const DOMAIN = 0x9902;
@@ -61,6 +61,7 @@ export class VoiceSelector {
     Storage.getInstance().put('tts_person', String(personId));
     Storage.getInstance().put('tts_person_desc', description);
     hilog.info(DOMAIN, TAG, 'setPerson: person=%d desc=%s — will recreate engine', personId, description);
+    if (mgr.isCurrentlyPlaying()) { mgr.pause(); }
     await mgr.recreateEngine();
   }
 }

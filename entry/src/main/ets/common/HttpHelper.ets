@@ -55,3 +55,13 @@ export async function httpFetch(url: string, method: string, body: string, heade
     httpRequest.destroy();
   }
 }
+
+/** Batch GET multiple URLs sequentially; returns JSON string of [{ok,data},...]. */
+export async function httpBatchGet(urls: string[]): Promise<string> {
+  const results: Record<string, Object>[] = [];
+  for (let i = 0; i < urls.length; i++) {
+    try { results.push({ 'ok': true, 'data': await httpFetch(urls[i], 'GET', '', '{}') }); }
+    catch (e) { hilog.error(DOMAIN, TAG, 'batchGet %s failed: %s', urls[i], String(e)); results.push({ 'ok': false, 'data': '' }); }
+  }
+  return JSON.stringify(results);
+}

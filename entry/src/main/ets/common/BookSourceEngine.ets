@@ -1,71 +1,14 @@
 import { webview } from '@kit.ArkWeb';
-import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from './BridgeProtocol';
-import { httpFetch } from './HttpHelper';
+import { httpFetch, httpBatchGet } from './HttpHelper';
+import { BridgeObject } from './BridgeObject';
+import { BookItem, BookInfo, ChapterItem, BookSource, PendingRequest } from './BookSourceTypes';
+
+export { BookItem, BookInfo, ChapterItem, BookSource } from './BookSourceTypes';
 
 const TAG = 'BookSourceEngine';
 const DOMAIN = 0x9901;
-const DEFAULT_UA = 'Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
-
-export interface BookItem {
-  name: string;
-  author: string;
-  bookUrl: string;
-  coverUrl: string;
-  intro: string;
-  lastChapter: string;
-  kind: string;
-}
-
-export interface BookInfo extends BookItem {
-  tocUrl: string;
-}
-
-export interface ChapterItem {
-  name: string;
-  url: string;
-}
-
-export interface BookSource {
-  name: string;
-  url: string;
-  code: string;
-  enabled: boolean;
-  available: boolean;
-  lastCheckTime: number;
-}
-
-interface PendingRequest {
-  resolve: (result: string) => void;
-  reject: (error: Error) => void;
-}
-
-export class BridgeObject {
-  private engine: BookSourceEngine;
-
-  constructor(engine: BookSourceEngine) {
-    this.engine = engine;
-  }
-
-  // Sync method — JS calls this, ArkTS processes async, sends result via runJavaScript
-  bridgeRequest(payload: string): string {
-    this.engine.handleBridgeRequest(payload);
-    return '';
-  }
-
-  notifyReady(): void {
-    this.engine.setReady();
-  }
-
-  resolveResult(result: string): void {
-    this.engine.onExecuteResult(0, result);
-  }
-
-  resolveError(errorMsg: string): void {
-    this.engine.onExecuteError(0, errorMsg);
-  }
-}
 
 export class BookSourceEngine {
   private static instance: BookSourceEngine | null = null;
@@ -170,7 +113,7 @@ export class BookSourceEngine {
           break;
         case 'httpBatchGet': {
           const urls: string[] = JSON.parse(args[0] as string) as string[];
-          this.httpBatchGet(urls).then((result: string) => {
+          httpBatchGet(urls).then((result: string) => {
             this.resolveInWebView(id, result);
           }).catch(() => {
             this.resolveInWebView(id, '[]');
@@ -185,15 +128,6 @@ export class BookSourceEngine {
       hilog.error(DOMAIN, TAG, 'bridgeRequest error: %s', String(e));
       this.resolveInWebView(id, '');
     }
-  }
-
-  private async httpBatchGet(urls: string[]): Promise<string> {
-    const results: Record<string, Object>[] = [];
-    for (let i = 0; i < urls.length; i++) {
-      try { results.push({ 'ok': true, 'data': await this.fetchUrl(urls[i], 'GET', '', '{}') }); }
-      catch (e) { hilog.error(DOMAIN, TAG, 'batchGet %s failed: %s', urls[i], String(e)); results.push({ 'ok': false, 'data': '' }); }
-    }
-    return JSON.stringify(results);
   }
 
   private async resolveInWebView(id: number, result: string): Promise<void> {
