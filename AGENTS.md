@@ -87,6 +87,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 - 子组件必须在自身 aboutToAppear 中加载数据
 - openSync 后必须 try/finally closeSync（防 fd 泄漏）
 - 修一个 bug 后必须 grep 所有同类调用方（举一反三）
+- **同类错题出现第二次时**：必须调研业界设计模式，从架构层面彻底解决（不只是打补丁），更新设计文档+分析文档
 - 改代码前先 `codegraph explore` 查 blast radius
 - 改代码后必须 `codegraph index` 更新索引 + `run-tests.ps1` 验证
 - **CodeGraph 嵌入研发流程**：改代码前查 blast radius，改代码后更新索引

@@ -228,7 +228,11 @@ export class TTSManager {
   getPerson(): number { return VoiceSelector.getInstance().getPerson(); }
 
   clear(): void {
+    hilog.info(DOMAIN, TAG, '[clear] chunks=%d chunkIndex=%d isPlaying=%s → invalidate requestId', this.chunks.length, this.currentChunkIndex, String(this.isPlaying));
     this.chunks = []; this.chunkParaMap = []; this.currentChunkIndex = 0; this.isPlaying = false;
+    // 使旧 requestId 失效，防止旧 chunk 的 onComplete/onStop 回调触发推进
+    this.requestId = '';
+    this.lastCompletedReqId = '';
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
   }
 

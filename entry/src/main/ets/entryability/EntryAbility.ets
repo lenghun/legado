@@ -1,6 +1,7 @@
 import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { notificationManager } from '@kit.NotificationKit';
 
 const DOMAIN = 0x9900;
 const TAG = 'EntryAbility';
@@ -34,6 +35,20 @@ export default class EntryAbility extends UIAbility {
         return;
       }
       hilog.info(DOMAIN, TAG, 'onWindowStageCreate: loadContent OK');
+    });
+
+    // 检查通知权限 — AVSession 通知栏卡片需要通知权限
+    notificationManager.isNotificationEnabled().then((enabled: boolean) => {
+      hilog.info(DOMAIN, TAG, 'notification enabled=%s', String(enabled));
+      if (!enabled) {
+        notificationManager.requestEnableNotification(this.context).then(() => {
+          hilog.info(DOMAIN, TAG, 'notification enabled (after request)');
+        }).catch((e: Error) => {
+          hilog.warn(DOMAIN, TAG, 'notification not enabled: %s — user must enable in Settings', e.message);
+        });
+      }
+    }).catch((e: Error) => {
+      hilog.warn(DOMAIN, TAG, 'isNotificationEnabled failed: %s', e.message);
     });
   }
 

@@ -135,6 +135,11 @@ export class AVSessionManager {
       return;
     }
     try {
+      // 播放时重新激活 AVSession，抢占其他音频应用的 session
+      if (isPlaying) {
+        await this.session.activate();
+        hilog.info(DOMAIN, TAG, 'setPlaying: session re-activated to grab audio focus');
+      }
       const now = new Date().getTime();
       const state: avSession.AVPlaybackState = {
         state: isPlaying ? avSession.PlaybackState.PLAYBACK_STATE_PLAY : avSession.PlaybackState.PLAYBACK_STATE_PAUSE,

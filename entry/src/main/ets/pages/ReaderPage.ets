@@ -167,6 +167,8 @@ struct ReaderPage {
   onPageShow(): void {
     if (!this.params.bookKey || !this.params.chapterList?.length) return;
     const item = BookshelfManager.getInstance().getItem(this.params.bookKey);
+    hilog.info(0x9901, TAG, '[onPageShow] currentIdx=%d item.chapter=%d item.page=%d item.chunk=%d',
+      this.currentIdx, item?.lastChapterIndex ?? -1, item?.lastPageIndex ?? -1, item?.lastChunkIndex ?? -1);
     if (item && item.lastChapterIndex !== this.currentIdx && item.lastChapterIndex < this.params.totalChapters) {
       hilog.info(0x9901, TAG, 'onPageShow: chapter changed %d→%d', this.currentIdx, item.lastChapterIndex);
       this.currentIdx = item.lastChapterIndex;
@@ -260,16 +262,20 @@ struct ReaderPage {
       hilog.info(0x9901, TAG, '[loadContent] savedPage=%d totalPages=%d → currentPage=%d',
         this.savedPage, this.totalPages, Math.min(this.savedPage, Math.max(0, this.totalPages - 1)));
       this.currentPage = Math.min(this.savedPage, Math.max(0, this.totalPages - 1));
+      this.updatePageParas(); // currentPage 变了，重新渲染当前页内容
       this.savedPage = 0;
       // Preload adjacent chapters
       this.preloadAdjacent();
       if (this.params.bookKey) {
+        hilog.info(0x9901, TAG, '[loadContent] updatePosition: bookKey=%s chapter=%d page=%d chunk=0(重置)',
+          this.params.bookKey, this.currentIdx, this.currentPage);
         BookshelfManager.getInstance().updatePosition(
           this.params.bookKey, this.currentIdx,
           this.params.chapterList[this.currentIdx].name, 0
         );
         // 同步保存页码——确保 loadContent 后位置一致
         BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
+        hilog.info(0x9901, TAG, '[loadContent] updatePage: page=%d saved', this.currentPage);
       }
       // Always update AVSession metadata (even when paused — notification should show current chapter)
       this.updateAVSession();
@@ -393,6 +399,7 @@ struct ReaderPage {
 
   private updatePageParas(): void {
     const raw = this.pageContent[this.currentPage] || '';
+    hilog.info(0x9901, TAG, '[updatePageParas] page=%d/%d contentLen=%d', this.currentPage, this.totalPages, raw.length);
     const paras = raw.split('\n').filter((s: string) => s.length > 0);
     this.currentPageParas = paras.map((p: string): PagePara => {
       return { text: p, isReading: false };
@@ -512,8 +519,8 @@ struct ReaderPage {
         .alignItems(HorizontalAlign.Start)
         .justifyContent(FlexAlign.Start)
         .onClick(() => { if (!this.isSwipping) { hilog.info(0x9901, TAG, '[onClick] toggle controls'); this.showControls = !this.showControls; } })
-        .gesture(
-          SwipeGesture({ direction: SwipeDirection.Horizontal, speed: 0.1 })
+        .parallelGesture(
+          SwipeGesture({ direction: SwipeDirection.Horizontal })
             .onAction((e: GestureEvent) => {
               hilog.info(0x9901, TAG, '[swipe] angle=%d → flipLeft or flipRight', e.angle);
               this.isSwipping = true; this.showControls = false;
