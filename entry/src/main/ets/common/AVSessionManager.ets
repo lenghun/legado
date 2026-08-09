@@ -4,6 +4,7 @@ import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { audio } from '@kit.AudioKit';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -19,6 +20,7 @@ export class AVSessionManager {
   private tts: TTSManager = TTSManager.getInstance();
   private context: common.UIAbilityContext | null = null;
   private isBgRunning: boolean = false;
+  private focusRenderer: audio.AudioRenderer | null = null;
   private playStartTime: number = 0;
   private lastPauseTime: number = 0;
   private totalChars: number = 1;
@@ -129,6 +131,19 @@ export class AVSessionManager {
     } catch (e) { hilog.error(DOMAIN, TAG, 'setMetadata failed: %s', String(e)); }
   }
 
+  // ponytail: silent AudioRenderer holds audio focus so system pauses other apps (e.g. NetEase). Never writeData() — just start/stop.
+  private async holdFocus(hold: boolean): Promise<void> {
+    try {
+      if (hold) {
+        if (!this.focusRenderer) {
+          const r = await audio.createAudioRenderer({ streamInfo: { samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_44100, channels: audio.AudioChannel.CHANNEL_1, sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE, encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW }, rendererInfo: { usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK, rendererFlags: 0 } });
+          this.focusRenderer = r;
+        }
+        await this.focusRenderer.start();
+      } else if (this.focusRenderer) { await this.focusRenderer.stop(); }
+    } catch (e) { hilog.error(DOMAIN, TAG, 'holdFocus(%s): %s', String(hold), String(e)); }
+  }
+
   async setPlaying(isPlaying: boolean, readChars: number = 0): Promise<void> {
     if (!this.session) {
       hilog.error(DOMAIN, TAG, 'setPlaying: session is null, skip');
@@ -140,6 +155,7 @@ export class AVSessionManager {
         await this.session.activate();
         hilog.info(DOMAIN, TAG, 'setPlaying: session re-activated to grab audio focus');
       }
+      await this.holdFocus(isPlaying);
       const now = new Date().getTime();
       const state: avSession.AVPlaybackState = {
         state: isPlaying ? avSession.PlaybackState.PLAYBACK_STATE_PLAY : avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
@@ -155,12 +171,7 @@ export class AVSessionManager {
         await this.startBackground();
         if (!this.isBgRunning) {
           hilog.error(DOMAIN, TAG, 'startBackground failed — rolling back to PAUSE');
-          const rollback: avSession.AVPlaybackState = {
-            state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
-            position: { elapsedTime: 0, updateTime: now },
-            speed: this.tts.getSpeed(),
-            bufferedTime: 0,
-          };
+          const rollback: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE, position: { elapsedTime: 0, updateTime: now }, speed: this.tts.getSpeed(), bufferedTime: 0 };
           await this.session.setAVPlaybackState(rollback);
         }
       }
@@ -218,6 +229,7 @@ export class AVSessionManager {
         this.session.off('playNext');
         this.session.off('playPrevious');
         this.session.off('stop');
+        await this.holdFocus(false);
         await this.stopBackground();
         await this.session.deactivate();
         hilog.info(DOMAIN, TAG, 'AVSession deactivated + listeners off');
