@@ -139,8 +139,9 @@ export class TTSManager {
 
   /** Start speaking text. Long text is split into chunks. startChunk: resume from index. */
   speak(text: string, startChunk: number = 0): void {
+    hilog.info(DOMAIN, TAG, '[speak] textLen=%d startChunk=%d engineReady=%s', text.length, startChunk, String(this.engine !== null));
     if (!this.engine) {
-      hilog.info(DOMAIN, TAG, 'Engine not ready, queueing text (%d chars)', text.length);
+      hilog.info(DOMAIN, TAG, '[speak] engine not ready → queueing text');
       this.pendingText = text;
       this.pendingStartChunk = startChunk;
       return;
@@ -188,9 +189,11 @@ export class TTSManager {
 
   private doSpeak(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) {
+      hilog.info(DOMAIN, TAG, '[doSpeak] no content → isPlaying=false');
       this.isPlaying = false; this.notifyState(); return;
     }
     this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
+    hilog.info(DOMAIN, TAG, '[doSpeak] reqId=%s chunkIndex=%d/%d chunkLen=%d', this.requestId, this.currentChunkIndex, this.chunks.length, this.chunks[this.currentChunkIndex].length);
     const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId); // queueMode:0 = FLUSH
     try {
       this.engine.speak(this.chunks[this.currentChunkIndex], params);
@@ -202,6 +205,7 @@ export class TTSManager {
   }
 
   private onChunkComplete(): void {
+    hilog.info(DOMAIN, TAG, '[onChunkComplete] chunkIndex=%d/%d → advance', this.currentChunkIndex, this.chunks.length);
     this.lastCompletedReqId = this.requestId;
     this.currentChunkIndex++;
     if (this.isPlaying && this.currentChunkIndex < this.chunks.length) {
@@ -269,6 +273,8 @@ export class TTSManager {
   }
 
   private stopAndSpeak(afterStop: () => void, shouldSpeak: boolean): void {
+    const timeSinceStop = Date.now() - this.lastStopTime;
+    hilog.info(DOMAIN, TAG, '[stopAndSpeak] engine.stop → recoveryDelay=%dms shouldSpeak=%s', timeSinceStop < TTSManager.ENGINE_RECOVERY_MS ? TTSManager.ENGINE_RECOVERY_MS - timeSinceStop : 0, String(shouldSpeak));
     this.lastCompletedReqId = this.requestId;
     this.lastStopTime = Date.now();
     if (this.engine) this.engine.stop();

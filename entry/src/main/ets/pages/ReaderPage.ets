@@ -83,7 +83,7 @@ struct ReaderPage {
 
   async aboutToAppear() {
     const args = router.getParams() as ReaderParams;
-    hilog.info(0x9901, TAG, 'aboutToAppear: chapterIndex=%d startChunk=%d startPage=%d chapterListLen=%d',
+    hilog.info(0x9901, TAG, '[aboutToAppear] chapterIndex=%d startChunk=%d startPage=%d chapterListLen=%d',
       args?.chapterIndex, args?.startChunk, args?.startPage, args?.chapterList?.length || 0);
     if (args) {
       this.params = args;
@@ -206,20 +206,23 @@ struct ReaderPage {
   }
 
   aboutToDisappear() {
-    this.isAlive = false; // UX: cancel all pending async callbacks
+    this.isAlive = false;
     this.stopSleepTimer();
     this.tts.onChapterComplete(() => {});
     this.tts.onStateChange(() => {});
     if (this.params.bookKey && this.params.chapterList && this.params.chapterList.length > 0) {
       const chapterName = this.params.chapterList[this.currentIdx]?.name || '';
+      const chunk = this.tts.getCurrentChunk();
+      hilog.info(0x9901, TAG, '[aboutToDisappear] chapter=%d page=%d chunk=%d chapterName=%s → savePosition',
+        this.currentIdx, this.currentPage, chunk, chapterName);
       BookshelfManager.getInstance().updatePosition(
-        this.params.bookKey, this.currentIdx, chapterName, this.tts.getCurrentChunk()
+        this.params.bookKey, this.currentIdx, chapterName, chunk
       );
       BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
-      hilog.info(0x9901, TAG, 'aboutToDisappear: saved chapter=%d page=%d', this.currentIdx, this.currentPage);
+      const verify = BookshelfManager.getInstance().getItem(this.params.bookKey);
+      hilog.info(0x9901, TAG, '[aboutToDisappear] verify: chapter=%d page=%d chunk=%d',
+        verify?.lastChapterIndex || -1, verify?.lastPageIndex || -1, verify?.lastChunkIndex || -1);
     }
-    // 不暂停 TTS — 后台继续播放（用户返回书架/主屏幕时听书不中断）
-    // 只有 shutdown 时才停止
   }
 
   async loadContent() {
@@ -254,7 +257,8 @@ struct ReaderPage {
         : `第${this.currentIdx + 1}章 ${chName}`;
       this.paragraphs.unshift(titleLine);
       this.buildPages();
-      hilog.info(0x9901, TAG, 'loadContent: savedPage=%d totalPages=%d → currentPage=%d', this.savedPage, this.totalPages, Math.min(this.savedPage, Math.max(0, this.totalPages - 1)));
+      hilog.info(0x9901, TAG, '[loadContent] savedPage=%d totalPages=%d → currentPage=%d',
+        this.savedPage, this.totalPages, Math.min(this.savedPage, Math.max(0, this.totalPages - 1)));
       this.currentPage = Math.min(this.savedPage, Math.max(0, this.totalPages - 1));
       this.savedPage = 0;
       // Preload adjacent chapters
@@ -285,6 +289,8 @@ struct ReaderPage {
 
   /** TTS finished current page — flip to next page or next chapter */
   private handlePageComplete(): void {
+    hilog.info(0x9901, TAG, '[handlePageComplete] currentPage=%d totalPages=%d autoContinue=%s',
+      this.currentPage, this.totalPages, String(this.autoContinue));
     hilog.info(0x9901, TAG, 'handlePageComplete: page=%d/%d chapter=%d/%d sleep=%d',
       this.currentPage, this.totalPages, this.currentIdx, this.params.totalChapters, this.sleepMinutes);
     if (this.sleepMinutes === -1) {
@@ -323,8 +329,6 @@ struct ReaderPage {
     // 整章 speak 会导致 chunk 过多累积偏差 → 吞字
     // 逐页 speak 每次只有几个 chunk，更可靠
     const pageText = this.pageContent[this.currentPage] || '';
-    hilog.info(0x9901, TAG, 'speakPage: page=%d textLen=%d engineReady=%s',
-      this.currentPage, pageText.length, this.tts.isEngineReady());
     if (!pageText) return;
     this.updateAVSession();
     // 已读字数 = 当前页之前所有页的字数
@@ -332,6 +336,8 @@ struct ReaderPage {
     for (let i = 0; i < this.currentPage; i++) {
       readChars += (this.pageContent[i] || '').replace(/\s/g, '').length;
     }
+    hilog.info(0x9901, TAG, '[speakChapter] page=%d textLen=%d engineReady=%s readChars=%d',
+      this.currentPage, pageText.length, String(this.tts.isEngineReady()), readChars);
     if (this.tts.isEngineReady()) {
       this.tts.speak(pageText);
       AVSessionManager.getInstance().setPlaying(true, readChars);
@@ -407,10 +413,11 @@ struct ReaderPage {
   }
 
   private flipLeft(): void {
+    hilog.info(0x9901, TAG, '[flipLeft] currentPage=%d isPlaying=%s', this.currentPage, String(this.isPlaying));
     if (this.currentPage > 0) {
       this.currentPage--;
       this.updatePageParas();
-      if (this.isPlaying) { this.speakChapter(); }
+      if (this.isPlaying) { hilog.info(0x9901, TAG, '[flipLeft] page→%d → speakChapter', this.currentPage); this.speakChapter(); }
     } else if (this.currentIdx > 0) {
       this.currentIdx--;
       this.preloadForward = false;
@@ -424,10 +431,11 @@ struct ReaderPage {
   }
 
   private flipRight(): void {
+    hilog.info(0x9901, TAG, '[flipRight] currentPage=%d totalPages=%d isPlaying=%s', this.currentPage, this.totalPages, String(this.isPlaying));
     if (this.currentPage < this.totalPages - 1) {
       this.currentPage++;
       this.updatePageParas();
-      if (this.isPlaying) { this.speakChapter(); }
+      if (this.isPlaying) { hilog.info(0x9901, TAG, '[flipRight] page→%d → speakChapter', this.currentPage); this.speakChapter(); }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.currentIdx++;
       this.preloadForward = true;
