@@ -68,7 +68,7 @@ export class Storage {
 
   // File-based storage for large data (sources, cache)
   putFile(filename: string, data: string): void {
-    if (!this.ctx) return;
+    if (!this.ctx || filename.includes('..') || filename.includes('/')) return;
     const path = this.ctx.filesDir + '/' + filename;
     let fd: fileIo.File | null = null;
     try {
@@ -82,7 +82,7 @@ export class Storage {
   }
 
   getFile(filename: string, defaultVal: string): string {
-    if (!this.ctx) return defaultVal;
+    if (!this.ctx || filename.includes('..') || filename.includes('/')) return defaultVal;
     const path = this.ctx.filesDir + '/' + filename;
     let fd: fileIo.File | null = null;
     try {

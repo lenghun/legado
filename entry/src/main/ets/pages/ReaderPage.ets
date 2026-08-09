@@ -419,7 +419,7 @@ struct ReaderPage {
         this.currentPage = this.totalPages - 1;
         this.updatePageParas();
         if (this.isPlaying) { this.speakChapter(); }
-      });
+      }).catch((e: Error) => { this.errorMsg = '加载失败: ' + e.message; });
     }
   }
 
@@ -436,7 +436,7 @@ struct ReaderPage {
         this.currentPage = 0;
         this.updatePageParas();
         if (this.isPlaying) { this.speakChapter(); }
-      });
+      }).catch((e: Error) => { this.errorMsg = '加载失败: ' + e.message; });
     }
   }
 

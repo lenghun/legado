@@ -289,6 +289,9 @@ export struct SourceView {
           this.applyFilter();
           this.importStatus = '';
           showAlert('导入成功', `已导入 ${imported.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${imported.length - this.srcMgr.getEnabledCount()} 个`, '知道了', () => {});
+        }).catch((e: Error) => {
+          this.importStatus = '';
+          showAlert('导入失败', '部分书源检测出错: ' + e.message, '知道了', () => {});
         });
       } else {
         this.importStatus = '';

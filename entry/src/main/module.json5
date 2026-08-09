@@ -37,7 +37,7 @@
     "requestPermissions": [
       {
         "name": "ohos.permission.INTERNET",
-        "reason": "$string:module_desc",
+        "reason": "$string:reason_internet",
         "usedScene": {
           "abilities": ["EntryAbility"],
           "when": "always"
@@ -45,7 +45,7 @@
       },
       {
         "name": "ohos.permission.KEEP_BACKGROUND_RUNNING",
-        "reason": "$string:module_desc",
+        "reason": "$string:reason_background",
         "usedScene": {
           "abilities": ["EntryAbility"],
           "when": "always"
@@ -53,7 +53,7 @@
       },
       {
         "name": "ohos.permission.CAMERA",
-        "reason": "$string:module_desc",
+        "reason": "$string:reason_camera",
         "usedScene": {
           "abilities": ["EntryAbility"],
           "when": "inuse"

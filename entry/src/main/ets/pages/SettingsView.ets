@@ -140,7 +140,24 @@ export struct SettingsView {
           Text('Bundle').fontSize(14).fontColor('#e0e0e0').layoutWeight(1)
           Text('com.legadoTeam.app').fontSize(12).fontColor('#888')
         }
+        .width('100%').padding({ bottom: 10 })
+
+        // 隐私政策入口
+        Row() {
+          Text('隐私政策').fontSize(14).fontColor('#e0e0e0').layoutWeight(1)
+          Text('查看').fontSize(14).fontColor('#64b5f6')
+        }
         .width('100%').padding({ bottom: 14 })
+        .onClick(() => {
+          showAlert('开源听书 隐私政策',
+            '本应用不收集、不上传、不共享任何用户个人数据。\n\n' +
+            '• 阅读记录、书架数据、缓存内容均存储在设备本地\n' +
+            '• 网络请求仅发送至您导入的第三方书源服务器\n' +
+            '• TTS由系统引擎处理，不录制用户语音\n' +
+            '• 书源脚本在WebView沙箱内执行\n\n' +
+            '完整隐私政策请查看项目根目录 PRIVACY.md',
+            '知道了', () => {});
+        })
       }
       .width('100%').padding({ left: 16, right: 16 })
       .backgroundColor('#121212')

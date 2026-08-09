@@ -39,6 +39,7 @@ export class TTSManager {
   private requestId: string = '';
   private lastCompletedReqId: string = '';
   private lastStopTime: number = 0;
+  private lastStartTime: number = 0;
   private recoveryTimerId: number = -1;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
@@ -77,13 +78,17 @@ export class TTSManager {
       this.engine = await textToSpeech.createEngine(initParams);
       this.engine.setListener({
         onStart: (reqId: string, response: textToSpeech.StartResponse) => {
-          hilog.info(DOMAIN, TAG, 'TTS onStart: %s', reqId);
+          const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
+          hilog.info(DOMAIN, TAG, 'onStart: reqId=%s audioType=%s sampleRate=%d', reqId, response.audioType, response.sampleRate);
+          this.lastStartTime = Date.now();
           this.notifyState();
         },
         onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
-          // CompleteResponse.type: 0=合成完成, 1=朗读完成
-          // 只有 type=1（朗读完成）才推进到下一个 chunk
-          hilog.info(DOMAIN, TAG, 'TTS onComplete: type=%d reqId=%s', response.type, reqId);
+          const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
+          hilog.info(DOMAIN, TAG, 'onComplete: type=%d reqId=%s elapsed=%dms', response.type, reqId, elapsed);
+          if (response.type === 1 && elapsed < 100) {
+            hilog.warn(DOMAIN, TAG, 'onComplete(type=1) too fast (%dms) — possible engine issue', elapsed);
+          }
           if (response.type !== 1) return; // type=0 合成完成，忽略
           if (reqId !== this.requestId) return;
           if (reqId === this.lastCompletedReqId) return;

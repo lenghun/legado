@@ -2,7 +2,7 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "听书模块"
+      "value": "小说听书应用，导入书源搜索小说，TTS语音朗读"
     },
     {
       "name": "EntryAbility_desc",
@@ -11,6 +11,18 @@
     {
       "name": "EntryAbility_label",
       "value": "听书"
+    },
+    {
+      "name": "reason_internet",
+      "value": "访问您导入的书源服务器以搜索和加载小说内容"
+    },
+    {
+      "name": "reason_background",
+      "value": "后台听书时保持语音播放不中断"
+    },
+    {
+      "name": "reason_camera",
+      "value": "扫描二维码导入书源"
     }
   ]
 }

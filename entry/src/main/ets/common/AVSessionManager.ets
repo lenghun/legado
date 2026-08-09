@@ -39,6 +39,7 @@ export class AVSessionManager {
     this.context = context;
     try {
       this.session = await avSession.createAVSession(context, '开源听书', 'audio');
+      hilog.info(DOMAIN, TAG, 'AVSession created: session=%s', this.session !== null ? 'OK' : 'NULL');
 
       this.session.on('play', () => {
         hilog.info(DOMAIN, TAG, 'AVSession: play → resume');
@@ -90,6 +91,7 @@ export class AVSessionManager {
         duration: 999999, // ponytail: TTS has no fixed duration; positive placeholder so system renders notification card. -1 causes system to skip rendering (cannot calculate progress).
       };
       await this.session.setAVMetadata(initialMetadata);
+      hilog.info(DOMAIN, TAG, 'AVSession: setAVMetadata(initial) OK');
 
       const initialState: avSession.AVPlaybackState = {
         state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
@@ -99,11 +101,13 @@ export class AVSessionManager {
         loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
       };
       await this.session.setAVPlaybackState(initialState);
+      hilog.info(DOMAIN, TAG, 'AVSession: setAVPlaybackState(initial PAUSE) OK');
 
       await this.session.activate();
-      hilog.info(DOMAIN, TAG, 'AVSession created + activated (with initial metadata + state)');
+      hilog.info(DOMAIN, TAG, 'AVSession activated OK — session is now live');
     } catch (e) {
-      hilog.error(DOMAIN, TAG, 'AVSession init failed: %s', String(e));
+      const err = e as BusinessError;
+      hilog.error(DOMAIN, TAG, 'AVSession init failed: code=%d msg=%s', err.code, err.message);
     }
   }
 
@@ -121,7 +125,8 @@ export class AVSessionManager {
         duration: this.totalChars * 300, // 字数×300ms，进度条按比例显示
       };
       await this.session.setAVMetadata(metadata);
-    } catch (e) { hilog.error(DOMAIN, TAG, 'setMetadata: %s', String(e)); }
+      hilog.info(DOMAIN, TAG, 'setMetadata: chapter=%s book=%s duration=%d OK', chapterName, bookName, this.totalChars * 300);
+    } catch (e) { hilog.error(DOMAIN, TAG, 'setMetadata failed: %s', String(e)); }
   }
 
   async setPlaying(isPlaying: boolean, readChars: number = 0): Promise<void> {
@@ -139,7 +144,7 @@ export class AVSessionManager {
         loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
       };
       await this.session.setAVPlaybackState(state);
-      hilog.info(DOMAIN, TAG, 'setPlaying: %s — setAVPlaybackState OK', isPlaying ? 'PLAY' : 'PAUSE');
+      hilog.info(DOMAIN, TAG, 'setPlaying: %s readChars=%d/%d isBgRunning=%s', isPlaying ? 'PLAY' : 'PAUSE', readChars, this.totalChars, String(this.isBgRunning));
       if (isPlaying) {
         this.playStartTime = now;
         await this.startBackground();
@@ -176,7 +181,7 @@ export class AVSessionManager {
         this.context, backgroundTaskManager.BackgroundMode.AUDIO_PLAYBACK, agent
       );
       this.isBgRunning = true;
-      hilog.info(DOMAIN, TAG, 'Background running started (AUDIO_PLAYBACK)');
+      hilog.info(DOMAIN, TAG, 'startBackground: AUDIO_PLAYBACK OK — isBgRunning=true');
     } catch (e) {
       const err = e as BusinessError;
       hilog.error(DOMAIN, TAG, 'startBackground failed: code=%d msg=%s', err.code, err.message);
@@ -202,9 +207,15 @@ export class AVSessionManager {
           state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
         };
         await this.session.setAVPlaybackState(state);
+        // 显式取消所有事件监听
+        this.session.off('play');
+        this.session.off('pause');
+        this.session.off('playNext');
+        this.session.off('playPrevious');
+        this.session.off('stop');
         await this.stopBackground();
         await this.session.deactivate();
-        hilog.info(DOMAIN, TAG, 'AVSession deactivated');
+        hilog.info(DOMAIN, TAG, 'AVSession deactivated + listeners off');
       } catch (e) {
         hilog.error(DOMAIN, TAG, 'deactivate: %s', String(e));
       }
