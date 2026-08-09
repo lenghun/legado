@@ -220,8 +220,8 @@ struct ReaderPage {
       );
       BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
       const verify = BookshelfManager.getInstance().getItem(this.params.bookKey);
-      hilog.info(0x9901, TAG, '[aboutToDisappear] verify: chapter=%d page=%d chunk=%d',
-        verify?.lastChapterIndex || -1, verify?.lastPageIndex || -1, verify?.lastChunkIndex || -1);
+      hilog.info(0x9901, TAG, '[aboutToDisappear] verify: bookKey=%s chapter=%d page=%d chunk=%d',
+        this.params.bookKey, verify?.lastChapterIndex ?? -1, verify?.lastPageIndex ?? -1, verify?.lastChunkIndex ?? -1);
     }
   }
 
