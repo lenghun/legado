@@ -234,6 +234,11 @@ export class BookSourceEngine {
   }
 
   async fetchUrl(url: string, method: string, body: string, headersStr: string): Promise<string> {
+    // 安全：只允许 http/https 协议，阻止 file:// data: ftp: 等
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      hilog.warn(DOMAIN, TAG, 'fetchUrl blocked: non-http protocol, url=%s', url.substring(0, 30));
+      return '';
+    }
     hilog.info(DOMAIN, TAG, 'fetchUrl: %s %s', method, url);
     const httpRequest = http.createHttp();
     try {
