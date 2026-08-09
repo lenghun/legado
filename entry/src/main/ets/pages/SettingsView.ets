@@ -64,20 +64,20 @@ export struct SettingsView {
       // TTS 引擎选择
       Row() {
         Column() {
-          Text('语音引擎').fontSize(15).fontColor('#e0e0e0')
-          Text(this.currentPersonDesc).fontSize(12).fontColor('#888').margin({ top: 2 })
+          Text('语音引擎').fontSize(15).fontColor($r('app.color.text_primary'))
+          Text(this.currentPersonDesc).fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 2 })
         }
         .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
         Text('ⓘ')
-          .fontSize(16).fontColor('#666').width(28).textAlign(TextAlign.Center)
+          .fontSize(16).fontColor($r('app.color.text_hint')).width(28).textAlign(TextAlign.Center)
           .onClick(() => {
             showAlert('语音引擎', '选择系统 TTS 声音。\n\n• 不同声音有不同的音色和语调\n• 切换后需重新播放生效\n• 部分声音需要联网', '知道了', () => {});
           })
 
         Button(this.loadingVoices ? '加载中...' : '选择')
           .height(32).fontSize(13)
-          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
           .margin({ left: 8 })
           .enabled(!this.loadingVoices)
           .onClick(() => {
@@ -95,26 +95,26 @@ export struct SettingsView {
           })
       }
       .width('100%').padding(16)
-      .backgroundColor('#121212')
+      .backgroundColor($r('app.color.bg_card'))
       .borderRadius(8).margin({ left: 12, right: 12, top: 16 })
 
       // Cache row
       Row() {
         Column() {
-          Text('章节缓存').fontSize(15).fontColor('#e0e0e0')
-          Text(`${this.cacheSize} 条已缓存`).fontSize(12).fontColor('#888').margin({ top: 2 })
+          Text('章节缓存').fontSize(15).fontColor($r('app.color.text_primary'))
+          Text(`${this.cacheSize} 条已缓存`).fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 2 })
         }
         .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
         Text('ⓘ')
-          .fontSize(16).fontColor('#666').width(28).textAlign(TextAlign.Center)
+          .fontSize(16).fontColor($r('app.color.text_hint')).width(28).textAlign(TextAlign.Center)
           .onClick(() => {
             showAlert('章节缓存', '已阅读过的章节内容会自动缓存到本地。\n\n• 离线时可阅读已缓存章节\n• 最多缓存 100 章\n• 清除后需重新联网加载', '知道了', () => {});
           })
 
         Button('清除', { type: ButtonType.Normal })
           .height(32).fontSize(13)
-          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
           .margin({ left: 8 })
           .enabled(this.cacheSize > 0)
           .onClick(() => {
@@ -125,27 +125,27 @@ export struct SettingsView {
           })
       }
       .width('100%').padding(16)
-      .backgroundColor('#121212')
+      .backgroundColor($r('app.color.bg_card'))
       .borderRadius(8).margin({ left: 12, right: 12, top: 8 })
 
       // About
       Column() {
         Row() {
-          Text('版本').fontSize(14).fontColor('#e0e0e0').layoutWeight(1)
-          Text('1.0.1').fontSize(14).fontColor('#888')
+          Text('版本').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
+          Text('1.0.1').fontSize(14).fontColor($r('app.color.text_secondary'))
         }
         .width('100%').padding({ top: 14, bottom: 10 })
 
         Row() {
-          Text('Bundle').fontSize(14).fontColor('#e0e0e0').layoutWeight(1)
-          Text('com.legadoTeam.app').fontSize(12).fontColor('#888')
+          Text('Bundle').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
+          Text('com.legadoTeam.app').fontSize(12).fontColor($r('app.color.text_secondary'))
         }
         .width('100%').padding({ bottom: 10 })
 
         // 隐私政策入口
         Row() {
-          Text('隐私政策').fontSize(14).fontColor('#e0e0e0').layoutWeight(1)
-          Text('查看').fontSize(14).fontColor('#64b5f6')
+          Text('隐私政策').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
+          Text('查看').fontSize(14).fontColor($r('app.color.accent_blue'))
         }
         .width('100%').padding({ bottom: 14 })
         .onClick(() => {
@@ -160,7 +160,7 @@ export struct SettingsView {
         })
       }
       .width('100%').padding({ left: 16, right: 16 })
-      .backgroundColor('#121212')
+      .backgroundColor($r('app.color.bg_card'))
       .borderRadius(8).margin({ left: 12, right: 12, top: 8 })
     }
     .width('100%').height('100%')

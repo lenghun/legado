@@ -59,7 +59,7 @@ struct MainPage {
     Text(title)
       .fontSize(14)
       .fontWeight(this.currentTab === index ? FontWeight.Bold : FontWeight.Normal)
-      .fontColor(this.currentTab === index ? '#ffffff' : '#666')
+      .fontColor(this.currentTab === index ? '#ffffff' : $r('app.color.text_hint'))
       .height(56)
       .textAlign(TextAlign.Center)
   }
@@ -85,9 +85,9 @@ struct MainPage {
       .onChange((index: number) => { this.currentTab = index; this.refreshTrigger++; })
       .barWidth('100%')
       .barHeight(56)
-      .backgroundColor('#121212')
+      .backgroundColor($r('app.color.bg_card'))
     }
-    .width('100%').height('100%').backgroundColor('#000000')
+    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
     .padding({ top: this.statusBarInset })
     .expandSafeArea()
   }

@@ -30,11 +30,11 @@ export struct ChapterListItems {
       // 搜索框
       Row({ space: 8 }) {
         TextInput({ placeholder: '搜索章节...', text: this.searchText })
-          .fontSize(14).fontColor('#e0e0e0').layoutWeight(1)
-          .backgroundColor('#1E1E1E').borderRadius(8).height(36)
+          .fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
+          .backgroundColor($r('app.color.bg_button')).borderRadius(8).height(36)
           .onChange((v: string) => { this.searchText = v; })
         if (this.searchText.length > 0) {
-          Button('✕').width(36).height(36).fontSize(14).backgroundColor('#1E1E1E').fontColor('#888')
+          Button('✕').width(36).height(36).fontSize(14).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary'))
             .onClick(() => { this.searchText = ''; })
         }
       }
@@ -45,21 +45,21 @@ export struct ChapterListItems {
         ForEach(this.getFilteredChapters(), (item: ChapterItem, fIdx: number) => {
           ListItem() {
             Row() {
-              Text(`${this.getOriginalIndex(fIdx) + 1}.`).fontSize(12).fontColor('#666').width(40)
+              Text(`${this.getOriginalIndex(fIdx) + 1}.`).fontSize(12).fontColor($r('app.color.text_hint')).width(40)
               Text(item.name).fontSize(14)
-                .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? '#64b5f6' : '#e0e0e0')
+                .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? $r('app.color.accent_blue') : $r('app.color.text_primary'))
                 .maxLines(1).layoutWeight(1)
             }
             .width('100%')
             .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-            .backgroundColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? '#0D2840' : '#121212')
+            .backgroundColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? $r('app.color.accent_blue_bg') : $r('app.color.bg_card'))
             .onClick(() => { this.onItemClick(this.getOriginalIndex(fIdx)); })
           }
         })
       }
       .width('100%')
       .layoutWeight(1)
-      .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
+      .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
       .onScrollIndex((start: number, end: number) => {
         // 首次渲染时滚动到当前章节
       })

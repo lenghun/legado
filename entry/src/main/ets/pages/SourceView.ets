@@ -46,18 +46,18 @@ export struct SourceView {
       Row({ space: 8 }) {
         TextInput({ placeholder: '搜索书源...', text: this.filterKeyword })
           .layoutWeight(1)
-          .backgroundColor('#1E1E1E').borderRadius(8).fontColor('#e0e0e0')
+          .backgroundColor($r('app.color.bg_button')).borderRadius(8).fontColor($r('app.color.text_primary'))
           .onChange((v: string) => {
             this.filterKeyword = v;
             this.applyFilter();
           })
         Button('搜索', { type: ButtonType.Normal })
           .width(60).height(40)
-          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
           .onClick(() => { this.applyFilter(); })
         Button('⋮', { type: ButtonType.Normal })
           .width(36).height(40).fontSize(18)
-          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding(8)
@@ -67,7 +67,7 @@ export struct SourceView {
         Flex({ wrap: FlexWrap.Wrap }) {
           Button('网络导入', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               this.networkImportUrl = '';
@@ -75,14 +75,14 @@ export struct SourceView {
             })
           Button('二维码导入', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               this.scanQRCode();
             })
           Button('连接检测', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               this.checkStatus = '正在检验书源，完成后通知您...';
@@ -98,7 +98,7 @@ export struct SourceView {
             })
           Button('批量编辑', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               this.batchMode = true;
@@ -106,7 +106,7 @@ export struct SourceView {
             })
           Button('帮助 ⓘ', { type: ButtonType.Normal })
             .height(32).margin(4)
-            .backgroundColor('#1E1E1E').fontColor('#888').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               showAlert('书源管理说明', '• 搜索框：过滤当前已有书源\n\n• 网络导入：从URL导入书源\n• 二维码导入：扫码导入\n• 连接检测：检测书源可用性\n• 批量编辑：勾选删除\n\n• 开关：启用/禁用书源\n• 长按书源：删除单个', '知道了', () => {});
@@ -120,11 +120,11 @@ export struct SourceView {
         Row({ space: 8 }) {
           TextInput({ placeholder: '书源URL或合集链接', text: this.networkImportUrl })
             .layoutWeight(1).height(36).fontSize(13)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff')
+            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff')
             .onChange((v: string) => { this.networkImportUrl = v })
           Button('导入', { type: ButtonType.Normal })
             .height(36).fontSize(13)
-            .backgroundColor('#64b5f6').fontColor('#000000').borderRadius(8)
+            .backgroundColor($r('app.color.accent_blue')).fontColor($r('app.color.bg_main')).borderRadius(8)
             .onClick(() => {
               if (this.networkImportUrl) {
                 this.showImportInput = false;
@@ -133,7 +133,7 @@ export struct SourceView {
             })
           Button('取消', { type: ButtonType.Normal })
             .height(36).fontSize(13)
-            .backgroundColor('#1E1E1E').fontColor('#888').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(8)
             .onClick(() => { this.showImportInput = false; })
         }
         .width('100%').padding({ left: 12, right: 12, bottom: 8 })
@@ -142,8 +142,8 @@ export struct SourceView {
       // Check status indicator
       if (this.checkStatus) {
         Row({ space: 8 }) {
-          LoadingProgress().width(20).height(20).color('#64b5f6')
-          Text(this.checkStatus).fontSize(13).fontColor('#64b5f6')
+          LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
+          Text(this.checkStatus).fontSize(13).fontColor($r('app.color.accent_blue'))
         }
         .width('100%').padding(12)
       }
@@ -151,8 +151,8 @@ export struct SourceView {
       // Import status indicator
       if (this.importStatus) {
         Row({ space: 8 }) {
-          LoadingProgress().width(20).height(20).color('#64b5f6')
-          Text(this.importStatus).fontSize(13).fontColor('#64b5f6')
+          LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
+          Text(this.importStatus).fontSize(13).fontColor($r('app.color.accent_blue'))
         }
         .width('100%').padding(12)
       }
@@ -161,10 +161,10 @@ export struct SourceView {
       if (this.batchMode) {
         Row({ space: 8 }) {
           Text(`已选 ${this.selectedUrls.length} 项`)
-            .fontSize(13).fontColor('#888').layoutWeight(1)
+            .fontSize(13).fontColor($r('app.color.text_secondary')).layoutWeight(1)
           Button('全选', { type: ButtonType.Normal })
             .height(28).fontSize(12)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               const all: string[] = [];
               for (const s of this.filteredSources) { all.push(s.url); }
@@ -172,7 +172,7 @@ export struct SourceView {
             })
           Button('删除', { type: ButtonType.Normal })
             .height(28).fontSize(12)
-            .backgroundColor('#ef5350').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor($r('app.color.danger_red')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               if (this.selectedUrls.length === 0) return;
               const count = this.selectedUrls.length;
@@ -189,7 +189,7 @@ export struct SourceView {
             })
           Button('完成', { type: ButtonType.Normal })
             .height(28).fontSize(12)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.batchMode = false;
               this.selectedUrls = [];
@@ -201,14 +201,14 @@ export struct SourceView {
       // Status line
       if (!this.batchMode) {
         Text(`${this.allSources.length}个书源 · ${this.srcMgr.getEnabledCount()}个可用 · 长按删除`)
-          .width('100%').fontSize(12).fontColor('#888')
+          .width('100%').fontSize(12).fontColor($r('app.color.text_secondary'))
           .padding({ left: 12, top: 4, bottom: 4 })
       }
 
       // Source list
       if (this.filteredSources.length === 0) {
         Column() {
-          Text('暂无书源').fontSize(15).fontColor('#666')
+          Text('暂无书源').fontSize(15).fontColor($r('app.color.text_hint'))
           Text('点击右上角 ⋮ 导入书源').fontSize(13).fontColor('#555').margin({ top: 4 })
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
@@ -230,10 +230,10 @@ export struct SourceView {
                     .margin({ right: 8 })
                 } else {
                   Text(source.available ? '●' : '○')
-                    .fontSize(10).fontColor(source.available ? '#888' : '#555').width(12)
+                    .fontSize(10).fontColor(source.available ? $r('app.color.text_secondary') : '#555').width(12)
                 }
                 Text(source.name)
-                  .fontSize(15).fontColor('#e0e0e0').layoutWeight(1).maxLines(1)
+                  .fontSize(15).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
                 if (!this.batchMode) {
                   Toggle({ type: ToggleType.Switch, isOn: source.enabled })
                     .onChange((on: boolean) => {
@@ -244,7 +244,7 @@ export struct SourceView {
                 }
               }
               .width('100%').padding({ left: 12, right: 12, top: 14, bottom: 14 })
-              .backgroundColor('#121212')
+              .backgroundColor($r('app.color.bg_card'))
               .gesture(
                 LongPressGesture().onAction(() => {
                   if (!this.batchMode) {
@@ -261,7 +261,7 @@ export struct SourceView {
           })
         }
         .width('100%').layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
+        .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
       }
     }
     .width('100%').height('100%')

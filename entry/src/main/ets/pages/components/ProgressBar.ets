@@ -12,7 +12,7 @@ export struct ProgressBar {
     if (this.active) {
       Row()
         .width('100%').height(2)
-        .backgroundColor('#64b5f6')
+        .backgroundColor($r('app.color.accent_blue'))
         .opacity(this.barOpacity)
         .animation({ duration: 700, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate })
         .position({ x: 0, y: 0 })

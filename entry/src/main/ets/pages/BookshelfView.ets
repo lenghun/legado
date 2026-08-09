@@ -69,7 +69,7 @@ export struct BookshelfView {
         if (this.searchResults.length > 0) {
           Button('←', { type: ButtonType.Normal })
             .width(40).height(40)
-            .backgroundColor('#1E1E1E').fontColor('#e0e0e0').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(8)
             .onClick(() => {
               this.searchResults = [];
               this.keyword = '';
@@ -77,12 +77,12 @@ export struct BookshelfView {
         }
         TextInput({ placeholder: '搜索小说...', text: this.keyword })
           .layoutWeight(1)
-          .backgroundColor('#1E1E1E').borderRadius(8).fontColor('#e0e0e0')
+          .backgroundColor($r('app.color.bg_button')).borderRadius(8).fontColor($r('app.color.text_primary'))
           .onChange((v: string) => { this.keyword = v; })
           .onSubmit(() => { this.doSearch(); })
         Button('搜索', { type: ButtonType.Normal })
           .width(60).height(40)
-          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
           .enabled(!this.searching && this.sources.length > 0)
           .onClick(() => {
             inputMethod.getController().stopInputSession().catch((e: Error) => {
@@ -92,7 +92,7 @@ export struct BookshelfView {
           })
         Button('⋮', { type: ButtonType.Normal })
           .width(36).height(40).fontSize(18)
-          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding(8)
@@ -102,7 +102,7 @@ export struct BookshelfView {
         Row({ space: 8 }) {
           Button('导入本地', { type: ButtonType.Normal })
             .height(32)
-            .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
               this.pickLocalFile();
@@ -115,11 +115,11 @@ export struct BookshelfView {
       if (this.searchResults.length === 0) {
         if (this.searching && this.searchProgress) {
           Text(this.searchProgress)
-            .width('100%').fontSize(12).fontColor('#64b5f6')
+            .width('100%').fontSize(12).fontColor($r('app.color.accent_blue'))
             .padding({ left: 12, top: 4, bottom: 4 })
         } else {
           Text(`${this.bookshelf.length}本书 · ${this.sources.length}个书源 · 长按删除`)
-            .width('100%').fontSize(12).fontColor('#888')
+            .width('100%').fontSize(12).fontColor($r('app.color.text_secondary'))
             .padding({ left: 12, top: 4, bottom: 4 })
         }
       }
@@ -137,21 +137,21 @@ export struct BookshelfView {
             ListItem() {
               Row({ space: 12 }) {
                 Column() {
-                  Text(item.bookName).fontSize(16).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
+                  Text(item.bookName).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
                   Row({ space: 6 }) {
-                    Text(item.author).fontSize(13).fontColor('#888').maxLines(1).layoutWeight(1)
+                    Text(item.author).fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
                     if (item.sourceUrls.length > 1) {
-                      Text(`${item.sourceUrls.length}源`).fontSize(11).fontColor('#888')
+                      Text(`${item.sourceUrls.length}源`).fontSize(11).fontColor($r('app.color.text_secondary'))
                     }
                   }
                   if (item.lastChapterName) {
-                    Text('读到: ' + item.lastChapterName).fontSize(12).fontColor('#666').maxLines(1)
+                    Text('读到: ' + item.lastChapterName).fontSize(12).fontColor($r('app.color.text_hint')).maxLines(1)
                   }
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
               .width('100%').padding(14)
-              .backgroundColor('#121212')
+              .backgroundColor($r('app.color.bg_card'))
               .onClick(() => { this.openBookshelfItem(item); })
               .gesture(
                 LongPressGesture().onAction(() => {
@@ -165,11 +165,11 @@ export struct BookshelfView {
           })
         }
         .width('100%').layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: '#1A1A1A', startMargin: 12, endMargin: 12 })
+        .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
       } else if (!this.searching) {
         // Empty state — no icon, just text
         Column() {
-          Text('暂无书籍').fontSize(15).fontColor('#666')
+          Text('暂无书籍').fontSize(15).fontColor($r('app.color.text_hint'))
           Text('搜索小说或导入本地书籍').fontSize(13).fontColor('#555').margin({ top: 4 })
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
@@ -179,7 +179,7 @@ export struct BookshelfView {
         Column({ space: 4 }) {
           LoadingProgress().width(28).height(28)
           if (this.searchProgress) {
-            Text(this.searchProgress).fontSize(12).fontColor('#888')
+            Text(this.searchProgress).fontSize(12).fontColor($r('app.color.text_secondary'))
           }
         }
         .width('100%').margin({ bottom: 12 })

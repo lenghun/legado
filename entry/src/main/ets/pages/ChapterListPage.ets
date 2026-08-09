@@ -67,8 +67,8 @@ struct ChapterListPage {
       Row({ space: 8 }) {
         Button('←').width(36).height(36).onClick(() => { router.back(); })
         Column() {
-          Text(this.params.bookName || '未知').fontSize(16).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
-          Text(this.params.author || '').fontSize(12).fontColor('#888').maxLines(1)
+          Text(this.params.bookName || '未知').fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+          Text(this.params.author || '').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1)
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       }
       .width('100%').padding({ left: 8, right: 8, top: this.statusBarInset })
@@ -76,14 +76,14 @@ struct ChapterListPage {
       // Continue reading button
       if (this.params.lastChapterIndex > 0 && this.params.lastChapterIndex < this.chapters.length) {
         Button(`继续阅读: ${this.params.lastChapterName || '第' + (this.params.lastChapterIndex + 1) + '章'}`)
-          .width('90%').height(44).fontSize(14).backgroundColor('#0D2840').fontColor('#64b5f6')
+          .width('90%').height(44).fontSize(14).backgroundColor($r('app.color.accent_blue_bg')).fontColor($r('app.color.accent_blue'))
           .margin({ top: 4, bottom: 4 })
           .onClick(() => { this.openChapter(this.params.lastChapterIndex); })
       }
 
       ChapterListItems({ chapters: this.chapters, currentChapterIndex: this.params.lastChapterIndex, onItemClick: (idx: number) => { this.openChapter(idx); } })
     }
-    .width('100%').height('100%').backgroundColor('#000000')
+    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
   }
 
   /** UX: Update position + router.back() — ReaderPage.onPageShow detects the change and reloads */

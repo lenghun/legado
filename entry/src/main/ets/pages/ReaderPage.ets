@@ -456,7 +456,7 @@ struct ReaderPage {
         this.ReaderContent()
       }
     }
-    .width('100%').height('100%').backgroundColor('#000000')
+    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
   }
 
   @Builder ReaderContent() {
@@ -464,20 +464,20 @@ struct ReaderPage {
       // UX: top progress bar — 2px overlay, doesn't block UI
       ProgressBar({ active: this.listLoading || this.loading })
       if (this.listLoading) {
-        Column() { Text('正在加载目录...').fontSize(14).fontColor('#888') }
+        Column() { Text('正在加载目录...').fontSize(14).fontColor($r('app.color.text_secondary')) }
           .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else if (this.loading && !this.content) {
-        Column() { Text('正在加载...').fontSize(14).fontColor('#888') }
+        Column() { Text('正在加载...').fontSize(14).fontColor($r('app.color.text_secondary')) }
           .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else if (this.errorMsg) {
         Column({ space: 12 }) {
-          Text(this.errorMsg).fontSize(14).fontColor('#ef5350').textAlign(TextAlign.Center)
+          Text(this.errorMsg).fontSize(14).fontColor($r('app.color.danger_red')).textAlign(TextAlign.Center)
           Row({ space: 8 }) {
             Button('重试', { type: ButtonType.Normal }).height(36)
-              .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+              .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
               .onClick(() => { if (this.params.totalChapters === 0) { this.loadChapterList(); } else { this.loadContent(); } })
             Button('换源', { type: ButtonType.Normal }).height(36)
-              .backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8)
+              .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(8)
               .onClick(() => { this.openSwitchPanel(); })
           }
         }
@@ -490,7 +490,7 @@ struct ReaderPage {
               Text(item.text)
                 .fontSize(24)
                 .lineHeight(42)
-                .fontColor(item.isReading ? '#64b5f6' : '#e0e0e0')
+                .fontColor(item.isReading ? $r('app.color.accent_blue') : $r('app.color.text_primary'))
                 .textAlign(TextAlign.Start)
                 .width('100%')
             })
@@ -529,18 +529,18 @@ struct ReaderPage {
           Row() {
             Button('返回', { type: ButtonType.Normal })
               .height(36)
-              .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+              .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
               .onClick(() => { router.back({ url: 'pages/MainPage' }); })
 
             if (!this.listLoading && !this.loading && !this.errorMsg) {
               Button('目录', { type: ButtonType.Normal })
                 .height(36).layoutWeight(1).margin({ left: 8, right: 8 })
-                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+                .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
                 .onClick(() => { this.openChapterList(); })
 
               Button('换源', { type: ButtonType.Normal })
                 .height(36)
-                .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+                .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
                 .onClick(() => { this.openSwitchPanel(); })
             }
           }
@@ -550,17 +550,17 @@ struct ReaderPage {
             Row() {
               Column() {
                 Text(this.params.chapterList?.[this.currentIdx]?.name || '')
-                  .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#e0e0e0').maxLines(1)
+                  .fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
                 Text(`${this.params.bookName || ''} · ${this.currentIdx + 1}/${this.params.totalChapters}章`)
-                  .fontSize(12).fontColor('#666').maxLines(1)
+                  .fontSize(12).fontColor($r('app.color.text_hint')).maxLines(1)
               }.alignItems(HorizontalAlign.Start).layoutWeight(1)
             }
             .width('100%').padding({ left: 16, right: 16, top: 4, bottom: 8 })
           }
         }
         .width('100%')
-        .backgroundColor('#000000')
-        .border({ width: { bottom: 0.5 }, color: '#1A1A1A' })
+        .backgroundColor($r('app.color.bg_main'))
+        .border({ width: { bottom: 0.5 }, color: $r('app.color.divider') })
         .position({ x: 0, y: 0 })
       }
 
@@ -569,28 +569,28 @@ struct ReaderPage {
         Row() {
             if (this.isPlaying) {
               Button(`${SPEEDS[this.speedIdx]}x`, { type: ButtonType.Normal })
-                .width(72).height(44).backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8).fontSize(15)
+                .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8).fontSize(15)
                 .onClick(() => { this.cycleSpeed(); })
               Button('暂停', { type: ButtonType.Normal })
-                .layoutWeight(1).height(48).backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(12).fontSize(18)
+                .layoutWeight(1).height(48).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(12).fontSize(18)
                 .margin({ left: 8, right: 8 }).enabled(!this.isToggling).onClick(() => { this.togglePlay(); })
 
               if (this.sleepMinutes > 0) {
                 Button(`${this.sleepRemaining}min`, { type: ButtonType.Normal })
-                  .width(72).height(44).backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8).fontSize(13)
+                  .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(8).fontSize(13)
                   .onClick(() => { this.toggleSleepTimer(); })
               } else if (this.sleepMinutes === -1) {
                 Button('本节后', { type: ButtonType.Normal })
-                  .width(72).height(44).backgroundColor('#1E1E1E').fontColor('#64b5f6').borderRadius(8).fontSize(13)
+                  .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(8).fontSize(13)
                   .onClick(() => { this.toggleSleepTimer(); })
               } else {
                 Button('定时', { type: ButtonType.Normal })
-                  .width(72).height(44).backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+                  .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
                   .onClick(() => { this.toggleSleepTimer(); })
               }
             } else {
               Button('听书', { type: ButtonType.Normal })
-                .width('100%').height(48).backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(12).fontSize(18)
+                .width('100%').height(48).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(12).fontSize(18)
                 .enabled(!this.isToggling).onClick(() => { this.togglePlay(); })
             }
           }
@@ -598,14 +598,14 @@ struct ReaderPage {
           .justifyContent(FlexAlign.SpaceEvenly)
           .padding({ top: 8, bottom: 32, left: 16, right: 16 })
           .backgroundColor('#0A0A0A')
-          .border({ width: { top: 0.5 }, color: '#1A1A1A' })
+          .border({ width: { top: 0.5 }, color: $r('app.color.divider') })
           .position({ x: 0, y: '100%' })
           .markAnchor({ x: 0, y: '100%' })
       }
 
       // Status message overlay
       if (this.statusMsg) {
-        Text(this.statusMsg).fontSize(13).fontColor('#888').backgroundColor('#000000')
+        Text(this.statusMsg).fontSize(13).fontColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_main'))
           .padding({ left: 12, right: 12, top: 4, bottom: 4 }).borderRadius(4)
           .position({ x: '50%', y: '100%' }).markAnchor({ x: '50%', y: '100%' }).offset({ y: -70 })
       }
@@ -619,11 +619,11 @@ struct ReaderPage {
       Row({ space: 8 }) {
         Button('返回', { type: ButtonType.Normal })
           .height(36)
-          .backgroundColor('#1E1E1E').fontColor('#ffffff').borderRadius(8)
+          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
           .onClick(() => { this.showSwitchPanel = false; })
 
         Text('换源 - ' + (this.params.bookName || ''))
-          .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#e0e0e0')
+          .fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
           .layoutWeight(1).maxLines(1)
       }
       .width('100%').padding(8)
@@ -632,7 +632,7 @@ struct ReaderPage {
       if (this.switchLoading) {
         Column({ space: 8 }) {
           LoadingProgress().width(40).height(40)
-          Text('正在搜索书源...').fontSize(14).fontColor('#888')
+          Text('正在搜索书源...').fontSize(14).fontColor($r('app.color.text_secondary'))
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
@@ -643,21 +643,21 @@ struct ReaderPage {
                 Column() {
                   Text(opt.name)
                     .fontSize(16).fontWeight(FontWeight.Medium)
-                    .fontColor(opt.isCurrent ? '#666' : '#e0e0e0').maxLines(1)
+                    .fontColor(opt.isCurrent ? $r('app.color.text_hint') : $r('app.color.text_primary')).maxLines(1)
                   if (opt.isCurrent) {
-                    Text('当前书源').fontSize(11).fontColor('#666')
+                    Text('当前书源').fontSize(11).fontColor($r('app.color.text_hint'))
                   } else if (opt.status) {
-                    Text(opt.status).fontSize(11).fontColor(opt.status === '未找到' ? '#ef5350' : '#64b5f6')
+                    Text(opt.status).fontSize(11).fontColor(opt.status === '未找到' ? $r('app.color.danger_red') : $r('app.color.accent_blue'))
                   } else if (!opt.isAssociated) {
-                    Text('未关联').fontSize(11).fontColor('#666')
+                    Text('未关联').fontSize(11).fontColor($r('app.color.text_hint'))
                   } else {
-                    Text('已关联').fontSize(11).fontColor('#64b5f6')
+                    Text('已关联').fontSize(11).fontColor($r('app.color.accent_blue'))
                   }
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
               .width('100%').padding(12).borderRadius(8)
-              .backgroundColor(opt.isCurrent ? '#0A0A0A' : '#121212')
+              .backgroundColor(opt.isCurrent ? '#0A0A0A' : $r('app.color.bg_card'))
               .opacity(opt.isCurrent || opt.status === '未找到' ? 0.5 : 1.0)
               .onClick(() => {
                 if (!opt.isCurrent && opt.status !== '未找到') {
