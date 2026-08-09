@@ -81,7 +81,7 @@ struct ChapterListPage {
           .onClick(() => { this.openChapter(this.params.lastChapterIndex); })
       }
 
-      ChapterListItems({ chapters: this.chapters, onItemClick: (idx: number) => { this.openChapter(idx); } })
+      ChapterListItems({ chapters: this.chapters, currentChapterIndex: this.params.lastChapterIndex, onItemClick: (idx: number) => { this.openChapter(idx); } })
     }
     .width('100%').height('100%').backgroundColor('#000000')
   }

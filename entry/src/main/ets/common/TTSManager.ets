@@ -32,6 +32,7 @@ export class TTSManager {
   private chunkParaMap: number[][] = [];
   private currentChunkIndex: number = 0;
   private speed: number = 1.0;
+  private person: number = 0;
   private isPlaying: boolean = false;
   private stateCallback: TTSStateCallback | null = null;
   private chapterCompleteCallback: (() => void) | null = null;
@@ -64,10 +65,12 @@ export class TTSManager {
     try {
       const saved = Storage.getInstance().get(SPEED_KEY, '1.0');
       this.speed = parseFloat(saved) || 1.0;
-    } catch (e) { this.speed = 1.0; }
+      const savedPerson = Storage.getInstance().get('tts_person', '0');
+      this.person = parseInt(savedPerson) || 0;
+    } catch (e) { this.speed = 1.0; this.person = 0; }
 
     const initParams: textToSpeech.CreateEngineParams = {
-      language: 'zh-CN', person: 0, online: 1,
+      language: 'zh-CN', person: this.person, online: 1,
       extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'EngineName' } as Record<string, Object>,
     };
     try {
@@ -273,6 +276,36 @@ export class TTSManager {
   isEngineReady(): boolean { return this.engine !== null; }
   hasContent(): boolean { return this.chunks.length > 0; }
   isCurrentlyPlaying(): boolean { return this.isPlaying; }
+
+  /** 查询系统可用的 TTS 声音列表 */
+  async listVoices(): Promise<textToSpeech.VoiceInfo[]> {
+    if (!this.engine) return [];
+    try {
+      const query: textToSpeech.VoiceQuery = { requestId: 'voice-query-' + Date.now(), online: 1 };
+      return await this.engine.listVoices(query);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'listVoices failed: %s', String(e));
+      return [];
+    }
+  }
+
+  /** 切换 TTS 声音 — 需要重新创建引擎 */
+  async setPerson(personId: number, description: string): Promise<void> {
+    this.person = personId;
+    Storage.getInstance().put('tts_person', String(personId));
+    Storage.getInstance().put('tts_person_desc', description);
+    hilog.info(DOMAIN, TAG, 'setPerson: person=%d desc=%s — will recreate engine on next speak', personId, description);
+    // 停止当前播放
+    if (this.isPlaying) { this.pause(); }
+    // 重新创建引擎
+    if (this.engine) {
+      try { this.engine.shutdown(); } catch (e) { /* ignore */ }
+      this.engine = null;
+    }
+    await this.init();
+  }
+
+  getPerson(): number { return this.person; }
 
   clear(): void {
     this.chunks = []; this.chunkParaMap = []; this.currentChunkIndex = 0; this.isPlaying = false;
