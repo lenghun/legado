@@ -2,7 +2,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
 import { TestContext } from './TestContext';
 import { paginate } from '../../../main/ets/common/Pagination';
-import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState, computeFlipLeftAction } from '../../../main/ets/common/ReadingFlow';
+import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState } from '../../../main/ets/common/ReadingFlow';
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata } from '../../../main/ets/common/AVSessionFlow';
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
@@ -5031,17 +5031,7 @@ export default function abilityTest() {
       expect(false).assertEqual(oldIdx === newIdx); // 索引不同，调用方需用 newIdx
     });
 
-    // 10. flipLeft 边界不越界（B07 首页前翻）
-    //     设计 §07: flipLeft(private) → 提取 computeFlipLeftAction 纯函数
-    it('ADV9_computeFlipLeftAction_boundaryNoOverflow', 0, () => {
-      // B07: 首页首章前翻 → noop（不越界）
-      expect('noop').assertEqual(computeFlipLeftAction(0, 0)); // 首页首章
-      expect('prevChapter').assertEqual(computeFlipLeftAction(0, 1)); // 首页非首章 → 前章末页
-      expect('decrementPage').assertEqual(computeFlipLeftAction(1, 0)); // 非首页 → 翻页
-      expect('decrementPage').assertEqual(computeFlipLeftAction(5, 3)); // 中间页
-    });
-
-    // === C. 设计文档已知限制锁定（5项）— 来源：OPENCODE_ADV_R9 C11-C15 ===
+        // === C. 设计文档已知限制锁定（5项）— 来源：OPENCODE_ADV_R9 C11-C15 ===
 
     // 11. hardSplit 字符边界切割→拼接完整（已知限制锁定）
     //     设计 §A5: hardSplit 字符边界硬切（O(n), 非段落感知）

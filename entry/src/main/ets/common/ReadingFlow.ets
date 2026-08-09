@@ -64,17 +64,3 @@ export function shouldAdvanceOnComplete(
   // Second onComplete = playback actually finished, advance
   return { advance: true, isSynthesis: false };
 }
-
-export type FlipLeftAction = 'decrementPage' | 'prevChapter' | 'noop';
-
-/**
- * Decide flipLeft action from current position.
- * Extracted from ReaderPage.flipLeft (private, untestable).
- * Boundary: (0,0) → 'noop' — first page of first chapter, no overflow.
- * ponytail: 3-branch decision, extracted per test约束 rule 5 (private→pure fn).
- */
-export function computeFlipLeftAction(currentPage: number, currentIdx: number): FlipLeftAction {
-  if (currentPage > 0) return 'decrementPage';
-  if (currentIdx > 0) return 'prevChapter';
-  return 'noop';
-}
