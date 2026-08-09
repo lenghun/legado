@@ -261,8 +261,7 @@ struct ReaderPage {
       this.buildPages();
       hilog.info(0x9901, TAG, '[loadContent] savedPage=%d totalPages=%d → currentPage=%d',
         this.savedPage, this.totalPages, Math.min(this.savedPage, Math.max(0, this.totalPages - 1)));
-      this.currentPage = Math.min(this.savedPage, Math.max(0, this.totalPages - 1));
-      this.updatePageParas(); // currentPage 变了，重新渲染当前页内容
+      this.setPage(Math.min(this.savedPage, Math.max(0, this.totalPages - 1)));
       this.savedPage = 0;
       // Preload adjacent chapters
       this.preloadAdjacent();
@@ -310,8 +309,7 @@ struct ReaderPage {
     }
     if (this.currentPage < this.totalPages - 1) {
       // Next page in same chapter
-      this.currentPage++;
-      this.updatePageParas();
+      this.setPage(this.currentPage + 1);
       hilog.info(0x9901, TAG, 'Auto-flip to page %d, speaking', this.currentPage);
       this.isPlaying = true;
       this.speakChapter();
@@ -394,7 +392,14 @@ struct ReaderPage {
     this.pageContent = result.content;
     this.pageParaStart = result.paraStart;
     this.totalPages = this.pageContent.length;
+  }
+
+  private setPage(page: number): void {
+    const old = this.currentPage;
+    const clamped = Math.max(0, Math.min(page, Math.max(0, this.totalPages - 1)));
+    this.currentPage = clamped;
     this.updatePageParas();
+    hilog.info(0x9901, TAG, '[setPage] %d→%d', old, clamped);
   }
 
   private updatePageParas(): void {
@@ -422,17 +427,15 @@ struct ReaderPage {
   private flipLeft(): void {
     hilog.info(0x9901, TAG, '[flipLeft] currentPage=%d isPlaying=%s', this.currentPage, String(this.isPlaying));
     if (this.currentPage > 0) {
-      this.currentPage--;
-      this.updatePageParas();
+      this.setPage(this.currentPage - 1);
       if (this.isPlaying) { hilog.info(0x9901, TAG, '[flipLeft] page→%d → speakChapter', this.currentPage); this.speakChapter(); }
     } else if (this.currentIdx > 0) {
       this.currentIdx--;
       this.preloadForward = false;
       this.autoContinue = false;
       this.loadContent().then(() => {
-        this.currentPage = this.totalPages - 1;
-        this.updatePageParas();
-        if (this.isPlaying) { this.speakChapter(); }
+         this.setPage(this.totalPages - 1);
+         if (this.isPlaying) { this.speakChapter(); }
       }).catch((e: Error) => { this.errorMsg = '加载失败: ' + e.message; });
     }
   }
@@ -440,17 +443,15 @@ struct ReaderPage {
   private flipRight(): void {
     hilog.info(0x9901, TAG, '[flipRight] currentPage=%d totalPages=%d isPlaying=%s', this.currentPage, this.totalPages, String(this.isPlaying));
     if (this.currentPage < this.totalPages - 1) {
-      this.currentPage++;
-      this.updatePageParas();
+      this.setPage(this.currentPage + 1);
       if (this.isPlaying) { hilog.info(0x9901, TAG, '[flipRight] page→%d → speakChapter', this.currentPage); this.speakChapter(); }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.currentIdx++;
       this.preloadForward = true;
       this.autoContinue = false;
       this.loadContent().then(() => {
-        this.currentPage = 0;
-        this.updatePageParas();
-        if (this.isPlaying) { this.speakChapter(); }
+         this.setPage(0);
+         if (this.isPlaying) { this.speakChapter(); }
       }).catch((e: Error) => { this.errorMsg = '加载失败: ' + e.message; });
     }
   }
