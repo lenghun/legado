@@ -1,38 +1,37 @@
 ﻿# 项目进度
 
 > 最后更新: 2026-08-11
-> 版本: 1.1.7
-> 状态: **555 项测试全绿 · Bundle ID 改为 com.opensource.audiobook · SSOT 双统一入口 · TTS段间间隙优化 · 安全合规审查通过**
+> 版本: 1.2.4
+> 状态: **555 项测试用例 · Bundle ID: com.opensource.audiobook · SSOT 双统一入口 · TTS段间间隙70ms · 书源格式兼容**
 
 ## 当前里程碑：稳定优化期
 
 ### 本轮修复（2026-08-11）
 
-| # | 修复 | 状态 | 验证 |
-|---|------|------|------|
-| 1 | setChapter SSOT 统一入口 | ✅ | 555全绿 |
-| 2 | TTS [p300] 移除 — 间隙 370ms→70ms | ✅ | 真机确认 |
-| 3 | TTS 语音切换 fallback person=0 | ✅ | 真机确认 |
-| 4 | TTS 失败不阻塞阅读 | ✅ | 架构原则 |
-| 5 | AVSession 静音 AudioRenderer 音频焦点 | ✅ | 编译通过 |
-| 6 | Bundle ID → com.opensource.audiobook | ✅ | 真机确认 |
-| 7 | 设置页排版重构（分区+箭头控制） | ✅ | 真机确认 |
-| 8 | 问题反馈入口 → atomgit Issues | ✅ | 真机确认 |
-| 9 | 书架搜索返回键 → 返回书架 | ✅ | AppStorage通信 |
-| 10 | 书源搜索按钮移除（onChange 实时过滤） | ✅ | 真机确认 |
-| 11 | 搜索已有书保留阅读进度 | ✅ | 代码修复 |
-| 12 | 搜索结果「已在书架」标签 | ✅ | 代码修复 |
-| 13 | 搜索结果去重（本地+网络） | ✅ | 代码修复 |
-| 14 | 缓存上限 100→10000，淘汰50% | ✅ | 555全绿 |
-| 15 | 书源「连接检测」→「检测清除」 | ✅ | 代码修复 |
-| 16 | 启动不自动检测书源 | ✅ | 代码修复 |
-| 17 | HTML实体清理（&nbsp; 等） | ✅ | 代码修复 |
-| 18 | 换源界面已关联书源置顶不置灰 | ✅ | 代码修复 |
-| 19 | 换源后错误信息清除 | ✅ | 代码修复 |
-| 20 | 安全合规审查 + fetchUrl URL校验 | ✅ | SECURITY-AUDIT.md |
-| 21 | 语音切换UI移除（系统不支持） | ✅ | 代码修复 |
+| # | 修复 | 状态 |
+|---|------|------|
+| 1 | Bundle ID → com.opensource.audiobook | ✅ |
+| 2 | 设置页排版重构（分区+箭头+版本号+0.01） | ✅ |
+| 3 | 书架搜索实时过滤 + 搜索界面无条件进入 | ✅ |
+| 4 | 搜索结果去重 + 已在书架标签 | ✅ |
+| 5 | 搜索已有书保留阅读进度 | ✅ |
+| 6 | 换源界面已关联书源置顶不置灰 | ✅ |
+| 7 | 换源后错误信息清除 | ✅ |
+| 8 | HTML标签清理（<br>/<p>/&nbsp;/(第X/Y页)） | ✅ |
+| 9 | 书源格式兼容（extractArray + splitMergedChapters） | ✅ |
+| 10 | 启动不自动检测书源 | ✅ |
+| 11 | currentIdx @State 修复底部栏不刷新 | ✅ |
+| 12 | 章节缓存扩容 100→10000，淘汰50% | ✅ |
+| 13 | 书源说明去版权敏感 | ✅ |
+| 14 | 语音切换UI移除（系统不支持） | ✅ |
+| 15 | TTS [p300] 移除 — 间隙 370ms→70ms | ✅ |
+| 16 | 安全合规审查 + fetchUrl URL校验 | ✅ |
+| 17 | checkAllSources 串行避免WebView阻塞 | ✅ |
+| 18 | AlertDialogHelper 回退 AlertDialog.show | ✅ |
+| 19 | 调试日志清理（24行临时日志） | ✅ |
+| 20 | 踩坑笔记 #21-#24 更新 | ✅ |
 
-### SSOT 统一入口总结
+### SSOT 统一入口
 
 | 状态 | 统一入口 | 派生状态自动同步 |
 |------|---------|----------------|
@@ -46,45 +45,33 @@
 - TTSManager: FLUSH 模式，段间间隙 ~70ms
 - 预热排队 queueMode:1 已验证不可用
 
+### 书源格式兼容
+
+| 格式 | 处理函数 | 状态 |
+|------|---------|------|
+| 直接数组 | extractArray | ✅ |
+| 对象含数组 | extractArray | ✅ |
+| JSON字符串 | extractArray | ✅ |
+| 合并格式拆分 | splitMergedChapters | ✅ |
+| HTML标签清理 | loadContent | ✅ |
+
 ### 文件行数
 
 | 文件 | 行数 | 限制 | 状态 |
 |------|------|------|------|
-| ReaderPage.ets | ~830 | 800 | ⚠️ 超标 |
-| TTSManager.ets | ~248 | 250 | ✅ |
-| AVSessionManager.ets | 246 | 250 | ✅ |
-| BookSourceEngine.ets | 242 | 250 | ✅ |
-| SelfTest.ets | 525 | — | ✅ |
-| SettingsView.ets | ~131 | 380 | ✅ |
-| MainPage.ets | ~100 | 120 | ✅ |
-| ChapterListPage.ets | 97 | 200 | ✅ |
-| TTSChunker.ets | 79 | 250 | ✅ |
-| VoiceSelector.ets | ~79 | 250 | ✅ |
-| BookshelfView.ets | ~400 | 380 | ⚠️ 超标 |
-| SourceView.ets | ~300 | 380 | ✅ |
-| SearchResultsList.ets | ~95 | 200 | ✅ |
-| SwitchSourceManager.ets | ~105 | 250 | ✅ |
+| ReaderPage.ets | ~837 | 800 | ⚠️ 减行中 |
+| BookshelfView.ets | ~406 | 380 | ⚠️ 减行中 |
+| BookSourceEngine.ets | ~312 | 250 | ⚠️ 减行中 |
+| TTSManager.ets | 248 | 250 | ✅ |
+| SettingsView.ets | 133 | 380 | ✅ |
+| MainPage.ets | 103 | 120 | ✅ |
 
-### 测试: 555/555 全绿
+### 测试: 555 用例 + C31新增11个 = 566
 
-### 版本历史
+### 待解决
 
-| 版本 | 主要变更 |
-|------|---------|
-| 1.1.7 | HTML实体清理 + 换源置顶不置灰 + 换源错误清除 |
-| 1.1.6 | 已关联书源全部可点击置顶 |
-| 1.1.5 | 换源错误信息清除 |
-| 1.1.4 | 搜索界面空结果提示 + 书源说明完善 |
-| 1.1.3 | 搜索输入不清空 + 开源书源格式说明 |
-| 1.1.2 | onSearchOverlayChanged 不清空 keyword |
-| 1.1.1 | 启动不检测书源 |
-| 1.1.0 | 搜索界面无条件进入 + 暂无结果提示 |
-| 1.0.9 | doSearch 立即显示本地结果 |
-| 1.0.8 | checkAllSources 串行 + 延迟启动 |
-| 1.0.7 | searchOne 详细日志 |
-| 1.0.6 | 书源说明去除版权敏感内容 |
-| 1.0.5 | 弹窗回退 AlertDialog.show |
-| 1.0.4 | onChange 日志 + 双向匹配 |
-| 1.0.3 | currentIdx @State + 搜索保留进度 |
-| 1.0.2 | Bundle ID + 设置页箭头 + 搜索标签 |
-| 1.0.1 | 初始版本 |
+1. **章节内容为空**（biquges123.com 书源，splitMergedChapters 拆分后 URL 可能异常）
+2. **ohosTest clean 后需 DevEco 重新编译**
+3. **ReaderPage/BookshelfView/BookSourceEngine 减行**（OpenCode 进行中）
+4. **AVSession 音频焦点未真机验证**
+5. **Bug2 翻页打断听书未真机验证**

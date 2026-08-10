@@ -5252,6 +5252,18 @@ export default function abilityTest() {
       expect('u2').assertEqual(result[1].url);
     });
 
+    // splitMergedChapters: 相对路径补全
+    it('splitMerged_relativeUrl', 0, () => {
+      const input: ChapterItem[] = [
+        { name: '第1章\n第2章\n第3章', url: 'https://example.com/book/1\n/book/2\n/book/3' }
+      ];
+      const result = splitMergedChapters(input);
+      expect(3).assertEqual(result.length);
+      expect('https://example.com/book/1').assertEqual(result[0].url);
+      expect('https://example.com/book/2').assertEqual(result[1].url);
+      expect('https://example.com/book/3').assertEqual(result[2].url);
+    });
+
     // splitMergedChapters: 多元素部分合并 → 逐个拆分
     it('splitMerged_partialMerged', 0, () => {
       const input: ChapterItem[] = [

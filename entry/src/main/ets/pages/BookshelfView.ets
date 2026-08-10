@@ -7,6 +7,7 @@ import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { sortResults, SearchResult, makeSearchKey } from '../common/SearchSort';
 import { showAlert } from '../common/AlertDialogHelper';
+import { BookshelfNavHelper } from '../common/BookshelfNavHelper';
 import { SearchResultsList } from './components/SearchResultsList';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { inputMethod } from '@kit.IMEKit';
@@ -101,7 +102,6 @@ export struct BookshelfView {
             const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
               b.bookName.includes(v) || b.author.includes(v) || v.includes(b.bookName)
             );
-            hilog.info(0x9901, TAG, '[onChange] keyword=%s bookshelfSize=%d localMatch=%d bookNames=[%s]', v, this.bookshelf.length, localMatch.length, this.bookshelf.map((b: BookshelfItem) => b.bookName).join(','));
             if (localMatch.length > 0) {
               this.searchResults = localMatch.map((b: BookshelfItem): SearchResult => {
                 return {
@@ -276,9 +276,7 @@ export struct BookshelfView {
   }
 
   private async doSearch(): Promise<void> {
-    if (!this.keyword) return;
-    hilog.info(0x9901, TAG, '[doSearch] keyword=%s bookshelfSize=%d sources=%d', this.keyword, this.bookshelf.length, this.sources.length);
-    const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
+    if (!this.keyword) return;    const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
       b.bookName.includes(this.keyword) || b.author.includes(this.keyword) || this.keyword.includes(b.bookName)
     );
     const localResults: SearchResult[] = localMatch.map((b: BookshelfItem): SearchResult => {
@@ -288,7 +286,6 @@ export struct BookshelfView {
         sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local',
       };
     });
-    hilog.info(0x9901, TAG, '[doSearch] localResults=%d bookNames=[%s]', localResults.length, localResults.map((r: SearchResult) => r.name).join(','));
     // 立即显示本地结果
     this.searchResults = localResults;
     if (this.sources.length === 0) {
@@ -311,14 +308,11 @@ export struct BookshelfView {
         const items = await Promise.race([
           this.engine.search(source.code, this.keyword, 1),
           timeout,
-        ]);
-        hilog.info(0x9901, TAG, '[searchOne] source=%s items=%d', source.name, items.length);
-        for (const item of items) {
+        ]);        for (const item of items) {
           const info: SourceInfo = { code: source.code, name: source.name };
           this.resultSourceMap.set(item.bookUrl, info);
           const key = makeSearchKey(item.name, item.author);
           const existing = bookMap.get(key);
-          hilog.info(0x9901, TAG, '[searchOne] item: name=%s author=%s key=%s existing=%s', item.name, item.author, key, String(existing !== undefined));
           if (existing) {
             existing.sourceCount++;
           } else {
@@ -329,9 +323,7 @@ export struct BookshelfView {
             };
             bookMap.set(key, sr);
           }
-        }
-        hilog.info(0x9901, TAG, '[searchOne] bookMap.size=%d after source=%s', bookMap.size, source.name);
-        if (this.searchRefreshTimer) clearTimeout(this.searchRefreshTimer);
+        }        if (this.searchRefreshTimer) clearTimeout(this.searchRefreshTimer);
         this.searchRefreshTimer = setTimeout(() => {
           // 去重：网络结果中排除已在本地结果中的书
           const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
@@ -352,7 +344,6 @@ export struct BookshelfView {
       await Promise.allSettled(batch.map(s => searchOne(s)));
       const searchedCount = Math.min(i + BATCH_SIZE, this.sources.length);
       this.searchProgress = `搜索中... ${searchedCount}/${this.sources.length}`;
-      hilog.info(0x9901, TAG, 'Searched %d/%d sources, %d results', searchedCount, this.sources.length, bookMap.size);
     }
 
     // Final flush — ensure last debounced results are applied immediately
@@ -365,35 +356,9 @@ export struct BookshelfView {
   }
 
   private openSearchResult(item: SearchResult): void {
-    const bookKey = BookshelfManager.makeBookKey(item.name, item.author);
-    const existing = BookshelfManager.getInstance().getBookshelf().find((b: BookshelfItem) => b.bookKey === bookKey);
-
-    if (existing) {
-      // 已在书架 → 保留阅读进度，直接跳转
-      hilog.info(0x9901, TAG, 'openSearchResult: book already in shelf, preserving progress');
-      const cached = this.resultSourceMap.get(item.bookUrl);
-      const sourceCode = cached ? cached.code : this.sources[0]?.code || '';
-      router.pushUrl({ url: 'pages/ReaderPage', params: this.buildReaderParams(item.bookUrl, item.name, bookKey, sourceCode, existing.lastChapterIndex, '', existing.lastPageIndex, existing.lastChunkIndex) });
-      return;
-    }
-
-    const cached = this.resultSourceMap.get(item.bookUrl);
-    const sourceUrl = cached ? this.srcMgr.getAllSources().find(s => s.code === cached.code)?.url || '' : '';
-    BookshelfManager.getInstance().addBook(item.name, item.author, sourceUrl, item.bookUrl, item.coverUrl);
-    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
-
-    // Auto-associate all sources that returned this book — so loadChapters has fallbacks
-    this.resultSourceMap.forEach((info: SourceInfo, url: string) => {
-      if (url === item.bookUrl) return; // already added
-      const srcUrl = this.srcMgr.getAllSources().find(s => s.code === info.code)?.url || '';
-      if (srcUrl && srcUrl !== sourceUrl) {
-        BookshelfManager.getInstance().addBook(item.name, item.author, srcUrl, url, item.coverUrl);
-        hilog.info(0x9901, TAG, 'Auto-associated source: %s for book: %s', srcUrl, item.name);
-      }
+    BookshelfNavHelper.openSearchResult(item, this.resultSourceMap, this.sources, () => {
+      this.bookshelf = BookshelfManager.getInstance().getBookshelf();
     });
-
-    const sourceCode = cached ? cached.code : this.sources[0]?.code || '';
-    router.pushUrl({ url: 'pages/ReaderPage', params: this.buildReaderParams(item.bookUrl, item.name, bookKey, sourceCode, 0, '', 0, 0) });
   }
 
   private openBookshelfItem(item: BookshelfItem): void {

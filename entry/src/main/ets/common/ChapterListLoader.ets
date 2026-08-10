@@ -45,19 +45,16 @@ export async function loadChapterListWithFallback(
   // 缓存优先
   const cached = ContentCache.getInstance().getChapterList(bookKey);
   if (cached) {
-    hilog.info(DOMAIN, TAG, 'loadChapterList: cached=%s', cached.substring(0, 100));
     try {
       const list = JSON.parse(cached) as ChapterItem[];
       if (list.length > 0) {
-        hilog.info(DOMAIN, TAG, 'Cache hit: %d chapters, first=%s', list.length, list[0].name);
+        hilog.info(DOMAIN, TAG, 'Cache hit: %d chapters', list.length);
         return { ok: true, chapters: list, sourceCode, bookUrl, error: '' };
       }
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'Cache corrupted, clearing: %s', String(e));
       ContentCache.getInstance().clearBook(bookKey);
     }
-  } else {
-    hilog.info(DOMAIN, TAG, 'loadChapterList: no cache, fetching from source');
   }
 
   // 尝试当前源
