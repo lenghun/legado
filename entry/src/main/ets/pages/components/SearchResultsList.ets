@@ -56,6 +56,13 @@ export struct SearchResultsList {
       }
 
       List({ space: 1 }) {
+        if (this.results.length === 0 && !this.searching) {
+          ListItem() {
+            Text('暂无搜索结果')
+              .fontSize(14).fontColor($r('app.color.text_hint'))
+              .width('100%').textAlign(TextAlign.Center).padding({ top: 40 })
+          }
+        }
         if (this.results.some((r: SearchResult) => r.isLocal)) {
           ListItem() {
             Text('本地书籍')

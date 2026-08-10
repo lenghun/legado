@@ -52,9 +52,7 @@ struct MainPage {
 
     AVSessionManager.getInstance().init(ctx).catch((e: Error) => { hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message); });
 
-    if (BookSourceManager.getInstance().getAllSources().length > 0) {
-      BookSourceManager.getInstance().checkAllSources().then(() => { this.refreshTrigger++; });
-    }
+    // 启动时不检测书源 — 需要时由用户手动触发（书源→检测清除）
 
     this.tts.init().then(() => { hilog.info(0x9901, TAG, 'TTS ready'); })
       .catch((e: Error) => { hilog.error(0x9901, TAG, 'TTS init failed: %s', e.message); });

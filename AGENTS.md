@@ -2,9 +2,9 @@
 
 ## 项目概述
 
-开源听书是一个 HarmonyOS NEXT 6.1+ 的小说听书应用。导入 Legado Tauri .js 书源，搜索小说，TTS 朗读，后台连续听书。
+开源听书是一个 HarmonyOS NEXT 6.1+ 的小说听书应用。支持导入第三方书源脚本（JSON 格式，兼容开源书源格式），搜索小说，TTS 朗读，后台连续听书。
 
-- **Bundle Name**: `com.legadoTeam.app`
+- **Bundle Name**: `com.opensource.audiobook`
 - **App 名称**: 开源听书
 - **平台**: HarmonyOS NEXT API 24
 - **语言**: ArkTS（严格模式）
@@ -27,6 +27,8 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │       └── ohosTest/ets/ ← 测试代码
 ├── AGENTS.md             ← 本文件（项目指令索引）
 ├── CLAUDE.md             ← 指向 AGENTS.md
+├── PRIVACY.md            ← 隐私政策
+├── SECURITY-AUDIT.md     ← 安全合规审查报告
 ├── run-tests.ps1         ← 强制验证脚本
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 ├── docs/                 ← 文档体系（三类：用例/分析/设计 + 流程/报告）
@@ -36,7 +38,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── design/           ← 设计文档（架构/接口契约/数据流/算法）
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
 │   ├── reports/          ← 验证报告（覆盖率/验证结果）
-│   └── _legacy/          ← 旧文档归档（迁移参考）
+│   └── archive/          ← 归档任务文件
 └── PROGRESS.md           ← 进度跟踪
 ```
 
@@ -82,7 +84,9 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 
 - ArkTS 严格模式，禁止 `any`/`unknown`/`delete`/`Set`
 - WebView 1x1 像素，URL 拦截通信（javaScriptProxy 不可用）
-- TTS playType:1（系统播放），onComplete=播放完成直接推进，不估算时间不用AudioRenderer
+- TTS playType:1（系统播放），onComplete=播放完成直接推进
+- TTS person=0（系统默认），语音切换已移除（系统 listVoices 返回的 person ID 被 createEngine 拒绝 1002300003）
+- TTS 失败不阻塞阅读（阅读是主体，听书是附加层）
 - bridge 返回结果必须带请求 ID
 - 子组件必须在自身 aboutToAppear 中加载数据
 - openSync 后必须 try/finally closeSync（防 fd 泄漏）
@@ -94,6 +98,8 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 - **UI 交互类用例优先用模拟器多轮验证到没问题为止，最后才上真机**
 - **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/workflow/05-文档优先流程.md`
 - **确认门控**：每个大环节开始前检查前序环节是否完成，未完成则从缺失环节从头再来
+- **版本号每次编译 +0.01**，设置页显示当前版本号
+- **启动时不检测书源** — 用户手动触发（书源→检测清除）
 
 ## 架构原则
 
@@ -102,6 +108,23 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 3. **外部依赖明确隔离**（BookSourceEngine/TTSManager/Storage）
 4. **每个文件单一职责，<250 行**
 5. **hilog 覆盖关键路径**
+6. **SSOT 双统一入口**：`setPage(page)` + `setChapter(idx)`
+7. **阅读是主体，听书是附加层** — TTS 任何失败不阻塞阅读
+8. **界面随数据变化** — 状态变量用 @State，UI 自动响应
+
+## SSOT 统一入口
+
+| 状态 | 统一入口 | 派生状态自动同步 |
+|------|---------|----------------|
+| currentPage | setPage(page) | updatePageParas + applyHighlight |
+| currentIdx | setChapter(idx) | savedPage=0 |
+
+## TTS 架构（v3.1）
+
+- **引擎创建**: VoiceSelector.createEngine — person=0 默认，失败回退 person=0
+- **分块**: TTSChunker — 每段一个 chunk，无 [p300] 标签
+- **播放**: TTSManager — FLUSH 模式（queueMode:0），段间间隙 ~70ms
+- **预热排队**: queueMode:1 已验证不可用（onComplete 41ms 未真正播放）
 
 ## 编译环境
 
@@ -116,7 +139,7 @@ ohpm            = E:\soft\DevEco Studio\tools\ohpm\bin\ohpm.bat
 ## 日志标签
 
 - `A09901` — MainPage / ReaderPage / ContentCache / Storage / SelfTest / BookSourceManager
-- `A09902` — TTSManager / AVSessionManager
-- `A09903` — BookSourceEngine
+- `A09902` — TTSManager / AVSessionManager / VoiceSelector
+- `A09903` — BookSourceEngine / HttpHelper
 - `A09904` — BookshelfManager
 - `A09905` — LocalBookManager

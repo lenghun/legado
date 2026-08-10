@@ -257,6 +257,15 @@ struct ReaderPage {
         }
       }
       if (!this.isAlive) return; // UX: cancel if user navigated away during fetch
+      // 清理 HTML 标签和实体
+      text = text.replace(/<br\s*\/?>/g, '\n').replace(/<p[^>]*>/g, '').replace(/<\/p>/g, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/g, ' ').replace(/&ensp;/g, ' ').replace(/&emsp;/g, ' ')
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
+        .replace(/&#\d+;/g, '').replace(/&#x[0-9a-fA-F]+;/g, '')
+        .replace(/\u00a0/g, ' ').replace(/\u2002/g, ' ').replace(/\u2003/g, ' ').replace(/\u2009/g, ' ')
+        .replace(/\(第\d+\/\d+页\)/g, '');
       this.content = text;
       this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
       // Prepend chapter title as first paragraph — same format as body text
@@ -674,9 +683,9 @@ struct ReaderPage {
               }
               .width('100%').padding(12).borderRadius(8)
               .backgroundColor(opt.isCurrent ? '#0A0A0A' : $r('app.color.bg_card'))
-              .opacity(opt.isCurrent || opt.status === '未找到' ? 0.5 : 1.0)
+              .opacity(opt.isCurrent ? 0.5 : 1.0)
               .onClick(() => {
-                if (!opt.isCurrent && opt.status !== '未找到') {
+                if (!opt.isCurrent) {
                   this.selectSource(opt, idx);
                 }
               })
@@ -769,6 +778,8 @@ struct ReaderPage {
   }
 
   private async switchSource(bookKey: string, newSourceUrl: string): Promise<void> {
+    this.errorMsg = '';
+    this.statusMsg = '正在切换书源...';
     const savedChapterName = this.params.chapterList?.[this.currentIdx]?.name || '';
     BookshelfManager.getInstance().switchSource(bookKey, newSourceUrl);
     const newSourceCode = BookSourceManager.getInstance().getSourceCode(newSourceUrl);
@@ -787,9 +798,11 @@ struct ReaderPage {
       this.setChapter(matchedIdx >= 0 ? matchedIdx : 0);
       hilog.info(0x9901, TAG, 'findChapterByName: matched at %d for %s', matchedIdx, savedChapterName);
       BookshelfManager.getInstance().updatePosition(bookKey, this.currentIdx, r.chapters[this.currentIdx].name, 0);
+      this.statusMsg = '';
       this.loadContent();
     } else {
-      this.statusMsg = r.error;
+      this.errorMsg = r.error;
+      this.statusMsg = '';
     }
   }
 

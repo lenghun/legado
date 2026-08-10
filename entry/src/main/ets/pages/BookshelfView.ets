@@ -52,9 +52,10 @@ export struct BookshelfView {
 
   /** MainPage.onBackPress 通过 AppStorage 通知清除搜索 */
   onSearchOverlayChanged(): void {
-    if (!this.hasSearchOverlay) {
+    // 只有从 false 变化时才清除（MainPage 返回键触发）
+    // onChange 中设置 hasSearchOverlay 不会触发清除，因为 keyword 已由 TextInput 管理
+    if (!this.hasSearchOverlay && this.searchResults.length > 0) {
       this.searchResults = [];
-      this.keyword = '';
       this.searching = false;
     }
   }
@@ -92,11 +93,15 @@ export struct BookshelfView {
           .onChange((v: string) => {
             this.keyword = v;
             // 输入时实时过滤书架
-            this.searchResults = [];
-            if (v.trim().length === 0) { this.hasSearchOverlay = false; return; }
+            if (v.trim().length === 0) {
+              this.searchResults = [];
+              this.hasSearchOverlay = false;
+              return;
+            }
             const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
-              b.bookName.includes(v) || b.author.includes(v)
+              b.bookName.includes(v) || b.author.includes(v) || v.includes(b.bookName)
             );
+            hilog.info(0x9901, TAG, '[onChange] keyword=%s bookshelfSize=%d localMatch=%d bookNames=[%s]', v, this.bookshelf.length, localMatch.length, this.bookshelf.map((b: BookshelfItem) => b.bookName).join(','));
             if (localMatch.length > 0) {
               this.searchResults = localMatch.map((b: BookshelfItem): SearchResult => {
                 return {
@@ -107,6 +112,7 @@ export struct BookshelfView {
               });
               this.hasSearchOverlay = true;
             } else {
+              this.searchResults = [];
               this.hasSearchOverlay = false;
             }
           })
@@ -142,8 +148,8 @@ export struct BookshelfView {
         .width('100%').padding({ left: 8, right: 8, bottom: 4 })
       }
 
-      // Status line — merged, simple
-      if (this.searchResults.length === 0) {
+      // Status line — only when not in search overlay
+      if (!this.hasSearchOverlay) {
         if (this.searching && this.searchProgress) {
           Text(this.searchProgress)
             .width('100%').fontSize(12).fontColor($r('app.color.accent_blue'))
@@ -156,7 +162,7 @@ export struct BookshelfView {
       }
 
       // Bookshelf or search results
-      if (this.searchResults.length > 0) {
+      if (this.hasSearchOverlay) {
         SearchResultsList({
           results: this.searchResults, progress: this.searchProgress,
           searching: this.searching, onSelect: (item: SearchResult) => this.openSearchResult(item)
@@ -271,8 +277,9 @@ export struct BookshelfView {
 
   private async doSearch(): Promise<void> {
     if (!this.keyword) return;
+    hilog.info(0x9901, TAG, '[doSearch] keyword=%s bookshelfSize=%d sources=%d', this.keyword, this.bookshelf.length, this.sources.length);
     const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
-      b.bookName.includes(this.keyword) || b.author.includes(this.keyword)
+      b.bookName.includes(this.keyword) || b.author.includes(this.keyword) || this.keyword.includes(b.bookName)
     );
     const localResults: SearchResult[] = localMatch.map((b: BookshelfItem): SearchResult => {
       return {
@@ -281,12 +288,14 @@ export struct BookshelfView {
         sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local',
       };
     });
+    hilog.info(0x9901, TAG, '[doSearch] localResults=%d bookNames=[%s]', localResults.length, localResults.map((r: SearchResult) => r.name).join(','));
+    // 立即显示本地结果
+    this.searchResults = localResults;
     if (this.sources.length === 0) {
-      this.searchResults = localResults;
+      this.hasSearchOverlay = localResults.length > 0;
       return;
     }
     this.searching = true;
-    this.searchResults = [];
     this.hasSearchOverlay = true;
     this.searchProgress = `搜索中... 0/${this.sources.length}`;
     this.resultSourceMap.clear();
@@ -303,11 +312,13 @@ export struct BookshelfView {
           this.engine.search(source.code, this.keyword, 1),
           timeout,
         ]);
+        hilog.info(0x9901, TAG, '[searchOne] source=%s items=%d', source.name, items.length);
         for (const item of items) {
           const info: SourceInfo = { code: source.code, name: source.name };
           this.resultSourceMap.set(item.bookUrl, info);
           const key = makeSearchKey(item.name, item.author);
           const existing = bookMap.get(key);
+          hilog.info(0x9901, TAG, '[searchOne] item: name=%s author=%s key=%s existing=%s', item.name, item.author, key, String(existing !== undefined));
           if (existing) {
             existing.sourceCount++;
           } else {
@@ -319,6 +330,7 @@ export struct BookshelfView {
             bookMap.set(key, sr);
           }
         }
+        hilog.info(0x9901, TAG, '[searchOne] bookMap.size=%d after source=%s', bookMap.size, source.name);
         if (this.searchRefreshTimer) clearTimeout(this.searchRefreshTimer);
         this.searchRefreshTimer = setTimeout(() => {
           // 去重：网络结果中排除已在本地结果中的书

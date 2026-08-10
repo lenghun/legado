@@ -26,29 +26,35 @@ export class SwitchSourceManager {
     const allSources = srcMgr.getSources();
     const options: SourceOption[] = [];
 
+    // 1. 当前书源 — 排第一
     const currentSrc = srcMgr.getSource(item.activeSourceUrl);
     if (currentSrc) {
       options.push({ url: item.activeSourceUrl, name: currentSrc.name, isCurrent: true, isAssociated: true, status: '' });
     }
+
+    // 2. 已关联书源 — 紧随当前源，无论 available 都显示
     for (const url of item.sourceUrls) {
       if (url === item.activeSourceUrl) continue;
       const s = srcMgr.getSource(url);
-      if (s && s.available) {
+      if (s) {
         options.push({ url: url, name: s.name, isCurrent: false, isAssociated: true, status: '' });
       }
     }
+
+    // 3. 未关联书源 — 排最后，异步搜索
     for (const s of allSources) {
       if (!item.sourceUrls.includes(s.url)) {
         options.push({ url: s.url, name: s.name, isCurrent: false, isAssociated: false, status: '搜索中...' });
       }
     }
 
+    // 排序：当前源 → 已关联 → 未关联（搜索中/未找到）
     return options.sort((a: SourceOption, b: SourceOption) => {
       if (a.isCurrent) return -1;
       if (b.isCurrent) return 1;
-      const aPriority = a.isAssociated || a.status === '已找到' ? 0 : a.status === '搜索中...' ? 1 : 2;
-      const bPriority = b.isAssociated || b.status === '已找到' ? 0 : b.status === '搜索中...' ? 1 : 2;
-      return aPriority - bPriority;
+      if (a.isAssociated && !b.isAssociated) return -1;
+      if (!a.isAssociated && b.isAssociated) return 1;
+      return 0;
     });
   }
 
@@ -74,7 +80,11 @@ export class SwitchSourceManager {
   async selectSource(opt: SourceOption, idx: number, bookKey: string, onUpdate: (idx: number, status: string, isAssociated?: boolean) => void, onSwitch: (bookKey: string, url: string) => void, onClose: () => void): Promise<void> {
     const item = BookshelfManager.getInstance().getItem(bookKey);
     if (!item) return;
-    if (opt.isAssociated) { onSwitch(bookKey, opt.url); onClose(); return; }
+    // 已关联书源 — 直接切换，不检查 available
+    if (opt.isAssociated) {
+      onSwitch(bookKey, opt.url); onClose(); return;
+    }
+    // 未关联书源 — 搜索中或未找到不让点
     if (opt.status === '搜索中...' || opt.status === '未找到') return;
     onUpdate(idx, '搜索中...');
     const srcMgr = BookSourceManager.getInstance();

@@ -202,10 +202,11 @@ export class BookSourceManager {
     }
   }
 
-  /** 批量校验所有源 — 并行，每个3s超时 */
+  /** 批量校验所有源 — 串行，避免 WebView 并发阻塞主线程 */
   async checkAllSources(): Promise<void> {
-    const promises = this.sources.map(s => this.checkSource(s.url));
-    await Promise.all(promises);
+    for (const s of this.sources) {
+      await this.checkSource(s.url);
+    }
     hilog.info(DOMAIN, TAG, 'All sources checked: %d available', this.getEnabledCount());
   }
 

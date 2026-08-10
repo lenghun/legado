@@ -10,7 +10,7 @@ import { BookshelfManager } from '../../../main/ets/common/BookshelfManager';
 import { BookSourceManager, BookSource } from '../../../main/ets/common/BookSourceManager';
 import { TTSManager } from '../../../main/ets/common/TTSManager';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
-import { BookItem, ChapterItem, BookSourceEngine } from '../../../main/ets/common/BookSourceEngine';
+import { BookItem, ChapterItem, BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
 import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
@@ -5185,6 +5185,106 @@ export default function abilityTest() {
       expect(0).assertEqual(clampChapterIndex(0, 1));
       expect(0).assertEqual(clampChapterIndex(1, 1));
       expect(0).assertEqual(clampChapterIndex(-1, 1));
+    });
+  });
+
+  // ===== C31: 书源返回值兼容 — extractArray + splitMergedChapters =====
+  describe('C31_SourceFormatCompat', () => {
+    // extractArray: 直接数组
+    it('extractArray_directArray', 0, () => {
+      const input: Object[] = [{ name: '第1章', url: 'u1' }, { name: '第2章', url: 'u2' }];
+      const result = extractArray<ChapterItem>(input);
+      expect(2).assertEqual(result.length);
+      expect('第1章').assertEqual(result[0].name);
+    });
+
+    // extractArray: 对象包含数组
+    it('extractArray_objectWithArray', 0, () => {
+      const input: Record<string, Object> = { data: [{ name: '第1章', url: 'u1' }], total: 1 };
+      const result = extractArray<ChapterItem>(input);
+      expect(1).assertEqual(result.length);
+      expect('第1章').assertEqual(result[0].name);
+    });
+
+    // extractArray: JSON 字符串(数组)
+    it('extractArray_jsonStringArray', 0, () => {
+      const input = '[{"name":"第1章","url":"u1"}]';
+      const result = extractArray<ChapterItem>(input);
+      expect(1).assertEqual(result.length);
+      expect('第1章').assertEqual(result[0].name);
+    });
+
+    // extractArray: JSON 字符串(对象含数组)
+    it('extractArray_jsonStringObject', 0, () => {
+      const input = '{"data":[{"name":"第1章","url":"u1"}]}';
+      const result = extractArray<ChapterItem>(input);
+      expect(1).assertEqual(result.length);
+      expect('第1章').assertEqual(result[0].name);
+    });
+
+    // extractArray: 空输入
+    it('extractArray_empty', 0, () => {
+      const result1 = extractArray<ChapterItem>('');
+      expect(0).assertEqual(result1.length);
+      const result2 = extractArray<ChapterItem>(null as Object);
+      expect(0).assertEqual(result2.length);
+    });
+
+    // splitMergedChapters: 标准格式不拆分
+    it('splitMerged_standard', 0, () => {
+      const input: ChapterItem[] = [
+        { name: '第1章', url: 'u1' },
+        { name: '第2章', url: 'u2' }
+      ];
+      const result = splitMergedChapters(input);
+      expect(2).assertEqual(result.length);
+      expect('第1章').assertEqual(result[0].name);
+    });
+
+    // splitMergedChapters: 单元素合并 → 拆分
+    it('splitMerged_singleMerged', 0, () => {
+      const input: ChapterItem[] = [
+        { name: '第1章\n第2章\n第3章', url: 'u1\nu2\nu3' }
+      ];
+      const result = splitMergedChapters(input);
+      expect(3).assertEqual(result.length);
+      expect('第1章').assertEqual(result[0].name);
+      expect('u2').assertEqual(result[1].url);
+    });
+
+    // splitMergedChapters: 多元素部分合并 → 逐个拆分
+    it('splitMerged_partialMerged', 0, () => {
+      const input: ChapterItem[] = [
+        { name: 'a\nb', url: 'u1\nu2' },
+        { name: 'c', url: 'u3' }
+      ];
+      const result = splitMergedChapters(input);
+      expect(3).assertEqual(result.length);
+      expect('a').assertEqual(result[0].name);
+      expect('b').assertEqual(result[1].name);
+      expect('c').assertEqual(result[2].name);
+    });
+
+    // splitMergedChapters: name 和 url 数量不匹配 → 不拆分
+    it('splitMerged_mismatchedCount', 0, () => {
+      const input: ChapterItem[] = [
+        { name: 'a\nb\nc', url: 'u1\nu2' }
+      ];
+      const result = splitMergedChapters(input);
+      expect(1).assertEqual(result.length);
+    });
+
+    // splitMergedChapters: 空数组
+    it('splitMerged_empty', 0, () => {
+      const result = splitMergedChapters([]);
+      expect(0).assertEqual(result.length);
+    });
+
+    // splitMergedChapters: 无 \n 不拆分
+    it('splitMerged_noNewline', 0, () => {
+      const input: ChapterItem[] = [{ name: '第1章', url: 'u1' }];
+      const result = splitMergedChapters(input);
+      expect(1).assertEqual(result.length);
     });
   });
 }

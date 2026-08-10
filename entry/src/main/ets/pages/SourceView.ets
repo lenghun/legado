@@ -115,11 +115,10 @@ export struct SourceView {
             .onClick(() => {
               this.showMoreActions = false;
               showAlert('书源管理说明',
-                '本应用支持「开源书源」格式（兼容 Legado/阅读 app 书源）。\n\n' +
-                '获取书源：\n' +
-                '• 在网上搜索「开源书源」或「Legado 书源」\n' +
-                '• 获取书源 JSON 文件的链接\n' +
-                '• 通过「网络导入」粘贴链接，或「二维码导入」扫码\n\n' +
+                '本应用支持开源书源格式，可导入第三方书源脚本（JSON 格式）。\n\n' +
+                '导入方式：\n' +
+                '• 网络导入：粘贴书源 JSON 链接\n' +
+                '• 二维码导入：扫描书源二维码\n\n' +
                 '功能说明：\n' +
                 '• 搜索框：实时过滤已有书源\n' +
                 '• 检测清除：检测并删除无效书源\n' +
@@ -238,9 +237,10 @@ export struct SourceView {
                   Checkbox()
                     .select(this.selectedUrls.indexOf(source.url) >= 0)
                     .onChange((checked: boolean) => {
-                      if (checked) {
+                      const exists = this.selectedUrls.indexOf(source.url) >= 0;
+                      if (checked && !exists) {
                         this.selectedUrls = [...this.selectedUrls, source.url];
-                      } else {
+                      } else if (!checked && exists) {
                         this.selectedUrls = this.selectedUrls.filter((u: string) => u !== source.url);
                       }
                     })
