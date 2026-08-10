@@ -333,7 +333,7 @@ export default function abilityTest() {
       const tts = TTSManager.getInstance();
       const chunks = tts.splitText('段落A\n段落B');
       expect(2).assertEqual(chunks.length);
-      expect(true).assertEqual(chunks[0].includes('[p300]'));
+      expect(false).assertEqual(chunks[0].includes('[p300]'));
     });
 
     it('splitTextEmpty', 0, () => {
@@ -687,7 +687,7 @@ export default function abilityTest() {
       const tts = TTSManager.getInstance();
       const chunks = tts.splitText('段A\n段B');
       for (const chunk of chunks) {
-        expect(true).assertEqual(chunk.includes('[p300]'));
+        expect(false).assertEqual(chunk.includes('[p300]'));
       }
     });
 
@@ -720,7 +720,7 @@ export default function abilityTest() {
       const text = '  段A  \n  段B  ';
       const chunks = tts.splitText(text);
       expect(2).assertEqual(chunks.length);
-      // Each chunk should be trimmed + [p300]
+      // Each chunk should be trimmed
       expect(true).assertEqual(chunks[0].includes('段A'));
       expect(false).assertEqual(chunks[0].startsWith(' '));
     });
@@ -763,33 +763,32 @@ export default function abilityTest() {
     });
 
     it('ADV_splitText_paraExactlyMaxChunkLength_noSplit', 0, () => {
-      // M03 C04: 段落+标签恰好 = MAX_CHUNK_LENGTH → 不 split。
+      // M03 C04: 段落恰好 = MAX_CHUNK_LENGTH → 不 split。
       const tts = TTSManager.getInstance();
       const maxLen = 8000;
-      const para = 'a'.repeat(maxLen - 6); // + '[p300]' = maxLen
+      const para = 'a'.repeat(maxLen); // 恰好 maxLen → 不 split
       const chunks = tts.splitText(para);
       expect(1).assertEqual(chunks.length);
     });
 
     it('ADV_splitText_paraExceedsMaxChunkLength_splits', 0, () => {
-      // M03 C04: 段落+标签 > MAX_CHUNK_LENGTH → split 成 ≥2 块。
+      // M03 C04: 段落 > MAX_CHUNK_LENGTH → split 成 ≥2 块。
       const tts = TTSManager.getInstance();
       const maxLen = 8000;
-      const para = 'a'.repeat(maxLen); // + '[p300]' = maxLen + 6 → split
+      const para = 'a'.repeat(maxLen + 1); // 超过 maxLen → split
       const chunks = tts.splitText(para);
       expect(true).assertEqual(chunks.length >= 2);
     });
 
-    it('ADV_splitText_eachChunkHasValidP300Tag', 0, () => {
-      // M03 C04: 每个 chunk 应含完整 [p300] 标签（不被切断）。
-      // (曾是 bug: 段落长度接近 maxLen 时 [p300] 标签可能被 hardSplit 切断)
+    it('ADV_splitText_eachChunkHasNoBracket_corrupt', 0, () => {
+      // M03 C04: 每个 chunk 不应包含方括号（[p300] 已移除）。
       const tts = TTSManager.getInstance();
       const maxLen = 8000;
-      const para = 'a'.repeat(maxLen - 3); // segment = maxLen + 3 → split, tag may be cut
+      const para = 'a'.repeat(maxLen + 1); // 超过 maxLen → split
       const chunks = tts.splitText(para);
       let corrupt = false;
       for (const c of chunks) {
-        if (c.includes('[') && !c.includes('[p300]')) { corrupt = true; }
+        if (c.includes('[')) { corrupt = true; }
       }
       expect(false).assertEqual(corrupt);
     });
@@ -935,7 +934,7 @@ export default function abilityTest() {
         const pageParas = pageText.split('\n').filter((s: string) => s.length > 0);
         expect(chunks.length).assertEqual(pageParas.length);
         for (const chunk of chunks) {
-          const chunkText = chunk.replace('[p300]', '').trim();
+          const chunkText = chunk.trim();
           expect(true).assertEqual(pageText.includes(chunkText));
         }
       }
@@ -2248,9 +2247,9 @@ export default function abilityTest() {
       expect(2).assertEqual(r.chunkParaMap[2][0]);
     });
 
-    it('splitTextIntoChunks_appends_p300_marker', 0, () => {
+    it('splitTextIntoChunks_no_p300_marker', 0, () => {
       const r = splitTextIntoChunks('段A', 8000);
-      expect(true).assertEqual(r.chunks[0].endsWith('[p300]'));
+      expect(false).assertEqual(r.chunks[0].endsWith('[p300]'));
     });
 
     it('splitTextIntoChunks_filters_empty_lines', 0, () => {
@@ -2260,8 +2259,8 @@ export default function abilityTest() {
 
     it('splitTextIntoChunks_trims_whitespace', 0, () => {
       const r = splitTextIntoChunks('  段A  \n  段B  ', 8000);
-      expect('段A[p300]').assertEqual(r.chunks[0]);
-      expect('段B[p300]').assertEqual(r.chunks[1]);
+      expect('段A').assertEqual(r.chunks[0]);
+      expect('段B').assertEqual(r.chunks[1]);
     });
 
     it('splitTextIntoChunks_empty_returns_empty', 0, () => {
@@ -2273,7 +2272,7 @@ export default function abilityTest() {
     it('splitTextIntoChunks_long_paragraph_hard_splits', 0, () => {
       const longPara = 'X'.repeat(20000);
       const r = splitTextIntoChunks(longPara, 8000);
-      // 20000 chars + '[p300]' (5) = 20005, /8000 = 3 chunks
+      // 20000 chars / 8000 = 3 chunks
       expect(3).assertEqual(r.chunks.length);
       // All chunks map to the same paragraph index 0
       expect(0).assertEqual(r.chunkParaMap[0][0]);
@@ -2679,33 +2678,29 @@ export default function abilityTest() {
 
     // --- 7. TTSChunker ---
 
-    it('ADV_TTSChunker_pauseTag_splitAcrossChunks', 0, () => {
-      // 边界：段落长度接近 maxLen 时，'[p300]' 暂停标签被追加后整体 hardSplit，
-      // 标签可能被切断到两个 chunk。
-      // BUG FOUND: splitTextIntoChunks 先 segment = para + '[p300]' 再 hardSplit(segment, maxLen)。
-      //   para 长 maxLen-3 → segment 长 maxLen+3 → chunk1 末尾含 '[p3'，chunk2 = '00]'。
-      //   标签被切断：TTS 可能朗读残片"[p3"/"00]"，或暂停标签失效。
-      //   期望：任一 chunk 含 '[' 则必含完整 '[p300]'。实际：chunk1 含 '[' 但不含 '[p300]'。
+    it('ADV_TTSChunker_no_bracket_in_chunks', 0, () => {
+      // 边界：段落长度超过 maxLen 时 hardSplit 切分。
+      // [p300] 已移除，chunks 不应包含任何方括号。
       const maxLen = 8000;
-      const para = 'a'.repeat(maxLen - 3);
+      const para = 'a'.repeat(maxLen + 1);
       const result = splitTextIntoChunks(para, maxLen);
       let corrupt = false;
       for (let i = 0; i < result.chunks.length; i++) {
         const c = result.chunks[i];
-        if (c.includes('[') && !c.includes('[p300]')) {
+        if (c.includes('[')) {
           corrupt = true;
         }
       }
       expect(false).assertEqual(corrupt);
     });
 
-    it('ADV_TTSChunker_exactMaxLen_producesIntactTag', 0, () => {
-      // 控制组：段落恰好 maxLen-6（segment = maxLen）→ 不 split，标签完整。
+    it('ADV_TTSChunker_exactMaxLen_noSplit', 0, () => {
+      // 控制组：段落恰好 maxLen → 不 split。
       const maxLen = 8000;
-      const para = 'a'.repeat(maxLen - 6); // + '[p300]' = maxLen
+      const para = 'a'.repeat(maxLen);
       const result = splitTextIntoChunks(para, maxLen);
       expect(1).assertEqual(result.chunks.length);
-      expect(true).assertEqual(result.chunks[0].includes('[p300]'));
+      expect(false).assertEqual(result.chunks[0].includes('[p300]'));
     });
 
     it('ADV_hardSplit_emptyReturnsSingletonEmpty', 0, () => {
@@ -3695,11 +3690,11 @@ export default function abilityTest() {
       expect(0).assertEqual(r.chunks.length);
     });
 
-    it('INDADV_splitText_singleParaUnderLimit_oneChunkWithP300', 0, () => {
-      // IND-ADV: 单段不超限 → 1 chunk含[p300]
+    it('INDADV_splitText_singleParaUnderLimit_oneChunkNoP300', 0, () => {
+      // IND-ADV: 单段不超限 → 1 chunk，不含 [p300]
       const r = splitTextIntoChunks('段A', 8000);
       expect(1).assertEqual(r.chunks.length);
-      expect(true).assertEqual(r.chunks[0].includes('[p300]'));
+      expect(false).assertEqual(r.chunks[0].includes('[p300]'));
     });
 
     it('INDADV_splitText_emojiInPara_noCrash', 0, () => {
@@ -4291,11 +4286,11 @@ export default function abilityTest() {
       expect(key2).assertEqual(key1);
     });
 
-    it('INDINV_splitTextIntoChunks_eachChunkHasP300', 0, () => {
-      // IND-ADV: 每个chunk含[p300]（不变式）
+    it('INDINV_splitTextIntoChunks_eachChunkHasNoP300', 0, () => {
+      // IND-ADV: 每个chunk不含 [p300]（不变式）
       const r = splitTextIntoChunks('段A\n段B\n段C', 8000);
       for (const chunk of r.chunks) {
-        expect(true).assertEqual(chunk.includes('[p300]'));
+        expect(false).assertEqual(chunk.includes('[p300]'));
       }
     });
 
@@ -4705,10 +4700,10 @@ export default function abilityTest() {
       const text = '字' + emoji.repeat(5000);
       const r = splitTextIntoChunks(text, 8000);
       expect(true).assertEqual(r.chunks.length >= 2);
-      // 验证不丢失字符：所有 chunk 拼接后长度 == 原文长度（[p300] 标签不影响）
+      // 验证不丢失字符：所有 chunk 拼接后长度 == 原文长度
       let totalLen = 0;
       for (let i = 0; i < r.chunks.length; i++) {
-        const raw = r.chunks[i].replace(/\[p300\]$/, '');
+        const raw = r.chunks[i];
         totalLen += raw.length;
       }
       expect(text.length).assertEqual(totalLen);
