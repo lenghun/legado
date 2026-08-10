@@ -1,16 +1,14 @@
 import { textToSpeech } from '@kit.CoreSpeechKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
-import type { TTSManager } from './TTSManager';
 
 const TAG = 'VoiceSelector';
 const DOMAIN = 0x9902;
 
 /**
- * VoiceSelector — owns TTS voice selection (person) + engine creation.
- * Extracted from TTSManager for single-responsibility files.
- * The engine instance itself lives in TTSManager; VoiceSelector only
- * creates engines and exposes person/voice queries.
+ * VoiceSelector — owns TTS engine creation.
+ * Voice switching removed: HarmonyOS listVoices returns person IDs that
+ * createEngine rejects with 1002300003. Using system default (person=0).
  */
 export class VoiceSelector {
   private static instance: VoiceSelector | null = null;
@@ -75,34 +73,5 @@ export class VoiceSelector {
       }
       throw new Error(String(e));
     }
-  }
-
-  /** Query system-available TTS voices. */
-  async listVoices(engine: textToSpeech.TextToSpeechEngine | null): Promise<textToSpeech.VoiceInfo[]> {
-    if (!engine) return [];
-    try {
-      const query: textToSpeech.VoiceQuery = { requestId: 'voice-query-' + Date.now(), online: 1 };
-      return await engine.listVoices(query);
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, 'listVoices failed: %s', String(e));
-      return [];
-    }
-  }
-
-  /** Switch TTS voice — requires recreating the engine. mgr.recreateEngine() handles that. */
-  async setPerson(mgr: TTSManager, personId: number, description: string): Promise<void> {
-    hilog.info(DOMAIN, TAG, '[setPerson] start: person=%d desc=%s isPlaying=%s', personId, description, String(mgr.isCurrentlyPlaying()));
-    this.person = personId;
-    Storage.getInstance().put('tts_person', String(personId));
-    Storage.getInstance().put('tts_person_desc', description);
-    hilog.info(DOMAIN, TAG, '[setPerson] saved to storage — person=%d', personId);
-    if (mgr.isCurrentlyPlaying()) {
-      hilog.info(DOMAIN, TAG, '[setPerson] pausing current playback...');
-      mgr.pause();
-      hilog.info(DOMAIN, TAG, '[setPerson] paused');
-    }
-    hilog.info(DOMAIN, TAG, '[setPerson] calling recreateEngine...');
-    await mgr.recreateEngine();
-    hilog.info(DOMAIN, TAG, '[setPerson] recreateEngine done — person=%d', personId);
   }
 }

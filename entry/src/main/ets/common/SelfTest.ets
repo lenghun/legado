@@ -156,11 +156,11 @@ export class SelfTest {
     // === TTSManager tests ===
     const tts = TTSManager.getInstance();
 
-    // T18: splitText — short text produces 1 chunk with [p300]
+    // T18: splitText — short text produces chunks without [p300]
     const shortText = '第一段\n第二段\n第三段';
     const chunks = tts.splitText(shortText);
     results.push(SelfTest.check('TTS splitText short',
-      chunks.length === 1 && chunks[0].includes('[p300]'),
+      chunks.length === 3 && !chunks[0].includes('[p300]'),
       `chunks=${chunks.length} has_p300=${chunks[0]?.includes('[p300]')}`));
 
     // T19: splitText — empty text returns empty array
@@ -275,12 +275,12 @@ export class SelfTest {
       allUnderLimit,
       `maxLen=${longChunks.length > 0 ? Math.max(...longChunks.map(c => c.length)) : 0}`));
 
-    // T35: TTS splitText — [p300] inserted between paragraphs
+    // T35: TTS splitText — paragraphs split into separate chunks (no [p300])
     const twoParaText = '段落A\n段落B';
     const twoParaChunks = tts.splitText(twoParaText);
-    results.push(SelfTest.check('TTS [p300] between paragraphs',
-      twoParaChunks.length === 1 && twoParaChunks[0].includes('段落A[p300]段落B'),
-      `chunk='${twoParaChunks[0]}'`));
+    results.push(SelfTest.check('TTS paragraphs separate chunks',
+      twoParaChunks.length === 2 && twoParaChunks[0] === '段落A' && twoParaChunks[1] === '段落B',
+      `chunks=${twoParaChunks.length}`));
 
     // T36: TTS splitText — single paragraph > 8000 triggers hardSplit
     let hugePara = '';
@@ -471,13 +471,10 @@ export class SelfTest {
       `ch=${posCheck?.lastChapterIndex} chunk=${posCheck?.lastChunkIndex} page=${posCheck?.lastPageIndex}`));
     shelf.removeBook(posItem.bookKey);
 
-    // === T58: TTS splitText — paragraph count preserved (filter empty from trailing [p300]) ===
+    // === T58: TTS splitText — each paragraph is a separate chunk (no [p300]) ===
     const fiveParas = '一\n二\n三\n四\n五';
     const fiveChunks = tts.splitText(fiveParas);
-    let paraCount = 0;
-    if (fiveChunks.length > 0) {
-      paraCount = fiveChunks[0].split('[p300]').filter((s: string) => s.length > 0).length;
-    }
+    const paraCount = fiveChunks.length;
     results.push(SelfTest.check('TTS splitText preserves paragraphs',
       paraCount === 5,
       `paras=${paraCount} chunks=${fiveChunks.length}`));

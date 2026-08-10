@@ -226,12 +226,6 @@ export class TTSManager {
   hasContent(): boolean { return this.chunks.length > 0; }
   isCurrentlyPlaying(): boolean { return this.isPlaying; }
 
-  /** 查询系统可用的 TTS 声音列表 */
-  async listVoices(): Promise<textToSpeech.VoiceInfo[]> { return VoiceSelector.getInstance().listVoices(this.engine); }
-
-  /** 切换 TTS 声音 — 需要重新创建引擎 */
-  async setPerson(personId: number, description: string): Promise<void> { await VoiceSelector.getInstance().setPerson(this, personId, description); }
-
   getPerson(): number { return VoiceSelector.getInstance().getPerson(); }
 
   clear(): void {
