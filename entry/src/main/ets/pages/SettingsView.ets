@@ -1,5 +1,6 @@
 ﻿import { ContentCache } from '../common/ContentCache';
 import { showAlert } from '../common/AlertDialogHelper';
+import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'SettingsView';
@@ -15,6 +16,17 @@ export struct SettingsView {
 
   aboutToAppear() {
     this.cacheSize = ContentCache.getInstance().getCacheSize();
+  }
+
+  private openIssues(): void {
+    try {
+      const want: Want = { action: 'ohos.want.action.viewData', uri: 'https://atomgit.com/gcw_9HtxXGlJ/read-listen/issues/create' };
+      const ctx = getContext(this) as common.UIAbilityContext;
+      ctx.startAbility(want);
+    } catch (e) {
+      hilog.error(0x9901, TAG, 'openIssues failed: %s', String(e));
+      showAlert('问题反馈', '请在浏览器中访问：\natomgit.com/gcw_9HtxXGlJ/read-listen/issues/create', '知道了', () => {});
+    }
   }
 
   build() {
@@ -62,6 +74,16 @@ export struct SettingsView {
           Text('com.legadoTeam.app').fontSize(12).fontColor($r('app.color.text_secondary'))
         }
         .width('100%').padding({ bottom: 10 })
+
+        // 问题反馈入口
+        Row() {
+          Text('问题反馈').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
+          Text('前往').fontSize(14).fontColor($r('app.color.accent_blue'))
+        }
+        .width('100%').padding({ bottom: 10 })
+        .onClick(() => {
+          showAlert('问题反馈', '点击「前往」将在浏览器中打开 Issues 页面，\n您可以在此提交 Bug 反馈或功能建议。', '前往', () => { this.openIssues(); }, '取消', true);
+        })
 
         // 隐私政策入口
         Row() {
