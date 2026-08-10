@@ -1,9 +1,9 @@
 /**
  * SearchResultsList — 搜索结果列表子组件。
  * 从 BookshelfView 提取（P0 拆分），含进度行 + 本地/书源分区 + 单项行。
- * 行为不变，仅 UI 拆分以控制 BookshelfView 行数。
  */
-import { SearchResult } from '../../common/SearchSort';
+import { SearchResult, makeSearchKey } from '../../common/SearchSort';
+import { BookshelfManager } from '../../common/BookshelfManager';
 
 @Component
 export struct SearchResultsList {
@@ -12,15 +12,29 @@ export struct SearchResultsList {
   @Prop searching: boolean;
   onSelect: (item: SearchResult) => void = () => {};
 
+  private isInShelf(item: SearchResult): boolean {
+    const key = makeSearchKey(item.name, item.author);
+    return BookshelfManager.getInstance().getBookshelf().some((b) =>
+      makeSearchKey(b.bookName, b.author) === key
+    );
+  }
+
   @Builder SearchResultRow(item: SearchResult) {
     Row({ space: 12 }) {
       Column() {
-        Text(item.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+        Row({ space: 6 }) {
+          Text(item.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
+          if (this.isInShelf(item)) {
+            Text('已在书架').fontSize(10).fontColor($r('app.color.accent_blue'))
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+              .backgroundColor($r('app.color.accent_blue_bg')).borderRadius(4)
+          }
+          if (item.sourceCount > 1) {
+            Text(`${item.sourceCount}源`).fontSize(11).fontColor($r('app.color.text_secondary'))
+          }
+        }
         Row({ space: 6 }) {
           Text(item.author).fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
-          if (item.sourceCount > 1) {
-            Text(`${item.sourceCount}源`).fontSize(11).fontColor($r('app.color.accent_blue'))
-          }
         }
         if (item.lastChapter) {
           Text(item.lastChapter).fontSize(12).fontColor($r('app.color.text_hint')).maxLines(1)

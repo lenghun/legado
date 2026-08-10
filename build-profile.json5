@@ -7,11 +7,11 @@
         "material": {
           "certpath": "C:\\Users\\magic book\\.ohos\\config\\default_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001BB00ED2C31882C028C5A5E41DF4B709198D0D0AF4BB6526AF4B1F9904A68BE9FF92BFFDBB18C953",
+          "keyPassword": "0000001B4837D668FB9C77EEB466C9D7BAB5CCE60A0FCA4066124E4C928A93E2EF3892EA1E0995E23AFBB0",
           "profile": "C:\\Users\\magic book\\.ohos\\config\\default_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.p7b",
           "signAlg": "SHA256withECDSA",
           "storeFile": "C:\\Users\\magic book\\.ohos\\config\\default_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.p12",
-          "storePassword": "0000001B91541BEA206C4AFA73CD0688A31BDBB4CEEEC7D00F02DDE7DB9B1D1D67FBEB882C7BE59DF9F17B"
+          "storePassword": "0000001B2F5C1F4F962A77C798E1ED4DE0FF889C7EB4BC4F62405DB6F31297522B3D045BF510DF9EC903AA"
         }
       }
     ],

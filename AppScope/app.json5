@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.legadoTeam.app",
+    "bundleName": "com.opensource.audiobook",
     "vendor": "listenbook",
     "versionCode": 1000004,
     "versionName": "1.0.1",

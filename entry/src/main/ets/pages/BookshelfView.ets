@@ -89,7 +89,27 @@ export struct BookshelfView {
         TextInput({ placeholder: '搜索小说...', text: this.keyword })
           .layoutWeight(1)
           .backgroundColor($r('app.color.bg_button')).borderRadius(8).fontColor($r('app.color.text_primary'))
-          .onChange((v: string) => { this.keyword = v; })
+          .onChange((v: string) => {
+            this.keyword = v;
+            // 输入时实时过滤书架
+            this.searchResults = [];
+            if (v.trim().length === 0) { this.hasSearchOverlay = false; return; }
+            const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
+              b.bookName.includes(v) || b.author.includes(v)
+            );
+            if (localMatch.length > 0) {
+              this.searchResults = localMatch.map((b: BookshelfItem): SearchResult => {
+                return {
+                  name: b.bookName, author: b.author, bookUrl: b.bookUrls[b.activeSourceUrl] || '',
+                  coverUrl: b.coverUrl, lastChapter: b.lastChapterName,
+                  sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local',
+                };
+              });
+              this.hasSearchOverlay = true;
+            } else {
+              this.hasSearchOverlay = false;
+            }
+          })
           .onSubmit(() => { this.doSearch(); })
         Button('搜索', { type: ButtonType.Normal })
           .width(60).height(40)
@@ -301,7 +321,12 @@ export struct BookshelfView {
         }
         if (this.searchRefreshTimer) clearTimeout(this.searchRefreshTimer);
         this.searchRefreshTimer = setTimeout(() => {
-          this.searchResults = [...localResults, ...sortResults(Array.from(bookMap.values()), keyword)];
+          // 去重：网络结果中排除已在本地结果中的书
+          const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
+          const networkResults = sortResults(Array.from(bookMap.values()).filter((r: SearchResult) =>
+            !localKeys.includes(makeSearchKey(r.name, r.author))
+          ), keyword);
+          this.searchResults = [...localResults, ...networkResults];
           this.searchRefreshTimer = 0;
         }, 100);
       } catch (e) {

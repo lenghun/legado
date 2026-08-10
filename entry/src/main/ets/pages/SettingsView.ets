@@ -37,7 +37,7 @@ export struct SettingsView {
   }
 
   @Builder
-  SettingRow(title: string, subtitle: string, action: () => void) {
+  SettingRow(title: string, subtitle: string, showArrow: boolean, action: () => void) {
     Row() {
       Column() {
         Text(title).fontSize(16).fontColor($r('app.color.text_primary'))
@@ -47,8 +47,10 @@ export struct SettingsView {
       }
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
-      Text('›')
-        .fontSize(22).fontColor($r('app.color.text_hint')).width(24).textAlign(TextAlign.Center)
+      if (showArrow) {
+        Text('›')
+          .fontSize(22).fontColor($r('app.color.text_hint')).width(24).textAlign(TextAlign.Center)
+      }
     }
     .width('100%').height(56).padding({ left: 20, right: 20 })
     .onClick(() => action())
@@ -64,7 +66,7 @@ export struct SettingsView {
       // ===== 数据管理 =====
       this.SectionHeader('数据管理')
       Column() {
-        this.SettingRow('章节缓存', `${this.cacheSize} 条已缓存`, () => {
+        this.SettingRow('章节缓存', `${this.cacheSize} 条已缓存`, true, () => {
           showAlert('章节缓存',
             '已阅读过的章节内容会自动缓存到本地。\n\n' +
             '• 离线时可阅读已缓存章节\n' +
@@ -101,17 +103,17 @@ export struct SettingsView {
       // ===== 关于 =====
       this.SectionHeader('关于')
       Column() {
-        this.SettingRow('版本', '1.0.1', () => {})
+        this.SettingRow('版本', '1.0.1', false, () => {})
         this.DividerLine()
-        this.SettingRow(' Bundle ID', 'com.legadoTeam.app', () => {})
+        this.SettingRow('Bundle ID', 'com.opensource.audiobook', false, () => {})
         this.DividerLine()
-        this.SettingRow('问题反馈', '提交 Bug 或功能建议', () => {
+        this.SettingRow('问题反馈', '提交 Bug 或功能建议', true, () => {
           showAlert('问题反馈',
             '点击「前往」将在浏览器中打开 Issues 页面，\n您可以在此提交 Bug 反馈或功能建议。',
             '前往', () => { this.openIssues(); }, '取消', true);
         })
         this.DividerLine()
-        this.SettingRow('隐私政策', '查看完整隐私政策', () => {
+        this.SettingRow('隐私政策', '查看完整隐私政策', true, () => {
           showAlert('开源听书 隐私政策',
             '本应用不收集、不上传、不共享任何用户个人数据。\n\n' +
             '• 阅读记录、书架数据、缓存内容均存储在设备本地\n' +

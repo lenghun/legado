@@ -185,7 +185,7 @@ export class AVSessionManager {
     try {
       const wantAgentInfo: wantAgent.WantAgentInfo = {
         wants: [{
-          bundleName: 'com.legadoTeam.app',
+          bundleName: 'com.opensource.audiobook',
           abilityName: 'EntryAbility',
         }],
         operationType: wantAgent.OperationType.START_ABILITY,

@@ -76,17 +76,26 @@ export struct SourceView {
               this.showMoreActions = false;
               this.scanQRCode();
             })
-          Button('连接检测', { type: ButtonType.Normal })
+          Button('检测清除', { type: ButtonType.Normal })
             .height(32).margin(4)
             .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
-              this.checkStatus = '正在检验书源，完成后通知您...';
+              this.checkStatus = '正在检测书源，无效书源将被清除...';
               this.srcMgr.checkAllSources().then(() => {
+                const before = this.allSources.length;
+                // 删除不可用的书源
+                const unavailable = this.allSources.filter((s: BookSource) => !s.available);
+                for (const s of unavailable) {
+                  this.srcMgr.removeSource(s.url);
+                }
                 this.allSources = this.srcMgr.getAllSources();
                 this.applyFilter();
                 this.checkStatus = '';
-                showAlert('检测完成', `共 ${this.allSources.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${this.allSources.length - this.srcMgr.getEnabledCount()} 个`, '知道了', () => {});
+                const removed = before - this.allSources.length;
+                showAlert('检测清除完成',
+                  `检测 ${before} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n已清除无效: ${removed} 个\n剩余: ${this.allSources.length} 个`,
+                  '知道了', () => {});
               }).catch(() => {
                 this.checkStatus = '';
                 showAlert('检测失败', '请稍后重试', '知道了', () => {});
@@ -113,7 +122,7 @@ export struct SourceView {
                 '• 通过「网络导入」粘贴链接，或「二维码导入」扫码\n\n' +
                 '功能说明：\n' +
                 '• 搜索框：实时过滤已有书源\n' +
-                '• 连接检测：检测书源可用性\n' +
+                '• 检测清除：检测并删除无效书源\n' +
                 '• 开关：启用/禁用书源\n' +
                 '• 长按书源：删除单个\n' +
                 '• 批量编辑：勾选删除',
