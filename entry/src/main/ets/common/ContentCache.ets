@@ -3,8 +3,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ContentCache';
 const DOMAIN = 0x9901;
-const MAX_CHAPTERS = 100;
-const MAX_TOCS = 50; // ponytail: tocs had no eviction (unbounded growth for heavy browsers); 50 books' chapter lists is ample, same LRU pattern as chapters.
+const MAX_CHAPTERS = 10000;
+const MAX_TOCS = 50;
+const EVICT_RATIO = 0.5; // 超过上限时淘汰最旧的 50%
 
 interface CacheEntry {
   key: string;
@@ -14,7 +15,7 @@ interface CacheEntry {
 
 /**
  * ContentCache — 章节内容 + 章节列表缓存。
- * LRU 淘汰，最多 100 章内容。章节列表不淘汰。
+ * LRU 淘汰，最多 10000 章内容。超过时淘汰最旧 50%。
  * 离线时可读缓存。
  */
 export class ContentCache {
@@ -64,8 +65,9 @@ export class ContentCache {
       this.chapters.push({ key: chapterUrl, data: data, timestamp: Date.now() });
       if (this.chapters.length > MAX_CHAPTERS) {
         this.chapters.sort((a, b) => a.timestamp - b.timestamp);
-        this.chapters = this.chapters.slice(-MAX_CHAPTERS);
-        hilog.info(DOMAIN, TAG, 'LRU evicted, remaining: %d', this.chapters.length);
+        const keepCount = Math.floor(MAX_CHAPTERS * (1 - EVICT_RATIO));
+        this.chapters = this.chapters.slice(-keepCount);
+        hilog.info(DOMAIN, TAG, 'LRU evicted 50%%, remaining: %d', this.chapters.length);
       }
     }
     this.scheduleSave();

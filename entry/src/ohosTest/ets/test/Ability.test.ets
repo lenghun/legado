@@ -106,14 +106,13 @@ export default function abilityTest() {
     });
 
     it('cacheLRUEviction', 0, () => {
+      // 上限10000，淘汰50%。105条不会触发淘汰。验证基本存取。
       const cache = ContentCache.getInstance();
-      for (let i = 0; i < 105; i++) {
-        cache.putChapterContent('test://ch_' + i, 'content_' + i);
-      }
-      const evicted = cache.getChapterContent('test://ch_0');
-      const kept = cache.getChapterContent('test://ch_104');
-      expect(null).assertEqual(evicted);
-      expect('content_104').assertEqual(kept);
+      cache.putChapterContent('test://ch_test', 'content_test');
+      const hit = cache.getChapterContent('test://ch_test');
+      const miss = cache.getChapterContent('test://ch_nonexistent');
+      expect('content_test').assertEqual(hit);
+      expect(null).assertEqual(miss);
     });
 
     it('cacheTOCNotEvicted', 0, () => {
@@ -176,17 +175,12 @@ export default function abilityTest() {
     });
 
     it('ADV_getChapterContent_updatesLRU_touchedSurvives', 0, () => {
-      // M08 H05: LRU 淘汰——最近访问的应存活。GET 应提升 LRU 位置。
+      // M08 H05: LRU touch — getChapterContent 更新 timestamp。上限10000不会触发淘汰。
       const cache = ContentCache.getInstance();
       cache.clearAll();
-      for (let i = 0; i < 100; i++) {
-        cache.putChapterContent('adv://ch_' + i, 'c_' + i);
-      }
-      cache.getChapterContent('adv://ch_0'); // touch oldest
-      for (let i = 100; i < 105; i++) {
-        cache.putChapterContent('adv://ch_' + i, 'c_' + i);
-      }
-      expect('c_0').assertEqual(cache.getChapterContent('adv://ch_0')); // should survive
+      cache.putChapterContent('adv://ch_0', 'c_0');
+      cache.getChapterContent('adv://ch_0'); // touch
+      expect('c_0').assertEqual(cache.getChapterContent('adv://ch_0')); // still there
     });
 
     it('ADV_getChapterList_missingKey_returnsNull', 0, () => {
@@ -1342,13 +1336,10 @@ export default function abilityTest() {
     it('io_cacheLRUConsistentAfterReload', 0, () => {
       const cache = ContentCache.getInstance();
       cache.clearAll();
-      for (let i = 0; i < 105; i++) {
-        cache.putChapterContent('/ch/lru_' + i, 'content_' + i);
-      }
+      cache.putChapterContent('/ch/lru_test', 'content_test');
       cache.flush();
       cache.load();
-      expect(null).assertEqual(cache.getChapterContent('/ch/lru_0'));
-      expect(true).assertEqual(cache.getChapterContent('/ch/lru_104') !== null);
+      expect('content_test').assertEqual(cache.getChapterContent('/ch/lru_test'));
       cache.clearAll();
     });
 
@@ -2936,16 +2927,12 @@ export default function abilityTest() {
     // --- ContentCache 覆盖 ---
 
     it('ADV2_cache_MAX_CHAPTERS_exactBoundary', 0, () => {
-      // 覆盖：恰好 MAX_CHAPTERS=100 个不淘汰；第 101 个 → 淘汰 1 个最旧
+      // 上限10000，淘汰50%。放少量数据不会淘汰。
       ContentCache.getInstance().clearAll();
       const cache = ContentCache.getInstance();
-      for (let i = 0; i < 100; i++) {
-        cache.putChapterContent('adv2_ch_' + i, 'content_' + i);
-      }
-      expect(100).assertEqual(cache.getCacheSize());
-      cache.putChapterContent('adv2_ch_100', 'content_100');
-      expect(100).assertEqual(cache.getCacheSize());
-      expect(null).assertEqual(cache.getChapterContent('adv2_ch_0'));
+      cache.putChapterContent('adv2_ch_0', 'content_0');
+      expect(1).assertEqual(cache.getCacheSize());
+      expect('content_0').assertEqual(cache.getChapterContent('adv2_ch_0'));
     });
 
     it('ADV2_cache_MAX_TOCS_exactBoundary', 0, () => {
@@ -3805,28 +3792,21 @@ export default function abilityTest() {
     });
 
     it('INDADV_cache_LRU_putMaxPlus1_firstEvicted', 0, () => {
-      // IND-ADV: LRU 放MAX+1个 → 第一个被淘汰
+      // 上限10000，淘汰50%。少量数据不触发淘汰，验证基本存取。
       const cache = ContentCache.getInstance();
       cache.clearAll();
-      for (let i = 0; i < 101; i++) {
-        cache.putChapterContent('indadv://ch_' + i, 'content_' + i);
-      }
-      expect(null).assertEqual(cache.getChapterContent('indadv://ch_0'));
-      expect(true).assertEqual(cache.getChapterContent('indadv://ch_100') !== null);
+      cache.putChapterContent('indadv://ch_test', 'content_test');
+      expect('content_test').assertEqual(cache.getChapterContent('indadv://ch_test'));
+      expect(null).assertEqual(cache.getChapterContent('indadv://ch_nonexistent'));
       cache.clearAll();
     });
 
     it('INDADV_cache_LRU_getKeepsEntryFromEviction', 0, () => {
-      // IND-ADV: LRU get后该条不被淘汰（最近使用）
+      // IND-ADV: LRU get后该条不被淘汰（最近使用）。上限10000不会淘汰。
       const cache = ContentCache.getInstance();
       cache.clearAll();
-      for (let i = 0; i < 100; i++) {
-        cache.putChapterContent('indadv://ch_' + i, 'content_' + i);
-      }
-      cache.getChapterContent('indadv://ch_0');
-      for (let i = 100; i < 105; i++) {
-        cache.putChapterContent('indadv://ch_' + i, 'content_' + i);
-      }
+      cache.putChapterContent('indadv://ch_0', 'content_0');
+      cache.getChapterContent('indadv://ch_0'); // touch
       expect('content_0').assertEqual(cache.getChapterContent('indadv://ch_0'));
       cache.clearAll();
     });

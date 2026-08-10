@@ -29,69 +29,89 @@ export struct SettingsView {
     }
   }
 
+  @Builder
+  SectionHeader(title: string) {
+    Text(title)
+      .fontSize(13).fontColor($r('app.color.text_secondary'))
+      .margin({ left: 20, bottom: 8, top: 24 })
+  }
+
+  @Builder
+  SettingRow(title: string, subtitle: string, action: () => void) {
+    Row() {
+      Column() {
+        Text(title).fontSize(16).fontColor($r('app.color.text_primary'))
+        if (subtitle.length > 0) {
+          Text(subtitle).fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+        }
+      }
+      .alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+      Text('›')
+        .fontSize(22).fontColor($r('app.color.text_hint')).width(24).textAlign(TextAlign.Center)
+    }
+    .width('100%').height(56).padding({ left: 20, right: 20 })
+    .onClick(() => action())
+  }
+
+  @Builder
+  DividerLine() {
+    Divider().color($r('app.color.divider')).margin({ left: 20 })
+  }
+
   build() {
     Column() {
-      // Cache row
-      Row() {
-        Column() {
-          Text('章节缓存').fontSize(15).fontColor($r('app.color.text_primary'))
-          Text(`${this.cacheSize} 条已缓存`).fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 2 })
-        }
-        .alignItems(HorizontalAlign.Start).layoutWeight(1)
-
-        Text('ⓘ')
-          .fontSize(16).fontColor($r('app.color.text_hint')).width(28).textAlign(TextAlign.Center)
-          .onClick(() => {
-            showAlert('章节缓存', '已阅读过的章节内容会自动缓存到本地。\n\n• 离线时可阅读已缓存章节\n• 最多缓存 100 章\n• 清除后需重新联网加载', '知道了', () => {});
-          })
-
-        Button('清除', { type: ButtonType.Normal })
-          .height(32).fontSize(13)
-          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
-          .margin({ left: 8 })
-          .enabled(this.cacheSize > 0)
-          .onClick(() => {
-            showAlert('清除缓存', `确定清除 ${this.cacheSize} 条缓存？\n离线阅读将不可用。`, '清除', () => {
-              ContentCache.getInstance().clearAll();
-              this.cacheSize = 0;
-            }, '取消', true);
-          })
-      }
-      .width('100%').padding(16)
-      .backgroundColor($r('app.color.bg_card'))
-      .borderRadius(8).margin({ left: 12, right: 12, top: 16 })
-
-      // About
+      // ===== 数据管理 =====
+      this.SectionHeader('数据管理')
       Column() {
-        Row() {
-          Text('版本').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
-          Text('1.0.1').fontSize(14).fontColor($r('app.color.text_secondary'))
-        }
-        .width('100%').padding({ top: 14, bottom: 10 })
-
-        Row() {
-          Text('Bundle').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
-          Text('com.legadoTeam.app').fontSize(12).fontColor($r('app.color.text_secondary'))
-        }
-        .width('100%').padding({ bottom: 10 })
-
-        // 问题反馈入口
-        Row() {
-          Text('问题反馈').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
-          Text('前往').fontSize(14).fontColor($r('app.color.accent_blue'))
-        }
-        .width('100%').padding({ bottom: 10 })
-        .onClick(() => {
-          showAlert('问题反馈', '点击「前往」将在浏览器中打开 Issues 页面，\n您可以在此提交 Bug 反馈或功能建议。', '前往', () => { this.openIssues(); }, '取消', true);
+        this.SettingRow('章节缓存', `${this.cacheSize} 条已缓存`, () => {
+          showAlert('章节缓存',
+            '已阅读过的章节内容会自动缓存到本地。\n\n' +
+            '• 离线时可阅读已缓存章节\n' +
+            '• 最多缓存 10000 章\n' +
+            '• 超限时自动淘汰最旧 50%\n' +
+            '• 清除后需重新联网加载',
+            '知道了', () => {});
         })
-
-        // 隐私政策入口
+        this.DividerLine()
         Row() {
-          Text('隐私政策').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
-          Text('查看').fontSize(14).fontColor($r('app.color.accent_blue'))
+          Column() {
+            Text('清除缓存').fontSize(16).fontColor($r('app.color.text_primary'))
+            Text('删除所有已缓存的章节内容').fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+          }
+          .alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+          Button('清除')
+            .height(36).fontSize(14)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue'))
+            .borderRadius(18).padding({ left: 20, right: 20 })
+            .enabled(this.cacheSize > 0)
+            .onClick(() => {
+              showAlert('清除缓存', `确定清除 ${this.cacheSize} 条缓存？\n离线阅读将不可用。`, '清除', () => {
+                ContentCache.getInstance().clearAll();
+                this.cacheSize = 0;
+              }, '取消', true);
+            })
         }
-        .width('100%').padding({ bottom: 14 })
-        .onClick(() => {
+        .width('100%').height(64).padding({ left: 20, right: 20 })
+      }
+      .backgroundColor($r('app.color.bg_card'))
+      .borderRadius(12).margin({ left: 16, right: 16 })
+
+      // ===== 关于 =====
+      this.SectionHeader('关于')
+      Column() {
+        this.SettingRow('版本', '1.0.1', () => {})
+        this.DividerLine()
+        this.SettingRow(' Bundle ID', 'com.legadoTeam.app', () => {})
+        this.DividerLine()
+        this.SettingRow('问题反馈', '提交 Bug 或功能建议', () => {
+          showAlert('问题反馈',
+            '点击「前往」将在浏览器中打开 Issues 页面，\n您可以在此提交 Bug 反馈或功能建议。',
+            '前往', () => { this.openIssues(); }, '取消', true);
+        })
+        this.DividerLine()
+        this.SettingRow('隐私政策', '查看完整隐私政策', () => {
           showAlert('开源听书 隐私政策',
             '本应用不收集、不上传、不共享任何用户个人数据。\n\n' +
             '• 阅读记录、书架数据、缓存内容均存储在设备本地\n' +
@@ -102,10 +122,10 @@ export struct SettingsView {
             '知道了', () => {});
         })
       }
-      .width('100%').padding({ left: 16, right: 16 })
       .backgroundColor($r('app.color.bg_card'))
-      .borderRadius(8).margin({ left: 12, right: 12, top: 8 })
+      .borderRadius(12).margin({ left: 16, right: 16 })
     }
     .width('100%').height('100%')
+    .backgroundColor($r('app.color.bg_main'))
   }
 }
