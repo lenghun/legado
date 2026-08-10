@@ -4,7 +4,7 @@ import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { paginate } from '../common/Pagination';
-import { sleepTimerNextState, clampChapterIndex } from '../common/ReadingFlow';
+import { clampChapterIndex } from '../common/ReadingFlow';
 import { sanitizeChapterHtml } from '../common/HtmlSanitizer';
 import { SleepTimerHelper } from '../common/SleepTimerHelper';
 import { ContentCache } from '../common/ContentCache';
@@ -55,7 +55,7 @@ struct ReaderPage {
   @State showSwitchPanel: boolean = false;
   @State sourceOptions: SourceOption[] = [];
   @State switchLoading: boolean = false;
-  private sleepTimerId: number = -1;
+  private sleepTimerHelper: SleepTimerHelper | null = null;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
   private params: ReaderParams = {} as ReaderParams;
@@ -85,6 +85,16 @@ struct ReaderPage {
   private isAlive: boolean = true; // UX: cancel async work when page disappears
 
   async aboutToAppear() {
+    this.sleepTimerHelper = new SleepTimerHelper({
+      onTick: (remaining: number): void => { this.sleepRemaining = remaining; },
+      onExpire: (): void => {
+        this.autoContinue = false;
+        this.tts.pause();
+        this.tts.clear();
+        this.isPlaying = false;
+        this.statusMsg = '定时结束';
+      }
+    });
     const args = router.getParams() as ReaderParams;
     hilog.info(0x9901, TAG, '[aboutToAppear] chapterIndex=%d startChunk=%d startPage=%d chapterListLen=%d',
       args?.chapterIndex, args?.startChunk, args?.startPage, args?.chapterList?.length || 0);
@@ -261,14 +271,7 @@ struct ReaderPage {
       }
       if (!this.isAlive) return; // UX: cancel if user navigated away during fetch
       // 清理 HTML 标签和实体
-      text = text.replace(/<br\s*\/?>/g, '\n').replace(/<p[^>]*>/g, '').replace(/<\/p>/g, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/g, ' ').replace(/&ensp;/g, ' ').replace(/&emsp;/g, ' ')
-        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
-        .replace(/&#\d+;/g, '').replace(/&#x[0-9a-fA-F]+;/g, '')
-        .replace(/\u00a0/g, ' ').replace(/\u2002/g, ' ').replace(/\u2003/g, ' ').replace(/\u2009/g, ' ')
-        .replace(/\(第\d+\/\d+页\)/g, '');
+      text = sanitizeChapterHtml(text);
       this.content = text;
       this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
       // Prepend chapter title as first paragraph — same format as body text
@@ -757,31 +760,16 @@ struct ReaderPage {
   }
 
   private toggleSleepTimer(): void {
-    const prev = this.sleepMinutes;
-    this.stopSleepTimer();
-    this.sleepMinutes = sleepTimerNextState(prev);
-    if (this.sleepMinutes > 0) {
-      this.sleepRemaining = this.sleepMinutes;
-      this.sleepTimerId = setInterval(() => {
-        this.sleepRemaining--;
-        if (this.sleepRemaining <= 0) {
-          this.stopSleepTimer();
-          this.autoContinue = false;
-          this.tts.pause();
-          this.tts.clear();
-          this.isPlaying = false;
-          this.statusMsg = '定时结束';
-        }
-      }, 60000) as number;
-    }
+    if (!this.sleepTimerHelper) return;
+    this.sleepTimerHelper.toggle();
+    this.sleepMinutes = this.sleepTimerHelper.getMinutes();
+    this.sleepRemaining = this.sleepTimerHelper.getRemaining();
   }
 
   private stopSleepTimer(): void {
-    if (this.sleepTimerId !== -1) {
-      clearInterval(this.sleepTimerId);
-      this.sleepTimerId = -1;
-    }
-    this.sleepMinutes = 0;
-    this.sleepRemaining = 0;
+    if (!this.sleepTimerHelper) return;
+    this.sleepTimerHelper.stop();
+    this.sleepMinutes = this.sleepTimerHelper.getMinutes();
+    this.sleepRemaining = this.sleepTimerHelper.getRemaining();
   }
 }
