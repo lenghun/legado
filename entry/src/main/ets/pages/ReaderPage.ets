@@ -4,7 +4,7 @@ import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { paginate } from '../common/Pagination';
-import { sleepTimerNextState } from '../common/ReadingFlow';
+import { sleepTimerNextState, clampChapterIndex } from '../common/ReadingFlow';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
@@ -171,22 +171,29 @@ struct ReaderPage {
       this.currentIdx, item?.lastChapterIndex ?? -1, item?.lastPageIndex ?? -1, item?.lastChunkIndex ?? -1);
     if (item && item.lastChapterIndex !== this.currentIdx && item.lastChapterIndex < this.params.totalChapters) {
       hilog.info(0x9901, TAG, 'onPageShow: chapter changed %d→%d', this.currentIdx, item.lastChapterIndex);
-      this.currentIdx = item.lastChapterIndex;
+      this.setChapter(item.lastChapterIndex);
       this.savedPage = item.lastPageIndex || 0;
       this.loadContent();
     }
   }
 
+  private setChapter(idx: number): void {
+    const clamped = clampChapterIndex(idx, this.params.totalChapters);
+    hilog.info(0x9901, TAG, '[setChapter] %d→%d savedPage=0', this.currentIdx, clamped);
+    this.currentIdx = clamped;
+    this.savedPage = 0;
+  }
+
   private nextChapter(): void {
     if (this.currentIdx < this.params.totalChapters - 1) {
-      this.currentIdx++;
+      this.setChapter(this.currentIdx + 1);
       this.loadContent();
     }
   }
 
   private prevChapter(): void {
     if (this.currentIdx > 0) {
-      this.currentIdx--;
+      this.setChapter(this.currentIdx - 1);
       this.loadContent();
     }
   }
@@ -317,7 +324,7 @@ struct ReaderPage {
       // Last page — go to next chapter
       hilog.info(0x9901, TAG, 'Chapter complete, loading next');
       this.autoContinue = true;
-      this.currentIdx++;
+      this.setChapter(this.currentIdx + 1);
       this.loadContent();
     } else {
       // Last page of last chapter
@@ -430,7 +437,7 @@ struct ReaderPage {
       this.setPage(this.currentPage - 1);
       if (this.isPlaying) { hilog.info(0x9901, TAG, '[flipLeft] page→%d → speakChapter', this.currentPage); this.speakChapter(); }
     } else if (this.currentIdx > 0) {
-      this.currentIdx--;
+      this.setChapter(this.currentIdx - 1);
       this.preloadForward = false;
       this.autoContinue = false;
       this.loadContent().then(() => {
@@ -446,7 +453,7 @@ struct ReaderPage {
       this.setPage(this.currentPage + 1);
       if (this.isPlaying) { hilog.info(0x9901, TAG, '[flipRight] page→%d → speakChapter', this.currentPage); this.speakChapter(); }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
-      this.currentIdx++;
+      this.setChapter(this.currentIdx + 1);
       this.preloadForward = true;
       this.autoContinue = false;
       this.loadContent().then(() => {
@@ -776,7 +783,7 @@ struct ReaderPage {
       this.params.totalChapters = r.chapters.length;
       ContentCache.getInstance().putChapterList(bookKey, JSON.stringify(r.chapters));
       const matchedIdx = findChapterByName(r.chapters, savedChapterName);
-      this.currentIdx = matchedIdx >= 0 ? matchedIdx : 0;
+      this.setChapter(matchedIdx >= 0 ? matchedIdx : 0);
       hilog.info(0x9901, TAG, 'findChapterByName: matched at %d for %s', matchedIdx, savedChapterName);
       BookshelfManager.getInstance().updatePosition(bookKey, this.currentIdx, r.chapters[this.currentIdx].name, 0);
       this.loadContent();

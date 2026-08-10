@@ -90,6 +90,7 @@ struct ChapterListPage {
   private openChapter(index: number): void {
     if (this.params.bookKey) {
       BookshelfManager.getInstance().updatePosition(this.params.bookKey, index, this.chapters[index].name, 0);
+      BookshelfManager.getInstance().updatePage(this.params.bookKey, 0);
     }
     router.back();
   }

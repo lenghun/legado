@@ -64,3 +64,13 @@ export function shouldAdvanceOnComplete(
   // Second onComplete = playback actually finished, advance
   return { advance: true, isSynthesis: false };
 }
+
+/**
+ * Clamp chapter index to valid range [0, totalChapters-1].
+ * Extracted from ReaderPage.setChapter for testable boundary verification.
+ * setChapter is a private @Component method (untestable in ohosTest); this pure
+ * function carries the clamp logic that setChapter relies on.
+ */
+export function clampChapterIndex(idx: number, totalChapters: number): number {
+  return Math.max(0, Math.min(idx, Math.max(0, totalChapters - 1)));
+}

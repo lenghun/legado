@@ -2,7 +2,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
 import { TestContext } from './TestContext';
 import { paginate } from '../../../main/ets/common/Pagination';
-import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState } from '../../../main/ets/common/ReadingFlow';
+import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState, clampChapterIndex } from '../../../main/ets/common/ReadingFlow';
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata } from '../../../main/ets/common/AVSessionFlow';
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
@@ -5168,6 +5168,48 @@ export default function abilityTest() {
       expect(0).assertEqual(r.chunkParaMap[0][0]);
       expect(1).assertEqual(r.chunkParaMap[1][0]);
       expect(2).assertEqual(r.chunkParaMap[2][0]);
+    });
+  });
+
+  // ===========================================================================
+  // SetChapterClampTest — setChapter 边界测试
+  // setChapter 是 ReaderPage 的私有 @Component 方法（ohosTest 不可直接实例化 struct）。
+  // clamp 逻辑提取为 clampChapterIndex 纯函数（ReadingFlow.ets），此处验证其边界行为。
+  // 覆盖：正常范围/负数/超上限/totalChapters=0/单章 五类边界。
+  // ===========================================================================
+  describe('SetChapterClampTest', () => {
+    it('clampChapterIndex_normalInRange_unchanged', 0, () => {
+      // 正常索引在 [0, totalChapters-1] 范围内 → 原值返回
+      expect(0).assertEqual(clampChapterIndex(0, 10));
+      expect(5).assertEqual(clampChapterIndex(5, 10));
+      expect(9).assertEqual(clampChapterIndex(9, 10));
+    });
+
+    it('clampChapterIndex_negative_returnsZero', 0, () => {
+      // 边界：idx < 0 → clamp 到 0（第一章）
+      expect(0).assertEqual(clampChapterIndex(-1, 10));
+      expect(0).assertEqual(clampChapterIndex(-999, 10));
+    });
+
+    it('clampChapterIndex_overMax_returnsLastIndex', 0, () => {
+      // 边界：idx > totalChapters-1 → clamp 到 totalChapters-1（最后一章）
+      expect(9).assertEqual(clampChapterIndex(10, 10));
+      expect(9).assertEqual(clampChapterIndex(15, 10));
+      expect(9).assertEqual(clampChapterIndex(999, 10));
+    });
+
+    it('clampChapterIndex_totalChaptersZero_returnsZero', 0, () => {
+      // 边界：totalChapters=0 → max(0, min(idx, max(0, -1))) = 0
+      expect(0).assertEqual(clampChapterIndex(0, 0));
+      expect(0).assertEqual(clampChapterIndex(5, 0));
+      expect(0).assertEqual(clampChapterIndex(-1, 0));
+    });
+
+    it('clampChapterIndex_singleChapter_alwaysZero', 0, () => {
+      // 边界：totalChapters=1 → 只有第0章，任何索引 clamp 到 0
+      expect(0).assertEqual(clampChapterIndex(0, 1));
+      expect(0).assertEqual(clampChapterIndex(1, 1));
+      expect(0).assertEqual(clampChapterIndex(-1, 1));
     });
   });
 }
