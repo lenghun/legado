@@ -42,7 +42,7 @@ export struct SourceView {
 
   build() {
     Column() {
-      // Search bar — filter existing sources + search button
+      // Search bar — filter existing sources
       Row({ space: 8 }) {
         TextInput({ placeholder: '搜索书源...', text: this.filterKeyword })
           .layoutWeight(1)
@@ -51,10 +51,6 @@ export struct SourceView {
             this.filterKeyword = v;
             this.applyFilter();
           })
-        Button('搜索', { type: ButtonType.Normal })
-          .width(60).height(40)
-          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
-          .onClick(() => { this.applyFilter(); })
         Button('⋮', { type: ButtonType.Normal })
           .width(36).height(40).fontSize(18)
           .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)

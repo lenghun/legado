@@ -22,9 +22,20 @@ struct MainPage {
   @State currentTab: number = 0;
   @State refreshTrigger: number = 0;
   @State statusBarInset: number = 36;
+  @StorageProp('bookshelfHasSearch') bookshelfHasSearch: boolean = false;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
   private webController: webview.WebviewController = new webview.WebviewController();
+
+  onBackPress(): boolean {
+    // 书架搜索界面 → 返回书架（不退出应用）
+    if (this.currentTab === 0 && this.bookshelfHasSearch) {
+      AppStorage.setOrCreate('bookshelfHasSearch', false);
+      this.refreshTrigger++;
+      return true;
+    }
+    return false;
+  }
 
   async aboutToAppear() {
     const ctx = getContext(this) as common.UIAbilityContext;

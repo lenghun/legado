@@ -21,6 +21,7 @@ interface SourceInfo {
 @Component
 export struct BookshelfView {
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
+  @StorageLink('bookshelfHasSearch') @Watch('onSearchOverlayChanged') hasSearchOverlay: boolean = false;
   @State keyword: string = '';
   @State searching: boolean = false;
   @State sources: BookSource[] = [];
@@ -49,10 +50,20 @@ export struct BookshelfView {
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
   }
 
+  /** MainPage.onBackPress 通过 AppStorage 通知清除搜索 */
+  onSearchOverlayChanged(): void {
+    if (!this.hasSearchOverlay) {
+      this.searchResults = [];
+      this.keyword = '';
+      this.searching = false;
+    }
+  }
+
   onBackPress(): boolean {
     if (this.searchResults.length > 0) {
       this.searchResults = [];
       this.keyword = '';
+      this.hasSearchOverlay = false;
       return true;
     }
     if (this.showMoreActions) {
@@ -256,6 +267,7 @@ export struct BookshelfView {
     }
     this.searching = true;
     this.searchResults = [];
+    this.hasSearchOverlay = true;
     this.searchProgress = `搜索中... 0/${this.sources.length}`;
     this.resultSourceMap.clear();
 
