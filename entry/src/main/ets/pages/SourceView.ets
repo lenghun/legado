@@ -105,7 +105,19 @@ export struct SourceView {
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(8)
             .onClick(() => {
               this.showMoreActions = false;
-              showAlert('书源管理说明', '• 搜索框：过滤当前已有书源\n\n• 网络导入：从URL导入书源\n• 二维码导入：扫码导入\n• 连接检测：检测书源可用性\n• 批量编辑：勾选删除\n\n• 开关：启用/禁用书源\n• 长按书源：删除单个', '知道了', () => {});
+              showAlert('书源管理说明',
+                '本应用支持「开源书源」格式（兼容 Legado/阅读 app 书源）。\n\n' +
+                '获取书源：\n' +
+                '• 在网上搜索「开源书源」或「Legado 书源」\n' +
+                '• 获取书源 JSON 文件的链接\n' +
+                '• 通过「网络导入」粘贴链接，或「二维码导入」扫码\n\n' +
+                '功能说明：\n' +
+                '• 搜索框：实时过滤已有书源\n' +
+                '• 连接检测：检测书源可用性\n' +
+                '• 开关：启用/禁用书源\n' +
+                '• 长按书源：删除单个\n' +
+                '• 批量编辑：勾选删除',
+                '知道了', () => {});
             })
         }
         .width('100%').padding({ left: 4, right: 4, bottom: 4 })

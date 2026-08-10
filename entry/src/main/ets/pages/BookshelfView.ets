@@ -328,20 +328,30 @@ export struct BookshelfView {
   }
 
   private openSearchResult(item: SearchResult): void {
+    const bookKey = BookshelfManager.makeBookKey(item.name, item.author);
+    const existing = BookshelfManager.getInstance().getBookshelf().find((b: BookshelfItem) => b.bookKey === bookKey);
+
+    if (existing) {
+      // 已在书架 → 保留阅读进度，直接跳转
+      hilog.info(0x9901, TAG, 'openSearchResult: book already in shelf, preserving progress');
+      const cached = this.resultSourceMap.get(item.bookUrl);
+      const sourceCode = cached ? cached.code : this.sources[0]?.code || '';
+      router.pushUrl({ url: 'pages/ReaderPage', params: this.buildReaderParams(item.bookUrl, item.name, bookKey, sourceCode, existing.lastChapterIndex, '', existing.lastPageIndex, existing.lastChunkIndex) });
+      return;
+    }
+
     const cached = this.resultSourceMap.get(item.bookUrl);
     const sourceUrl = cached ? this.srcMgr.getAllSources().find(s => s.code === cached.code)?.url || '' : '';
     BookshelfManager.getInstance().addBook(item.name, item.author, sourceUrl, item.bookUrl, item.coverUrl);
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
 
     // Auto-associate all sources that returned this book — so loadChapters has fallbacks
-    const bookKey = BookshelfManager.makeBookKey(item.name, item.author);
     this.resultSourceMap.forEach((info: SourceInfo, url: string) => {
       if (url === item.bookUrl) return; // already added
-      // Check if this source also returned the same book name
       const srcUrl = this.srcMgr.getAllSources().find(s => s.code === info.code)?.url || '';
       if (srcUrl && srcUrl !== sourceUrl) {
         BookshelfManager.getInstance().addBook(item.name, item.author, srcUrl, url, item.coverUrl);
-        hilog.info(0x9901, 'BookshelfView', 'Auto-associated source: %s for book: %s', srcUrl, item.name);
+        hilog.info(0x9901, TAG, 'Auto-associated source: %s for book: %s', srcUrl, item.name);
       }
     });
 

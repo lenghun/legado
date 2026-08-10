@@ -56,7 +56,7 @@ struct ReaderPage {
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
   private params: ReaderParams = {} as ReaderParams;
-  private currentIdx: number = 0;
+  @State currentIdx: number = 0;
   private autoContinue: boolean = false;
   private resumeChunkIndex: number = 0;
   @State isToggling: boolean = false;
