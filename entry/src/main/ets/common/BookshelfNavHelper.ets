@@ -12,7 +12,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfNavHelper';
 
-interface SourceInfo {
+export interface SourceInfo {
   code: string;
   name: string;
 }

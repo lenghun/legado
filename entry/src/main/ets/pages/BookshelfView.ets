@@ -1,23 +1,18 @@
 ﻿import { router } from '@kit.ArkUI';
 import { picker, fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
-import { BookSourceEngine, BookItem, BookSource, ChapterItem } from '../common/BookSourceEngine';
+import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { sortResults, SearchResult, makeSearchKey } from '../common/SearchSort';
 import { showAlert } from '../common/AlertDialogHelper';
-import { BookshelfNavHelper } from '../common/BookshelfNavHelper';
+import { BookshelfNavHelper, SourceInfo } from '../common/BookshelfNavHelper';
 import { SearchResultsList } from './components/SearchResultsList';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { inputMethod } from '@kit.IMEKit';
 
 const TAG = 'BookshelfView';
-
-interface SourceInfo {
-  code: string;
-  name: string;
-}
 
 @Component
 export struct BookshelfView {
@@ -365,17 +360,6 @@ export struct BookshelfView {
     const isLocal = item.activeSourceUrl === 'local';
     const bookUrl = isLocal ? (item.bookUrls['local'] || item.bookKey) : BookshelfManager.getInstance().getBookUrl(item.bookKey, item.activeSourceUrl);
     const sourceCode = isLocal ? 'local' : this.srcMgr.getSourceCode(item.activeSourceUrl);
-    router.pushUrl({ url: 'pages/ReaderPage', params: this.buildReaderParams(bookUrl, item.bookName, item.bookKey, sourceCode, item.lastChapterIndex, item.lastChapterName, item.lastChunkIndex, item.lastPageIndex || 0) });
-  }
-
-  /** 构建 ReaderPage 路由参数 — chapterList 为空时 ReaderPage 异步加载 */
-  private buildReaderParams(bookUrl: string, bookName: string, bookKey: string, sourceCode: string, chapterIndex: number, chapterName: string, startChunk: number, startPage: number): Record<string, Object> {
-    return {
-      'bookUrl': bookUrl, 'bookName': bookName, 'bookKey': bookKey,
-      'sourceCode': sourceCode, 'chapterIndex': chapterIndex,
-      'chapterName': chapterName, 'chapterUrl': '',
-      'totalChapters': 0, 'chapterList': [] as ChapterItem[],
-      'startChunk': startChunk, 'startPage': startPage,
-    };
+    router.pushUrl({ url: 'pages/ReaderPage', params: BookshelfNavHelper.buildReaderParams(bookUrl, item.bookName, item.bookKey, sourceCode, item.lastChapterIndex, item.lastChapterName, item.lastChunkIndex, item.lastPageIndex || 0) });
   }
 }
