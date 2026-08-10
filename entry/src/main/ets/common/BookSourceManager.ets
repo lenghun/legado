@@ -210,6 +210,10 @@ export class BookSourceManager {
   }
 
   private async fetchUrl(url: string): Promise<string> {
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      hilog.error(DOMAIN, TAG, 'fetchUrl invalid protocol: %s', url.substring(0, 50));
+      return '';
+    }
     const httpRequest = http.createHttp();
     try {
       const response = await httpRequest.request(url, {
