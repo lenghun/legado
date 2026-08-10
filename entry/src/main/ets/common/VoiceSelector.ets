@@ -28,6 +28,13 @@ export class VoiceSelector {
     try {
       const savedPerson = Storage.getInstance().get('tts_person', '0');
       this.person = parseInt(savedPerson) || 0;
+      // 清除之前切换失败的无效 person 值
+      if (this.person !== 0) {
+        hilog.warn(DOMAIN, TAG, '[loadSaved] person=%d 非默认，清除回0', this.person);
+        this.person = 0;
+        Storage.getInstance().put('tts_person', '0');
+        Storage.getInstance().put('tts_person_desc', '默认');
+      }
     } catch (e) { this.person = 0; }
     return this.person;
   }
