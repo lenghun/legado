@@ -102,7 +102,7 @@ export class TTSManager {
     const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
     hilog.info(DOMAIN, TAG, '[speak] isEngineBusy=%s lastStopTime=%d lastCompletedReqId=%s requestId=%s',
       String(isEngineBusy), this.lastStopTime, this.lastCompletedReqId, this.requestId);
-    if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.doSpeak(0); }
+    if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
   }
 
   /** Split text into chunks (public wrapper for tests + external callers). */
@@ -117,34 +117,26 @@ export class TTSManager {
   speakCurrentChunk(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) { this.isPlaying = false; this.notifyState(); return; }
     const timeSinceStop = Date.now() - this.lastStopTime;
-    if (timeSinceStop >= ENGINE_RECOVERY_MS) { this.doSpeak(0); return; }
+    if (timeSinceStop >= ENGINE_RECOVERY_MS) { this.doSpeak(); return; }
     const delay = ENGINE_RECOVERY_MS - timeSinceStop;
-    this.recoveryTimerId = setTimeout(() => { this.recoveryTimerId = -1; this.doSpeak(0); }, delay) as number;
+    this.recoveryTimerId = setTimeout(() => { this.recoveryTimerId = -1; this.doSpeak(); }, delay) as number;
   }
 
-  private doSpeak(queueMode: number = 0): void {
+  private doSpeak(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) { hilog.info(DOMAIN, TAG, '[doSpeak] no content → isPlaying=false'); this.isPlaying = false; this.notifyState(); return; }
     this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
-    hilog.info(DOMAIN, TAG, '[doSpeak] reqId=%s chunkIndex=%d/%d chunkLen=%d queueMode=%d', this.requestId, this.currentChunkIndex, this.chunks.length, this.chunks[this.currentChunkIndex].length, queueMode);
-    const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId, queueMode);
+    hilog.info(DOMAIN, TAG, '[doSpeak] reqId=%s chunkIndex=%d/%d chunkLen=%d', this.requestId, this.currentChunkIndex, this.chunks.length, this.chunks[this.currentChunkIndex].length);
+    const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId); // queueMode:0 = FLUSH
     try {
       this.engine.speak(this.chunks[this.currentChunkIndex], params);
     } catch (e) { hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e)); this.isPlaying = false; this.notifyState(); }
-  }
-
-  // 预热排队：在当前 chunk 开始播放时，把下一段以 queueMode:1 入队，消除段间间隙
-  private preloadNextChunk(): void {
-    const nextIdx = this.currentChunkIndex + 1;
-    if (nextIdx >= this.chunks.length || !this.engine) return;
-    const reqId = Date.now().toString() + '-' + nextIdx;
-    try { this.engine.speak(this.chunks[nextIdx], buildSpeakParams(this.speed, 0.8, 1.0, reqId, 1)); hilog.info(DOMAIN, TAG, '[preloadNextChunk] chunk-%d queued (queueMode:1)', nextIdx); } catch (e) { hilog.warn(DOMAIN, TAG, '[preloadNextChunk] failed: %s', String(e)); }
   }
 
   onChunkComplete(): void {
     hilog.info(DOMAIN, TAG, '[onChunkComplete] chunkIndex=%d/%d → advance', this.currentChunkIndex, this.chunks.length);
     this.lastCompletedReqId = this.requestId;
     this.currentChunkIndex++;
-    // 预热排队模式：下一段已在队列中，不调 speakCurrentChunk；若未预热（stopAndSpeak 后），新 onStart 会触发 preloadNextChunk
+    if (this.isPlaying && this.currentChunkIndex < this.chunks.length) { this.speakCurrentChunk(); return; }
     if (this.currentChunkIndex >= this.chunks.length) {
       this.isPlaying = false; this.notifyState();
       if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
@@ -157,7 +149,6 @@ export class TTSManager {
       onStart: (reqId: string, response: textToSpeech.StartResponse) => {
         hilog.info(DOMAIN, TAG, 'onStart: reqId=%s audioType=%s sampleRate=%d', reqId, response.audioType, response.sampleRate);
         this.lastStartTime = Date.now(); this.notifyState();
-        this.preloadNextChunk();
       },
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
@@ -234,6 +225,12 @@ export class TTSManager {
   isEngineReady(): boolean { return this.engine !== null; }
   hasContent(): boolean { return this.chunks.length > 0; }
   isCurrentlyPlaying(): boolean { return this.isPlaying; }
+
+  /** 查询系统可用的 TTS 声音列表 */
+  async listVoices(): Promise<textToSpeech.VoiceInfo[]> { return VoiceSelector.getInstance().listVoices(this.engine); }
+
+  /** 切换 TTS 声音 — 需要重新创建引擎 */
+  async setPerson(personId: number, description: string): Promise<void> { await VoiceSelector.getInstance().setPerson(this, personId, description); }
 
   getPerson(): number { return VoiceSelector.getInstance().getPerson(); }
 

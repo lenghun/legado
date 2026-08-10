@@ -22,12 +22,15 @@ export function splitTextIntoChunks(text: string, maxLen: number): ChunkResult {
   const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 0);
   const chunks: string[] = [];
   const chunkParaMap: number[][] = [];
+  const PAUSE_TAG = '[p300]';
 
   for (let i = 0; i < paragraphs.length; i++) {
     const para = paragraphs[i].trim();
-    const subChunks = para.length > maxLen ? hardSplit(para, maxLen) : [para];
+    // 先切纯文本（预留标签空间），再对每个子块追加标签（修复标签被切断 bug）
+    const maxTextLen = maxLen - PAUSE_TAG.length;
+    const subChunks = para.length > maxTextLen ? hardSplit(para, maxTextLen) : [para];
     for (const sc of subChunks) {
-      chunks.push(sc);
+      chunks.push(sc + PAUSE_TAG);
       chunkParaMap.push([i, i]);
     }
   }
