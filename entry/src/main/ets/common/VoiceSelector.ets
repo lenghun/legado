@@ -36,11 +36,38 @@ export class VoiceSelector {
 
   /** Create a TTS engine with the currently selected person. */
   async createEngine(): Promise<textToSpeech.TextToSpeechEngine> {
+    hilog.info(DOMAIN, TAG, '[createEngine] person=%d language=zh-CN', this.person);
     const initParams: textToSpeech.CreateEngineParams = {
       language: 'zh-CN', person: this.person, online: 1,
       extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'EngineName' } as Record<string, Object>,
     };
-    return await textToSpeech.createEngine(initParams);
+    try {
+      const engine = await textToSpeech.createEngine(initParams);
+      hilog.info(DOMAIN, TAG, '[createEngine] OK — engine created');
+      return engine;
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, '[createEngine] FAILED: %s', String(e));
+      // 如果 person 非 0，回退到默认 person=0 重试
+      if (this.person !== 0) {
+        hilog.info(DOMAIN, TAG, '[createEngine] retry with person=0 (default)');
+        this.person = 0;
+        Storage.getInstance().put('tts_person', '0');
+        Storage.getInstance().put('tts_person_desc', '默认');
+        const fallbackParams: textToSpeech.CreateEngineParams = {
+          language: 'zh-CN', person: 0, online: 1,
+          extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'EngineName' } as Record<string, Object>,
+        };
+        try {
+          const engine = await textToSpeech.createEngine(fallbackParams);
+          hilog.info(DOMAIN, TAG, '[createEngine] OK with person=0 (fallback)');
+          return engine;
+        } catch (e2) {
+          hilog.error(DOMAIN, TAG, '[createEngine] fallback FAILED: %s', String(e2));
+          throw new Error(String(e2));
+        }
+      }
+      throw new Error(String(e));
+    }
   }
 
   /** Query system-available TTS voices. */
@@ -57,11 +84,18 @@ export class VoiceSelector {
 
   /** Switch TTS voice — requires recreating the engine. mgr.recreateEngine() handles that. */
   async setPerson(mgr: TTSManager, personId: number, description: string): Promise<void> {
+    hilog.info(DOMAIN, TAG, '[setPerson] start: person=%d desc=%s isPlaying=%s', personId, description, String(mgr.isCurrentlyPlaying()));
     this.person = personId;
     Storage.getInstance().put('tts_person', String(personId));
     Storage.getInstance().put('tts_person_desc', description);
-    hilog.info(DOMAIN, TAG, 'setPerson: person=%d desc=%s — will recreate engine', personId, description);
-    if (mgr.isCurrentlyPlaying()) { mgr.pause(); }
+    hilog.info(DOMAIN, TAG, '[setPerson] saved to storage — person=%d', personId);
+    if (mgr.isCurrentlyPlaying()) {
+      hilog.info(DOMAIN, TAG, '[setPerson] pausing current playback...');
+      mgr.pause();
+      hilog.info(DOMAIN, TAG, '[setPerson] paused');
+    }
+    hilog.info(DOMAIN, TAG, '[setPerson] calling recreateEngine...');
     await mgr.recreateEngine();
+    hilog.info(DOMAIN, TAG, '[setPerson] recreateEngine done — person=%d', personId);
   }
 }

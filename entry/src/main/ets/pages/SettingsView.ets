@@ -34,27 +34,36 @@ export struct SettingsView {
   private async loadVoices(): Promise<void> {
     if (this.loadingVoices) return;
     this.loadingVoices = true;
+    hilog.info(0x9901, TAG, '[loadVoices] start — engineReady=%s', String(TTSManager.getInstance().isEngineReady()));
     try {
       const tts = TTSManager.getInstance();
       if (!tts.isEngineReady()) {
+        hilog.info(0x9901, TAG, '[loadVoices] engine not ready → init()');
         await tts.init();
+        hilog.info(0x9901, TAG, '[loadVoices] init done — engineReady=%s', String(tts.isEngineReady()));
       }
       const list = await tts.listVoices();
       this.voices = list;
-      hilog.info(0x9901, TAG, 'listVoices: %d voices', list.length);
+      hilog.info(0x9901, TAG, '[loadVoices] got %d voices', list.length);
+      for (const v of list) {
+        hilog.info(0x9901, TAG, '[loadVoices] voice: person=%d language=%s', v.person, v.language);
+      }
     } catch (e) {
-      hilog.error(0x9901, TAG, 'loadVoices failed: %s', String(e));
+      hilog.error(0x9901, TAG, '[loadVoices] failed: %s', (e as Error).message);
     } finally {
       this.loadingVoices = false;
     }
   }
 
   private async selectVoice(person: number, desc: string): Promise<void> {
+    hilog.info(0x9901, TAG, '[selectVoice] person=%d desc=%s', person, desc);
     try {
       await TTSManager.getInstance().setPerson(person, desc);
       this.currentPersonDesc = desc;
+      hilog.info(0x9901, TAG, '[selectVoice] success — person=%d', person);
       showAlert('TTS 引擎', `已切换到「${desc}」`, '知道了', () => {});
     } catch (e) {
+      hilog.error(0x9901, TAG, '[selectVoice] failed: %s', (e as Error).message);
       showAlert('TTS 引擎', '切换失败: ' + (e as Error).message, '知道了', () => {});
     }
   }

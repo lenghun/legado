@@ -356,8 +356,9 @@ struct ReaderPage {
       this.tts.init().then(() => {
         this.tts.speak(pageText);
       }).catch((e: Error) => {
-        this.errorMsg = 'TTS初始化失败: ' + e.message;
+        hilog.error(0x9901, TAG, '[speakChapter] TTS init failed — 阅读不受影响，仅听书不可用: %s', e.message);
         this.isPlaying = false;
+        AVSessionManager.getInstance().setPlaying(false, readChars);
       });
     }
   }

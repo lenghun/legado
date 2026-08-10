@@ -51,31 +51,38 @@ export class TTSManager {
   }
 
   async init(): Promise<void> {
-    if (this.engine) return;
+    hilog.info(DOMAIN, TAG, '[init] start — engine=%s', String(this.engine !== null));
+    if (this.engine) { hilog.info(DOMAIN, TAG, '[init] engine already exists, skip'); return; }
     try {
       const saved = Storage.getInstance().get(SPEED_KEY, '1.0');
       this.speed = parseFloat(saved) || 1.0;
+      hilog.info(DOMAIN, TAG, '[init] speed=%s', String(this.speed));
     } catch (e) { this.speed = 1.0; }
     try {
-      VoiceSelector.getInstance().loadSaved();
+      const person = VoiceSelector.getInstance().loadSaved();
+      hilog.info(DOMAIN, TAG, '[init] person=%d → createEngine', person);
       this.engine = await VoiceSelector.getInstance().createEngine();
       this.engine.setListener(this.createListener());
-      hilog.info(DOMAIN, TAG, 'TTS engine created (v2 playType:1)');
-      if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
+      hilog.info(DOMAIN, TAG, '[init] engine created + listener set (v2 playType:1)');
+      if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; hilog.info(DOMAIN, TAG, '[init] pendingText → speak'); this.speak(t, c); }
     } catch (e) {
       const err = e as BusinessError;
-      hilog.error(DOMAIN, TAG, 'TTS init failed: code=%d msg=%s', err.code, err.message);
+      hilog.error(DOMAIN, TAG, '[init] FAILED: code=%d msg=%s', err.code, err.message);
       throw new Error(err.message);
     }
   }
 
   /** Recreate engine after a voice/person change. Called by VoiceSelector.setPerson. */
   async recreateEngine(): Promise<void> {
+    hilog.info(DOMAIN, TAG, '[recreateEngine] start — engine=%s isPlaying=%s', String(this.engine !== null), String(this.isPlaying));
     if (this.engine) {
-      try { this.engine.shutdown(); } catch (e) { hilog.warn(DOMAIN, TAG, 'recreate shutdown failed: %s', (e as Error).message); }
+      try { this.engine.shutdown(); hilog.info(DOMAIN, TAG, '[recreateEngine] old engine shutdown OK'); }
+      catch (e) { hilog.warn(DOMAIN, TAG, '[recreateEngine] shutdown failed: %s', (e as Error).message); }
       this.engine = null;
     }
+    hilog.info(DOMAIN, TAG, '[recreateEngine] calling init()...');
     await this.init();
+    hilog.info(DOMAIN, TAG, '[recreateEngine] init done — engine=%s', String(this.engine !== null));
   }
 
   /** Start speaking text. Long text is split into chunks. startChunk: resume from index. */
