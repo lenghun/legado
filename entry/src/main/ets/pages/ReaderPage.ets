@@ -135,6 +135,10 @@ struct ReaderPage {
       if (state.isPlaying) {
         this.readingParaIdx = this.tts.getCurrentParagraphIdx();
         this.applyHighlight();
+        // 预加载：当前页播到倒数第二chunk时
+        if (state.totalChunks > 1 && state.currentChunk >= state.totalChunks - 2) {
+          this.preloadNextPageText();
+        }
       } else {
         this.readingParaIdx = -1;
         this.applyHighlight();
@@ -334,7 +338,11 @@ struct ReaderPage {
       this.setPage(this.currentPage + 1);
       hilog.info(0x9901, TAG, 'Auto-flip to page %d, speaking', this.currentPage);
       this.isPlaying = true;
-      this.speakChapter();
+      // 优先用预加载数据（跳过 split + engine.stop 恢复）
+      if (!this.tts.speakPreloaded()) {
+        // 预加载失败 → fallback 到正常 speakChapter
+        this.speakChapter();
+      }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       // Last page — go to next chapter
       hilog.info(0x9901, TAG, 'Chapter complete, loading next');
@@ -375,6 +383,17 @@ struct ReaderPage {
         this.isPlaying = false;
         AVSessionManager.getInstance().setPlaying(false, readChars);
       });
+    }
+  }
+
+  /** Preload next page text into TTSManager — triggered when current page reaches penultimate chunk. */
+  private preloadNextPageText(): void {
+    // 不是最后一页时，预加载下一页文本
+    if (this.currentPage < this.totalPages - 1) {
+      const nextPageText = this.pageContent[this.currentPage + 1] || '';
+      if (nextPageText) {
+        this.tts.preloadNextChunks(nextPageText);
+      }
     }
   }
 

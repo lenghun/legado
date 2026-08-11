@@ -31,6 +31,8 @@ export class TTSManager {
   private recoveryTimerId: number = -1;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
+  private nextChunks: string[] = [];
+  private nextChunkParaMap: number[][] = [];
 
   private constructor() {}
 
@@ -87,22 +89,34 @@ export class TTSManager {
 
   /** Start speaking text. Long text is split into chunks. startChunk: resume from index. */
   speak(text: string, startChunk: number = 0): void {
-    hilog.info(DOMAIN, TAG, '[speak] textLen=%d startChunk=%d engineReady=%s', text.length, startChunk, String(this.engine !== null));
-    if (!this.engine) {
-      hilog.info(DOMAIN, TAG, '[speak] engine not ready → queueing text');
-      this.pendingText = text;
-      this.pendingStartChunk = startChunk;
-      return;
-    }
+    if (!this.engine) { hilog.info(DOMAIN, TAG, '[speak] engine not ready, queueing'); this.pendingText = text; this.pendingStartChunk = startChunk; return; }
     const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
     this.chunks = r.chunks; this.chunkParaMap = r.chunkParaMap;
     this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
-    // 翻页场景：引擎可能正在播放上一页 → 先 stop 再 speak（错题#1: stop→speak 时序）
     const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
-    hilog.info(DOMAIN, TAG, '[speak] isEngineBusy=%s lastStopTime=%d lastCompletedReqId=%s requestId=%s',
-      String(isEngineBusy), this.lastStopTime, this.lastCompletedReqId, this.requestId);
+    hilog.info(DOMAIN, TAG, '[speak] len=%d chunk=%d/%d busy=%s', text.length, startChunk, this.chunks.length, String(isEngineBusy));
     if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
+  }
+
+  /** Preload next page chunks (no playback). */
+  preloadNextChunks(text: string): void {
+    if (!text || text.length === 0) return;
+    const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
+    this.nextChunks = r.chunks; this.nextChunkParaMap = r.chunkParaMap;
+    hilog.info(DOMAIN, TAG, '[preloadNextChunks] %d chunks', this.nextChunks.length);
+  }
+
+  /** Speak preloaded chunks directly (skips split + engine.stop recovery). Returns false if no data. */
+  speakPreloaded(): boolean {
+    if (this.nextChunks.length === 0) { hilog.info(DOMAIN, TAG, '[speakPreloaded] no data → fallback'); return false; }
+    this.chunks = this.nextChunks; this.chunkParaMap = this.nextChunkParaMap;
+    this.nextChunks = []; this.nextChunkParaMap = [];
+    this.currentChunkIndex = 0; this.isPlaying = true;
+    this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
+    hilog.info(DOMAIN, TAG, '[speakPreloaded] %d chunks → doSpeak', this.chunks.length);
+    this.doSpeak();
+    return true;
   }
 
   /** Split text into chunks (public wrapper for tests + external callers). */
@@ -178,43 +192,29 @@ export class TTSManager {
     };
   }
 
-  /** v2: 暂停 = engine.stop() */
   pause(): void {
     if (!this.engine) return;
-    this.isPlaying = false;
-    this.lastCompletedReqId = this.requestId;
-    this.lastStopTime = Date.now();
-    this.engine.stop();
-    this.notifyState();
+    this.isPlaying = false; this.lastCompletedReqId = this.requestId;
+    this.lastStopTime = Date.now(); this.engine.stop(); this.notifyState();
   }
 
-  /** v2: 恢复 = 重新 speak 当前 chunk */
   resume(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) return;
     this.isPlaying = true; this.speakCurrentChunk();
   }
 
-  next(): void {
-    if (this.currentChunkIndex < this.chunks.length - 1) { this.stopAndSpeak(() => { this.currentChunkIndex++; }, this.isPlaying); }
-  }
-
-  previous(): void {
-    if (this.currentChunkIndex > 0) { this.stopAndSpeak(() => { this.currentChunkIndex--; }, this.isPlaying); }
-  }
+  next(): void { if (this.currentChunkIndex < this.chunks.length - 1) { this.stopAndSpeak(() => { this.currentChunkIndex++; }, this.isPlaying); } }
+  previous(): void { if (this.currentChunkIndex > 0) { this.stopAndSpeak(() => { this.currentChunkIndex--; }, this.isPlaying); } }
 
   setSpeed(speed: number): void {
-    const s = isNaN(speed) ? 1.0 : speed;
-    this.speed = Math.max(0.5, Math.min(2.0, s));
+    this.speed = Math.max(0.5, Math.min(2.0, isNaN(speed) ? 1.0 : speed));
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
     if (this.isPlaying && this.chunks.length > 0 && this.currentChunkIndex < this.chunks.length) { this.stopAndSpeak(() => {}, true); } else { this.notifyState(); }
   }
 
   private stopAndSpeak(afterStop: () => void, shouldSpeak: boolean): void {
-    const timeSinceStop = Date.now() - this.lastStopTime;
-    hilog.info(DOMAIN, TAG, '[stopAndSpeak] engine.stop → recoveryDelay=%dms shouldSpeak=%s', timeSinceStop < ENGINE_RECOVERY_MS ? ENGINE_RECOVERY_MS - timeSinceStop : 0, String(shouldSpeak));
-    // 先使旧 reqId 失效，防止 onStop 回调时 reqId===this.requestId 触发重播
-    this.lastCompletedReqId = this.requestId;
-    this.lastStopTime = Date.now();
+    hilog.info(DOMAIN, TAG, '[stopAndSpeak] recoveryDelay=%dms speak=%s', Date.now() - this.lastStopTime < ENGINE_RECOVERY_MS ? ENGINE_RECOVERY_MS - (Date.now() - this.lastStopTime) : 0, String(shouldSpeak));
+    this.lastCompletedReqId = this.requestId; this.lastStopTime = Date.now();
     if (this.engine) this.engine.stop();
     afterStop();
     if (shouldSpeak) { this.speakCurrentChunk(); } else { this.notifyState(); }
@@ -225,24 +225,19 @@ export class TTSManager {
   isEngineReady(): boolean { return this.engine !== null; }
   hasContent(): boolean { return this.chunks.length > 0; }
   isCurrentlyPlaying(): boolean { return this.isPlaying; }
-
   getPerson(): number { return VoiceSelector.getInstance().getPerson(); }
 
   clear(): void {
-    hilog.info(DOMAIN, TAG, '[clear] chunks=%d chunkIndex=%d isPlaying=%s → invalidate requestId', this.chunks.length, this.currentChunkIndex, String(this.isPlaying));
-    this.chunks = []; this.chunkParaMap = []; this.currentChunkIndex = 0; this.isPlaying = false;
-    // 使旧 requestId 失效，防止旧 chunk 的 onComplete/onStop 回调触发推进
-    this.requestId = '';
-    this.lastCompletedReqId = '';
+    hilog.info(DOMAIN, TAG, '[clear] chunks=%d idx=%d playing=%s', this.chunks.length, this.currentChunkIndex, String(this.isPlaying));
+    this.chunks = []; this.chunkParaMap = []; this.nextChunks = []; this.nextChunkParaMap = [];
+    this.currentChunkIndex = 0; this.isPlaying = false;
+    this.requestId = ''; this.lastCompletedReqId = '';
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
   }
 
   shutdown(): void {
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
-    if (this.engine) {
-      try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'engine shutdown failed: %s', String(e)); }
-      this.engine = null;
-    }
+    if (this.engine) { try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'shutdown failed: %s', String(e)); } this.engine = null; }
     this.isPlaying = false; this.chunks = [];
   }
 }
