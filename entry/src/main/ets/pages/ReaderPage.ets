@@ -76,7 +76,7 @@ struct ReaderPage {
   private readonly INDENT_CHARS: number = 2; // \u3000\u3000 = 2 full-width spaces
   private readonly PADDING_TOP: number = 14; // content top padding (beyond statusBarInset)
   private readonly PADDING_BOTTOM: number = 8; // content bottom padding
-  private readonly PAGE_INDICATOR_HEIGHT: number = 20; // approximate page indicator area
+  private readonly PAGE_INDICATOR_HEIGHT: number = 32; // page indicator area (margin 16 + text 16)
   private charsPerLine: number = 38; // calculated at runtime
   private linesPerPage: number = 20; // calculated at runtime
   @State isSwipping: boolean = false;
@@ -416,7 +416,7 @@ struct ReaderPage {
 
       // Available height = screen - statusBar - top padding - bottom padding - page indicator
       const availableHeight = screenHeightVp - this.statusBarInset - this.PADDING_TOP - this.PADDING_BOTTOM - this.PAGE_INDICATOR_HEIGHT;
-      this.linesPerPage = Math.floor(availableHeight / this.LINE_HEIGHT);
+      this.linesPerPage = Math.floor(availableHeight / this.LINE_HEIGHT) - 1; // -1 safety margin for ArkUI Text rendering variance
 
       hilog.info(0x9901, TAG, 'calcPageLayout: screen=%dx%dvp charsPerLine=%d linesPerPage=%d',
         screenWidthVp, screenHeightVp, this.charsPerLine, this.linesPerPage);
