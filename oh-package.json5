@@ -1,6 +1,7 @@
 {
   "modelVersion": "6.1.1",
   "description": "开源听书 — HarmonyOS NEXT 小说听书应用，导入书源搜索小说，TTS语音朗读，后台连续听书",
+  "license": "MIT",
   "dependencies": {
   },
   "devDependencies": {
