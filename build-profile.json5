@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "C:\\Users\\magic book\\.ohos\\config\\default_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.cer",
-          "keyAlias": "debugKey",
-          "keyPassword": "0000001B4837D668FB9C77EEB466C9D7BAB5CCE60A0FCA4066124E4C928A93E2EF3892EA1E0995E23AFBB0",
-          "profile": "C:\\Users\\magic book\\.ohos\\config\\default_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.p7b",
+          "storeFile": "E:/workspace/Certificate/audiobook.p12",
+          "storePassword": "0000001A40D0BDF331B0B209F3E1DDA3A3ADCDC02CD89BE8EFDCA394EC007E24381243FE7AA8A5F7DFED",
+          "keyAlias": "audiobook",
+          "keyPassword": "0000001A134E0F10ED9A9DA64BFAB96E5B7DE7579BD4ACA80293DFF69F825D06EB208DC7B29FA5C8F1E9",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\magic book\\.ohos\\config\\default_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.p12",
-          "storePassword": "0000001B2F5C1F4F962A77C798E1ED4DE0FF889C7EB4BC4F62405DB6F31297522B3D045BF510DF9EC903AA"
+          "profile": "E:/workspace/Certificate/audiobook.p7b",
+          "certpath": "E:/workspace/Certificate/audiobook.cer"
         }
       }
     ],

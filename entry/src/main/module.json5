@@ -50,14 +50,6 @@
           "abilities": ["EntryAbility"],
           "when": "always"
         }
-      },
-      {
-        "name": "ohos.permission.CAMERA",
-        "reason": "$string:reason_camera",
-        "usedScene": {
-          "abilities": ["EntryAbility"],
-          "when": "inuse"
-        }
       }
     ]
   }
