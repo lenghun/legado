@@ -167,15 +167,20 @@ export class TTSManager {
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
         hilog.info(DOMAIN, TAG, 'onComplete: type=%d reqId=%s elapsed=%dms', response.type, reqId, elapsed);
-        if (response.type === 1 && elapsed < 100) hilog.warn(DOMAIN, TAG, 'onComplete(type=1) too fast (%dms) — possible engine issue', elapsed);
+        if (response.type === 1 && elapsed < 100) {
+          hilog.warn(DOMAIN, TAG, 'onComplete(type=1) too fast (%dms) — ignoring, likely system stop', elapsed);
+          return;
+        }
         if (response.type !== 1 || reqId !== this.requestId || reqId === this.lastCompletedReqId) return;
         this.lastCompletedReqId = reqId; this.onChunkComplete();
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        hilog.info(DOMAIN, TAG, 'onStop: reqId=%s type=%d', reqId, response.type);
+        hilog.info(DOMAIN, TAG, 'onStop: reqId=%s type=%d playing=%s', reqId, response.type, String(this.isPlaying));
         if (this.isPlaying && reqId !== this.lastCompletedReqId && response.type === 0) {
-          hilog.info(DOMAIN, TAG, 'onStop: system auto-stop, re-speaking chunk %d', this.currentChunkIndex);
+          // 系统停止（锁屏/后台）— 不推进 chunkIndex，等待恢复
+          hilog.info(DOMAIN, TAG, 'onStop: system auto-stop, keeping chunk %d', this.currentChunkIndex);
           this.lastStopTime = Date.now();
+          // 延迟恢复重播当前 chunk（不 ++）
           setTimeout(() => { if (this.isPlaying) this.speakCurrentChunk(); }, ENGINE_RECOVERY_MS);
         }
       },
