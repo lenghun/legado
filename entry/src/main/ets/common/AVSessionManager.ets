@@ -21,6 +21,7 @@ export class AVSessionManager {
   private context: common.UIAbilityContext | null = null;
   private isBgRunning: boolean = false;
   private focusRenderer: audio.AudioRenderer | null = null;
+  private silenceWriter: ((data: ArrayBuffer) => void) | null = null;
   private playStartTime: number = 0;
   private lastPauseTime: number = 0;
   private totalChars: number = 1;
@@ -86,11 +87,8 @@ export class AVSessionManager {
 
       // Set initial metadata + playback state BEFORE activate (required by docs)
       const initialMetadata: avSession.AVMetadata = {
-        assetId: '0',
-        title: '准备中',
-        artist: '开源听书',
-        album: '开源听书',
-        duration: 999999, // ponytail: TTS has no fixed duration; positive placeholder so system renders notification card. -1 causes system to skip rendering (cannot calculate progress).
+        assetId: '0', title: '准备中', artist: '开源听书', album: '开源听书',
+        duration: 999999, // positive placeholder so system renders notification card; -1 causes skip
       };
       await this.session.setAVMetadata(initialMetadata);
       hilog.info(DOMAIN, TAG, 'AVSession: setAVMetadata(initial) OK');
@@ -98,9 +96,7 @@ export class AVSessionManager {
       const initialState: avSession.AVPlaybackState = {
         state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
         position: { elapsedTime: 0, updateTime: new Date().getTime() },
-        speed: 1.0,
-        bufferedTime: 0,
-        loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
+        speed: 1.0, bufferedTime: 0, loopMode: avSession.LoopMode.LOOP_MODE_SINGLE,
       };
       await this.session.setAVPlaybackState(initialState);
       hilog.info(DOMAIN, TAG, 'AVSession: setAVPlaybackState(initial PAUSE) OK');
@@ -120,10 +116,7 @@ export class AVSessionManager {
     // 进度条比例 = elapsedTime/duration = 已读字数/总字数
     try {
       const metadata: avSession.AVMetadata = {
-        assetId: '1',
-        title: chapterName,
-        artist: bookName,
-        album: '开源听书',
+        assetId: '1', title: chapterName, artist: bookName, album: '开源听书',
         duration: this.totalChars * 300, // 字数×300ms，进度条按比例显示
       };
       await this.session.setAVMetadata(metadata);
@@ -131,7 +124,7 @@ export class AVSessionManager {
     } catch (e) { hilog.error(DOMAIN, TAG, 'setMetadata failed: %s', String(e)); }
   }
 
-  // ponytail: silent AudioRenderer holds audio focus so system pauses other apps (e.g. NetEase). Never writeData() — just start/stop.
+  // 持续写入静音 PCM 数据，让系统后台音频检测到活动，防止 DOZE 冻结应用
   private async holdFocus(hold: boolean): Promise<void> {
     try {
       if (hold) {
@@ -139,8 +132,16 @@ export class AVSessionManager {
           const r = await audio.createAudioRenderer({ streamInfo: { samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_44100, channels: audio.AudioChannel.CHANNEL_1, sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE, encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW }, rendererInfo: { usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK, rendererFlags: 0 } });
           this.focusRenderer = r;
         }
+        // 系统需要音频数据时回调 — 填充全 0 静音 PCM，让系统检测到音频活动
+        const writer = (data: ArrayBuffer) => { new Uint8Array(data).fill(0); };
+        this.silenceWriter = writer;
+        this.focusRenderer.on('writeData', writer);
         await this.focusRenderer.start();
-      } else if (this.focusRenderer) { await this.focusRenderer.stop(); }
+      } else {
+        if (this.silenceWriter && this.focusRenderer) { this.focusRenderer.off('writeData', this.silenceWriter); }
+        this.silenceWriter = null;
+        if (this.focusRenderer) { await this.focusRenderer.stop(); }
+      }
     } catch (e) { hilog.error(DOMAIN, TAG, 'holdFocus(%s): %s', String(hold), String(e)); }
   }
 

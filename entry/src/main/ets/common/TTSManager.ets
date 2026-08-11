@@ -28,6 +28,9 @@ export class TTSManager {
   private lastCompletedReqId: string = '';
   private lastStopTime: number = 0;
   private lastStartTime: number = 0;
+  private lastSynthTime: number = 0;
+  private pendingCompleteTimer: number = -1;
+  private pendingCompleteReqId: string = '';
   private recoveryTimerId: number = -1;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
@@ -166,21 +169,28 @@ export class TTSManager {
       },
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
-        hilog.info(DOMAIN, TAG, 'onComplete: type=%d reqId=%s elapsed=%dms', response.type, reqId, elapsed);
-        if (response.type === 1 && elapsed < 100) {
-          hilog.warn(DOMAIN, TAG, 'onComplete(type=1) too fast (%dms) — ignoring, likely system stop', elapsed);
-          return;
-        }
-        if (response.type !== 1 || reqId !== this.requestId || reqId === this.lastCompletedReqId) return;
-        this.lastCompletedReqId = reqId; this.onChunkComplete();
+        if (response.type === 0) { this.lastSynthTime = Date.now(); hilog.info(DOMAIN, TAG, 'onComplete: type=0 reqId=%s elapsed=%dms', reqId, elapsed); return; }
+        hilog.info(DOMAIN, TAG, 'onComplete: type=1 reqId=%s elapsed=%dms', reqId, elapsed);
+        // 标记当前 chunk 已完成，但不立即推进 — 等 200ms 内如果没有 onStop 就推进
+        // 锁屏时 onComplete 和 onStop 几乎同时触发，onStop 会取消这个延迟推进
+        if (reqId !== this.requestId || reqId === this.lastCompletedReqId) return;
+        this.pendingCompleteReqId = reqId;
+        this.pendingCompleteTimer = setTimeout(() => {
+          this.pendingCompleteTimer = -1;
+          if (this.pendingCompleteReqId === reqId) {
+            this.pendingCompleteReqId = '';
+            this.lastCompletedReqId = reqId;
+            this.onChunkComplete();
+          }
+        }, 200) as number;
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
         hilog.info(DOMAIN, TAG, 'onStop: reqId=%s type=%d playing=%s', reqId, response.type, String(this.isPlaying));
-        if (this.isPlaying && reqId !== this.lastCompletedReqId && response.type === 0) {
-          // 系统停止（锁屏/后台）— 不推进 chunkIndex，等待恢复
-          hilog.info(DOMAIN, TAG, 'onStop: system auto-stop, keeping chunk %d', this.currentChunkIndex);
-          this.lastStopTime = Date.now();
-          // 延迟恢复重播当前 chunk（不 ++）
+        // 如果有 pending complete，取消它 — 这是锁屏冻结，不是真正播完
+        if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; hilog.warn(DOMAIN, TAG, 'onStop: cancelled pending complete — freeze detected'); }
+        // 锁屏/后台停止 — 恢复重播当前 chunk（不推进）
+        if (this.isPlaying && reqId !== this.lastCompletedReqId) {
+          this.lastStopTime = Date.now(); this.lastCompletedReqId = reqId;
           setTimeout(() => { if (this.isPlaying) this.speakCurrentChunk(); }, ENGINE_RECOVERY_MS);
         }
       },
