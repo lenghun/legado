@@ -1,77 +1,59 @@
 ﻿# 项目进度
 
-> 最后更新: 2026-08-11
-> 版本: 1.2.4
-> 状态: **555 项测试用例 · Bundle ID: com.opensource.audiobook · SSOT 双统一入口 · TTS段间间隙70ms · 书源格式兼容**
+> 最后更新: 2026-08-12
+> 版本: 1.2.8
+> 状态: **MIT 开源 · 555 测试 · Bundle ID: com.opensource.audiobook · TTS 预加载跨页无缝 · 页面底部溢出修复**
 
 ## 当前里程碑：稳定优化期
 
-### 本轮修复（2026-08-11）
+### 本轮修复（2026-08-12）
 
 | # | 修复 | 状态 |
 |---|------|------|
-| 1 | Bundle ID → com.opensource.audiobook | ✅ |
-| 2 | 设置页排版重构（分区+箭头+版本号+0.01） | ✅ |
-| 3 | 书架搜索实时过滤 + 搜索界面无条件进入 | ✅ |
-| 4 | 搜索结果去重 + 已在书架标签 | ✅ |
-| 5 | 搜索已有书保留阅读进度 | ✅ |
-| 6 | 换源界面已关联书源置顶不置灰 | ✅ |
-| 7 | 换源后错误信息清除 | ✅ |
-| 8 | HTML标签清理（<br>/<p>/&nbsp;/(第X/Y页)） | ✅ |
-| 9 | 书源格式兼容（extractArray + splitMergedChapters） | ✅ |
-| 10 | 启动不自动检测书源 | ✅ |
-| 11 | currentIdx @State 修复底部栏不刷新 | ✅ |
-| 12 | 章节缓存扩容 100→10000，淘汰50% | ✅ |
-| 13 | 书源说明去版权敏感 | ✅ |
-| 14 | 语音切换UI移除（系统不支持） | ✅ |
-| 15 | TTS [p300] 移除 — 间隙 370ms→70ms | ✅ |
-| 16 | 安全合规审查 + fetchUrl URL校验 | ✅ |
-| 17 | checkAllSources 串行避免WebView阻塞 | ✅ |
-| 18 | AlertDialogHelper 回退 AlertDialog.show | ✅ |
-| 19 | 调试日志清理（24行临时日志） | ✅ |
-| 20 | 踩坑笔记 #21-#24 更新 | ✅ |
+| 1 | TTS 预加载下一页 chunk（方案C） | ✅ 踩坑#25 |
+| 2 | 调换 speakPreloaded/setPage 顺序（TTS 先于 UI 重渲染） | ✅ |
+| 3 | 页面底部文字溢出（PAGE_INDICATOR_HEIGHT 估算修正 + 安全余量） | ✅ 踩坑#26 |
+| 4 | MIT License 添加 | ✅ |
 
-### SSOT 统一入口
+### 历史修复（2026-08-11）
 
-| 状态 | 统一入口 | 派生状态自动同步 |
-|------|---------|----------------|
-| currentPage | setPage(page) | updatePageParas + applyHighlight |
-| currentIdx | setChapter(idx) | savedPage=0 |
+| # | 修复 | 状态 |
+|---|------|------|
+| 5 | 全部文件减行达标（ReaderPage 791, BookshelfView 365, BookSourceEngine 244） | ✅ |
+| 6 | splitMergedChapters 相对路径 URL 补全 | ✅ |
+| 7 | 调试日志清理 24 行 | ✅ |
+| 8 | 踩坑#21-#24 归档 | ✅ |
 
-### TTS 架构（v3.1）
+### 历史修复（2026-08-10）
 
-- VoiceSelector: person=0 默认，失败回退
-- TTSChunker: 每段一个 chunk，无 [p300] 标签
-- TTSManager: FLUSH 模式，段间间隙 ~70ms
-- 预热排队 queueMode:1 已验证不可用
+| # | 修复 | 状态 |
+|---|------|------|
+| 9 | Bundle ID → com.opensource.audiobook | ✅ |
+| 10 | 设置页重构（分区+箭头+版本号） | ✅ |
+| 11 | 书架搜索实时过滤 | ✅ |
+| 12 | 换源已关联书源置顶不置灰 | ✅ |
+| 13 | HTML 标签+实体清理 | ✅ |
+| 14 | 书源格式兼容（extractArray + splitMergedChapters） | ✅ |
+| 15 | 全链路日志框架 | ✅ |
+| 16 | 章节缓存扩容 10000 | ✅ |
 
-### 书源格式兼容
+## 技术栈
 
-| 格式 | 处理函数 | 状态 |
-|------|---------|------|
-| 直接数组 | extractArray | ✅ |
-| 对象含数组 | extractArray | ✅ |
-| JSON字符串 | extractArray | ✅ |
-| 合并格式拆分 | splitMergedChapters | ✅ |
-| HTML标签清理 | loadContent | ✅ |
+| 项 | 值 |
+|---|---|
+| Bundle ID | com.opensource.audiobook |
+| License | MIT |
+| 版本 | 1.2.8 (versionCode 1000031) |
+| 测试 | 555/555 |
+| 编译 | BUILD SUCCESSFUL |
+| 文件行数 | 全部达标（TTSManager 243, ReaderPage 791, BookshelfView 365, BookSourceEngine 244） |
 
-### 文件行数
+## 架构
 
-| 文件 | 行数 | 限制 | 状态 |
-|------|------|------|------|
-| ReaderPage.ets | ~837 | 800 | ⚠️ 减行中 |
-| BookshelfView.ets | ~406 | 380 | ⚠️ 减行中 |
-| BookSourceEngine.ets | ~312 | 250 | ⚠️ 减行中 |
-| TTSManager.ets | 248 | 250 | ✅ |
-| SettingsView.ets | 133 | 380 | ✅ |
-| MainPage.ets | 103 | 120 | ✅ |
-
-### 测试: 555 用例 + C31新增11个 = 566
-
-### 待解决
-
-1. **章节内容为空**（biquges123.com 书源，splitMergedChapters 拆分后 URL 可能异常）
-2. **ohosTest clean 后需 DevEco 重新编译**
-3. **ReaderPage/BookshelfView/BookSourceEngine 减行**（OpenCode 进行中）
-4. **AVSession 音频焦点未真机验证**
-5. **Bug2 翻页打断听书未真机验证**
+- **SSOT**: setPage(page) + setChapter(idx)
+- **TTS**: FLUSH 模式（queueMode:1 broken）+ 段间间隙 70ms + 预加载下一页 chunk
+- **TTS 预加载**: 当前页播到倒数第二 chunk 时预计算下一页 splitTextIntoChunks，翻页时直接 doSpeak
+- **TTS 翻页顺序**: 先 speakPreloaded（TTS 异步启动）→ 再 setPage（UI 重渲染不阻塞 TTS）
+- **分页**: PAGE_INDICATOR_HEIGHT=32 + linesPerPage -1 安全余量
+- **缓存**: MAX_CHAPTERS=10000, EVICT_RATIO=0.5
+- **阅读主体**: TTS 失败不阻塞阅读
