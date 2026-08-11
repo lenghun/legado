@@ -189,9 +189,10 @@ export class TTSManager {
         // 如果有 pending complete，取消它 — 这是锁屏冻结，不是真正播完
         if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; hilog.warn(DOMAIN, TAG, 'onStop: cancelled pending complete — freeze detected'); }
         // 锁屏/后台停止 — 恢复重播当前 chunk（不推进）
+        // speakCurrentChunk 内部已有 ENGINE_RECOVERY_MS 延迟，不再外层包 setTimeout
         if (this.isPlaying && reqId !== this.lastCompletedReqId) {
           this.lastStopTime = Date.now(); this.lastCompletedReqId = reqId;
-          setTimeout(() => { if (this.isPlaying) this.speakCurrentChunk(); }, ENGINE_RECOVERY_MS);
+          this.speakCurrentChunk();
         }
       },
       onData: (reqId: string, audioData: ArrayBuffer, response: textToSpeech.SynthesisResponse) => {},

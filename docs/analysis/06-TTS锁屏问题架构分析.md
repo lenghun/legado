@@ -21,78 +21,70 @@
 
 解锁 → 应用解冻
   → TTS 引擎发送 onComplete(type=1) — 误认为播放完成
-  → elapsed = Date.now() - lastStartTime 包含冻结时间（9.5秒）
-  → elapsed > minDur → 通过检查 → onChunkComplete → 推进段落
-  → 同时 onStop 中的 setTimeout(恢复重播) 也触发
-  → 两个恢复路径叠加 = 重读当前段
+  → 同时发送 onStop(type=1) — 系统停止信号
+  → onComplete 先到 → onChunkComplete → 推进段落（跳段）
 ```
 
-### 2.2 三个错误叠加
+### 2.2 核心矛盾
 
-| # | 错误 | 说明 |
-|---|------|------|
-| 1 | onComplete(type=1) 误推进 | 冻结后引擎发 type=1，elapsed 包含冻结时间所以通过 minDur 检查 |
-| 2 | onStop 中 setTimeout 恢复 | 锁屏时 onStop 触发 setTimeout，解冻后 setTimeout 执行重播当前 chunk |
-| 3 | onForeground 中 resume | 如果加了前后台标记，onForeground 中 resume 会再播一次 |
+无法区分"真正播完"和"冻结后误报完成"的 `onComplete(type=1)`：
+- elapsed 检查不可靠（冻结时间不定）
+- type=0 到 type=1 间隔不可靠（2.2秒也出现过）
+- onBackground 时机晚于 onComplete
 
-**核心矛盾**：无法区分"真正播完"和"冻结后误报完成"的 type=1。
+### 2.3 尝试过的失败方案
 
-### 2.3 之前修复失败的原因
+| # | 方案 | 为什么失败 |
+|---|------|-----------|
+| 1 | elapsed < 100ms 拦截 | 锁屏时间长，elapsed 可能很大 |
+| 2 | elapsed < minDur 拦截 | 冻结时间长于 minDur 时失效 |
+| 3 | type=0 标记 lastCompletedReqId | 正常播放也有 type=0，阻断正常推进 |
+| 4 | 前后台标记 isBackground | onBackground 时机晚于 onComplete |
+| 5 | synthGap < 500ms 检测 | 锁屏后间隔不可预测（2.2秒） |
 
-| 尝试 | 为什么失败 |
-|------|-----------|
-| elapsed < 100ms 拦截 | 锁屏时间长，elapsed 可能很大 |
-| elapsed < minDur 拦截 | 冻结时间长于 minDur 时失效 |
-| type=0 标记 lastCompletedReqId | 正常播放也有 type=0，会阻断正常推进 |
-| 前后台标记 isBackground | onBackground 时机晚于 onComplete(type=0)，且 onForeground resume 和 setTimeout 恢复叠加 |
+## 3. 最终方案：pendingComplete 延迟推进 + onStop 取消
 
-## 3. 架构方案
+### 3.1 核心发现
 
-### 3.1 核心原则：不在锁屏期间做任何恢复
+**正常播放完成只有 `onComplete`，没有 `onStop`。锁屏冻结一定有 `onStop`。** 这是区分两者的可靠信号。
 
-锁屏期间应用被冻结，setTimeout 不可靠，回调时序不可预测。唯一可靠的恢复时机是 **onForeground**。
+### 3.2 机制
 
-### 3.2 方案：冻结感知 + onForeground 单一恢复点
+```
+onComplete(type=1) → 不立即推进，延迟 200ms
+  → 200ms 内无 onStop → 正常推进（正常播放）
+  → 200ms 内 onStop 来了 → 取消推进，恢复重播当前 chunk（锁屏冻结）
+```
 
-**TTSManager 改动**：
+### 3.3 回调处理策略表
 
-1. 新增 `isBackground: boolean` 字段
-2. `setBackground(true)` — 标记后台，**不设置 setTimeout 恢复**
-3. `setBackground(false)` — 标记前台，调用 `resume()` 恢复当前 chunk
-4. `onComplete(type=1)` — 如果 `isBackground === true`，直接 return 不推进
-5. `onStop` — 如果 `isBackground === true`，不设置 setTimeout，只记录状态
-6. `onError` — 如果 `isBackground === true`，不设置 setTimeout，只记录状态
+| 回调 | 正常播放 | 锁屏冻结 |
+|------|---------|---------|
+| onComplete(type=0) | 记录 synthTime，忽略 | 记录 synthTime，忽略 |
+| onComplete(type=1) | 延迟200ms推进 | 延迟200ms，被onStop取消 |
+| onStop | 不触发 | 取消pendingComplete + 恢复重播 |
+| onStart | 记录startTime | — |
 
-**回调处理策略表**：
+### 3.4 效果
 
-| 回调 | 前台 | 后台 |
-|------|------|------|
-| onComplete(type=0) | 忽略 | 忽略 |
-| onComplete(type=1) | 正常推进 | **return，不推进** |
-| onStop | 延迟恢复重播 | **只记录，不恢复** |
-| onError | 延迟恢复重播 | **只记录，不恢复** |
-| onForeground | — | setBackground(false) + resume() |
-| onBackground | setBackground(true) | — |
-
-**关键点**：
-- 后台期间所有回调都不推进、不恢复
-- 唯一恢复路径：onForeground → resume()
-- resume() 调用 speakCurrentChunk() → doSpeak() → engine.speak()，重播当前 chunk
-- 正常播放完全不受影响（前台时逻辑不变）
-
-### 3.3 为什么这个方案不会引入新 bug
-
-| 场景 | 行为 |
+| 场景 | 结果 |
 |------|------|
-| 正常播放 chunk 完成 | 前台，onComplete(type=1) 正常推进 ✅ |
-| 用户暂停 | pause() 设 isPlaying=false，onForeground 不会 resume ✅ |
-| 锁屏 | setBackground(true)，所有回调不推进不恢复 ✅ |
-| 解锁恢复 | onForeground → resume() → 重播当前 chunk ✅ |
-| 锁屏后用户点暂停 | onStop 不恢复（后台），解锁后 isPlaying=false 不 resume ✅ |
-| 手动翻页 | clear() 清空状态，不受影响 ✅ |
+| 正常播放 chunk 完成 | 200ms 延迟后推进 ✅ |
+| 锁屏 | onStop 取消推进，恢复重播当前 chunk ✅ |
+| 用户暂停 | pause() 设 isPlaying=false，onStop 不恢复 ✅ |
+| 手动翻页 | clear() 清空 pendingComplete ✅ |
 
-### 3.4 与之前方案的区别
+## 4. AVSessionManager 改进
 
-之前方案在 onStop/onError 中设置 setTimeout 恢复，解冻后 setTimeout 和 onForeground resume 叠加导致重读。
+静音 AudioRenderer 注册 `on('writeData')` 回调，系统需要音频数据时填充全 0 静音 PCM。让系统检测到音频活动，减少 `DOZE_BY_CONTINUOUS_DETECTION_FAILED` 冻结概率。
 
-新方案**只在 onForeground 恢复**，后台期间不做任何恢复操作。
+## 5. 已知限制
+
+`playType:1` 系统播放模式，冻结后只能从 chunk 开头重播。完美断点续读需切 `playType:0` + AudioRenderer 自控 PCM，属架构级重构。
+
+## 6. 变更记录
+
+| 日期 | 版本 | 内容 |
+|------|------|------|
+| 2026-08-12 | v1 | 初版分析（5个失败方案） |
+| 2026-08-12 | v2 | 最终方案：pendingComplete 延迟推进 + onStop 取消 |
