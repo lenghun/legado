@@ -334,15 +334,12 @@ struct ReaderPage {
       return;
     }
     if (this.currentPage < this.totalPages - 1) {
-      // Next page in same chapter
-      this.setPage(this.currentPage + 1);
-      hilog.info(0x9901, TAG, 'Auto-flip to page %d, speaking', this.currentPage);
+      // 先启动 TTS（异步引擎不阻塞），再更新 UI — 避免 ArkUI 重渲染阻塞 engine.speak
       this.isPlaying = true;
-      // 优先用预加载数据（跳过 split + engine.stop 恢复）
-      if (!this.tts.speakPreloaded()) {
-        // 预加载失败 → fallback 到正常 speakChapter
-        this.speakChapter();
-      }
+      const preloaded = this.tts.speakPreloaded();
+      if (!preloaded) { this.speakChapter(); }
+      this.setPage(this.currentPage + 1);
+      hilog.info(0x9901, TAG, 'Auto-flip to page %d, preloaded=%s', this.currentPage, String(preloaded));
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       // Last page — go to next chapter
       hilog.info(0x9901, TAG, 'Chapter complete, loading next');
