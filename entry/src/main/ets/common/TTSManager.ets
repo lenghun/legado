@@ -3,7 +3,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
-import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS } from './TTSTypes';
+import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS, PENDING_COMPLETE_MS } from './TTSTypes';
 import { VoiceSelector } from './VoiceSelector';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
@@ -182,7 +182,7 @@ export class TTSManager {
             this.lastCompletedReqId = reqId;
             this.onChunkComplete();
           }
-        }, 200) as number;
+        }, PENDING_COMPLETE_MS) as number;
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
         hilog.info(DOMAIN, TAG, 'onStop: reqId=%s type=%d playing=%s', reqId, response.type, String(this.isPlaying));
