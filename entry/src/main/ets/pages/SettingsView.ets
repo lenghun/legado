@@ -1,4 +1,5 @@
-﻿import { ContentCache } from '../common/ContentCache';
+﻿import { window } from '@kit.ArkUI';
+import { ContentCache } from '../common/ContentCache';
 import { showAlert } from '../common/AlertDialogHelper';
 import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -10,13 +11,21 @@ const TAG = 'SettingsView';
 export struct SettingsView {
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
   @State cacheSize: number = 0;
+  @State statusBarInset: number = 36;
 
   onRefresh(): void {
     this.cacheSize = ContentCache.getInstance().getCacheSize();
   }
 
-  aboutToAppear() {
+  async aboutToAppear() {
     this.cacheSize = ContentCache.getInstance().getCacheSize();
+    try {
+      const mainWin = await window.getLastWindow(getContext(this));
+      const area = mainWin.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      this.statusBarInset = px2vp(area.topRect.height);
+    } catch (e) {
+      this.statusBarInset = 36;
+    }
   }
 
   private openIssues(): void {
@@ -135,6 +144,8 @@ export struct SettingsView {
       .borderRadius(12).margin({ left: 16, right: 16 })
     }
     .width('100%').height('100%')
+    .padding({ top: this.statusBarInset })
+    .expandSafeArea()
     .backgroundColor($r('app.color.bg_main'))
   }
 }

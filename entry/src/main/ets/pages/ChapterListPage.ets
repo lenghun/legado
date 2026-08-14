@@ -83,7 +83,7 @@ struct ChapterListPage {
 
       ChapterListItems({ chapters: this.chapters, currentChapterIndex: this.params.lastChapterIndex, onItemClick: (idx: number) => { this.openChapter(idx); } })
     }
-    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
+    .width('100%').height('100%').backgroundColor($r('app.color.bg_main')).expandSafeArea()
   }
 
   /** UX: Update position + router.back() — ReaderPage.onPageShow detects the change and reloads */

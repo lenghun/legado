@@ -1,4 +1,4 @@
-﻿import { router } from '@kit.ArkUI';
+﻿import { router, window } from '@kit.ArkUI';
 import { picker, fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
@@ -18,13 +18,10 @@ const TAG = 'BookshelfView';
 export struct BookshelfView {
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
   @StorageLink('bookshelfHasSearch') @Watch('onSearchOverlayChanged') hasSearchOverlay: boolean = false;
-  @State keyword: string = '';
-  @State searching: boolean = false;
-  @State sources: BookSource[] = [];
-  @State bookshelf: BookshelfItem[] = [];
-  @State showMoreActions: boolean = false;
-  @State searchResults: SearchResult[] = [];
-  @State searchProgress: string = ''; // 搜索进度 "搜索中... N/M"
+  @State keyword: string = ''; @State searching: boolean = false;
+  @State sources: BookSource[] = []; @State bookshelf: BookshelfItem[] = [];
+  @State showMoreActions: boolean = false; @State searchResults: SearchResult[] = [];
+  @State searchProgress: string = ''; @State statusBarInset: number = 36;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
   private resultSourceMap: Map<string, SourceInfo> = new Map();
@@ -35,10 +32,13 @@ export struct BookshelfView {
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
   }
 
-  aboutToAppear() {
-    // Load bookshelf data immediately on component creation — don't wait for refreshTrigger
+  async aboutToAppear() {
     this.sources = this.srcMgr.getSources();
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+    try {
+      const mainWin = await window.getLastWindow(getContext(this));
+      this.statusBarInset = px2vp(mainWin.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height);
+    } catch (e) { this.statusBarInset = 36; }
   }
 
   onPageShow(): void {
@@ -217,7 +217,7 @@ export struct BookshelfView {
         .width('100%').margin({ bottom: 12 })
       }
     }
-    .width('100%').height('100%')
+    .width('100%').height('100%').padding({ top: this.statusBarInset }).expandSafeArea()
   }
 
   private async pickLocalFile(): Promise<void> {
