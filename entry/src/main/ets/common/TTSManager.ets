@@ -5,6 +5,7 @@ import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
 import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS, PENDING_COMPLETE_MS } from './TTSTypes';
 import { VoiceSelector } from './VoiceSelector';
+import { FileLogger } from './FileLogger';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
 
@@ -100,6 +101,7 @@ export class TTSManager {
     const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
     hilog.info(DOMAIN, TAG, '[speak] len=%d chunk=%d/%d busy=%s', text.length, startChunk, this.chunks.length, String(isEngineBusy));
     if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
+    FileLogger.getInstance().log(TAG, `[speak] len=${text.length} chunks=${this.chunks.length} start=${startChunk}`);
   }
 
   /** Preload next page chunks (no playback). */
@@ -119,6 +121,7 @@ export class TTSManager {
     this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
     hilog.info(DOMAIN, TAG, '[speakPreloaded] %d chunks → doSpeak', this.chunks.length);
     this.doSpeak();
+    FileLogger.getInstance().log(TAG, `[speakPreloaded] chunks=${this.chunks.length}`);
     return true;
   }
 
@@ -147,11 +150,12 @@ export class TTSManager {
     try {
       this.engine.speak(this.chunks[this.currentChunkIndex], params);
     } catch (e) { hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e)); this.isPlaying = false; this.notifyState(); }
+    FileLogger.getInstance().log(TAG, `[doSpeak] idx=${this.currentChunkIndex}/${this.chunks.length} reqId=${this.requestId}`);
   }
 
   onChunkComplete(): void {
     hilog.info(DOMAIN, TAG, '[onChunkComplete] chunkIndex=%d/%d → advance', this.currentChunkIndex, this.chunks.length);
-    this.lastCompletedReqId = this.requestId;
+    FileLogger.getInstance().log(TAG, `[onChunkComplete] idx=${this.currentChunkIndex}/${this.chunks.length}`); this.lastCompletedReqId = this.requestId;
     this.currentChunkIndex++;
     if (this.isPlaying && this.currentChunkIndex < this.chunks.length) { this.speakCurrentChunk(); return; }
     if (this.currentChunkIndex >= this.chunks.length) {
@@ -165,12 +169,14 @@ export class TTSManager {
     return {
       onStart: (reqId: string, response: textToSpeech.StartResponse) => {
         hilog.info(DOMAIN, TAG, 'onStart: reqId=%s audioType=%s sampleRate=%d', reqId, response.audioType, response.sampleRate);
+        FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate}`);
         this.lastStartTime = Date.now(); this.notifyState();
       },
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
         if (response.type === 0) { this.lastSynthTime = Date.now(); hilog.info(DOMAIN, TAG, 'onComplete: type=0 reqId=%s elapsed=%dms', reqId, elapsed); return; }
         hilog.info(DOMAIN, TAG, 'onComplete: type=1 reqId=%s elapsed=%dms', reqId, elapsed);
+        FileLogger.getInstance().log(TAG, `onComplete type=1 reqId=${reqId} elapsed=${elapsed}ms`);
         // 标记当前 chunk 已完成，但不立即推进 — 等 200ms 内如果没有 onStop 就推进
         // 锁屏时 onComplete 和 onStop 几乎同时触发，onStop 会取消这个延迟推进
         if (reqId !== this.requestId || reqId === this.lastCompletedReqId) return;
@@ -186,6 +192,7 @@ export class TTSManager {
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
         hilog.info(DOMAIN, TAG, 'onStop: reqId=%s type=%d playing=%s', reqId, response.type, String(this.isPlaying));
+        FileLogger.getInstance().log(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying}`);
         // 如果有 pending complete，取消它 — 这是锁屏冻结，不是真正播完
         if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; hilog.warn(DOMAIN, TAG, 'onStop: cancelled pending complete — freeze detected'); }
         // 锁屏/后台停止 — 恢复重播当前 chunk（不推进）
@@ -198,6 +205,7 @@ export class TTSManager {
       onData: (reqId: string, audioData: ArrayBuffer, response: textToSpeech.SynthesisResponse) => {},
       onError: (reqId: string, errorCode: number, errorMessage: string) => {
         hilog.error(DOMAIN, TAG, 'TTS error: code=%d msg=%s', errorCode, errorMessage);
+        FileLogger.getInstance().log(TAG, `onError code=${errorCode} msg=${errorMessage} reqId=${reqId}`);
         if (reqId !== this.requestId) return;
         const wasPlaying = this.isPlaying;
         this.isPlaying = false; this.notifyState();
@@ -212,11 +220,13 @@ export class TTSManager {
     if (!this.engine) return;
     this.isPlaying = false; this.lastCompletedReqId = this.requestId;
     this.lastStopTime = Date.now(); this.engine.stop(); this.notifyState();
+    FileLogger.getInstance().log(TAG, 'pause');
   }
 
   resume(): void {
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) return;
     this.isPlaying = true; this.speakCurrentChunk();
+    FileLogger.getInstance().log(TAG, `resume idx=${this.currentChunkIndex}`);
   }
 
   next(): void { if (this.currentChunkIndex < this.chunks.length - 1) { this.stopAndSpeak(() => { this.currentChunkIndex++; }, this.isPlaying); } }
@@ -245,6 +255,7 @@ export class TTSManager {
 
   clear(): void {
     hilog.info(DOMAIN, TAG, '[clear] chunks=%d idx=%d playing=%s', this.chunks.length, this.currentChunkIndex, String(this.isPlaying));
+    FileLogger.getInstance().log(TAG, `clear chunks=${this.chunks.length} idx=${this.currentChunkIndex}`);
     this.chunks = []; this.chunkParaMap = []; this.nextChunks = []; this.nextChunkParaMap = [];
     this.currentChunkIndex = 0; this.isPlaying = false;
     this.requestId = ''; this.lastCompletedReqId = '';

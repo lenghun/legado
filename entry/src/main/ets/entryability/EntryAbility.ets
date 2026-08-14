@@ -2,6 +2,7 @@ import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.Ab
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
+import { FileLogger } from '../common/FileLogger';
 
 const DOMAIN = 0x9900;
 const TAG = 'EntryAbility';
@@ -58,9 +59,12 @@ export default class EntryAbility extends UIAbility {
 
   onForeground(): void {
     hilog.info(DOMAIN, TAG, 'onForeground: app brought to foreground');
+    FileLogger.getInstance().log(TAG, 'onForeground');
   }
 
   onBackground(): void {
     hilog.info(DOMAIN, TAG, 'onBackground: app moved to background');
+    FileLogger.getInstance().log(TAG, 'onBackground');
+    FileLogger.getInstance().flushNow();
   }
 }

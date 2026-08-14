@@ -9,6 +9,7 @@ import { TTSManager } from '../common/TTSManager';
 import { Storage } from '../common/Storage';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
+import { FileLogger } from '../common/FileLogger';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BookshelfView } from './BookshelfView';
 import { SourceView } from './SourceView';
@@ -39,6 +40,7 @@ struct MainPage {
 
   async aboutToAppear() {
     const ctx = getContext(this) as common.UIAbilityContext;
+    FileLogger.getInstance().init(ctx.filesDir);
     await Storage.getInstance().init(ctx);
     LocalBookManager.getInstance().init(ctx);
     // Load local data FIRST — bookshelf appears instantly. refreshTrigger only for later updates.

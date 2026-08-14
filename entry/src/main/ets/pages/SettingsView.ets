@@ -2,6 +2,7 @@
 import { showAlert } from '../common/AlertDialogHelper';
 import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { FileLogger } from '../common/FileLogger';
 
 const TAG = 'SettingsView';
 
@@ -103,9 +104,15 @@ export struct SettingsView {
       // ===== 关于 =====
       this.SectionHeader('关于')
       Column() {
-        this.SettingRow('版本', '1.2.9', false, () => {})
+        this.SettingRow('版本', '1.3.0', false, () => {})
         this.DividerLine()
         this.SettingRow('Bundle ID', 'com.opensource.audiobook', false, () => {})
+        this.DividerLine()
+        this.SettingRow('应用日志', '查看最近的应用日志', true, () => {
+          FileLogger.getInstance().flushNow();
+          const log = FileLogger.getInstance().readLatestLog(500);
+          showAlert('应用日志（最近500行）', log, '知道了', () => {});
+        })
         this.DividerLine()
         this.SettingRow('问题反馈', '提交 Bug 或功能建议', true, () => {
           showAlert('问题反馈',

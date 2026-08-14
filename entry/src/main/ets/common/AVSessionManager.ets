@@ -5,6 +5,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { audio } from '@kit.AudioKit';
+import { FileLogger } from './FileLogger';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -143,6 +144,7 @@ export class AVSessionManager {
         if (this.focusRenderer) { await this.focusRenderer.stop(); }
       }
     } catch (e) { hilog.error(DOMAIN, TAG, 'holdFocus(%s): %s', String(hold), String(e)); }
+    FileLogger.getInstance().log(TAG, `holdFocus ${hold ? 'ON' : 'OFF'}`);
   }
 
   async setPlaying(isPlaying: boolean, readChars: number = 0): Promise<void> {
@@ -167,6 +169,7 @@ export class AVSessionManager {
       };
       await this.session.setAVPlaybackState(state);
       hilog.info(DOMAIN, TAG, 'setPlaying: %s readChars=%d/%d isBgRunning=%s', isPlaying ? 'PLAY' : 'PAUSE', readChars, this.totalChars, String(this.isBgRunning));
+      FileLogger.getInstance().log(TAG, `setPlaying ${isPlaying ? 'PLAY' : 'PAUSE'} readChars=${readChars}/${this.totalChars}`);
       if (isPlaying) {
         this.playStartTime = now;
         await this.startBackground();
@@ -199,6 +202,7 @@ export class AVSessionManager {
       );
       this.isBgRunning = true;
       hilog.info(DOMAIN, TAG, 'startBackground: AUDIO_PLAYBACK OK — isBgRunning=true');
+      FileLogger.getInstance().log(TAG, 'startBackground OK');
     } catch (e) {
       const err = e as BusinessError;
       hilog.error(DOMAIN, TAG, 'startBackground failed: code=%d msg=%s', err.code, err.message);
@@ -212,6 +216,7 @@ export class AVSessionManager {
       await backgroundTaskManager.stopBackgroundRunning(this.context);
       this.isBgRunning = false;
       hilog.info(DOMAIN, TAG, 'Background running stopped');
+      FileLogger.getInstance().log(TAG, 'stopBackground OK');
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'stopBackground failed: %s', String(e));
     }
