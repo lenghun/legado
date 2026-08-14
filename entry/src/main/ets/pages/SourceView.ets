@@ -1,4 +1,5 @@
-﻿import { showAlert } from '../common/AlertDialogHelper';
+﻿import { window } from '@kit.ArkUI';
+import { showAlert } from '../common/AlertDialogHelper';
 import { BookSourceManager, BookSource } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { scanBarcode, scanCore } from '@kit.ScanKit';
@@ -18,6 +19,7 @@ export struct SourceView {
   @State networkImportUrl: string = '';
   @State showImportInput: boolean = false;
   @State checkStatus: string = '';
+  @State statusBarInset: number = 36;
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
 
   onRefresh(): void {
@@ -25,9 +27,16 @@ export struct SourceView {
     this.applyFilter();
   }
 
-  aboutToAppear() {
+  async aboutToAppear() {
     this.allSources = this.srcMgr.getAllSources();
     this.applyFilter();
+    try {
+      const mainWin = await window.getLastWindow(getContext(this));
+      const area = mainWin.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      this.statusBarInset = px2vp(area.topRect.height);
+    } catch (e) {
+      this.statusBarInset = 36;
+    }
   }
 
   private applyFilter(): void {
@@ -281,7 +290,7 @@ export struct SourceView {
         .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
       }
     }
-    .width('100%').height('100%')
+    .width('100%').height('100%').padding({ top: this.statusBarInset })
   }
 
   @State importStatus: string = '';

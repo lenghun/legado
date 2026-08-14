@@ -199,6 +199,12 @@ struct ReaderPage {
     hilog.info(0x9901, TAG, '[setChapter] %d→%d savedPage=0', this.currentIdx, clamped);
     this.currentIdx = clamped;
     this.savedPage = 0;
+    // 持久化章节变更
+    if (this.params.bookKey) {
+      const chapterName = this.params.chapterList && clamped < this.params.chapterList.length
+        ? (this.params.chapterList[clamped]?.name || '') : '';
+      BookshelfManager.getInstance().updatePosition(this.params.bookKey, clamped, chapterName, 0);
+    }
   }
 
   private nextChapter(): void {
@@ -236,18 +242,9 @@ struct ReaderPage {
     this.stopSleepTimer();
     this.tts.onChapterComplete(() => {});
     this.tts.onStateChange(() => {});
-    if (this.params.bookKey && this.params.chapterList && this.params.chapterList.length > 0) {
-      const chapterName = this.params.chapterList[this.currentIdx]?.name || '';
-      const chunk = this.tts.getCurrentChunk();
-      hilog.info(0x9901, TAG, '[aboutToDisappear] chapter=%d page=%d chunk=%d chapterName=%s → savePosition',
-        this.currentIdx, this.currentPage, chunk, chapterName);
-      BookshelfManager.getInstance().updatePosition(
-        this.params.bookKey, this.currentIdx, chapterName, chunk
-      );
-      BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
-      const verify = BookshelfManager.getInstance().getItem(this.params.bookKey);
-      hilog.info(0x9901, TAG, '[aboutToDisappear] verify: bookKey=%s chapter=%d page=%d chunk=%d',
-        this.params.bookKey, verify?.lastChapterIndex ?? -1, verify?.lastPageIndex ?? -1, verify?.lastChunkIndex ?? -1);
+    // 进度已在 setPage/setChapter 中持久化，这里只做 TTS 清理
+    if (this.params.bookKey) {
+      hilog.info(0x9901, TAG, '[aboutToDisappear] chapter=%d page=%d', this.currentIdx, this.currentPage);
     }
   }
 
@@ -438,7 +435,14 @@ struct ReaderPage {
     const clamped = Math.max(0, Math.min(page, Math.max(0, this.totalPages - 1)));
     this.currentPage = clamped;
     this.updatePageParas();
-    hilog.info(0x9901, TAG, '[setPage] %d→%d', old, clamped);
+    // 每次翻页持久化进度，防止被杀后进度丢失
+    if (this.params.bookKey) {
+      const chapterName = this.params.chapterList && this.currentIdx < this.params.chapterList.length
+        ? (this.params.chapterList[this.currentIdx]?.name || '') : '';
+      BookshelfManager.getInstance().updatePosition(this.params.bookKey, this.currentIdx, chapterName, this.tts.getCurrentChunk());
+      BookshelfManager.getInstance().updatePage(this.params.bookKey, clamped);
+    }
+    hilog.info(0x9901, TAG, '[setPage] %d→%d (persisted)', old, clamped);
   }
 
   private updatePageParas(): void {

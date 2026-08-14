@@ -6,11 +6,11 @@
     },
     {
       "name": "EntryAbility_desc",
-      "value": "听书"
+      "value": "开源听书"
     },
     {
       "name": "EntryAbility_label",
-      "value": "听书"
+      "value": "开源听书"
     },
     {
       "name": "reason_internet",
@@ -19,10 +19,6 @@
     {
       "name": "reason_background",
       "value": "后台听书时保持语音播放不中断"
-    },
-    {
-      "name": "reason_camera",
-      "value": "扫描二维码导入书源"
     }
   ]
 }

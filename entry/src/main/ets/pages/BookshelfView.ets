@@ -238,8 +238,22 @@ export struct BookshelfView {
       } finally {
         try { fileIo.closeSync(file); } catch (e) { hilog.error(0x9901, TAG, 'closeSync failed: %s', (e as Error).message); }
       }
-      const decoder = util.TextDecoder.create('utf-8');
-      const content = decoder.decodeWithStream(new Uint8Array(buf));
+      // 自动检测编码：BOM → UTF-8 验证 → GBK fallback
+      const bytes = new Uint8Array(buf);
+      let encoding = 'utf-8';
+      if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+        encoding = 'utf-8';
+      } else {
+        const testDecoder = util.TextDecoder.create('utf-8');
+        const testStr = testDecoder.decodeWithStream(bytes);
+        let invalidCount = 0;
+        for (let i = 0; i < testStr.length && i < 1000; i++) {
+          if (testStr.charCodeAt(i) === 0xFFFD) { invalidCount++; }
+        }
+        if (invalidCount > 10) { encoding = 'gbk'; }
+      }
+      const decoder = util.TextDecoder.create(encoding);
+      const content = decoder.decodeWithStream(bytes);
 
       // Derive book name from filename
       const parts = uris[0].split('/');
