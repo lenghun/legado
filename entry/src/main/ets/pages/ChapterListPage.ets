@@ -89,8 +89,7 @@ struct ChapterListPage {
   /** UX: Update position + router.back() — ReaderPage.onPageShow detects the change and reloads */
   private openChapter(index: number): void {
     if (this.params.bookKey) {
-      BookshelfManager.getInstance().updatePosition(this.params.bookKey, index, this.chapters[index].name, 0);
-      BookshelfManager.getInstance().updatePage(this.params.bookKey, 0);
+      BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, index, this.chapters[index].name, 0, 0);
     }
     router.back();
   }

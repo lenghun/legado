@@ -48,7 +48,7 @@ export async function httpFetch(url: string, method: string, body: string, heade
     return result;
   } catch (e) {
     const es = JSON.stringify(e).substring(0, 200);
-    const et = es.includes('timeout') || es.includes('Timeout') ? 'timeout' : es.includes('DNS') || es.includes('resolve') ? 'dns' : /\b[45]\d\d\b/.test(es) ? 'http' : 'unknown';
+    const et = es.includes('timeout') || es.includes('Timeout') ? 'timeout' : es.includes('DNS') || es.includes('resolve') ? 'dns' : /\b[45]\d\d\b/.test(es) ? 'http' : 'other';
     hilog.error(DOMAIN, TAG, 'httpFetch FAIL [%s]: %s err=%s', et, url, es);
     return '';
   } finally {

@@ -2,7 +2,6 @@ import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from './BridgeProtocol';
 import { httpFetch, httpBatchGet } from './HttpHelper';
-import { BridgeObject } from './BridgeObject';
 import { BookItem, BookInfo, ChapterItem, BookSource, PendingRequest } from './BookSourceTypes';
 import { extractArray, splitMergedChapters } from './SourceFormatCompat';
 
@@ -19,10 +18,8 @@ export class BookSourceEngine {
   private readyPromise: Promise<void>;
   private pendingRequests: Map<number, PendingRequest> = new Map();
   private requestId: number = 0;
-  bridgeObj: BridgeObject;
 
   private constructor() {
-    this.bridgeObj = new BridgeObject(this);
     this.readyPromise = this.init();
   }
 
