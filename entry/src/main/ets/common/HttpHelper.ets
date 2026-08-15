@@ -25,7 +25,7 @@ export async function httpFetch(url: string, method: string, body: string, heade
         const parsed = JSON.parse(headersStr) as Record<string, string>;
         for (const key of Object.keys(parsed)) {
           const lower = key.toLowerCase();
-          if (lower !== 'origin' && lower !== 'referer' && lower !== 'host') headers[key] = parsed[key];
+          if (lower !== 'origin' && lower !== 'referer' && lower !== 'host' && lower !== 'cookie') headers[key] = parsed[key];
         }
       } catch (e) { hilog.error(DOMAIN, TAG, 'httpFetch headers parse failed: %s', String(e)); }
     }

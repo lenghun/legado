@@ -289,15 +289,12 @@ struct ReaderPage {
       // Preload adjacent chapters
       this.preloadAdjacent();
       if (this.params.bookKey) {
-        hilog.info(0x9901, TAG, '[loadContent] updatePosition: bookKey=%s chapter=%d page=%d chunk=0(重置)',
+        hilog.info(0x9901, TAG, '[loadContent] updatePositionAndPage: bookKey=%s chapter=%d page=%d chunk=0(重置)',
           this.params.bookKey, this.currentIdx, this.currentPage);
-        BookshelfManager.getInstance().updatePosition(
+        BookshelfManager.getInstance().updatePositionAndPage(
           this.params.bookKey, this.currentIdx,
-          this.params.chapterList[this.currentIdx].name, 0
+          this.params.chapterList[this.currentIdx].name, 0, this.currentPage
         );
-        // 同步保存页码——确保 loadContent 后位置一致
-        BookshelfManager.getInstance().updatePage(this.params.bookKey, this.currentPage);
-        hilog.info(0x9901, TAG, '[loadContent] updatePage: page=%d saved', this.currentPage);
       }
       // Always update AVSession metadata (even when paused — notification should show current chapter)
       this.updateAVSession();
@@ -439,8 +436,7 @@ struct ReaderPage {
     if (this.params.bookKey) {
       const chapterName = this.params.chapterList && this.currentIdx < this.params.chapterList.length
         ? (this.params.chapterList[this.currentIdx]?.name || '') : '';
-      BookshelfManager.getInstance().updatePosition(this.params.bookKey, this.currentIdx, chapterName, this.tts.getCurrentChunk());
-      BookshelfManager.getInstance().updatePage(this.params.bookKey, clamped);
+      BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, this.currentIdx, chapterName, this.tts.getCurrentChunk(), clamped);
     }
     hilog.info(0x9901, TAG, '[setPage] %d→%d (persisted)', old, clamped);
   }

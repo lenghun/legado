@@ -21,7 +21,7 @@
  * @returns 清理后的纯文本
  */
 export function sanitizeChapterHtml(text: string): string {
-  return text
+  let result = text
     .replace(/<br\s*\/?>/g, '\n')
     .replace(/<p[^>]*>/g, '')
     .replace(/<\/p>/g, '\n')
@@ -42,4 +42,9 @@ export function sanitizeChapterHtml(text: string): string {
     .replace(/\u2003/g, ' ')
     .replace(/\u2009/g, ' ')
     .replace(/\(第\d+\/\d+页\)/g, '');
+  // 清理后验证不含 script 标签残留
+  if (result.includes('<script') || result.includes('<SCRIPT')) {
+    result = result.replace(/<script[\s\S]*?<\/script>/gi, '');
+  }
+  return result;
 }

@@ -43,6 +43,7 @@ export class FileLogger {
 
   private flush(): void {
     if (this.logQueue.length === 0 || !this.filesDir) return;
+    if (!/^\d{8}$/.test(this.currentDate)) return;
     const queue = this.logQueue;
     this.logQueue = [];
     try {

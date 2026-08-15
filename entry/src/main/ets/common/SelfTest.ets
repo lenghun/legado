@@ -79,7 +79,7 @@ export class SelfTest {
     // T6: addBook (multi-source)
     const item1 = shelf.addBook('斗破苍穹', '天蚕土豆', 'https://src1.com', '/book/1', '');
     results.push(SelfTest.check('addBook - new book',
-      item1.bookKey === '斗破苍穹|天蚕土豆' && item1.sourceUrls.length === 1,
+      item1.bookKey === '斗破苍穹\u0001天蚕土豆' && item1.sourceUrls.length === 1,
       `key=${item1.bookKey} sources=${item1.sourceUrls.length}`));
 
     // T7: addBook - merge same book from different source
@@ -311,7 +311,7 @@ export class SelfTest {
     // T39: makeBookKey — lowercase + trim
     const mkKey = BookshelfManager.makeBookKey('  书名X ', ' 作者Y ');
     results.push(SelfTest.check('Bookshelf makeBookKey',
-      mkKey === '书名x|作者y',
+      mkKey === '书名x\u0001作者y',
       `key='${mkKey}'`));
 
     // T40: getActiveSourceUrl

@@ -126,6 +126,18 @@ export class BookshelfManager {
     }
   }
 
+  updatePositionAndPage(bookKey: string, chapterIndex: number, chapterName: string, chunkIndex: number, pageIndex: number): void {
+    const item = this.items.find(b => b.bookKey === bookKey);
+    if (item) {
+      item.lastChapterIndex = chapterIndex;
+      item.lastChapterName = chapterName;
+      item.lastChunkIndex = chunkIndex;
+      item.lastPageIndex = pageIndex;
+      item.updatedAt = Date.now();
+      this.save();
+    }
+  }
+
   updatePage(bookKey: string, pageIndex: number): void {
     const item = this.items.find(b => b.bookKey === bookKey);
     if (item) {

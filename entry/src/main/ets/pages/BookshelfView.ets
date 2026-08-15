@@ -233,24 +233,26 @@ export struct BookshelfView {
       let buf: ArrayBuffer;
       try {
         const stat = fileIo.statSync(uris[0]);
+        if (stat.size > 50 * 1024 * 1024) {
+          showAlert('文件过大', 'TXT文件不能超过50MB', '知道了', () => {});
+          return;
+        }
         buf = new ArrayBuffer(stat.size);
         fileIo.readSync(file.fd, buf);
       } finally {
         try { fileIo.closeSync(file); } catch (e) { hilog.error(0x9901, TAG, 'closeSync failed: %s', (e as Error).message); }
       }
-      // 自动检测编码：BOM → UTF-8 验证 → GBK fallback
       const bytes = new Uint8Array(buf);
       let encoding = 'utf-8';
       if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
         encoding = 'utf-8';
       } else {
         const testDecoder = util.TextDecoder.create('utf-8');
-        const testStr = testDecoder.decodeWithStream(bytes);
-        let invalidCount = 0;
-        for (let i = 0; i < testStr.length && i < 1000; i++) {
-          if (testStr.charCodeAt(i) === 0xFFFD) { invalidCount++; }
-        }
-        if (invalidCount > 10) { encoding = 'gbk'; }
+        const tb = bytes.length > 4096 ? bytes.subarray(0, 4096) : bytes;
+        const ts = testDecoder.decodeWithStream(tb);
+        let ic = 0;
+        for (let i = 0; i < ts.length && i < 1000; i++) { if (ts.charCodeAt(i) === 0xFFFD) { ic++; } }
+        if (ic > 10) { encoding = 'gbk'; }
       }
       const decoder = util.TextDecoder.create(encoding);
       const content = decoder.decodeWithStream(bytes);

@@ -141,7 +141,7 @@ export class AVSessionManager {
       } else {
         if (this.silenceWriter && this.focusRenderer) { this.focusRenderer.off('writeData', this.silenceWriter); }
         this.silenceWriter = null;
-        if (this.focusRenderer) { await this.focusRenderer.stop(); }
+        if (this.focusRenderer) { await this.focusRenderer.stop(); await this.focusRenderer.release(); this.focusRenderer = null; }
       }
     } catch (e) { hilog.error(DOMAIN, TAG, 'holdFocus(%s): %s', String(hold), String(e)); }
     FileLogger.getInstance().log(TAG, `holdFocus ${hold ? 'ON' : 'OFF'}`);

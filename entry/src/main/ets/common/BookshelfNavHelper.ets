@@ -44,7 +44,7 @@ export class BookshelfNavHelper {
       const cached = resultSourceMap.get(item.bookUrl);
       const sourceCode = cached ? cached.code : (sources.length > 0 ? sources[0].code : '');
       router.pushUrl({ url: 'pages/ReaderPage', params: BookshelfNavHelper.buildReaderParams(
-        item.bookUrl, item.name, bookKey, sourceCode, existing.lastChapterIndex, '', existing.lastPageIndex, existing.lastChunkIndex) });
+        item.bookUrl, item.name, bookKey, sourceCode, existing.lastChapterIndex, '', existing.lastChunkIndex, existing.lastPageIndex) });
       return;
     }
 
