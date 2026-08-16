@@ -7,17 +7,22 @@ import { parseSourceCode as parseSourceCodeImpl } from './SourceParser';
 // Re-export BookSource so existing `import { BookSource } from './BookSourceManager'` still works
 // (single source of truth now in BookSourceEngine — was duplicated here pre-refactor)
 export { BookSource };
+export type { ImportResult };
 
+/** Result of importing sources from a URL. error is '' on success. */
+interface ImportResult {
+  sources: BookSource[];
+  error: string;
+}
+
+/** Specific error when fetched content is not a valid book source format. */
+const ERR_INVALID_FORMAT = '书源格式不对，请检查URL或内容';
 const TAG = 'BookSourceManager';
 const DOMAIN = 0x9901;
-const KEY = 'sources';
-const CHECK_TIMEOUT = 10000; // ponytail: was 3000 — engine.search internally awaits readyPromise (~2s bridge load), so 3s budget left only ~1s for real network (needs 1-2s) → intermittent false FAIL. 10s matches documented search timeout; upgrade path: await engine.ready before starting the race.
+const CHECK_TIMEOUT = 10000;
 const DEFAULT_UA = 'Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
-/**
- * BookSourceManager — 独立模块，管理书源生命周期。
- * 导入/删除/校验/查询。无硬编码源。
- */
+/** BookSourceManager — 独立模块，管理书源生命周期。导入/删除/校验/查询。 */
 export class BookSourceManager {
   private static instance: BookSourceManager | null = null;
   private sources: BookSource[] = [];
@@ -92,7 +97,7 @@ export class BookSourceManager {
     }
   }
 
-  parseSourceCode(code: string): BookSource {
+  parseSourceCode(code: string): BookSource | null {
     return parseSourceCodeImpl(code);
   }
 
@@ -102,71 +107,67 @@ export class BookSourceManager {
     this.importProgressCallback = cb;
   }
 
-  async importFromUrl(url: string): Promise<BookSource[]> {
+  async importFromUrl(url: string): Promise<ImportResult> {
+    const fail: ImportResult = { sources: [], error: ERR_INVALID_FORMAT };
+    const ok = (s: BookSource[]): ImportResult => ({ sources: s, error: '' });
     try {
       const code = await this.fetchUrl(url);
-      if (!code || code.length < 10) return [];
+      if (!code || code.trim().length < 10) {
+        return { sources: [], error: '获取内容为空或内容过短，请检查URL' };
+      }
       const trimmed = code.trimStart();
-
       const processItems = async (items: Object[]): Promise<BookSource[]> => {
         const imported: BookSource[] = [];
         const total = items.length;
         for (let i = 0; i < items.length; i++) {
+          if (this.importProgressCallback) this.importProgressCallback(i, total);
           const obj = items[i] as Record<string, Object>;
-          if (this.importProgressCallback) {
-            this.importProgressCallback(i, total);
-          }
-          const downloadUrl = obj['downloadUrl'] as string;
-          if (downloadUrl) {
+          const dlUrl = obj['downloadUrl'] as string;
+          if (dlUrl) {
             try {
-              const srcCode = await this.fetchUrl(downloadUrl);
-              if (srcCode && srcCode.length > 10) {
-                const source = this.parseSourceCode(srcCode);
-                if (source.url) {
-                  this.addSource(source);
-                  imported.push(source);
-                  continue;
-                }
+              const sc = await this.fetchUrl(dlUrl);
+              if (sc && sc.trim().length > 10) {
+                const src = this.parseSourceCode(sc);
+                if (src) { this.addSource(src); imported.push(src); continue; }
               }
             } catch (e) {
-              hilog.error(DOMAIN, TAG, 'Failed to fetch source from %s: %s', downloadUrl, String(e));
+              hilog.error(DOMAIN, TAG, 'Fetch source fail %s: %s', dlUrl, String(e));
             }
           }
-          const srcCode = JSON.stringify(items[i]);
-          const source = this.parseSourceCode(srcCode);
-          if (source.url) {
-            this.addSource(source);
-            imported.push(source);
-          }
+          const src = this.parseSourceCode(JSON.stringify(items[i]));
+          if (src) { this.addSource(src); imported.push(src); }
         }
-        if (this.importProgressCallback) {
-          this.importProgressCallback(total, total);
-        }
+        if (this.importProgressCallback) this.importProgressCallback(total, total);
         return imported;
       };
-
       if (trimmed.startsWith('[')) {
-        const arr = JSON.parse(trimmed) as Object[];
-        const imported = await processItems(arr);
-        hilog.info(DOMAIN, TAG, 'Imported %d from collection (array)', imported.length);
-        return imported;
+        let arr: Object[];
+        try { arr = JSON.parse(trimmed) as Object[]; } catch (e) { return fail; }
+        if (arr.length === 0) return fail;
+        const imp = await processItems(arr);
+        return imp.length > 0 ? ok(imp) : fail;
       }
       if (trimmed.startsWith('{')) {
-        const obj = JSON.parse(trimmed) as Record<string, Object>;
+        let obj: Record<string, Object>;
+        try { obj = JSON.parse(trimmed) as Record<string, Object>; } catch (e) { return fail; }
         if (obj['sources']) {
           const arr = obj['sources'] as Object[];
-          const imported = await processItems(arr);
-          hilog.info(DOMAIN, TAG, 'Imported %d from collection (object)', imported.length);
-          return imported;
+          if (arr.length === 0) return fail;
+          const imp = await processItems(arr);
+          return imp.length > 0 ? ok(imp) : fail;
         }
+        const src = this.parseSourceCode(code);
+        if (!src) return fail;
+        this.addSource(src);
+        return ok([src]);
       }
-      const source = this.parseSourceCode(code);
-      this.addSource(source);
-      hilog.info(DOMAIN, TAG, 'Import OK: %s', source.name);
-      return [source];
+      const src = this.parseSourceCode(code);
+      if (!src) return fail;
+      this.addSource(src);
+      return ok([src]);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'Import failed: %s', String(e));
-      return [];
+      return { sources: [], error: '导入失败: ' + String(e) };
     }
   }
 
@@ -174,10 +175,8 @@ export class BookSourceManager {
   async checkSource(url: string): Promise<boolean> {
     const source = this.getSource(url);
     if (!source) return false;
-    // Guard: reject metadata-as-code (JSON without @name/function = not executable JS)
     const code = source.code.trimStart();
     if (code.startsWith('{') && !code.includes('@name') && !code.includes('function')) {
-      hilog.error(DOMAIN, TAG, 'Check %s: SKIP — source.code is metadata not JS', source.name);
       source.available = false;
       source.lastCheckTime = Date.now();
       this.save();
@@ -185,14 +184,11 @@ export class BookSourceManager {
     }
     try {
       const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CHECK_TIMEOUT));
-      const test = this.engine.search(source.code, '测试', 1).then((results) => {
-        return results.length > 0;
-      });
+      const test = this.engine.search(source.code, '测试', 1).then((r) => r.length > 0);
       const available = await Promise.race([test, timeout]);
       source.available = available;
       source.lastCheckTime = Date.now();
       this.save();
-      hilog.info(DOMAIN, TAG, 'Check %s: %s', source.name, available ? 'OK' : 'FAIL');
       return available;
     } catch (e) {
       source.available = false;
@@ -202,33 +198,27 @@ export class BookSourceManager {
     }
   }
 
-  /** 批量校验所有源 — 串行，避免 WebView 并发阻塞主线程 */
+  /** 批量校验所有源 — 串行 */
   async checkAllSources(): Promise<void> {
-    for (const s of this.sources) {
-      await this.checkSource(s.url);
-    }
-    hilog.info(DOMAIN, TAG, 'All sources checked: %d available', this.getEnabledCount());
+    for (const s of this.sources) await this.checkSource(s.url);
+    hilog.info(DOMAIN, TAG, 'All checked: %d available', this.getEnabledCount());
   }
 
   private async fetchUrl(url: string): Promise<string> {
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      hilog.error(DOMAIN, TAG, 'fetchUrl invalid protocol: %s', url.substring(0, 50));
-      return '';
-    }
+    if (!url.startsWith('http://') && !url.startsWith('https://')) return '';
     const httpRequest = http.createHttp();
     try {
       const response = await httpRequest.request(url, {
         method: http.RequestMethod.GET,
         header: { 'User-Agent': DEFAULT_UA } as Record<string, string>,
         expectDataType: http.HttpDataType.STRING,
-        connectTimeout: 15000,
-        readTimeout: 15000,
+        connectTimeout: 15000, readTimeout: 15000,
       });
       const result = response.result as string;
       hilog.info(DOMAIN, TAG, 'fetchUrl OK: %s, len=%d', url, result.length);
       return result;
     } catch (e) {
-      hilog.error(DOMAIN, TAG, 'fetchUrl FAIL: %s err=%s', url, JSON.stringify(e).substring(0, 200));
+      hilog.error(DOMAIN, TAG, 'fetchUrl FAIL: %s', url);
       return '';
     } finally {
       httpRequest.destroy();

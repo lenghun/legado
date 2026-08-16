@@ -144,8 +144,6 @@ export struct SettingsView {
       .borderRadius(12).margin({ left: 16, right: 16 })
     }
     .width('100%').height('100%')
-    .padding({ top: this.statusBarInset })
-    .expandSafeArea()
     .backgroundColor($r('app.color.bg_main'))
   }
 }

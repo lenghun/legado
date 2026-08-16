@@ -290,7 +290,7 @@ export struct SourceView {
         .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
       }
     }
-    .width('100%').height('100%').padding({ top: this.statusBarInset })
+    .width('100%').height('100%')
   }
 
   @State importStatus: string = '';
@@ -304,24 +304,26 @@ export struct SourceView {
       this.srcMgr.onImportProgress((current: number, total: number) => {
         this.importStatus = `导入中 ${current}/${total}`;
       });
-      const imported = await this.srcMgr.importFromUrl(this.networkImportUrl);
+      const result = await this.srcMgr.importFromUrl(this.networkImportUrl);
       this.allSources = this.srcMgr.getAllSources();
       this.applyFilter();
       this.importing = false;
-      if (imported.length > 0) {
-        this.importStatus = `正在校验 ${imported.length} 个书源...`;
+      if (result.sources.length > 0) {
+        this.importStatus = `正在校验 ${result.sources.length} 个书源...`;
         this.srcMgr.checkAllSources().then(() => {
           this.allSources = this.srcMgr.getAllSources();
           this.applyFilter();
           this.importStatus = '';
-          showAlert('导入成功', `已导入 ${imported.length} 个书源\n可用: ${this.srcMgr.getEnabledCount()} 个\n不可用: ${imported.length - this.srcMgr.getEnabledCount()} 个`, '知道了', () => {});
+          const availableCount = result.sources.filter((s: BookSource) => s.available).length;
+          const unavailableCount = result.sources.length - availableCount;
+          showAlert('导入成功', `已导入 ${result.sources.length} 个书源\n可用: ${availableCount} 个\n不可用: ${unavailableCount} 个`, '知道了', () => {});
         }).catch((e: Error) => {
           this.importStatus = '';
           showAlert('导入失败', '部分书源检测出错: ' + e.message, '知道了', () => {});
         });
       } else {
         this.importStatus = '';
-        showAlert('导入失败', '请检查URL是否正确', '知道了', () => {});
+        showAlert('导入失败', result.error || '未知错误，请检查URL是否正确', '知道了', () => {});
       }
     } catch (e) {
       this.importing = false;

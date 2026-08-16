@@ -217,7 +217,7 @@ export struct BookshelfView {
         .width('100%').margin({ bottom: 12 })
       }
     }
-    .width('100%').height('100%').padding({ top: this.statusBarInset }).expandSafeArea()
+    .width('100%').height('100%')
   }
 
   private async pickLocalFile(): Promise<void> {

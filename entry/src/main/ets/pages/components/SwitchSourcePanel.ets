@@ -9,6 +9,7 @@ export struct SwitchSourcePanel {
   @Prop bookName: string = '';
   @Prop switchLoading: boolean = false;
   @Prop sourceOptions: SourceOption[] = [];
+  @Prop statusBarInset: number = 36;
   onClose: () => void = () => {};
   onSelect: (opt: SourceOption, idx: number) => void = () => {};
 
@@ -25,7 +26,7 @@ export struct SwitchSourcePanel {
           .fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
           .layoutWeight(1).maxLines(1)
       }
-      .width('100%').padding(8)
+      .width('100%').padding({ left: 8, right: 8, top: this.statusBarInset })
 
       // Source list
       if (this.switchLoading) {

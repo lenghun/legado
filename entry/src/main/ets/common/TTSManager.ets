@@ -30,6 +30,7 @@ export class TTSManager {
   private lastStopTime: number = 0;
   private lastStartTime: number = 0;
   private lastSynthTime: number = 0;
+  private lastCompleteTime: number = 0;
   private pendingCompleteTimer: number = -1;
   private pendingCompleteReqId: string = '';
   private recoveryTimerId: number = -1;
@@ -177,6 +178,7 @@ export class TTSManager {
         if (response.type === 0) { this.lastSynthTime = Date.now(); hilog.info(DOMAIN, TAG, 'onComplete: type=0 reqId=%s elapsed=%dms', reqId, elapsed); return; }
         hilog.info(DOMAIN, TAG, 'onComplete: type=1 reqId=%s elapsed=%dms', reqId, elapsed);
         FileLogger.getInstance().log(TAG, `onComplete type=1 reqId=${reqId} elapsed=${elapsed}ms`);
+        this.lastCompleteTime = Date.now();
         // 标记当前 chunk 已完成，但不立即推进 — 等 200ms 内如果没有 onStop 就推进
         // 锁屏时 onComplete 和 onStop 几乎同时触发，onStop 会取消这个延迟推进
         if (reqId !== this.requestId || reqId === this.lastCompletedReqId) return;
@@ -254,6 +256,8 @@ export class TTSManager {
   hasContent(): boolean { return this.chunks.length > 0; }
   isCurrentlyPlaying(): boolean { return this.isPlaying; }
   getPerson(): number { return VoiceSelector.getInstance().getPerson(); }
+  /** Timestamp of last TTS onComplete(type=1) — playback finished. 0 if none. Used by AVSessionManager stop debounce. */
+  getLastCompleteTime(): number { return this.lastCompleteTime; }
 
   clear(): void {
     hilog.info(DOMAIN, TAG, '[clear] chunks=%d idx=%d playing=%s', this.chunks.length, this.currentChunkIndex, String(this.isPlaying));

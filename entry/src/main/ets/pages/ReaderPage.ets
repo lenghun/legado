@@ -318,12 +318,13 @@ struct ReaderPage {
           bookName: this.params.bookName || '',
           switchLoading: this.switchLoading,
           sourceOptions: this.sourceOptions,
+          statusBarInset: this.statusBarInset,
           onClose: () => { this.showSwitchPanel = false; },
           onSelect: (opt: SourceOption, idx: number) => { this.selectSource(opt, idx); }
         })
       } else { this.ReaderContent() }
     }
-    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
+    .width('100%').height('100%').backgroundColor($r('app.color.bg_main')).expandSafeArea()
   }
   @Builder ReaderContent() {
     Stack() {

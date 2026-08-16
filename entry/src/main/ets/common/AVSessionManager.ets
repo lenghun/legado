@@ -6,6 +6,7 @@ import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { audio } from '@kit.AudioKit';
 import { FileLogger } from './FileLogger';
+import { shouldIgnoreStopEvent } from './AVSessionFlow';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -74,7 +75,17 @@ export class AVSessionManager {
       });
       this.session.on('stop', () => {
         // 通知栏暂停/播放按钮（系统把 toggle 映射到 stop）
-        hilog.info(DOMAIN, TAG, 'AVSession: stop → toggle pause/play');
+        // 防抖：TTS 朗读自然完成时，系统在 onComplete(type=1) 后约 17ms 触发 stop 事件。
+        // 这是系统自然播放结束信号，不是用户操作。如果在 3 秒窗口内刚发生过 onComplete，忽略 stop 事件。
+        // 否则会：setPlaying(false) → 清除 pendingCompleteTimer → engine.stop() → 朗读无声。
+        const stopTime = Date.now();
+        const lastCompleteTime = this.tts.getLastCompleteTime();
+        if (shouldIgnoreStopEvent(lastCompleteTime, stopTime)) {
+          hilog.info(DOMAIN, TAG, 'AVSession: stop (ignored — debounce, %dms after onComplete)', stopTime - lastCompleteTime);
+          FileLogger.getInstance().log(TAG, `stop ignored (debounce ${stopTime - lastCompleteTime}ms after onComplete)`);
+          return;
+        }
+        hilog.info(DOMAIN, TAG, 'AVSession: stop → toggle pause/play (user action, %dms after onComplete)', lastCompleteTime > 0 ? stopTime - lastCompleteTime : -1);
         try {
           if (this.tts.hasContent() && this.tts.isCurrentlyPlaying()) {
             this.tts.pause();

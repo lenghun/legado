@@ -38,15 +38,16 @@ export class SelfTest {
     };
     const parsed = src.parseSourceCode(JSON.stringify(sourceObj));
     results.push(SelfTest.check('parseSourceCode - Legado JSON',
-      parsed.name === '测试源' && parsed.url === 'https://test.example.com',
-      `name=${parsed.name} url=${parsed.url}`));
+      parsed !== null && parsed.name === '测试源' && parsed.url === 'https://test.example.com',
+      `name=${parsed?.name} url=${parsed?.url}`));
     // T2: parseSourceCode - Tauri JS
     const parsed2 = src.parseSourceCode('// @name 测试Tauri\n// @url https://tauri.test\nfunction search(){}');
     results.push(SelfTest.check('parseSourceCode - Tauri JS',
-      parsed2.name === '测试Tauri' && parsed2.url === 'https://tauri.test',
-      `name=${parsed2.name} url=${parsed2.url}`));
+      parsed2 !== null && parsed2.name === '测试Tauri' && parsed2.url === 'https://tauri.test',
+      `name=${parsed2?.name} url=${parsed2?.url}`));
     // T3: addSource + dedup
-    src.addSource(parsed);
+    if (!parsed) { results.push({ name: 'addSource dedup', passed: false, message: 'parsed null' }); }
+    else {
     src.addSource(parsed);
     const count1 = src.getAllSources().filter(s => s.url === 'https://test.example.com').length;
     results.push(SelfTest.check('addSource dedup', count1 === 1, `count=${count1}`));
@@ -58,6 +59,7 @@ export class SelfTest {
     // T5: removeSource
     src.removeSource('https://test.example.com');
     results.push(SelfTest.check('removeSource', src.getSource('https://test.example.com') === null, 'should be null'));
+    } // end if parsed
     // === BookshelfManager tests ===
     // T6: addBook (multi-source)
     const item1 = shelf.addBook('斗破苍穹', '天蚕土豆', 'https://src1.com', '/book/1', '');
@@ -220,9 +222,9 @@ export class SelfTest {
     shelf.removeBook(localItem.bookKey);
     shelf.removeBook(pageItem.bookKey);
     // === BookSourceManager additional tests ===
-    // T44: parseSourceCode — invalid format returns empty name/url
+    // T44: parseSourceCode — invalid format returns null
     const invalidParsed = src.parseSourceCode('not a valid source format');
-    results.push(SelfTest.check('BookSource parseSourceCode invalid', invalidParsed.name === '' || invalidParsed.url === '', `name='${invalidParsed.name}' url='${invalidParsed.url}'`));
+    results.push(SelfTest.check('BookSource parseSourceCode invalid', invalidParsed === null, `parsed=${invalidParsed === null ? 'null' : 'not-null'}`));
     // T45: getSourceCode returns stored code
     const testSource: BookSource = {
       url: 'https://code-test.com', name: '代码测试源', code: 'var x=1',
@@ -243,10 +245,10 @@ export class SelfTest {
     src.removeSource('https://code-test.com');
     // T48: parseSourceCode — single JSON object
     const singleParsed = src.parseSourceCode(JSON.stringify({ bookSourceName: '单源测试', bookSourceUrl: 'https://single-json.com', enabled: true }));
-    results.push(SelfTest.check('BookSource parseSourceCode single JSON', singleParsed.name === '单源测试', `name='${singleParsed.name}'`));
-    // T49: importFromUrl — code.length < 10 rejected
+    results.push(SelfTest.check('BookSource parseSourceCode single JSON', singleParsed !== null && singleParsed.name === '单源测试', `name='${singleParsed?.name}'`));
+    // T49: parseSourceCode — invalid short code returns null
     const shortCode = src.parseSourceCode('short');
-    results.push(SelfTest.check('BookSource short code rejected', shortCode.code.length < 10 || shortCode.url === '', `codeLen=${shortCode.code.length}`));
+    results.push(SelfTest.check('BookSource short code rejected', shortCode === null, `parsed=${shortCode === null ? 'null' : 'not-null'}`));
     // === ContentCache additional tests ===
     // T50: getChapterContent returns data
     cache.clearAll();
