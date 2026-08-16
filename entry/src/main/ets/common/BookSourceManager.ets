@@ -17,10 +17,44 @@ interface ImportResult {
 
 /** Specific error when fetched content is not a valid book source format. */
 const ERR_INVALID_FORMAT = '书源格式不对，请检查URL或内容';
+/** Error when URL is not a valid http(s) URL. */
+const ERR_INVALID_URL = '请输入有效的http(s)://URL';
 const TAG = 'BookSourceManager';
 const DOMAIN = 0x9901;
 const CHECK_TIMEOUT = 10000;
 const DEFAULT_UA = 'Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+
+/** Result of URL validation. error is '' when valid. */
+export interface UrlValidationResult {
+  valid: boolean;
+  error: string;
+}
+
+/**
+ * Pure function: validate an import URL.
+ * Returns { valid, error } — error is '' when valid.
+ * BUG-005 guard: non-http(s) URLs, empty strings, and whitespace-only
+ * strings are rejected with a clear error message.
+ */
+export function isValidImportUrl(url: string): UrlValidationResult {
+  const trimmed = url.trim();
+  if (trimmed.length === 0) {
+    const fail: UrlValidationResult = { valid: false, error: ERR_INVALID_URL };
+    return fail;
+  }
+  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    const fail: UrlValidationResult = { valid: false, error: ERR_INVALID_URL };
+    return fail;
+  }
+  // Must have at least a domain after the scheme (e.g. "https://example.com").
+  const afterScheme = trimmed.startsWith('https://') ? trimmed.slice(8) : trimmed.slice(7);
+  if (afterScheme.length === 0 || afterScheme.startsWith('/')) {
+    const fail: UrlValidationResult = { valid: false, error: ERR_INVALID_URL };
+    return fail;
+  }
+  const result: UrlValidationResult = { valid: true, error: '' };
+  return result;
+}
 
 /** BookSourceManager — 独立模块，管理书源生命周期。导入/删除/校验/查询。 */
 export class BookSourceManager {
@@ -110,6 +144,11 @@ export class BookSourceManager {
   async importFromUrl(url: string): Promise<ImportResult> {
     const fail: ImportResult = { sources: [], error: ERR_INVALID_FORMAT };
     const ok = (s: BookSource[]): ImportResult => ({ sources: s, error: '' });
+    // BUG-005: validate URL format before any network call.
+    const urlCheck = isValidImportUrl(url);
+    if (!urlCheck.valid) {
+      return { sources: [], error: urlCheck.error };
+    }
     try {
       const code = await this.fetchUrl(url);
       if (!code || code.trim().length < 10) {

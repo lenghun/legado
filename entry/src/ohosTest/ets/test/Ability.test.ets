@@ -7,7 +7,7 @@ import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUp
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
 import { BookshelfManager } from '../../../main/ets/common/BookshelfManager';
-import { BookSourceManager, BookSource } from '../../../main/ets/common/BookSourceManager';
+import { BookSourceManager, BookSource, isValidImportUrl } from '../../../main/ets/common/BookSourceManager';
 import { TTSManager } from '../../../main/ets/common/TTSManager';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { BookItem, ChapterItem, BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
@@ -21,6 +21,8 @@ import { validateChapterResult } from '../../../main/ets/common/ChapterLoader';
 import { loadChapterListWithFallback, preloadAdjacentChapters, fetchChapterListForSource } from '../../../main/ets/common/ChapterListLoader';
 import { buildAudioRendererOptions } from '../../../main/ets/common/TTSAudioHelper';
 import { buildAlertConfig } from '../../../main/ets/common/AlertDialogHelper';
+import { sanitizeChapterHtml } from '../../../main/ets/common/HtmlSanitizer';
+import { SelfTest, TestResult } from '../../../main/ets/common/SelfTest';
 import { audio } from '@kit.AudioKit';
 
 const DOMAIN = 0x9901;
@@ -5598,6 +5600,309 @@ export default function abilityTest() {
       const speed = tts.getSpeed();
       expect(false).assertEqual(speed !== speed); // 不是 NaN
       tts.setSpeed(original);
+    });
+  });
+
+  // ─── BUG-005: 非法URL被接受 — URL校验防护UT ───────────────────
+  describe('UrlValidationTest', () => {
+    // isValidImportUrl: 合法http URL → 通过
+    it('importFromUrl_valid_http', 0, () => {
+      const result = isValidImportUrl('http://example.com/sources.json');
+      expect(true).assertEqual(result.valid);
+      expect('').assertEqual(result.error);
+    });
+
+    // isValidImportUrl: 合法https URL → 通过
+    it('importFromUrl_valid_https', 0, () => {
+      const result = isValidImportUrl('https://example.com/sources.json');
+      expect(true).assertEqual(result.valid);
+      expect('').assertEqual(result.error);
+    });
+
+    // isValidImportUrl: 空字符串 → 拒绝
+    it('importFromUrl_invalid_empty', 0, () => {
+      const result = isValidImportUrl('');
+      expect(false).assertEqual(result.valid);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // isValidImportUrl: 纯空格 → 拒绝
+    it('importFromUrl_invalid_whitespaceOnly', 0, () => {
+      const result = isValidImportUrl('   ');
+      expect(false).assertEqual(result.valid);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // isValidImportUrl: 非http协议 → 拒绝
+    it('importFromUrl_invalid_ftp', 0, () => {
+      const result = isValidImportUrl('ftp://example.com/sources.json');
+      expect(false).assertEqual(result.valid);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // isValidImportUrl: 本地路径 → 拒绝
+    it('importFromUrl_invalid_localPath', 0, () => {
+      const result = isValidImportUrl('/data/local/tmp/sources.json');
+      expect(false).assertEqual(result.valid);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // isValidImportUrl: 纯文本 → 拒绝
+    it('importFromUrl_invalid_plainText', 0, () => {
+      const result = isValidImportUrl('hello world');
+      expect(false).assertEqual(result.valid);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // isValidImportUrl: 仅协议无域名 → 拒绝
+    it('importFromUrl_invalid_schemeOnly', 0, () => {
+      const result = isValidImportUrl('https://');
+      expect(false).assertEqual(result.valid);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // isValidImportUrl: javascript协议 → 拒绝
+    it('importFromUrl_invalid_javascript', 0, () => {
+      const result = isValidImportUrl('javascript:alert(1)');
+      expect(false).assertEqual(result.valid);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // url_validation: 随机JSON字符串 → 拒绝
+    it('url_validation_randomJson_rejected', 0, () => {
+      const result = isValidImportUrl('{"url":"http://test.com"}');
+      expect(false).assertEqual(result.valid);
+      expect(true).assertEqual(result.error.length > 0);
+    });
+
+    // 非书源内容防护: 普通网页HTML → parseSourceCode返回null（拒绝）
+    it('importFromUrl_invalid_content_webPageHtml', 0, () => {
+      const html = '<!DOCTYPE html><html><head><title>百度</title></head><body><h1>Hello</h1></body></html>';
+      const parsed = parseSourceCodePure(html);
+      expect(null).assertEqual(parsed);
+    });
+
+    // 非书源内容防护: 随机JSON → parseSourceCode返回null（拒绝）
+    it('importFromUrl_invalid_content_randomJson', 0, () => {
+      const json = '{"name":"Alice","age":30,"city":"Beijing"}';
+      const parsed = parseSourceCodePure(json);
+      expect(null).assertEqual(parsed);
+    });
+
+    // 非书源内容防护: 空内容 → parseSourceCode返回null（拒绝）
+    it('importFromUrl_invalid_content_empty', 0, () => {
+      const parsed = parseSourceCodePure('');
+      expect(null).assertEqual(parsed);
+    });
+
+    // 非书源内容防护: 纯文本无标签 → parseSourceCode返回null（拒绝）
+    it('importFromUrl_invalid_content_plainText', 0, () => {
+      const parsed = parseSourceCodePure('这是一段普通文本，不是书源');
+      expect(null).assertEqual(parsed);
+    });
+
+    // 合法书源内容: Legado JSON → parseSourceCode成功
+    it('importFromUrl_valid_content_legadoJson', 0, () => {
+      const src = JSON.stringify({
+        bookSourceName: '测试源',
+        bookSourceUrl: 'https://test.example.com',
+        enabled: true,
+      });
+      const parsed = parseSourceCodePure(src);
+      expect(true).assertEqual(parsed !== null);
+      expect('测试源').assertEqual(parsed?.name);
+      expect('https://test.example.com').assertEqual(parsed?.url);
+    });
+
+    // 合法书源内容: Tauri JS格式 → parseSourceCode成功
+    it('importFromUrl_valid_content_tauriJs', 0, () => {
+      const code = '// @name 测试Tauri\n// @url https://tauri.test\nfunction search(){}';
+      const parsed = parseSourceCodePure(code);
+      expect(true).assertEqual(parsed !== null);
+      expect('测试Tauri').assertEqual(parsed?.name);
+      expect('https://tauri.test').assertEqual(parsed?.url);
+    });
+
+    // 非书源内容防护: JSON有url无name → 拒绝
+    it('importFromUrl_invalid_content_jsonUrlNoName', 0, () => {
+      const json = JSON.stringify({ bookSourceUrl: 'https://test.com', enabled: true });
+      const parsed = parseSourceCodePure(json);
+      expect(null).assertEqual(parsed);
+    });
+
+    // 非书源内容防护: JSON有name无url → 拒绝
+    it('importFromUrl_invalid_content_jsonNameNoUrl', 0, () => {
+      const json = JSON.stringify({ bookSourceName: '测试源', enabled: true });
+      const parsed = parseSourceCodePure(json);
+      expect(null).assertEqual(parsed);
+    });
+  });
+
+  // ─── HIST-016: HTML实体和标签未清理 — sanitizeChapterHtml防护UT ───
+  describe('HtmlSanitizerTest', () => {
+    // cleanHtml: <br>标签 → 换行
+    it('cleanHtml_brTag_toNewline', 0, () => {
+      const result = sanitizeChapterHtml('第一段<br>第二段');
+      expect('第一段\n第二段').assertEqual(result);
+    });
+
+    // cleanHtml: <br/>自闭合标签 → 换行
+    it('cleanHtml_brSelfClosing_toNewline', 0, () => {
+      const result = sanitizeChapterHtml('第一段<br/>第二段');
+      expect('第一段\n第二段').assertEqual(result);
+    });
+
+    // cleanHtml: <p>标签 → 移除标签</p>补换行
+    it('cleanHtml_pTags_removed', 0, () => {
+      const result = sanitizeChapterHtml('<p>第一段</p><p>第二段</p>');
+      expect('第一段\n第二段\n').assertEqual(result);
+    });
+
+    // cleanHtml: 任意HTML标签 → 移除
+    it('cleanHtml_arbitraryTags_stripped', 0, () => {
+      const result = sanitizeChapterHtml('<div><span>内容</span></div>');
+      expect('内容').assertEqual(result);
+    });
+
+    // cleanHtml: &nbsp; → 空格
+    it('cleanHtml_nbsp_toSpace', 0, () => {
+      const result = sanitizeChapterHtml('a&nbsp;b');
+      expect('a b').assertEqual(result);
+    });
+
+    // cleanHtml: &amp; → &
+    it('cleanHtml_amp_toAmpersand', 0, () => {
+      const result = sanitizeChapterHtml('a&amp;b');
+      expect('a&b').assertEqual(result);
+    });
+
+    // cleanHtml: &lt; → <
+    it('cleanHtml_lt_toLessThan', 0, () => {
+      const result = sanitizeChapterHtml('a&lt;b');
+      expect('a<b').assertEqual(result);
+    });
+
+    // cleanHtml: &gt; → >
+    it('cleanHtml_gt_toGreaterThan', 0, () => {
+      const result = sanitizeChapterHtml('a&gt;b');
+      expect('a>b').assertEqual(result);
+    });
+
+    // cleanHtml: &quot; → "
+    it('cleanHtml_quot_toQuote', 0, () => {
+      const result = sanitizeChapterHtml('a&quot;b');
+      expect('a"b').assertEqual(result);
+    });
+
+    // cleanHtml: 数字实体 &#123; → 移除
+    it('cleanHtml_numericEntity_removed', 0, () => {
+      const result = sanitizeChapterHtml('a&#123;b');
+      expect('ab').assertEqual(result);
+    });
+
+    // cleanHtml: 十六进制实体 &#x1F; → 移除
+    it('cleanHtml_hexEntity_removed', 0, () => {
+      const result = sanitizeChapterHtml('a&#x1F;b');
+      expect('ab').assertEqual(result);
+    });
+
+    // cleanHtml: 页码水印 (第N/M页) → 移除
+    it('cleanHtml_pageWatermark_removed', 0, () => {
+      const result = sanitizeChapterHtml('内容(第1/3页)更多');
+      expect('内容更多').assertEqual(result);
+    });
+
+    // cleanHtml: script标签 → 移除
+    it('cleanHtml_scriptTag_removed', 0, () => {
+      const result = sanitizeChapterHtml('内容<script>alert(1)</script>尾部');
+      expect('内容尾部').assertEqual(result);
+    });
+
+    // cleanHtml: 完整HTML页面 → 纯文本
+    it('cleanHtml_fullHtmlPage_toPlainText', 0, () => {
+      const html = '<html><body><p>第一章</p><p>正文内容</p></body></html>';
+      const result = sanitizeChapterHtml(html);
+      expect('第一章\n正文内容\n').assertEqual(result);
+    });
+
+    // cleanHtml: 空字符串 → 空字符串
+    it('cleanHtml_emptyString_returnsEmpty', 0, () => {
+      const result = sanitizeChapterHtml('');
+      expect('').assertEqual(result);
+    });
+
+    // cleanHtml: 无HTML的纯文本 → 原样返回
+    it('cleanHtml_plainText_unchanged', 0, () => {
+      const result = sanitizeChapterHtml('普通文本内容');
+      expect('普通文本内容').assertEqual(result);
+    });
+
+    // cleanHtml: Unicode空格 U+00A0 → 半角空格
+    it('cleanHtml_unicodeNbsp_toHalfWidthSpace', 0, () => {
+      const result = sanitizeChapterHtml('a\u00a0b');
+      expect('a b').assertEqual(result);
+    });
+
+    // stripTags: 组合HTML实体和标签
+    it('stripTags_combinedEntitiesAndTags', 0, () => {
+      const html = '<p>第一段&nbsp;&amp;&nbsp;第二段</p><br><p>第三段</p>';
+      const result = sanitizeChapterHtml(html);
+      // <p>移除, </p>→\n, <br>→\n, &nbsp;→空格, &amp;→&
+      expect(true).assertEqual(result.includes('第一段') && result.includes('第二段'));
+      expect(true).assertEqual(result.includes('&'));
+      expect(true).assertEqual(!result.includes('<') && !result.includes('>'));
+    });
+  });
+
+  // ─── HIST-001: SelfTest设备端测试 — 可测逻辑防护UT ─────────────
+  describe('SelfTestLogicTest', () => {
+    // SelfTest.check: 条件true → passed=true
+    it('SelfTest_check_true_returnsPassed', 0, () => {
+      const result = SelfTest.check('test-pass', true, 'should pass');
+      expect(true).assertEqual(result.passed);
+      expect('test-pass').assertEqual(result.name);
+      expect('should pass').assertEqual(result.message);
+    });
+
+    // SelfTest.check: 条件false → passed=false
+    it('SelfTest_check_false_returnsFailed', 0, () => {
+      const result = SelfTest.check('test-fail', false, 'should fail');
+      expect(false).assertEqual(result.passed);
+      expect('test-fail').assertEqual(result.name);
+      expect('should fail').assertEqual(result.message);
+    });
+
+    // SelfTest.check: TestResult接口字段完整性
+    it('SelfTest_check_resultHasAllFields', 0, () => {
+      const result: TestResult = SelfTest.check('fields-test', true, 'msg');
+      expect('string').assertEqual(typeof result.name);
+      expect('boolean').assertEqual(typeof result.passed);
+      expect('string').assertEqual(typeof result.message);
+    });
+
+    // SelfTest存在且可引用（HIST-001: 设备端SelfTest必须存在）
+    it('SelfTest_class_exists', 0, () => {
+      expect(true).assertEqual(typeof SelfTest === 'object' || typeof SelfTest === 'function');
+      expect(true).assertEqual(typeof SelfTest.check === 'function');
+    });
+
+    // SelfTest.run是异步方法（设备端执行入口）
+    it('SelfTest_run_isAsyncFunction', 0, () => {
+      expect(true).assertEqual(typeof SelfTest.run === 'function');
+    });
+
+    // SelfTest.check 用于条件断言模式（模拟设备端测试逻辑）
+    it('SelfTest_check_pattern_simulatesDeviceTest', 0, () => {
+      // 模拟 SelfTest.run 中的测试模式: check(name, condition, message)
+      const parseResult = parseSourceCodePure(JSON.stringify({
+        bookSourceName: '模拟源', bookSourceUrl: 'https://sim.test',
+      }));
+      const testResult = SelfTest.check(
+        'parseSourceCode - Legado JSON',
+        parseResult !== null && parseResult.name === '模拟源',
+        `name=${parseResult?.name}`,
+      );
+      expect(true).assertEqual(testResult.passed);
     });
   });
 }
