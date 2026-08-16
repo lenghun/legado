@@ -1,41 +1,68 @@
 ﻿# 项目进度
 
-> 最后更新: 2026-08-12
-> 版本: 1.2.8
-> 状态: **MIT 开源 · 555 测试 · Bundle ID: com.opensource.audiobook · TTS 预加载跨页无缝 · 页面底部溢出修复**
+> 最后更新: 2026-08-16
+> 版本: 1.3.2
+> 状态: **准备重新审核上架 · 规则体系重构 · M01验证通过 · Bundle ID: com.opensource.audiobook**
 
-## 当前里程碑：稳定优化期
+## 当前里程碑：发布准备期（v1.3.2 重新审核上架）
 
-### 本轮修复（2026-08-12）
+### 本轮修复（2026-08-16）
 
 | # | 修复 | 状态 |
 |---|------|------|
-| 1 | TTS 预加载下一页 chunk（方案C） | ✅ 踩坑#25 |
-| 2 | 调换 speakPreloaded/setPage 顺序（TTS 先于 UI 重渲染） | ✅ |
-| 3 | 页面底部文字溢出（PAGE_INDICATOR_HEIGHT 估算修正 + 安全余量） | ✅ 踩坑#26 |
-| 4 | MIT License 添加 | ✅ |
+| 1 | 版本号 1.3.1→1.3.2（app.json5 versionCode=1000035 + SettingsView） | ✅ |
+| 2 | 编译成功，signed hap 已生成安装到模拟器 | ✅ |
+| 3 | 规则体系重构 — 全局 AGENTS.md（职责边界+行动前checklist+并行执行+错误分析纪律） | ✅ |
+| 4 | memory 精简到核心规则+索引 | ✅ |
+| 5 | 新建 delegation-boundary skill（委托边界判定） | ✅ |
+| 6 | hermes-skills 仓库推送 global-AGENTS.md 和 delegation-boundary skill | ✅ |
+| 7 | M01 导入搜索验证 — 7项全通过（A01,A05,A08,A09,F01,F08,G10） | ✅ |
+
+### 用例验证结果（2026-08-16）
+
+| 模块 | 验证范围 | 通过/总数 | 状态 |
+|------|----------|-----------|------|
+| M01 导入搜索 | A01,A05,A08,A09,F01,F08,G10 | 7/7 | ✅ 全通过 |
+| M02 阅读翻页 | 接力验证中 | — | ⏳ 待验证 |
+| M03 听书播放 | 接力验证中 | — | ⏳ 待验证 |
+| M04 断点续读 | 接力验证中 | — | ⏳ 待验证 |
+| M05 换源 | 接力验证中 | — | ⏳ 待验证 |
+| M06 书源管理 | 接力验证中 | — | ⏳ 待验证 |
+| M07 书架管理 | 接力验证中 | — | ⏳ 待验证 |
+| M08 设置缓存 | 接力验证中 | — | ⏳ 待验证 |
+| M09 异常边界 | 接力验证中 | — | ⏳ 待验证 |
+| M10 睡眠定时 | 接力验证中 | — | ⏳ 待验证 |
+
+### 历史修复（2026-08-12）
+
+| # | 修复 | 状态 |
+|---|------|------|
+| 8 | TTS 预加载下一页 chunk（方案C） | ✅ 踩坑#25 |
+| 9 | 调换 speakPreloaded/setPage 顺序（TTS 先于 UI 重渲染） | ✅ |
+| 10 | 页面底部文字溢出（PAGE_INDICATOR_HEIGHT 估算修正 + 安全余量） | ✅ 踩坑#26 |
+| 11 | MIT License 添加 | ✅ |
 
 ### 历史修复（2026-08-11）
 
 | # | 修复 | 状态 |
 |---|------|------|
-| 5 | 全部文件减行达标（ReaderPage 791, BookshelfView 365, BookSourceEngine 244） | ✅ |
-| 6 | splitMergedChapters 相对路径 URL 补全 | ✅ |
-| 7 | 调试日志清理 24 行 | ✅ |
-| 8 | 踩坑#21-#24 归档 | ✅ |
+| 12 | 全部文件减行达标（ReaderPage 791, BookshelfView 365, BookSourceEngine 244） | ✅ |
+| 13 | splitMergedChapters 相对路径 URL 补全 | ✅ |
+| 14 | 调试日志清理 24 行 | ✅ |
+| 15 | 踩坑#21-#24 归档 | ✅ |
 
 ### 历史修复（2026-08-10）
 
 | # | 修复 | 状态 |
 |---|------|------|
-| 9 | Bundle ID → com.opensource.audiobook | ✅ |
-| 10 | 设置页重构（分区+箭头+版本号） | ✅ |
-| 11 | 书架搜索实时过滤 | ✅ |
-| 12 | 换源已关联书源置顶不置灰 | ✅ |
-| 13 | HTML 标签+实体清理 | ✅ |
-| 14 | 书源格式兼容（extractArray + splitMergedChapters） | ✅ |
-| 15 | 全链路日志框架 | ✅ |
-| 16 | 章节缓存扩容 10000 | ✅ |
+| 16 | Bundle ID → com.opensource.audiobook | ✅ |
+| 17 | 设置页重构（分区+箭头+版本号） | ✅ |
+| 18 | 书架搜索实时过滤 | ✅ |
+| 19 | 换源已关联书源置顶不置灰 | ✅ |
+| 20 | HTML 标签+实体清理 | ✅ |
+| 21 | 书源格式兼容（extractArray + splitMergedChapters） | ✅ |
+| 22 | 全链路日志框架 | ✅ |
+| 23 | 章节缓存扩容 10000 | ✅ |
 
 ## 技术栈
 
@@ -43,7 +70,7 @@
 |---|---|
 | Bundle ID | com.opensource.audiobook |
 | License | MIT |
-| 版本 | 1.2.8 (versionCode 1000031) |
+| 版本 | 1.3.2 (versionCode 1000035) |
 | 测试 | 555/555 |
 | 编译 | BUILD SUCCESSFUL |
 | 文件行数 | 全部达标（TTSManager 243, ReaderPage 791, BookshelfView 365, BookSourceEngine 244） |

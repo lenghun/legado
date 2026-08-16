@@ -113,7 +113,7 @@ export struct SettingsView {
       // ===== 关于 =====
       this.SectionHeader('关于')
       Column() {
-        this.SettingRow('版本', '1.3.1', false, () => {})
+        this.SettingRow('版本', '1.3.2', false, () => {})
         this.DividerLine()
         this.SettingRow('Bundle ID', 'com.opensource.audiobook', false, () => {})
         this.DividerLine()

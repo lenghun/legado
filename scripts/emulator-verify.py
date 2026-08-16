@@ -33,15 +33,46 @@ def run(cmd, timeout=300, cwd=None):
         return False, str(e)
 
 def step1_check_device():
-    """步骤1: 检查设备连接"""
+    """步骤1: 检查设备连接，如果 hdc 识别不到尝试重连"""
     print("\n[步骤1] 检查设备连接...")
     success, output = run(f'"{HDC}" list targets', timeout=15)
     devices = [d.strip() for d in output.strip().split('\n') if d.strip() and d.strip() != 'No target']
-    if not success or not devices:
-        print(f"  ❌ 没有设备连接")
-        print(f"  请连接真机或启动模拟器")
-        errors.append("没有设备连接")
-        return None
+    
+    if not devices:
+        # hdc 可能和模拟器断开了，尝试重连
+        print("  hdc 未识别到设备，尝试重连...")
+        run(f'"{HDC}" kill', timeout=10)
+        time.sleep(2)
+        run(f'"{HDC}" start', timeout=10)
+        time.sleep(3)
+        
+        # 检查 5555 端口（模拟器默认端口）
+        import socket
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        result = sock.connect_ex(('127.0.0.1', 5555))
+        sock.close()
+        if result == 0:
+            print("  检测到模拟器端口 5555，尝试连接...")
+            run(f'"{HDC}" tconn 127.0.0.1:5555', timeout=10)
+            time.sleep(2)
+            success, output = run(f'"{HDC}" list targets', timeout=15)
+            devices = [d.strip() for d in output.strip().split('\n') if d.strip() and d.strip() != 'No target']
+    
+    if not devices:
+        # 最后检查是否真机连接
+        import socket
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        result = sock.connect_ex(('127.0.0.1', 5555))
+        sock.close()
+        if result == 0:
+            devices = ['127.0.0.1:5555']
+            print(f"  ⚠️ hdc 未识别但端口存在，使用 127.0.0.1:5555")
+        else:
+            print(f"  ❌ 没有设备连接（模拟器未启动或真机未连接）")
+            print(f"  请连接真机或启动模拟器")
+            errors.append("没有设备连接")
+            return None
+    
     device = devices[0]
     print(f"  ✅ 设备: {device}")
     return device
