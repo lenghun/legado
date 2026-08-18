@@ -26,6 +26,55 @@
 | 44 | rca-check.py RCA检查脚本 | ✅ |
 | 45 | RCA回溯32个BUG全PASS | ✅ |
 | 46 | 正式app生成（default签名+assembleApp release） | ✅ |
+| 47 | 固定编译/测试/发布脚本+清理临时文件 | ✅ |
+
+### 固定脚本使用说明（2026-08-19）
+
+工程根目录下有4个固定脚本，以后直接调用不再重复创建：
+
+| 脚本 | 用途 | 用法 |
+|------|------|------|
+| `build.ps1` | 通用编译（hap/app/test三模式） | `.\build.ps1 [-Mode hap\|app\|test]` |
+| `install.ps1` | 安装到设备（模拟器/真机/全部） | `.\install.ps1 [-Device emulator\|phone\|all]` |
+| `release.ps1` | 一键发布流程 | `.\release.ps1` |
+| `run-all-tests.ps1` | 一键全流程测试 | `.\run-all-tests.ps1 [-DeviceId 127.0.0.1:5555]` |
+
+**build.ps1 — 通用编译脚本**
+- `-Mode hap`（默认）：编译hap，用zidong签名（真机测试用）
+  - 产物：`entry\build\default\outputs\default\entry-default-signed.hap`
+- `-Mode app`：编译正式app，用default签名（正式发布用）
+  - 产物：`build\outputs\default\read-listen-default-signed.app`
+- `-Mode test`：编译ohosTest模块
+  - 产物：`entry\build\default\outputs\ohosTest\entry-ohosTest-signed.hap`
+- 环境变量固定设置（JAVA_HOME、DEVECO_SDK_HOME、PATH）
+- 编译失败输出完整错误并退出码1，成功输出产物路径和大小
+- 日志保存到 `test-reports\build_<mode>_<timestamp>.log`
+
+**install.ps1 — 安装到设备脚本**
+- `-Device emulator`（默认）：安装到模拟器 `127.0.0.1:5555`
+- `-Device phone`：安装到真机 `6CS9K26108013767`
+- `-Device all`：两个都装
+- 流程：卸载旧版 → 安装新版 → 启动app（aa start）
+- signingConfig在编译时已设好，安装脚本不改配置
+- hdc路径用反斜杠，禁止hdc kill
+
+**release.ps1 — 一键发布流程**
+1. 改signingConfig为default（正式签名）
+2. 编译assembleApp（release）
+3. 改回signingConfig为zidong（测试签名）
+4. 输出.app文件路径和大小
+5. git add -A && git commit && git push
+6. 运行rca-check.py确认全PASS（38/38）
+7. 输出发布摘要
+
+**run-all-tests.ps1 — 一键全流程测试**
+- 编译主模块 → 编译测试模块 → 安装 → 运行测试 → 解析结果
+- 退出码0=全通过，1=任何失败
+- 日志保存到 `test-reports\` 目录
+
+**已清理的临时脚本（不再使用）：**
+- 工程根目录：build_release.ps1, build_icon_verify.ps1, build_run.ps1, run-tests.ps1
+- 用户目录：build_app.ps1, build_hap.ps1, build_hap_relaxed.ps1, build_relax.ps1, build_relax2.ps1, build_relax3.ps1, build_test_hap_relaxed.ps1, check_wfp.ps1
 
 ### 本轮修复（2026-08-16 第一轮）
 
