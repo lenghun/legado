@@ -25,6 +25,7 @@ export function sanitizeChapterHtml(text: string): string {
     .replace(/<br\s*\/?>/g, '\n')
     .replace(/<p[^>]*>/g, '')
     .replace(/<\/p>/g, '\n')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&ensp;/g, ' ')

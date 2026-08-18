@@ -12,6 +12,7 @@ import { LocalBookManager } from '../common/LocalBookManager';
 import { SwitchSourceManager, SourceOption } from '../common/SwitchSourceManager';
 import { loadChapterListWithFallback, preloadAdjacentChapters } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
+import { shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar } from '../common/UiVisibility';
 import { ProgressBar } from './components/ProgressBar';
 import { SwitchSourcePanel } from './components/SwitchSourcePanel';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -90,7 +91,7 @@ struct ReaderPage {
       this.calcPageLayout();
       if (args.chapterList && args.chapterList.length > 0) { this.loadContent(); }
       else { this.loading = false; this.loadChapterList(); }
-    } else { this.loading = false; this.errorMsg = '参数错误：无法加载章节'; }
+    } else { this.loading = false; this.loadChapterList(); }
     const savedSpeed = this.tts.getSpeed();
     this.speedIdx = SPEEDS.indexOf(savedSpeed) >= 0 ? SPEEDS.indexOf(savedSpeed) : 0;
     try {
@@ -123,12 +124,23 @@ struct ReaderPage {
         this.params.totalChapters = r.chapters.length;
         this.params.sourceCode = r.sourceCode;
         this.params.bookUrl = r.bookUrl;
-        this.currentIdx = Math.min(this.currentIdx, r.chapters.length - 1);
-        this.loadContent();
-      } else { this.errorMsg = r.error; }
+        if (r.chapters.length === 0) {
+          // 放宽：空目录不弹错误，展示空白阅读页（不调用 loadContent 避免越界）
+          this.loading = false;
+          this.content = '';
+          this.paragraphs = [];
+        } else {
+          this.currentIdx = Math.min(this.currentIdx, r.chapters.length - 1);
+          this.loadContent();
+        }
+      } else { this.errorMsg = ''; }
     } catch (e) {
       if (!this.isAlive) return;
-      this.errorMsg = '章节加载失败: ' + (e as Error).message;
+      // 超放宽：加载异常也不拒绝用户，显示空目录
+      this.errorMsg = '';
+      this.loading = false;
+      this.content = '';
+      this.paragraphs = [];
       hilog.error(0x9901, TAG, 'loadChapterList failed: %s', (e as Error).message);
     } finally { if (this.isAlive) this.listLoading = false; }
   }
@@ -204,7 +216,10 @@ struct ReaderPage {
       if (this.autoContinue && this.content) { this.speakChapter(); this.isPlaying = true; }
       else if (this.autoContinue && !this.content) { setTimeout(() => { this.handlePageComplete(); }, 0); }
     } catch (e) {
-      this.errorMsg = '加载失败: ' + (e as Error).message;
+      // 超放宽：内容加载失败也不拒绝用户，显示空白
+      this.errorMsg = '';
+      this.content = '';
+      this.paragraphs = [];
       this.autoContinue = false;
     } finally { this.loading = false; }
   }
@@ -296,7 +311,7 @@ struct ReaderPage {
     } else if (this.currentIdx > 0) {
       this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
       this.loadContent().then(() => { this.setPage(this.totalPages - 1); if (this.isPlaying) { this.speakChapter(); } })
-        .catch((e: Error) => { this.errorMsg = '加载失败: ' + e.message; });
+        .catch(() => { /* 超放宽：翻页加载失败不拒绝用户 */ });
     }
   }
 
@@ -308,7 +323,7 @@ struct ReaderPage {
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
       this.loadContent().then(() => { this.setPage(0); if (this.isPlaying) { this.speakChapter(); } })
-        .catch((e: Error) => { this.errorMsg = '加载失败: ' + e.message; });
+        .catch(() => { /* 超放宽：翻页加载失败不拒绝用户 */ });
     }
   }
   build() {
@@ -335,6 +350,17 @@ struct ReaderPage {
       } else if (this.loading && !this.content) {
         Column() { Text('正在加载...').fontSize(14).fontColor($r('app.color.text_secondary')) }
           .width('100%').height('100%').justifyContent(FlexAlign.Center)
+      } else if (this.params.totalChapters === 0 && !this.content) {
+        // 放宽：书源返回0章（无目录），显示中性提示，不弹错误
+        // 框架固定：点击空状态区域可切换菜单栏（与有内容时一致）
+        Column() { Text('无目录').fontSize(14).fontColor($r('app.color.text_hint')) }
+          .width('100%').height('100%').justifyContent(FlexAlign.Center)
+          .onClick(() => { this.showControls = !this.showControls; })
+      } else if (this.params.totalChapters > 0 && !this.content && !this.loading) {
+        // 放宽：有章节但内容为空（书源返回章节但首章内容抓不到），显示"无章节"
+        Column() { Text('无章节').fontSize(14).fontColor($r('app.color.text_hint')) }
+          .width('100%').height('100%').justifyContent(FlexAlign.Center)
+          .onClick(() => { this.showControls = !this.showControls; })
       } else if (this.errorMsg) {
         Column({ space: 12 }) {
           Text(this.errorMsg).fontSize(14).fontColor($r('app.color.danger_red')).textAlign(TextAlign.Center)
@@ -372,13 +398,13 @@ struct ReaderPage {
             })
         )
       }
-      if (this.showControls || this.listLoading || this.loading || !!this.errorMsg) {
+      if (shouldShowReaderTopBar(this.showControls, this.listLoading, this.loading, this.errorMsg)) {
         Column() {
           Row() {
             Button('返回', { type: ButtonType.Normal }).height(36)
               .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
               .onClick(() => { router.back({ url: 'pages/MainPage' }); })
-            if (!this.listLoading && !this.loading && !this.errorMsg) {
+            if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
               Button('目录', { type: ButtonType.Normal }).height(36).layoutWeight(1).margin({ left: 8, right: 8 })
                 .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
                 .onClick(() => { this.openChapterList(); })
@@ -387,7 +413,7 @@ struct ReaderPage {
                 .onClick(() => { this.openSwitchPanel(); })
             }
           }.width('100%').padding({ left: 8, right: 8, top: this.statusBarInset })
-          if (!this.listLoading && !this.loading && !this.errorMsg) {
+          if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
             Row() {
               Column() {
                 Text(this.params.chapterList?.[this.currentIdx]?.name || '')
@@ -439,9 +465,9 @@ struct ReaderPage {
     }.width('100%').height('100%').expandSafeArea()
   }
   private openSwitchPanel(): void {
-    if (!this.params.bookKey) { this.statusMsg = '无法获取书籍信息'; return; }
+    if (!this.params.bookKey) { return; }
     this.sourceOptions = this.controls.buildOptions(this.params.bookKey);
-    if (!BookshelfManager.getInstance().getItem(this.params.bookKey)) { this.statusMsg = '书架中未找到此书'; return; }
+    if (!BookshelfManager.getInstance().getItem(this.params.bookKey)) { return; }
     this.showSwitchPanel = true;
     this.controls.autoSearchUnassociated(this.params.bookKey, this.sourceOptions, (idx: number, status: string, isAssociated?: boolean) => {
       this.sourceOptions = SwitchSourceManager.updateSourceStatus(this.sourceOptions, idx, status, isAssociated);

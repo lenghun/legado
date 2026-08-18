@@ -111,6 +111,34 @@ window._legadoEngine = (function() {
     if (!rule) return '';
     if (Array.isArray(root) && root.length === 0) return '';
 
+    // BUG-002 rootC fix: @put/@get variable storage
+    // @put:{var: value} stores value in V[var]
+    // @get:{var} retrieves V[var]
+    if (rule.indexOf('@put:') === 0 || rule.indexOf('@put ') === 0) {
+      // @put:{key: value} — store value (can be result of applyRule)
+      try {
+        var putExpr = rule.substring(rule.indexOf(':') + 1).trim();
+        var putObj = JSON.parse(putExpr);
+        for (var k in putObj) {
+          V[k] = putObj[k];
+        }
+      } catch(e) {}
+      return '';
+    }
+    if (rule.indexOf('@get:') === 0 || rule.indexOf('@get ') === 0) {
+      // @get:{key} — retrieve stored value
+      try {
+        var getExpr = rule.substring(rule.indexOf(':') + 1).trim();
+        var getObj = JSON.parse(getExpr);
+        var gk = getObj.key || Object.keys(getObj)[0];
+        return V[gk] != null ? String(V[gk]) : '';
+      } catch(e) {
+        // simple form: @get:varname
+        var simpleKey = rule.substring(rule.indexOf(':') + 1).trim();
+        return V[simpleKey] != null ? String(V[simpleKey]) : '';
+      }
+    }
+
     // || OR: try each, return first non-empty
     if (rule.indexOf('||') >= 0) {
       var ors = rule.split('||');
@@ -382,7 +410,10 @@ window._legadoEngine = (function() {
     if (fnName === 'bookInfo') {
       var bookUrl = args[0];
       var html = await legado.http.get(bookUrl, header);
-      var doc = legado.dom.parse(html);
+      // BUG-002 rootB fix: detect JSON vs HTML before parsing
+      var trimmedHtml = html.trimStart();
+      var isBookJson = trimmedHtml.startsWith('{') || trimmedHtml.startsWith('[');
+      var doc = isBookJson ? JSON.parse(html) : legado.dom.parse(html);
       var rb = source.ruleBookInfo;
       var info = {
         name: applyRule(doc, rb.name) || '',
@@ -400,12 +431,20 @@ window._legadoEngine = (function() {
     if (fnName === 'chapterList') {
       var tocUrl = args[0];
       var tocHtml = await legado.http.get(tocUrl, header);
-      var tocDoc = legado.dom.parse(tocHtml);
+      // BUG-002 rootB fix: detect JSON vs HTML before parsing
+      var trimmedToc = tocHtml.trimStart();
+      var isTocJson = trimmedToc.startsWith('{') || trimmedToc.startsWith('[');
+      var tocDoc = isTocJson ? JSON.parse(tocHtml) : legado.dom.parse(tocHtml);
       var rt = source.ruleToc;
       var chapEls = applyRule(tocDoc, rt.chapterList);
       if (!Array.isArray(chapEls)) {
-        var chapCss = rt.chapterList.split('@')[0].replace('class.', '.').replace('id.', '#');
-        chapEls = selectEls(tocDoc, chapCss);
+        if (isTocJson) {
+          // JSON response: applyRule might have returned a single object or string
+          chapEls = chapEls ? [chapEls] : [];
+        } else {
+          var chapCss = rt.chapterList.split('@')[0].replace('class.', '.').replace('id.', '#');
+          chapEls = selectEls(tocDoc, chapCss);
+        }
       }
       var chapters = [];
       for (var el of chapEls) {
@@ -423,7 +462,10 @@ window._legadoEngine = (function() {
     if (fnName === 'chapterContent') {
       var chapUrl = args[0];
       var cHtml = await legado.http.get(chapUrl, header);
-      var cDoc = legado.dom.parse(cHtml);
+      // BUG-002 rootB fix: detect JSON vs HTML before parsing
+      var trimmedC = cHtml.trimStart();
+      var isCJson = trimmedC.startsWith('{') || trimmedC.startsWith('[');
+      var cDoc = isCJson ? JSON.parse(cHtml) : legado.dom.parse(cHtml);
       var content = applyRule(cDoc, source.ruleContent.content) || '';
       // Apply replaceRegex if present
       if (source.ruleContent.replaceRegex) {
@@ -435,7 +477,7 @@ window._legadoEngine = (function() {
     throw new Error('Unknown function: ' + fnName);
   }
 
-  return { execute: execute, applyRule: applyRule, fullUrl: fullUrl };
+  return { execute: execute, applyRule: applyRule, fullUrl: fullUrl, clearVars: function() { V = {}; } };
 })();
 
 // Execute Legado standard source (JSON format)

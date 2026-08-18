@@ -222,6 +222,40 @@ BUG_TEST_KEYWORDS = {
         "test_file": "Ability.test.ets",
         "description": "currentIdx变更后savedPage未重置",
     },
+    "BUG-007": {
+        "keywords": ["extractBookNameFromUri", "LocalBookImportNameTest", "decodeURI"],
+        "test_file": "Ability.test.ets",
+        "description": "文件名URL编码乱码",
+    },
+    "BUG-008": {
+        "keywords": ["ADV_e2e_emptyChapterList", "ADV_e2e_emptyChapterContent",
+                      "clampChapterIndex_totalChaptersZero", "e2e_flow2_empty_toc",
+                      "e2e_flow3_empty_content"],
+        "test_file": "Ability.test.ets",
+        "description": "章节加载验证过于严格（空目录/空章节崩溃）",
+    },
+    "BUG-009": {
+        "keywords": ["ADV_checkSource_legadoJSON_notRejectedByFormat", "checkSource",
+                      "legadoJSON"],
+        "test_file": "Ability.test.ets",
+        "description": "checkSource误判Legado JSON书源",
+    },
+    "BUG-010": {
+        "keywords": ["parseBridgeData", "classifyBridgeUrl", "bridge"],
+        "test_file": "Ability.test.ets",
+        "description": "bridge.html JSON响应解析不完整",
+    },
+    "BUG-011": {
+        "keywords": ["isChapterListStyleConsistent", "StyleSpec", "BUTTON_RADIUS"],
+        "test_file": "Ability.test.ets",
+        "description": "章节目录界面风格不统一",
+    },
+    "BUG-012": {
+        "keywords": ["无书源", "emptyChapter", "clampChapterIndex_totalChaptersZero",
+                      "totalChapters"],
+        "test_file": "Ability.test.ets",
+        "description": "页面框架不固定（无书源/无目录时菜单消失）",
+    },
 }
 
 

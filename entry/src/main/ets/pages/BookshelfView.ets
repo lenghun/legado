@@ -5,9 +5,11 @@ import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngi
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
+import { extractBookNameFromUri } from '../common/LocalBookImport';
 import { sortResults, SearchResult, makeSearchKey } from '../common/SearchSort';
 import { showAlert } from '../common/AlertDialogHelper';
 import { BookshelfNavHelper, SourceInfo } from '../common/BookshelfNavHelper';
+import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/UiVisibility';
 import { SearchResultsList } from './components/SearchResultsList';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { inputMethod } from '@kit.IMEKit';
@@ -115,11 +117,16 @@ export struct BookshelfView {
         Button('搜索', { type: ButtonType.Normal })
           .width(60).height(40)
           .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
-          .enabled(!this.searching && this.sources.length > 0)
+          .enabled(shouldSearchButtonBeEnabled(this.searching, this.sources.length))
           .onClick(() => {
             inputMethod.getController().stopInputSession().catch((e: Error) => {
               hilog.error(0x9901, TAG, 'stopInputSession failed: %s', (e as Error).message);
             });
+            const hint = getNoSourceHint(this.sources.length);
+            if (hint) {
+              showAlert('提示', hint, '知道了', () => {});
+              return;
+            }
             this.doSearch();
           })
         Button('⋮', { type: ButtonType.Normal })
@@ -257,10 +264,9 @@ export struct BookshelfView {
       const decoder = util.TextDecoder.create(encoding);
       const content = decoder.decodeWithStream(bytes);
 
-      // Derive book name from filename
-      const parts = uris[0].split('/');
-      const fileName = parts.length > 0 ? parts[parts.length - 1] : '未知';
-      const bookName = fileName.replace(/\.txt$/i, '');
+      // Derive book name from filename — picker URIs percent-encode the filename
+      // segment (e.g. %E8%AE%B0%E5%BD%95 for "记录"), so we must decodeURI it.
+      const bookName = extractBookNameFromUri(uris[0]);
 
       const result = await LocalBookManager.getInstance().importBook(bookName, content);
       const bookKey = result.bookKey;

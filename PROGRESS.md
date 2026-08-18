@@ -1,22 +1,31 @@
 ﻿# 项目进度
 
-> 最后更新: 2026-08-16
-> 版本: 1.3.2
-> 状态: **真机安装成功 · 准备重新审核上架 · 规则体系重构（诚实纪律强制式门控） · M01+M02验证通过 · Bundle ID: com.opensource.audiobook**
+> 最后更新: 2026-08-19
+> 版本: 1.3.3
+> 状态: **AGC审核问题修复完成 · UT全量通过(716/716) · 端到端UT覆盖 · RCA全PASS(32/32) · 正式app生成 · Bundle ID: com.opensource.audiobook**
 
-## 当前里程碑：发布准备期（v1.3.2 重新审核上架）
+## 当前里程碑：发布准备期（v1.3.3 AGC审核问题修复+全量验证）
 
-### 本轮完成（2026-08-16 第二轮 — 真机安装+规则收敛）
+### 本轮完成（2026-08-19 — AGC审核问题修复+UT全量通过+端到端UT+RCA全PASS）
 
 | # | 修复 | 状态 |
 |---|------|------|
-| 24 | v1.3.2 编译安装到模拟器和真机，应用正常运行 | ✅ |
-| 25 | 规则体系重构 — 全局 AGENTS.md 第8节诚实纪律强制式门控（从禁止式改为强制式，100轮对抗测试收敛） | ✅ |
-| 26 | memory 更新 — 委托铁律+诚实纪律+输出前5问+三步错误分析 | ✅ |
-| 27 | 对抗测试100轮收敛，生成强制式 checklist | ✅ |
-| 28 | PowerShell 编译规则确认（bash 下签名 parseAlgParameters 失败，PowerShell 正常） | ✅ |
-| 29 | M02 阅读翻页验证 — 3项通过（进入ReaderPage零等待、自动换源逻辑、错误覆盖层） | ✅ |
-| 30 | 审核意见核对中 | 🔄 进行中 |
+| 31 | 文件名URL编码乱码修复（LocalBookImport.ets decodeURI） | ✅ |
+| 32 | 章节加载验证放宽（空目录显示"无目录"，空章节显示"无章节"） | ✅ |
+| 33 | checkSource误判Legado JSON书源修复（书源不再被全删） | ✅ |
+| 34 | bridge.html JSON响应解析+@put/@get支持 | ✅ |
+| 35 | AVSession stop事件防抖（朗读没声音修复） | ✅ |
+| 36 | 顶部双重间距修复（BookshelfView/SourceView/SettingsView移除重复padding） | ✅ |
+| 37 | 换源页状态栏适配（SwitchSourcePanel statusBarInset） | ✅ |
+| 38 | 章节目录界面风格统一（ChapterListPage StyleSpec） | ✅ |
+| 39 | 页面框架固定（无书源/无目录时菜单不消失） | ✅ |
+| 40 | TTSAudioHelper/AlertDialogHelper/MockBookSourceEngine 新建 | ✅ |
+| 41 | IBookSourceEngine接口+端到端UT（5个流程mock数据） | ✅ |
+| 42 | 716个UT全量通过（7个失败修复） | ✅ |
+| 43 | run-all-tests.ps1 一键测试脚本 | ✅ |
+| 44 | rca-check.py RCA检查脚本 | ✅ |
+| 45 | RCA回溯32个BUG全PASS | ✅ |
+| 46 | 正式app生成（default签名+assembleApp release） | ✅ |
 
 ### 本轮修复（2026-08-16 第一轮）
 
@@ -82,8 +91,8 @@
 |---|---|
 | Bundle ID | com.opensource.audiobook |
 | License | MIT |
-| 版本 | 1.3.2 (versionCode 1000035) |
-| 测试 | 555/555 |
+| 版本 | 1.3.3 (versionCode 1000036) |
+| 测试 | 716/716 |
 | 编译 | BUILD SUCCESSFUL |
 | 文件行数 | 全部达标（TTSManager 243, ReaderPage 791, BookshelfView 365, BookSourceEngine 244） |
 

@@ -3,7 +3,8 @@
  * 从 ChapterListPage.loadChapters + ReaderPage.preloadAdjacent 提取。
  * 纯异步函数，不触碰 UI 状态，调用方处理 isAlive 和 state mutation。
  */
-import { BookSourceEngine, BookInfo, ChapterItem } from './BookSourceEngine';
+import type { IBookSourceEngine } from './IBookSourceEngine';
+import { BookInfo, ChapterItem } from './BookSourceEngine';
 import { verifyAndLoadChapters } from './ChapterLoader';
 import { BookshelfManager } from './BookshelfManager';
 import { BookSourceManager } from './BookSourceManager';
@@ -27,7 +28,7 @@ export interface ChapterListLoadResult {
  * 成功时返回 chapters + 实际生效的 sourceCode/bookUrl（可能因换源而变）。
  */
 export async function loadChapterListWithFallback(
-  engine: BookSourceEngine,
+  engine: IBookSourceEngine,
   sourceCode: string,
   bookUrl: string,
   bookKey: string
@@ -36,10 +37,8 @@ export async function loadChapterListWithFallback(
   if (sourceCode === 'local') {
     const localKey = bookUrl || bookKey;
     const list = LocalBookManager.getInstance().getChapterList(localKey);
-    if (list.length > 0) {
-      return { ok: true, chapters: list, sourceCode, bookUrl, error: '' };
-    }
-    return { ok: false, chapters: [], sourceCode, bookUrl, error: '本地书籍数据损坏，请重新导入' };
+    // 超放宽：空目录也接受，不拒绝用户
+    return { ok: true, chapters: list, sourceCode, bookUrl, error: '' };
   }
 
   // 缓存优先
@@ -60,8 +59,10 @@ export async function loadChapterListWithFallback(
   // 尝试当前源
   let r = await verifyAndLoadChapters(engine, sourceCode, bookUrl);
   if (r.ok) {
-    ContentCache.getInstance().putChapterList(bookKey, JSON.stringify(r.chapters));
-    ContentCache.getInstance().putChapterContent(r.chapters[0].url, r.firstContent);
+    if (r.chapters.length > 0) {
+      ContentCache.getInstance().putChapterList(bookKey, JSON.stringify(r.chapters));
+      ContentCache.getInstance().putChapterContent(r.chapters[0].url, r.firstContent);
+    }
     return { ok: true, chapters: r.chapters, sourceCode, bookUrl, error: '' };
   }
 
@@ -87,26 +88,27 @@ export async function loadChapterListWithFallback(
     }
   }
 
-  hilog.error(DOMAIN, TAG, 'All sources failed for book: %s', bookKey);
-  return { ok: false, chapters: [], sourceCode, bookUrl, error: '所有书源均无法加载章节' };
+  // 放宽：即使所有源返回空目录，也不弹"所有书源均无法加载章节"。
+  // 只要能关联到书源，就进入阅读页，空目录就空目录。
+  hilog.warn(DOMAIN, TAG, 'All sources returned empty/failed for book: %s, showing empty TOC', bookKey);
+  return { ok: true, chapters: [], sourceCode, bookUrl, error: '' };
 }
 
 /**
  * 为指定源获取章节列表（换源时用）。不做验证、不回退。
+ * 放宽：空目录也接受为有效结果（ok=true），仅在异常时返回 ok=false 以便上层提示。
  */
 export async function fetchChapterListForSource(
-  engine: BookSourceEngine,
+  engine: IBookSourceEngine,
   sourceCode: string,
   bookUrl: string
 ): Promise<ChapterListLoadResult> {
   try {
     const info: BookInfo = await engine.bookInfo(sourceCode, bookUrl);
     const tocUrl: string = (info && info.tocUrl) ? info.tocUrl : bookUrl;
-    const list = await engine.chapterList(sourceCode, tocUrl);
-    if (list.length > 0) {
-      return { ok: true, chapters: list, sourceCode, bookUrl, error: '' };
-    }
-    return { ok: false, chapters: [], sourceCode, bookUrl, error: '该书源未返回章节' };
+    const list: ChapterItem[] = await engine.chapterList(sourceCode, tocUrl);
+    // 放宽：0章也接受为有效结果（换源到空目录源不视为失败）
+    return { ok: true, chapters: list, sourceCode, bookUrl, error: '' };
   } catch (e) {
     return { ok: false, chapters: [], sourceCode, bookUrl, error: '换源失败: ' + (e as Error).message };
   }
@@ -117,7 +119,7 @@ export async function fetchChapterListForSource(
  * 从 ReaderPage.preloadAdjacent 提取。fire-and-forget，不阻塞调用方。
  */
 export async function preloadAdjacentChapters(
-  engine: BookSourceEngine,
+  engine: IBookSourceEngine,
   sourceCode: string,
   chapterList: ChapterItem[],
   currentIdx: number,

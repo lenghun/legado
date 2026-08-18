@@ -214,13 +214,10 @@ export class BookSourceManager {
   async checkSource(url: string): Promise<boolean> {
     const source = this.getSource(url);
     if (!source) return false;
-    const code = source.code.trimStart();
-    if (code.startsWith('{') && !code.includes('@name') && !code.includes('function')) {
-      source.available = false;
-      source.lastCheckTime = Date.now();
-      this.save();
-      return false;
-    }
+    // BUG-002 rootA fix: removed false rejection of Legado JSON sources.
+    // Previously, code that starts with '{' but lacks @name/function was
+    // incorrectly treated as invalid — but Legado JSON is a legitimate
+    // source format (uses bookSourceName/bookSourceUrl, not @name/@url).
     try {
       const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CHECK_TIMEOUT));
       const test = this.engine.search(source.code, '测试', 1).then((r) => r.length > 0);

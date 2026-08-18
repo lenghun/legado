@@ -4,14 +4,16 @@ import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from './BridgeProto
 import { httpFetch, httpBatchGet } from './HttpHelper';
 import { BookItem, BookInfo, ChapterItem, BookSource, PendingRequest } from './BookSourceTypes';
 import { extractArray, splitMergedChapters } from './SourceFormatCompat';
+import type { IBookSourceEngine } from './IBookSourceEngine';
 
 export { BookItem, BookInfo, ChapterItem, BookSource } from './BookSourceTypes';
 export { extractArray, splitMergedChapters } from './SourceFormatCompat';
+export type { IBookSourceEngine } from './IBookSourceEngine';
 
 const TAG = 'BookSourceEngine';
 const DOMAIN = 0x9901;
 
-export class BookSourceEngine {
+export class BookSourceEngine implements IBookSourceEngine {
   private static instance: BookSourceEngine | null = null;
   private controller: webview.WebviewController = new webview.WebviewController();
   private ready: boolean = false;
