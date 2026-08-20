@@ -109,6 +109,21 @@ export class FileLogger {
     } catch (e) { return 'Read failed: ' + (e as Error).message; }
   }
 
+  /**
+   * 读取最新日志文件的完整内容（用于导出时截取最新部分）。
+   * 返回最新日志文件的全部文本内容；无文件时返回空字符串。
+   */
+  getLatestLogContent(): string {
+    const files = this.getLogFiles();
+    if (files.length === 0) return '';
+    try {
+      return fileIo.readTextSync(files[0]);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'getLatestLogContent failed: %s', (e as Error).message);
+      return '';
+    }
+  }
+
   cleanOldLogs(): void {
     const files = this.getLogFiles();
     if (files.length <= 3) return;

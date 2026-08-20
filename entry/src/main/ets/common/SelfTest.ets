@@ -7,6 +7,7 @@ import { BookshelfManager } from '../common/BookshelfManager';
 import { ContentCache } from '../common/ContentCache';
 import { TTSManager } from '../common/TTSManager';
 import { LocalBookManager } from '../common/LocalBookManager';
+import { truncateToLatestLines, EXPORT_LINE_LIMIT } from '../common/LogExporter';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'SelfTest';
@@ -324,6 +325,32 @@ export class SelfTest {
       afterSwitch?.lastChapterName === '第五章',
       `active=${afterSwitch?.activeSourceUrl} ch=${afterSwitch?.lastChapterIndex} name=${afterSwitch?.lastChapterName}`));
     shelf.removeBook(switchItem.bookKey);
+    // === T61: LogExporter truncateToLatestLines — keeps only last N lines ===
+    const longLog = 'line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10';
+    const truncated = truncateToLatestLines(longLog, 5);
+    const truncLines = truncated.split('\n');
+    results.push(SelfTest.check('LogExport truncateToLatestLines keeps last 5',
+      truncLines.length === 5 && truncLines[0] === 'line6' && truncLines[4] === 'line10',
+      `lines=${truncLines.length} first='${truncLines[0]}' last='${truncLines[4]}'`));
+    // === T62: truncateToLatestLines — content shorter than limit returns all ===
+    const shortLog = 'a\nb\nc';
+    const truncShort = truncateToLatestLines(shortLog, 500);
+    results.push(SelfTest.check('LogExport truncateToLatestLines short content unchanged',
+      truncShort === 'a\nb\nc', `result='${truncShort}'`));
+    // === T63: truncateToLatestLines — empty content returns empty ===
+    const truncEmpty = truncateToLatestLines('', 500);
+    results.push(SelfTest.check('LogExport truncateToLatestLines empty returns empty',
+      truncEmpty === '', `result='${truncEmpty}'`));
+    // === T64: EXPORT_LINE_LIMIT is 500 ===
+    results.push(SelfTest.check('LogExport EXPORT_LINE_LIMIT is 500',
+      EXPORT_LINE_LIMIT === 500, `limit=${EXPORT_LINE_LIMIT}`));
+    // === T65: truncateToLatestLines — trailing newline edge case ===
+    const trailingNl = 'a\nb\nc\n';
+    const truncNl = truncateToLatestLines(trailingNl, 2);
+    const truncNlLines = truncNl.split('\n');
+    results.push(SelfTest.check('LogExport truncateToLatestLines trailing newline',
+      truncNlLines.length === 2 && truncNlLines[0] === 'b' && truncNlLines[1] === 'c',
+      `lines=${truncNlLines.length} result='${truncNl}'`));
     // Log summary
     const passed = results.filter(r => r.passed).length;
     const failed = results.filter(r => !r.passed).length;

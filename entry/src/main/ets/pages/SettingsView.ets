@@ -3,7 +3,6 @@ import { ContentCache } from '../common/ContentCache';
 import { showAlert } from '../common/AlertDialogHelper';
 import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from '../common/FileLogger';
 import { LogExporter } from '../common/LogExporter';
 import { BUTTON_RADIUS, APP_VERSION } from '../common/StyleSpec';
 
@@ -128,12 +127,6 @@ export struct SettingsView {
         this.SettingRow('版本', APP_VERSION, false, () => {})
         this.DividerLine()
         this.SettingRow('Bundle ID', 'com.opensource.audiobook', false, () => {})
-        this.DividerLine()
-        this.SettingRow('应用日志', '查看最近的应用日志', true, () => {
-          FileLogger.getInstance().flushNow();
-          const log = FileLogger.getInstance().readLatestLog(500);
-          showAlert('应用日志（最近500行）', log, '知道了', () => {});
-        })
         this.DividerLine()
         Row() {
           Column() {
