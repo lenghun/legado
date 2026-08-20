@@ -63,6 +63,9 @@ export const SMALL_BUTTON_HEIGHT: number = 32;
 /** 空状态主文字字号 */
 export const EMPTY_STATE_FONT_SIZE: number = 15;
 
+/** 应用版本号（与 build-profile.json5 versionName 保持一致） */
+export const APP_VERSION: string = '1.3.3';
+
 /** 空状态副文字字号 */
 export const EMPTY_STATE_SUB_FONT_SIZE: number = 13;
 

@@ -33,8 +33,12 @@ import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE
   TITLE_FONT_WEIGHT, BODY_FONT_WEIGHT, TITLE_LINE_HEIGHT, BODY_LINE_HEIGHT, READER_LINE_HEIGHT,
   BUTTON_PRESSED_OPACITY, BUTTON_DISABLED_OPACITY, CARD_PRESSED_OPACITY,
   BG_MAIN_TOKEN, BG_CARD_TOKEN, BG_BUTTON_TOKEN, isDesignAuditComplete,
-  DANGER_RED, ACCENT_BLUE } from '../../../main/ets/common/StyleSpec';
+  DANGER_RED, ACCENT_BLUE, APP_VERSION } from '../../../main/ets/common/StyleSpec';
 import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvailableLogFiles } from '../../../main/ets/common/LogExporter';
+import { toggleSelection, selectAll, canBatchDelete } from '../../../main/ets/common/BatchEdit';
+import { shouldExecuteFlip, getFlipTarget, FLIP_LOCK_DURATION_MS } from '../../../main/ets/common/FlipDebounce';
+import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
+import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
 
 const DOMAIN = 0x9901;
@@ -4802,15 +4806,15 @@ export default function abilityTest() {
       expect(sizeBefore).assertEqual(cache.getCacheSize());
     });
 
-    it('ADV_CC_clearBook_doesNotRemoveChapterContent_documentedLimitation', 0, () => {
-      // 设计 §7.1: clearBook 只清 tocs，不清 chapters（chapterUrl 索引，非 bookKey）。
+    it('ADV_CC_clearBook_nowRemovesChapterContent_viaTOCUrls', 0, () => {
+      // P3-3 修复: clearBook 现在通过解析 TOC 提取章节 URL，清除对应的章节内容缓存。
       const cache = ContentCache.getInstance();
+      cache.clearAll();
       cache.putChapterContent('/adv-fill/ch/1', 'chapter content text');
       cache.putChapterList('adv-fill-book', '[{"name":"ch1","url":"/adv-fill/ch/1"}]');
       cache.clearBook('adv-fill-book');
       const content = cache.getChapterContent('/adv-fill/ch/1');
-      expect(true).assertEqual(content !== null);
-      expect('chapter content text').assertEqual(content);
+      expect(null).assertEqual(content);
     });
 
     it('ADV_CC_clearAll_emptiesBothChaptersAndTocs', 0, () => {
@@ -6923,6 +6927,249 @@ export default function abilityTest() {
     it('getAvailableLogFiles_returnsArray', 0, () => {
       const files = getAvailableLogFiles();
       expect(true).assertEqual(Array.isArray(files));
+    });
+  });
+
+  // P2-1: 批量编辑UT
+  describe('BatchEditTest', () => {
+    it('toggleSelection_addUrl_whenCheckedAndNotExists', 0, () => {
+      const result = toggleSelection([], 'https://src1.com', true);
+      expect(1).assertEqual(result.length);
+      expect(true).assertEqual(result.includes('https://src1.com'));
+    });
+
+    it('toggleSelection_removeUrl_whenUncheckedAndExists', 0, () => {
+      const result = toggleSelection(['https://src1.com', 'https://src2.com'], 'https://src1.com', false);
+      expect(1).assertEqual(result.length);
+      expect(false).assertEqual(result.includes('https://src1.com'));
+      expect(true).assertEqual(result.includes('https://src2.com'));
+    });
+
+    it('toggleSelection_noChange_whenCheckedAndAlreadyExists', 0, () => {
+      const result = toggleSelection(['https://src1.com'], 'https://src1.com', true);
+      expect(1).assertEqual(result.length);
+    });
+
+    it('toggleSelection_noChange_whenUncheckedAndNotExists', 0, () => {
+      const result = toggleSelection(['https://src1.com'], 'https://src2.com', false);
+      expect(1).assertEqual(result.length);
+      expect(true).assertEqual(result.includes('https://src1.com'));
+    });
+
+    it('selectAll_true_returnsAllUrls', 0, () => {
+      const urls = ['https://src1.com', 'https://src2.com', 'https://src3.com'];
+      const result = selectAll(urls, true);
+      expect(3).assertEqual(result.length);
+    });
+
+    it('selectAll_false_returnsEmptyArray', 0, () => {
+      const urls = ['https://src1.com', 'https://src2.com'];
+      const result = selectAll(urls, false);
+      expect(0).assertEqual(result.length);
+    });
+
+    it('canBatchDelete_true_whenSelectedCountGreaterThanZero', 0, () => {
+      expect(true).assertEqual(canBatchDelete(1));
+      expect(true).assertEqual(canBatchDelete(5));
+    });
+
+    it('canBatchDelete_false_whenSelectedCountIsZero', 0, () => {
+      expect(false).assertEqual(canBatchDelete(0));
+    });
+  });
+
+  // P2-2: 搜索防抖UT
+  describe('SearchDebounceTest', () => {
+    it('shouldAllowSearch_true_whenNotSearchingAndDebouncePassed', 0, () => {
+      // 上次搜索 500ms 前，现在搜索 → 允许
+      expect(true).assertEqual(shouldAllowSearch(false, 1000, 1500, 300));
+    });
+
+    it('shouldAllowSearch_false_whenSearching', 0, () => {
+      // 正在搜索中 → 禁用（防止重复提交）
+      expect(false).assertEqual(shouldAllowSearch(true, 1000, 1500, 300));
+    });
+
+    it('shouldAllowSearch_false_whenWithinDebounceWindow', 0, () => {
+      // 快速连续搜索：上次 1000ms，现在 1100ms，防抖 300ms → 禁用
+      expect(false).assertEqual(shouldAllowSearch(false, 1000, 1100, 300));
+    });
+
+    it('shouldAllowSearch_true_whenDebounceExactlyReached', 0, () => {
+      // 刚好达到防抖窗口：1000ms → 1300ms, 防抖 300ms → 允许
+      expect(true).assertEqual(shouldAllowSearch(false, 1000, 1300, 300));
+    });
+
+    it('shouldAllowSearch_false_simulatesRapidClicks', 0, () => {
+      // 模拟快速连续点击：t=0 发起搜索，t=50 再点击 → 被拦截
+      expect(false).assertEqual(shouldAllowSearch(false, 0, 50, 300));
+      // t=200 再点击 → 仍被拦截
+      expect(false).assertEqual(shouldAllowSearch(false, 0, 200, 300));
+      // t=300 达到防抖窗口 → 允许
+      expect(true).assertEqual(shouldAllowSearch(false, 0, 300, 300));
+    });
+  });
+
+  // P2-3: 翻页防抖UT
+  describe('FlipDebounceTest', () => {
+    it('shouldExecuteFlip_true_whenNotSwipping', 0, () => {
+      // 首次翻页，未锁定 → 允许
+      expect(true).assertEqual(shouldExecuteFlip(false));
+    });
+
+    it('shouldExecuteFlip_false_whenSwipping', 0, () => {
+      // 翻页锁定中 → 忽略
+      expect(false).assertEqual(shouldExecuteFlip(true));
+    });
+
+    it('shouldExecuteFlip_simulatesRapidFlips_ignoresSubsequent', 0, () => {
+      // 模拟快速连续翻页：第1次 isSwipping=false → 执行
+      expect(true).assertEqual(shouldExecuteFlip(false));
+      // 翻页后立即设为 true（setTimeout 500ms 内）
+      // 第2次快速翻页 → 忽略
+      expect(false).assertEqual(shouldExecuteFlip(true));
+      // 第3次快速翻页 → 仍忽略
+      expect(false).assertEqual(shouldExecuteFlip(true));
+      // 500ms 后解锁（setTimeout 回调），第4次翻页 → 执行
+      expect(true).assertEqual(shouldExecuteFlip(false));
+    });
+
+    it('FLIP_LOCK_DURATION_MS_is500', 0, () => {
+      expect(500).assertEqual(FLIP_LOCK_DURATION_MS);
+    });
+
+    it('getFlipTarget_forwardToNextPage', 0, () => {
+      expect(2).assertEqual(getFlipTarget(1, 10, 1));
+    });
+
+    it('getFlipTarget_backwardToPrevPage', 0, () => {
+      expect(0).assertEqual(getFlipTarget(1, 10, -1));
+    });
+
+    it('getFlipTarget_clampAtLastPage', 0, () => {
+      expect(9).assertEqual(getFlipTarget(9, 10, 1));
+    });
+
+    it('getFlipTarget_clampAtFirstPage', 0, () => {
+      expect(0).assertEqual(getFlipTarget(0, 10, -1));
+    });
+
+    it('getFlipTarget_zeroTotalPages', 0, () => {
+      expect(0).assertEqual(getFlipTarget(5, 0, 1));
+    });
+  });
+
+  // P3-1: 二维码导入UT
+  describe('QRImportTest', () => {
+    it('handleQRScanResult_validUrl_returnsImport', 0, () => {
+      expect('import').assertEqual(handleQRScanResult('https://example.com/source.json'));
+    });
+
+    it('handleQRScanResult_emptyString_returnsEmpty', 0, () => {
+      expect('empty').assertEqual(handleQRScanResult(''));
+    });
+
+    it('handleQRScanResult_whitespaceOnly_returnsEmpty', 0, () => {
+      expect('empty').assertEqual(handleQRScanResult('   '));
+    });
+
+    it('extractUrlFromScanResult_normalUrl_returnsUrl', 0, () => {
+      const url = 'https://example.com/source.json';
+      expect(url).assertEqual(extractUrlFromScanResult(url));
+    });
+
+    it('extractUrlFromScanResult_urlWithWhitespace_trimmed', 0, () => {
+      expect('https://example.com/source.json').assertEqual(extractUrlFromScanResult('  https://example.com/source.json  '));
+    });
+
+    it('extractUrlFromScanResult_empty_returnsEmpty', 0, () => {
+      expect('').assertEqual(extractUrlFromScanResult(''));
+    });
+
+    it('extractUrlFromScanResult_mockScanResult_correctUrl', 0, () => {
+      // 模拟 scanBarcode.startScanForResult 返回的 originalValue
+      const mockScanResult = 'https://api.example.com/booksource/collection.json';
+      expect(mockScanResult).assertEqual(extractUrlFromScanResult(mockScanResult));
+    });
+  });
+
+  // P3-2: 版本号UT
+  describe('VersionConstantTest', () => {
+    it('APP_VERSION_isNotEmpty', 0, () => {
+      expect(true).assertEqual(APP_VERSION.length > 0);
+    });
+
+    it('APP_VERSION_matchesSemverFormat', 0, () => {
+      // 验证版本号符合 x.y.z 格式
+      expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
+    });
+
+    it('APP_VERSION_isCurrentVersion_1_3_3', 0, () => {
+      expect('1.3.3').assertEqual(APP_VERSION);
+    });
+  });
+
+  // P3-3: clearBook清章节内容UT
+  describe('ClearBookCacheTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+    });
+
+    beforeEach(() => {
+      ContentCache.getInstance().clearAll();
+    });
+
+    it('clearBook_removesChapterContent_forBookChapters', 0, () => {
+      const cache = ContentCache.getInstance();
+      // 模拟：书的 TOC 有两个章节 URL
+      const tocJson = JSON.stringify([
+        { name: '第一章', url: 'https://src.com/ch1' },
+        { name: '第二章', url: 'https://src.com/ch2' },
+      ]);
+      cache.putChapterList('test_clearbook_key', tocJson);
+      // 缓存两个章节内容
+      cache.putChapterContent('https://src.com/ch1', '内容1');
+      cache.putChapterContent('https://src.com/ch2', '内容2');
+      // 另一本书的章节不应被清除
+      cache.putChapterContent('https://other.com/ch1', '其他内容');
+
+      // clearBook 应同时清除 TOC 和章节内容
+      cache.clearBook('test_clearbook_key');
+
+      // TOC 应被清除
+      expect(null).assertEqual(cache.getChapterList('test_clearbook_key'));
+      // 章节内容应被清除
+      expect(null).assertEqual(cache.getChapterContent('https://src.com/ch1'));
+      expect(null).assertEqual(cache.getChapterContent('https://src.com/ch2'));
+      // 其他书的内容不受影响
+      expect('其他内容').assertEqual(cache.getChapterContent('https://other.com/ch1'));
+    });
+
+    it('clearBook_noChapterContent_noCrash', 0, () => {
+      const cache = ContentCache.getInstance();
+      // TOC 为空章节数组
+      cache.putChapterList('test_empty_toc_key', '[]');
+      cache.clearBook('test_empty_toc_key');
+      expect(null).assertEqual(cache.getChapterList('test_empty_toc_key'));
+    });
+
+    it('clearBook_nonExistentBookKey_noCrash', 0, () => {
+      const cache = ContentCache.getInstance();
+      cache.clearBook('nonexistent_book_key');
+      expect(0).assertEqual(cache.getCacheSize());
+    });
+
+    it('clearBook_invalidTOCJson_noCrash_preservesChapterContent', 0, () => {
+      const cache = ContentCache.getInstance();
+      // TOC 是无效 JSON
+      cache.putChapterList('test_bad_toc_key', 'invalid json');
+      cache.putChapterContent('https://src.com/ch1', '内容1');
+      cache.clearBook('test_bad_toc_key');
+      // TOC 应被清除（即使 JSON 解析失败）
+      expect(null).assertEqual(cache.getChapterList('test_bad_toc_key'));
+      // 章节内容保留（因为无法解析 TOC 提取 URL）
+      expect('内容1').assertEqual(cache.getChapterContent('https://src.com/ch1'));
     });
   });
 }

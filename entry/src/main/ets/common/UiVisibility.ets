@@ -70,3 +70,21 @@ export function shouldShowReaderBottomBar(
 ): boolean {
   return showControls && !!content && !loading;
 }
+
+/**
+ * 搜索防抖：判断在快速连续点击场景下搜索按钮是否应禁用。
+ * searching=true 时禁用（防止重复提交），searching=false 时启用。
+ * UT 验证：快速连续搜索时，首次点击后按钮立即禁用，后续点击被拦截。
+ *
+ * @param searching 当前是否正在搜索中
+ * @param lastSearchTime 上次搜索发起的时间戳（ms）
+ * @param now 当前时间戳（ms）
+ * @param debounceMs 防抖窗口（默认 300ms）
+ * @returns true=允许搜索, false=应禁用（防抖拦截）
+ */
+export function shouldAllowSearch(
+  searching: boolean, lastSearchTime: number, now: number, debounceMs: number = 300
+): boolean {
+  if (searching) return false;
+  return (now - lastSearchTime) >= debounceMs;
+}

@@ -5,7 +5,7 @@ import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from '../common/FileLogger';
 import { LogExporter } from '../common/LogExporter';
-import { BUTTON_RADIUS } from '../common/StyleSpec';
+import { BUTTON_RADIUS, APP_VERSION } from '../common/StyleSpec';
 
 const TAG = 'SettingsView';
 
@@ -125,7 +125,7 @@ export struct SettingsView {
       // ===== 关于 =====
       this.SectionHeader('关于')
       Column() {
-        this.SettingRow('版本', '1.3.3', false, () => {})
+        this.SettingRow('版本', APP_VERSION, false, () => {})
         this.DividerLine()
         this.SettingRow('Bundle ID', 'com.opensource.audiobook', false, () => {})
         this.DividerLine()

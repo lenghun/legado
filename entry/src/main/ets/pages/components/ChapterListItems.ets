@@ -1,5 +1,5 @@
 import { ChapterItem } from '../../common/BookSourceEngine';
-import { BUTTON_RADIUS } from '../../common/StyleSpec';
+import { BUTTON_RADIUS, LIST_ITEM_PADDING } from '../../common/StyleSpec';
 
 /**
  * ChapterListItems — 章节列表子组件
@@ -52,7 +52,7 @@ export struct ChapterListItems {
                 .maxLines(1).layoutWeight(1)
             }
             .width('100%')
-            .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+            .padding({ left: 12, right: 12, top: LIST_ITEM_PADDING, bottom: LIST_ITEM_PADDING })
             .backgroundColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? $r('app.color.accent_blue_bg') : $r('app.color.bg_card'))
             .onClick(() => { this.onItemClick(this.getOriginalIndex(fIdx)); })
           }

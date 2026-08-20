@@ -13,6 +13,10 @@ interface CacheEntry {
   timestamp: number;
 }
 
+interface ChapterUrl {
+  url?: string;
+}
+
 /**
  * ContentCache — 章节内容 + 章节列表缓存。
  * LRU 淘汰，最多 10000 章内容。超过时淘汰最旧 50%。
@@ -93,9 +97,27 @@ export class ContentCache {
   }
 
   clearBook(bookKey: string): void {
+    // 先从 TOC 中提取章节 URL，再清除对应的章节内容缓存
+    const tocEntry = this.tocs.find(e => e.key === bookKey);
+    if (tocEntry) {
+      try {
+        const chapters = JSON.parse(tocEntry.data) as ChapterUrl[];
+        if (chapters && chapters.length > 0) {
+          const urls: string[] = [];
+          for (const ch of chapters) {
+            if (ch && ch.url && !urls.includes(ch.url)) { urls.push(ch.url); }
+          }
+          if (urls.length > 0) {
+            this.chapters = this.chapters.filter(e => !urls.includes(e.key));
+            this.scheduleSave();
+          }
+        }
+      } catch (e) {
+        hilog.error(DOMAIN, TAG, 'clearBook parse TOC failed: %s', String(e));
+      }
+    }
     this.tocs = this.tocs.filter(e => e.key !== bookKey);
     this.saveTocs();
-    // ponytail: chapter content keyed by chapterUrl not bookKey — can't clear by book without mapping
   }
 
   clearAll(): void {

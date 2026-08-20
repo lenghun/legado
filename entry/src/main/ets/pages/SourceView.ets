@@ -191,7 +191,7 @@ export struct SourceView {
           Text(`已选 ${this.selectedUrls.length} 项`)
             .fontSize(13).fontColor($r('app.color.text_secondary')).layoutWeight(1)
           Button('全选', { type: ButtonType.Normal })
-            .height(28).fontSize(12)
+            .height(SMALL_BUTTON_HEIGHT).fontSize(12)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               const all: string[] = [];
@@ -199,7 +199,7 @@ export struct SourceView {
               this.selectedUrls = all;
             })
           Button('删除', { type: ButtonType.Normal })
-            .height(28).fontSize(12)
+            .height(SMALL_BUTTON_HEIGHT).fontSize(12)
             .backgroundColor($r('app.color.danger_red')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               if (this.selectedUrls.length === 0) return;
@@ -216,7 +216,7 @@ export struct SourceView {
               }, '取消', true);
             })
           Button('完成', { type: ButtonType.Normal })
-            .height(28).fontSize(12)
+            .height(SMALL_BUTTON_HEIGHT).fontSize(12)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               this.batchMode = false;
