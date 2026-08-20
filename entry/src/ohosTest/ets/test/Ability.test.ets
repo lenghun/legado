@@ -561,6 +561,26 @@ export default function abilityTest() {
       const name = extractBookNameFromUri(uri);
       expect('%ZZtest').assertEqual(name);
     });
+
+    it('extractBookNameFromUri_bomEncodedFilename_decoded', 0, () => {
+      // BOM (U+FEFF) 编码的文件名：URI 中包含 %EF%BB%BF (UTF-8 BOM) 前缀，
+      // 解码后应正确显示中文名，BOM 前缀应被视为文件名的一部分而非特殊字符。
+      // BOM 头 %EF%BB%BF + "测试.txt" 的 percent-encoding
+      const uri = 'file://docs/storage/%EF%BB%BF%E6%B5%8B%E8%AF%95.txt';
+      const name = extractBookNameFromUri(uri);
+      // BOM 字符 U+FEFF 会保留在解码结果中，但文件名主体应正确显示
+      expect('\uFEFF测试').assertEqual(name);
+    });
+
+    it('extractBookNameFromUri_extraLongChineseFilename_decoded', 0, () => {
+      // 超长中文文件名（200+ 字符）：构造 210 个"测"字，
+      // percent-encode 后拼入 URI，解码后应完整显示 210 个"测"字。
+      const longName = '测'.repeat(210);
+      const encoded = encodeURIComponent(longName) + '.txt';
+      const uri = 'file://docs/storage/' + encoded;
+      const name = extractBookNameFromUri(uri);
+      expect(longName).assertEqual(name);
+    });
   });
 
   describe('BookSourceManagerTest', () => {

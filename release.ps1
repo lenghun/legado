@@ -201,8 +201,7 @@ Write-Host ""
 # === Step 6.5: Style consistency audit ===
 # ============================================================================
 Write-Host "[Step 6.5] Style consistency audit..." -ForegroundColor Yellow
-$styleReport = "$APPDIR\docs
-eports\v1.3.3-风格审核报告.md"
+$styleReport = "$APPDIR\docs\reports\v1.3.3-风格审核报告.md"
 if (Test-Path $styleReport) {
   Write-Host "  [OK] Style audit report exists: $styleReport" -ForegroundColor Green
   # Check for any 中/高 severity issues
