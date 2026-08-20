@@ -4,6 +4,7 @@
  */
 import { SearchResult, makeSearchKey } from '../../common/SearchSort';
 import { BookshelfManager } from '../../common/BookshelfManager';
+import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE } from '../../common/StyleSpec';
 
 @Component
 export struct SearchResultsList {
@@ -23,7 +24,7 @@ export struct SearchResultsList {
     Row({ space: 12 }) {
       Column() {
         Row({ space: 6 }) {
-          Text(item.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
+          Text(item.name).fontSize(SEARCH_RESULT_TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
           if (this.isInShelf(item)) {
             Text('已在书架').fontSize(10).fontColor($r('app.color.accent_blue'))
               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
@@ -51,7 +52,7 @@ export struct SearchResultsList {
     Column() {
       if (this.progress) {
         Text(this.progress)
-          .fontSize(12).fontColor(this.searching ? $r('app.color.accent_blue') : $r('app.color.text_secondary'))
+          .fontSize(STATUS_LINE_FONT_SIZE).fontColor(this.searching ? $r('app.color.accent_blue') : $r('app.color.text_secondary'))
           .width('100%').padding({ left: 12, top: 4, bottom: 4 })
       }
 
@@ -59,7 +60,7 @@ export struct SearchResultsList {
         if (this.results.length === 0 && !this.searching) {
           ListItem() {
             Text('暂无搜索结果')
-              .fontSize(14).fontColor($r('app.color.text_hint'))
+              .fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))
               .width('100%').textAlign(TextAlign.Center).padding({ top: 40 })
           }
         }

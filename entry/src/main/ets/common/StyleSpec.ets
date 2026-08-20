@@ -40,6 +40,41 @@ export const CONTINUE_BUTTON_HEIGHT: number = 44;
 /** 继续阅读按钮字体大小 */
 export const CONTINUE_BUTTON_FONT_SIZE: number = 14;
 
+// === 以下为风格审核补充规范常量 ===
+
+/** 顶部栏操作按钮高度（与返回按钮统一） */
+export const TOP_BAR_BUTTON_HEIGHT: number = 40;
+
+/** 顶部栏操作按钮宽度（搜索、更多等固定宽度按钮） */
+export const TOP_BAR_BUTTON_WIDTH: number = 40;
+
+/** 更多按钮(⋮)宽度 */
+export const MORE_BUTTON_WIDTH: number = 40;
+
+/** 搜索按钮宽度 */
+export const SEARCH_BUTTON_WIDTH: number = 64;
+
+/** 标准列表项 padding（水平+垂直统一） */
+export const LIST_ITEM_PADDING: number = 14;
+
+/** 小按钮高度（内联操作按钮，如批量编辑栏） */
+export const SMALL_BUTTON_HEIGHT: number = 32;
+
+/** 空状态主文字字号 */
+export const EMPTY_STATE_FONT_SIZE: number = 15;
+
+/** 空状态副文字字号 */
+export const EMPTY_STATE_SUB_FONT_SIZE: number = 13;
+
+/** 搜索/状态行字号 */
+export const STATUS_LINE_FONT_SIZE: number = 12;
+
+/** 搜索结果项书名字号（与列表标题16对齐） */
+export const SEARCH_RESULT_TITLE_FONT_SIZE: number = 16;
+
+/** 加载中提示字号 */
+export const LOADING_HINT_FONT_SIZE: number = 14;
+
 /**
  * 验证 ChapterListPage 风格常量是否与主界面规范一致。
  * UT 调用此函数断言所有关键风格值。

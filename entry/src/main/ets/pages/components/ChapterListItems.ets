@@ -1,4 +1,5 @@
 import { ChapterItem } from '../../common/BookSourceEngine';
+import { BUTTON_RADIUS } from '../../common/StyleSpec';
 
 /**
  * ChapterListItems — 章节列表子组件
@@ -34,7 +35,7 @@ export struct ChapterListItems {
           .backgroundColor($r('app.color.bg_button')).borderRadius(8).height(36)
           .onChange((v: string) => { this.searchText = v; })
         if (this.searchText.length > 0) {
-          Button('✕').width(36).height(36).fontSize(14).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary'))
+          Button('✕').width(36).height(36).fontSize(14).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BUTTON_RADIUS)
             .onClick(() => { this.searchText = ''; })
         }
       }

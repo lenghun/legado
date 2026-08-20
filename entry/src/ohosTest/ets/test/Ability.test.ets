@@ -30,6 +30,7 @@ import { verifyAndLoadChapters } from '../../../main/ets/common/ChapterLoader';
 import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE,
   CHAPTER_ITEM_FONT_SIZE, CHAPTER_INDEX_FONT_SIZE, STATUS_BAR_INSET_DEFAULT,
   BUTTON_RADIUS, isChapterListStyleConsistent } from '../../../main/ets/common/StyleSpec';
+import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvailableLogFiles } from '../../../main/ets/common/LogExporter';
 import { audio } from '@kit.AudioKit';
 
 const DOMAIN = 0x9901;
@@ -6755,6 +6756,72 @@ export default function abilityTest() {
       // 旧标题 fontSize(14) → 不一致（应为16）
       const consistent = isChapterListStyleConsistent(40, 14, 12, 14, 12, 36);
       expect(false).assertEqual(consistent);
+    });
+  });
+
+  describe('LogExporterTest', () => {
+    // buildExportFileName: 标准日期 → app_YYYYMMDD.log
+    it('buildExportFileName_normalDate_correctFormat', 0, () => {
+      const d = new Date(2026, 0, 15); // 2026-01-15
+      expect('app_20260115.log').assertEqual(buildExportFileName(d));
+    });
+
+    // buildExportFileName: 月份和日期补零
+    it('buildExportFileName_singleDigitMonthDay_padded', 0, () => {
+      const d = new Date(2026, 1, 5); // 2026-02-05 (month is 0-indexed)
+      expect('app_20260205.log').assertEqual(buildExportFileName(d));
+    });
+
+    // buildExportFileName: 12月31日
+    it('buildExportFileName_dec31_correct', 0, () => {
+      const d = new Date(2025, 11, 31); // 2025-12-31
+      expect('app_20251231.log').assertEqual(buildExportFileName(d));
+    });
+
+    // getLogFileName: 完整路径提取文件名
+    it('getLogFileName_fullPath_returnsFileName', 0, () => {
+      const path = '/data/app/files/app_20260115.log';
+      expect('app_20260115.log').assertEqual(getLogFileName(path));
+    });
+
+    // getLogFileName: 无斜杠路径返回原字符串
+    it('getLogFileName_noSlash_returnsOriginal', 0, () => {
+      expect('app_20260115.log').assertEqual(getLogFileName('app_20260115.log'));
+    });
+
+    // getLogFileName: 尾部斜杠
+    it('getLogFileName_trailingSlash_returnsEmpty', 0, () => {
+      expect('').assertEqual(getLogFileName('/data/app/files/'));
+    });
+
+    // formatExportResultMessage: 成功 + 路径
+    it('formatExportResultMessage_successWithPath_correct', 0, () => {
+      const msg = formatExportResultMessage(true, '/Downloads/app_20260115.log', '');
+      expect(true).assertEqual(msg.includes('日志已导出到'));
+      expect(true).assertEqual(msg.includes('/Downloads/app_20260115.log'));
+    });
+
+    // formatExportResultMessage: 失败 + 错误信息
+    it('formatExportResultMessage_failureWithError_correct', 0, () => {
+      const msg = formatExportResultMessage(false, '', 'permission denied');
+      expect(true).assertEqual(msg.includes('日志导出失败'));
+      expect(true).assertEqual(msg.includes('permission denied'));
+    });
+
+    // formatExportResultMessage: 失败 + 无错误 → "暂无日志"
+    it('formatExportResultMessage_failureNoError_noLogMessage', 0, () => {
+      expect('暂无日志').assertEqual(formatExportResultMessage(false, '', ''));
+    });
+
+    // formatExportResultMessage: 成功但路径为空 → 回退到"暂无日志"
+    it('formatExportResultMessage_successEmptyPath_fallbackNoLog', 0, () => {
+      expect('暂无日志').assertEqual(formatExportResultMessage(true, '', ''));
+    });
+
+    // getAvailableLogFiles: 返回数组类型（可能为空）
+    it('getAvailableLogFiles_returnsArray', 0, () => {
+      const files = getAvailableLogFiles();
+      expect(true).assertEqual(Array.isArray(files));
     });
   });
 }

@@ -1,4 +1,6 @@
 import { SourceOption } from '../../common/SwitchSourceManager';
+import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
+  LIST_ITEM_PADDING, LOADING_HINT_FONT_SIZE } from '../../common/StyleSpec';
 
 /**
  * SwitchSourcePanel — 换源面板 UI 组件。
@@ -16,23 +18,23 @@ export struct SwitchSourcePanel {
   build() {
     Column() {
       // Header
-      Row({ space: 8 }) {
-        Button('返回', { type: ButtonType.Normal })
-          .height(36)
-          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
+      Row({ space: TOP_BAR_PADDING_H }) {
+        Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
+          .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
+          .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
           .onClick(() => { this.onClose(); })
 
         Text('换源 - ' + this.bookName)
           .fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
           .layoutWeight(1).maxLines(1)
       }
-      .width('100%').padding({ left: 8, right: 8, top: this.statusBarInset })
+      .width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, top: this.statusBarInset })
 
       // Source list
       if (this.switchLoading) {
         Column({ space: 8 }) {
           LoadingProgress().width(40).height(40)
-          Text('正在搜索书源...').fontSize(14).fontColor($r('app.color.text_secondary'))
+          Text('正在搜索书源...').fontSize(LOADING_HINT_FONT_SIZE).fontColor($r('app.color.text_secondary'))
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
@@ -56,8 +58,8 @@ export struct SwitchSourcePanel {
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
-              .width('100%').padding(12).borderRadius(8)
-              .backgroundColor(opt.isCurrent ? '#0A0A0A' : $r('app.color.bg_card'))
+              .width('100%').padding(LIST_ITEM_PADDING).borderRadius(BUTTON_RADIUS)
+              .backgroundColor(opt.isCurrent ? $r('app.color.bg_button') : $r('app.color.bg_card'))
               .opacity(opt.isCurrent ? 0.5 : 1.0)
               .onClick(() => {
                 if (!opt.isCurrent) {
@@ -67,8 +69,9 @@ export struct SwitchSourcePanel {
             }
           })
         }
-        .width('100%').layoutWeight(1).padding({ left: 8, right: 8 })
+        .width('100%').layoutWeight(1).padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H })
       }
     }
+    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
   }
 }

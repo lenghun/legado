@@ -16,6 +16,8 @@ import { shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReader
 import { ProgressBar } from './components/ProgressBar';
 import { SwitchSourcePanel } from './components/SwitchSourcePanel';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
+  EMPTY_STATE_FONT_SIZE, LOADING_HINT_FONT_SIZE } from '../common/StyleSpec';
 
 const TAG = 'ReaderPage';
 const SPEEDS: number[] = [1.0, 1.5, 2.0];
@@ -345,31 +347,31 @@ struct ReaderPage {
     Stack() {
       ProgressBar({ active: this.listLoading || this.loading })
       if (this.listLoading) {
-        Column() { Text('正在加载目录...').fontSize(14).fontColor($r('app.color.text_secondary')) }
+        Column() { Text('正在加载目录...').fontSize(LOADING_HINT_FONT_SIZE).fontColor($r('app.color.text_secondary')) }
           .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else if (this.loading && !this.content) {
-        Column() { Text('正在加载...').fontSize(14).fontColor($r('app.color.text_secondary')) }
+        Column() { Text('正在加载...').fontSize(LOADING_HINT_FONT_SIZE).fontColor($r('app.color.text_secondary')) }
           .width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else if (this.params.totalChapters === 0 && !this.content) {
         // 放宽：书源返回0章（无目录），显示中性提示，不弹错误
         // 框架固定：点击空状态区域可切换菜单栏（与有内容时一致）
-        Column() { Text('无目录').fontSize(14).fontColor($r('app.color.text_hint')) }
+        Column() { Text('无目录').fontSize(LOADING_HINT_FONT_SIZE).fontColor($r('app.color.text_hint')) }
           .width('100%').height('100%').justifyContent(FlexAlign.Center)
           .onClick(() => { this.showControls = !this.showControls; })
       } else if (this.params.totalChapters > 0 && !this.content && !this.loading) {
         // 放宽：有章节但内容为空（书源返回章节但首章内容抓不到），显示"无章节"
-        Column() { Text('无章节').fontSize(14).fontColor($r('app.color.text_hint')) }
+        Column() { Text('无章节').fontSize(LOADING_HINT_FONT_SIZE).fontColor($r('app.color.text_hint')) }
           .width('100%').height('100%').justifyContent(FlexAlign.Center)
           .onClick(() => { this.showControls = !this.showControls; })
       } else if (this.errorMsg) {
         Column({ space: 12 }) {
-          Text(this.errorMsg).fontSize(14).fontColor($r('app.color.danger_red')).textAlign(TextAlign.Center)
-          Row({ space: 8 }) {
+          Text(this.errorMsg).fontSize(LOADING_HINT_FONT_SIZE).fontColor($r('app.color.danger_red')).textAlign(TextAlign.Center)
+          Row({ space: TOP_BAR_PADDING_H }) {
             Button('重试', { type: ButtonType.Normal }).height(36)
-              .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
+              .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
               .onClick(() => { if (this.params.totalChapters === 0) { this.loadChapterList(); } else { this.loadContent(); } })
             Button('换源', { type: ButtonType.Normal }).height(36)
-              .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(8)
+              .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(BUTTON_RADIUS)
               .onClick(() => { this.openSwitchPanel(); })
           }
         }.width('100%').height('100%').justifyContent(FlexAlign.Center)
@@ -384,7 +386,7 @@ struct ReaderPage {
           }.padding({ left: 12, right: 12, top: this.statusBarInset + 14, bottom: 8 })
           .width('100%').layoutWeight(1).alignItems(HorizontalAlign.Start)
           if (this.totalPages > 1) {
-            Text(`${this.currentPage + 1}/${this.totalPages}`).fontSize(12).fontColor('#555')
+            Text(`${this.currentPage + 1}/${this.totalPages}`).fontSize(12).fontColor($r('app.color.text_hint'))
               .width('100%').textAlign(TextAlign.Center).margin({ bottom: 16 })
           }
         }.width('100%').height('100%').alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Start)
@@ -401,18 +403,19 @@ struct ReaderPage {
       if (shouldShowReaderTopBar(this.showControls, this.listLoading, this.loading, this.errorMsg)) {
         Column() {
           Row() {
-            Button('返回', { type: ButtonType.Normal }).height(36)
-              .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
+            Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
+              .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
+              .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
               .onClick(() => { router.back({ url: 'pages/MainPage' }); })
             if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
-              Button('目录', { type: ButtonType.Normal }).height(36).layoutWeight(1).margin({ left: 8, right: 8 })
-                .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
+              Button('目录', { type: ButtonType.Normal }).height(40).layoutWeight(1).margin({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H })
+                .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
                 .onClick(() => { this.openChapterList(); })
-              Button('换源', { type: ButtonType.Normal }).height(36)
-                .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
+              Button('换源', { type: ButtonType.Normal }).height(40)
+                .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
                 .onClick(() => { this.openSwitchPanel(); })
             }
-          }.width('100%').padding({ left: 8, right: 8, top: this.statusBarInset })
+          }.width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, top: this.statusBarInset })
           if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
             Row() {
               Column() {
@@ -430,31 +433,31 @@ struct ReaderPage {
         Row() {
           if (this.isPlaying) {
             Button(`${SPEEDS[this.speedIdx]}x`, { type: ButtonType.Normal })
-              .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8).fontSize(15)
+              .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS).fontSize(15)
               .onClick(() => { this.cycleSpeed(); })
             Button('暂停', { type: ButtonType.Normal })
-              .layoutWeight(1).height(48).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(12).fontSize(18)
-              .margin({ left: 8, right: 8 }).enabled(!this.isToggling).onClick(() => { this.togglePlay(); })
+              .layoutWeight(1).height(44).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS).fontSize(18)
+              .margin({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H }).enabled(!this.isToggling).onClick(() => { this.togglePlay(); })
             if (this.sleepMinutes > 0) {
               Button(`${this.sleepRemaining}min`, { type: ButtonType.Normal })
-                .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(8).fontSize(13)
+                .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(BUTTON_RADIUS).fontSize(13)
                 .onClick(() => { this.toggleSleepTimer(); })
             } else if (this.sleepMinutes === -1) {
               Button('本节后', { type: ButtonType.Normal })
-                .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(8).fontSize(13)
+                .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue')).borderRadius(BUTTON_RADIUS).fontSize(13)
                 .onClick(() => { this.toggleSleepTimer(); })
             } else {
               Button('定时', { type: ButtonType.Normal })
-                .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(8)
+                .width(72).height(44).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
                 .onClick(() => { this.toggleSleepTimer(); })
             }
           } else {
             Button('听书', { type: ButtonType.Normal })
-              .width('100%').height(48).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(12).fontSize(18)
+              .width('100%').height(44).backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS).fontSize(18)
               .enabled(!this.isToggling).onClick(() => { this.togglePlay(); })
           }
         }.width('100%').justifyContent(FlexAlign.SpaceEvenly).padding({ top: 8, bottom: 32, left: 16, right: 16 })
-        .backgroundColor('#0A0A0A').border({ width: { top: 0.5 }, color: $r('app.color.divider') })
+        .backgroundColor($r('app.color.bg_card')).border({ width: { top: 0.5 }, color: $r('app.color.divider') })
         .position({ x: 0, y: '100%' }).markAnchor({ x: 0, y: '100%' })
       }
       if (this.statusMsg) {

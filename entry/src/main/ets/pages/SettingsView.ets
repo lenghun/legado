@@ -4,6 +4,8 @@ import { showAlert } from '../common/AlertDialogHelper';
 import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from '../common/FileLogger';
+import { LogExporter } from '../common/LogExporter';
+import { BUTTON_RADIUS } from '../common/StyleSpec';
 
 const TAG = 'SettingsView';
 
@@ -36,6 +38,16 @@ export struct SettingsView {
     } catch (e) {
       hilog.error(0x9901, TAG, 'openIssues failed: %s', String(e));
       showAlert('问题反馈', '请在浏览器中访问：\natomgit.com/gcw_9HtxXGlJ/read-listen/issues/create', '知道了', () => {});
+    }
+  }
+
+  private async exportLog(): Promise<void> {
+    const ctx = getContext(this) as common.UIAbilityContext;
+    const result = await LogExporter.exportLog(ctx);
+    if (result.success) {
+      showAlert('导出成功', result.message, '知道了', () => {});
+    } else {
+      showAlert('导出日志', result.message, '知道了', () => {});
     }
   }
 
@@ -96,7 +108,7 @@ export struct SettingsView {
           Button('清除')
             .height(36).fontSize(14)
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue'))
-            .borderRadius(18).padding({ left: 20, right: 20 })
+            .borderRadius(BUTTON_RADIUS).padding({ left: 20, right: 20 })
             .enabled(this.cacheSize > 0)
             .onClick(() => {
               showAlert('清除缓存', `确定清除 ${this.cacheSize} 条缓存？\n离线阅读将不可用。`, '清除', () => {
@@ -122,6 +134,21 @@ export struct SettingsView {
           const log = FileLogger.getInstance().readLatestLog(500);
           showAlert('应用日志（最近500行）', log, '知道了', () => {});
         })
+        this.DividerLine()
+        Row() {
+          Column() {
+            Text('导出日志').fontSize(16).fontColor($r('app.color.text_primary'))
+            Text('导出日志文件到下载目录').fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+          }
+          .alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+          Button('导出')
+            .height(36).fontSize(14)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue'))
+            .borderRadius(BUTTON_RADIUS).padding({ left: 20, right: 20 })
+            .onClick(() => { this.exportLog(); })
+        }
+        .width('100%').height(64).padding({ left: 20, right: 20 })
         this.DividerLine()
         this.SettingRow('问题反馈', '提交 Bug 或功能建议', true, () => {
           showAlert('问题反馈',
