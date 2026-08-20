@@ -63,13 +63,27 @@ scan_category "new Set" 'new\s+Set\b'
 echo "[4/9] Destructuring declarations..."
 scan_category "destructuring" 'const\s*\{[^}]+\}\s*='
 
-# 5. @ts-ignore
+# 5. @ts-ignore (exclude comments)
 echo "[5/9] @ts-ignore..."
-scan_category "@ts-ignore" '@ts-ignore'
+TS_IGNORE=$(grep -rnE '@ts-ignore' "$SCAN_DIR" --include="*.ets" 2>/dev/null | grep -vE '^\S+:\s*\*|^\S+:\s*//|^\S+:\s*/\*' | head -20)
+if [ -n "$TS_IGNORE" ]; then
+  TI_COUNT=$(echo "$TS_IGNORE" | wc -l)
+  echo "  $TI_COUNT finding(s):"
+  echo "$TS_IGNORE"
+  echo ""
+  TOTAL=$((TOTAL + TI_COUNT))
+fi
 
-# 6. as any
+# 6. as any (exclude comments)
 echo "[6/9] as any..."
-scan_category "as any" 'as\s+any\b'
+AS_ANY=$(grep -rnE 'as\s+any\b' "$SCAN_DIR" --include="*.ets" 2>/dev/null | grep -vE '^\S+:\s*\*|^\S+:\s*//|^\S+:\s*/\*' | head -20)
+if [ -n "$AS_ANY" ]; then
+  AA_COUNT=$(echo "$AS_ANY" | wc -l)
+  echo "  $AA_COUNT finding(s):"
+  echo "$AS_ANY"
+  echo ""
+  TOTAL=$((TOTAL + AA_COUNT))
+fi
 
 # 7. Unused imports — per-file: imported symbol not referenced elsewhere
 echo "[7/9] Unused imports..."

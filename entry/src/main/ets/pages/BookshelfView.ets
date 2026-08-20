@@ -15,7 +15,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { inputMethod } from '@kit.IMEKit';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   TOP_BAR_BUTTON_HEIGHT, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH,
-  EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE } from '../common/StyleSpec';
+  EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
+  TEXT_ON_BUTTON } from '../common/StyleSpec';
 
 const TAG = 'BookshelfView';
 
@@ -119,7 +120,7 @@ export struct BookshelfView {
           .onSubmit(() => { this.doSearch(); })
         Button('搜索', { type: ButtonType.Normal })
           .width(SEARCH_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT)
-          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
           .enabled(shouldSearchButtonBeEnabled(this.searching, this.sources.length))
           .onClick(() => {
             inputMethod.getController().stopInputSession().catch((e: Error) => {
@@ -134,7 +135,7 @@ export struct BookshelfView {
           })
         Button('⋮', { type: ButtonType.Normal })
           .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(18)
-          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding(TOP_BAR_PADDING_H)
@@ -144,7 +145,7 @@ export struct BookshelfView {
         Row({ space: TOP_BAR_PADDING_H }) {
           Button('导入本地', { type: ButtonType.Normal })
             .height(32)
-            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               this.showMoreActions = false;
               this.pickLocalFile();

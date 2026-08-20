@@ -11,6 +11,7 @@ import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { FileLogger } from '../common/FileLogger';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { TEXT_ON_BUTTON } from '../common/StyleSpec';
 import { BookshelfView } from './BookshelfView';
 import { SourceView } from './SourceView';
 import { SettingsView } from './SettingsView';
@@ -70,7 +71,7 @@ struct MainPage {
     Text(title)
       .fontSize(14)
       .fontWeight(this.currentTab === index ? FontWeight.Bold : FontWeight.Normal)
-      .fontColor(this.currentTab === index ? '#ffffff' : $r('app.color.text_hint'))
+      .fontColor(this.currentTab === index ? TEXT_ON_BUTTON : $r('app.color.text_hint'))
       .height(56)
       .textAlign(TextAlign.Center)
   }

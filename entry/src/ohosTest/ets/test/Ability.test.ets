@@ -32,7 +32,8 @@ import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE
   BUTTON_RADIUS, isChapterListStyleConsistent,
   TITLE_FONT_WEIGHT, BODY_FONT_WEIGHT, TITLE_LINE_HEIGHT, BODY_LINE_HEIGHT, READER_LINE_HEIGHT,
   BUTTON_PRESSED_OPACITY, BUTTON_DISABLED_OPACITY, CARD_PRESSED_OPACITY,
-  BG_MAIN_TOKEN, BG_CARD_TOKEN, BG_BUTTON_TOKEN, isDesignAuditComplete } from '../../../main/ets/common/StyleSpec';
+  BG_MAIN_TOKEN, BG_CARD_TOKEN, BG_BUTTON_TOKEN, isDesignAuditComplete,
+  DANGER_RED, ACCENT_BLUE } from '../../../main/ets/common/StyleSpec';
 import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvailableLogFiles } from '../../../main/ets/common/LogExporter';
 import { audio } from '@kit.AudioKit';
 
@@ -295,7 +296,7 @@ export default function abilityTest() {
     it('ADV_removeBook_nonExistentKey_noCrash', 0, () => {
       // M07 G05: 删除不存在的书不应崩溃。
       BookshelfManager.getInstance().removeBook('nonexistent_adv\u0001key');
-      expect(true).assertEqual(true); // reached without crash
+      expect(null).assertEqual(BookshelfManager.getInstance().getItem('nonexistent_adv\u0001key'));
     });
 
     it('ADV_updatePosition_nonExistentKey_silentNoOp', 0, () => {
@@ -504,7 +505,7 @@ export default function abilityTest() {
     it('ADV_removeBook_nonExistentKey_noCrash', 0, () => {
       // M01: 删除不存在的 key 不崩溃（accessSync 返回 false → 跳过 unlinkSync）。
       LocalBookManager.getInstance().removeBook('nonexistent_adv_remove');
-      expect(true).assertEqual(true);
+      expect(false).assertEqual(LocalBookManager.getInstance().hasBook('nonexistent_adv_remove'));
     });
 
     it('ADV_importBook_emptyContent_zeroChapters_noCrash', 0, async () => {
@@ -3354,7 +3355,7 @@ export default function abilityTest() {
     it('ADV3_local_removeBookMissingKeyNoCrash', 0, () => {
       // removeBook 不存在的 key → accessSync 返回 false → 跳过 unlinkSync → 不崩溃
       LocalBookManager.getInstance().removeBook('nonexistent_adv3_remove');
-      expect(true).assertEqual(true);
+      expect(false).assertEqual(LocalBookManager.getInstance().hasBook('nonexistent_adv3_remove'));
     });
 
     it('ADV3_local_doubleImportOverwrites', 0, async () => {
@@ -4212,7 +4213,7 @@ export default function abilityTest() {
     it('INDADV_removeBook_nonExistentKey_noCrash', 0, () => {
       // IND-ADV: removeBook 不存在key → 不崩溃
       BookshelfManager.getInstance().removeBook('indadv_nonexistent\u0001key');
-      expect(true).assertEqual(true);
+      expect(null).assertEqual(BookshelfManager.getInstance().getItem('indadv_nonexistent\u0001key'));
     });
 
     it('INDADV_removeSourceFromBooks_deleteActiveSource_switchesToRemaining', 0, () => {
@@ -4740,7 +4741,7 @@ export default function abilityTest() {
     it('ADV_BSM_toggleSource_nonExistentUrl_noCrash', 0, () => {
       // 设计 §4.2: toggleSource 对不存在的 URL 不崩溃（filter 无匹配，no-op）。
       BookSourceManager.getInstance().toggleSource('https://non-existent-adv-fill.test');
-      expect(true).assertEqual(true);
+      expect(null).assertEqual(BookSourceManager.getInstance().getSource('https://non-existent-adv-fill.test'));
     });
 
     it('ADV_BSM_removeSource_thenGetSources_excludesIt', 0, () => {
@@ -4775,8 +4776,10 @@ export default function abilityTest() {
 
     it('ADV_CC_clearBook_nonExistentKey_noCrash', 0, () => {
       // 设计 §3.2: clearBook 对不存在的 key 不崩溃。
-      ContentCache.getInstance().clearBook('non-existent-book-key');
-      expect(true).assertEqual(true);
+      const cache = ContentCache.getInstance();
+      const sizeBefore = cache.getCacheSize();
+      cache.clearBook('non-existent-book-key');
+      expect(sizeBefore).assertEqual(cache.getCacheSize());
     });
 
     it('ADV_CC_clearBook_doesNotRemoveChapterContent_documentedLimitation', 0, () => {
@@ -4862,10 +4865,12 @@ export default function abilityTest() {
     });
 
     it('ADV_CLL_preloadAdjacentChapters_localSource_returnsImmediately', 0, async () => {
-      // 设计 §4.5: sourceCode === 'local' 直接 return。
+      // 设计 §4.5: sourceCode === 'local' 直接 return，不触及缓存。
+      const cache = ContentCache.getInstance();
+      const sizeBefore = cache.getCacheSize();
       const chapters: ChapterItem[] = [{ name: 'ch1', url: '/ch/1' }, { name: 'ch2', url: '/ch/2' }];
       await preloadAdjacentChapters(BookSourceEngine.getInstance(), 'local', chapters, 0, 2, true);
-      expect(true).assertEqual(true);
+      expect(sizeBefore).assertEqual(cache.getCacheSize());
     });
 
     it('ADV_CLL_preloadAdjacentChapters_allCached_noNewFetches', 0, async () => {
@@ -4888,8 +4893,9 @@ export default function abilityTest() {
       const cache = ContentCache.getInstance();
       const chapters: ChapterItem[] = [{ name: 'ch0', url: '/adv-fill/ch/0' }, { name: 'ch1', url: '/adv-fill/ch/1' }];
       cache.putChapterContent('/adv-fill/ch/1', 'cached');
+      const sizeBefore = cache.getCacheSize();
       await preloadAdjacentChapters(BookSourceEngine.getInstance(), 'fake_source', chapters, 0, 2, true);
-      expect(true).assertEqual(true);
+      expect(sizeBefore).assertEqual(cache.getCacheSize());
     });
 
     // === F. 边界对抗 (8项) ===
@@ -5229,11 +5235,11 @@ export default function abilityTest() {
     });
 
     // 5. buildAlertConfig 危险确认模式参数正确（isDestructive=true）
-    //    设计 §06: 危险确认 → primaryButton.fontColor = '#ef5350'（红色）
+    //    设计 §06: 危险确认 → primaryButton.fontColor = DANGER_RED（红色）
     it('ADV9_buildAlertConfig_destructiveMode_redFontColor', 0, () => {
       const cfg = buildAlertConfig('警告', '确认删除？', '删除', () => {}, '取消', true);
       expect('删除').assertEqual(cfg.primaryButton.value);
-      expect('#ef5350').assertEqual(cfg.primaryButton.fontColor);
+      expect(DANGER_RED).assertEqual(cfg.primaryButton.fontColor);
       expect('取消').assertEqual(cfg.secondaryButton.value);
     });
 

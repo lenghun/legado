@@ -6,7 +6,7 @@ import { LocalBookManager } from '../common/LocalBookManager';
 import { ChapterListItems } from './components/ChapterListItems';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE, STATUS_BAR_INSET_DEFAULT,
-  CONTINUE_BUTTON_HEIGHT, CONTINUE_BUTTON_FONT_SIZE } from '../common/StyleSpec';
+  CONTINUE_BUTTON_HEIGHT, CONTINUE_BUTTON_FONT_SIZE, TEXT_ON_BUTTON } from '../common/StyleSpec';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterListPage';
@@ -92,7 +92,7 @@ struct ChapterListPage {
           { type: ButtonType.Normal })
           .width('90%').height(CONTINUE_BUTTON_HEIGHT)
           .fontSize(CONTINUE_BUTTON_FONT_SIZE)
-          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff')
+          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON)
           .borderRadius(BUTTON_RADIUS)
           .margin({ top: 4, bottom: 4 })
           .onClick(() => { this.openChapter(this.params.lastChapterIndex); })

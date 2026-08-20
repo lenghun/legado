@@ -115,6 +115,15 @@ export const BG_CARD_TOKEN: string = 'bg_card';
 /** 按钮背景（最浅层） */
 export const BG_BUTTON_TOKEN: string = 'bg_button';
 
+/** 按钮文字色（白色）— 统一替换 fontColor('#ffffff') 硬编码 */
+export const TEXT_ON_BUTTON: string = '#ffffff';
+
+/** 危险操作按钮文字色（红色）— 统一替换 '#ef5350' 硬编码 */
+export const DANGER_RED: string = '#ef5350';
+
+/** 强调按钮文字色（蓝色）— 统一替换 '#64b5f6' 硬编码 */
+export const ACCENT_BLUE: string = '#64b5f6';
+
 /**
  * 验证 ChapterListPage 风格常量是否与主界面规范一致。
  * UT 调用此函数断言所有关键风格值。

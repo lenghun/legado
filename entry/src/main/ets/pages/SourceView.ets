@@ -6,7 +6,7 @@ import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BUTTON_RADIUS, TOP_BAR_PADDING_H, TOP_BAR_BUTTON_HEIGHT, MORE_BUTTON_WIDTH,
   SMALL_BUTTON_HEIGHT, EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE,
-  STATUS_LINE_FONT_SIZE } from '../common/StyleSpec';
+  STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON } from '../common/StyleSpec';
 
 const TAG = 'SourceView';
 
@@ -65,7 +65,7 @@ export struct SourceView {
           })
         Button('⋮', { type: ButtonType.Normal })
           .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(18)
-          .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding(TOP_BAR_PADDING_H)
@@ -75,7 +75,7 @@ export struct SourceView {
         Flex({ wrap: FlexWrap.Wrap }) {
           Button('网络导入', { type: ButtonType.Normal })
             .height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               this.showMoreActions = false;
               this.networkImportUrl = '';
@@ -83,14 +83,14 @@ export struct SourceView {
             })
           Button('二维码导入', { type: ButtonType.Normal })
             .height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               this.showMoreActions = false;
               this.scanQRCode();
             })
           Button('检测清除', { type: ButtonType.Normal })
             .height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               this.showMoreActions = false;
               this.checkStatus = '正在检测书源，无效书源将被清除...';
@@ -115,7 +115,7 @@ export struct SourceView {
             })
           Button('批量编辑', { type: ButtonType.Normal })
             .height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               this.showMoreActions = false;
               this.batchMode = true;
@@ -192,7 +192,7 @@ export struct SourceView {
             .fontSize(13).fontColor($r('app.color.text_secondary')).layoutWeight(1)
           Button('全选', { type: ButtonType.Normal })
             .height(28).fontSize(12)
-            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               const all: string[] = [];
               for (const s of this.filteredSources) { all.push(s.url); }
@@ -200,7 +200,7 @@ export struct SourceView {
             })
           Button('删除', { type: ButtonType.Normal })
             .height(28).fontSize(12)
-            .backgroundColor($r('app.color.danger_red')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.danger_red')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               if (this.selectedUrls.length === 0) return;
               const count = this.selectedUrls.length;
@@ -217,7 +217,7 @@ export struct SourceView {
             })
           Button('完成', { type: ButtonType.Normal })
             .height(28).fontSize(12)
-            .backgroundColor($r('app.color.bg_button')).fontColor('#ffffff').borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => {
               this.batchMode = false;
               this.selectedUrls = [];
