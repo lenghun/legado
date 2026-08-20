@@ -198,6 +198,25 @@ Write-Host "  [OK] RCA check ALL PASS" -ForegroundColor Green
 Write-Host ""
 
 # ============================================================================
+# === Step 6.5: Style consistency audit ===
+# ============================================================================
+Write-Host "[Step 6.5] Style consistency audit..." -ForegroundColor Yellow
+$styleReport = "\docseports1.3.3-风格审核报告.md"
+if (Test-Path ) {
+  Write-Host "  [OK] Style audit report exists: " -ForegroundColor Green
+  # Check for any 中/高 severity issues
+  $reportContent = Get-Content -Path  -Raw -Encoding UTF8
+  if ($reportContent -match '严重度.*中|严重度.*高') {
+    Write-Host "  [WARN] Found medium/high severity style issues - review before release" -ForegroundColor Yellow
+  } else {
+    Write-Host "  [OK] No medium/high severity style issues" -ForegroundColor Green
+  }
+} else {
+  Write-Host "  [WARN] Style audit report not found - run style audit before release" -ForegroundColor Yellow
+}
+Write-Host ""
+
+# ============================================================================
 # === Step 7: Release summary ===
 # ============================================================================
 Write-Host "================================================================" -ForegroundColor Cyan
