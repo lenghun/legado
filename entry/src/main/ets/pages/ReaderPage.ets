@@ -12,7 +12,7 @@ import { LocalBookManager } from '../common/LocalBookManager';
 import { SwitchSourceManager, SourceOption } from '../common/SwitchSourceManager';
 import { loadChapterListWithFallback, preloadAdjacentChapters } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
-import { shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar } from '../common/UiVisibility';
+import { shouldShowReaderTopBar, shouldShowReaderActionButtons } from '../common/UiVisibility';
 import { ProgressBar } from './components/ProgressBar';
 import { SwitchSourcePanel } from './components/SwitchSourcePanel';
 import { hilog } from '@kit.PerformanceAnalysisKit';

@@ -1,7 +1,7 @@
 {
   "color": [
-    { "name": "start_window_background", "value": "#000000" },
-    { "name": "bg_main", "value": "#000000" },
+    { "name": "start_window_background", "value": "#0A0A0F" },
+    { "name": "bg_main", "value": "#0A0A0F" },
     { "name": "bg_card", "value": "#121212" },
     { "name": "bg_button", "value": "#1E1E1E" },
     { "name": "text_primary", "value": "#e0e0e0" },

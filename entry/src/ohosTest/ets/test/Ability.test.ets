@@ -29,7 +29,10 @@ import { MockBookSourceEngine, MockScenario, MOCK_SOURCE_CODE_NORMAL, MOCK_SEARC
 import { verifyAndLoadChapters } from '../../../main/ets/common/ChapterLoader';
 import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE,
   CHAPTER_ITEM_FONT_SIZE, CHAPTER_INDEX_FONT_SIZE, STATUS_BAR_INSET_DEFAULT,
-  BUTTON_RADIUS, isChapterListStyleConsistent } from '../../../main/ets/common/StyleSpec';
+  BUTTON_RADIUS, isChapterListStyleConsistent,
+  TITLE_FONT_WEIGHT, BODY_FONT_WEIGHT, TITLE_LINE_HEIGHT, BODY_LINE_HEIGHT, READER_LINE_HEIGHT,
+  BUTTON_PRESSED_OPACITY, BUTTON_DISABLED_OPACITY, CARD_PRESSED_OPACITY,
+  BG_MAIN_TOKEN, BG_CARD_TOKEN, BG_BUTTON_TOKEN, isDesignAuditComplete } from '../../../main/ets/common/StyleSpec';
 import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvailableLogFiles } from '../../../main/ets/common/LogExporter';
 import { audio } from '@kit.AudioKit';
 
@@ -6756,6 +6759,78 @@ export default function abilityTest() {
       // 旧标题 fontSize(14) → 不一致（应为16）
       const consistent = isChapterListStyleConsistent(40, 14, 12, 14, 12, 36);
       expect(false).assertEqual(consistent);
+    });
+
+    // === taste-skill / impeccable 设计审计吸收 — 新增 token 验证 ===
+
+    it('styleSpec_titleFontWeight_isMedium500', 0, () => {
+      // H1 标题字重应为 Medium(500)
+      expect(500).assertEqual(TITLE_FONT_WEIGHT);
+    });
+
+    it('styleSpec_bodyFontWeight_isRegular400', 0, () => {
+      // 正文字重应为 Regular(400)
+      expect(400).assertEqual(BODY_FONT_WEIGHT);
+    });
+
+    it('styleSpec_titleFontWeight_greaterThanBody', 0, () => {
+      // 标题字重 > 正文字重
+      expect(true).assertEqual(TITLE_FONT_WEIGHT > BODY_FONT_WEIGHT);
+    });
+
+    it('styleSpec_lineHeights_positive', 0, () => {
+      // 行高 token 均为正值
+      expect(true).assertEqual(TITLE_LINE_HEIGHT > 0 && BODY_LINE_HEIGHT > 0 && READER_LINE_HEIGHT > 0);
+    });
+
+    it('styleSpec_readerLineHeight_greaterThanBody', 0, () => {
+      // 阅读器行高 > 正文行高
+      expect(true).assertEqual(READER_LINE_HEIGHT > BODY_LINE_HEIGHT);
+    });
+
+    it('styleSpec_pressedOpacity_between0and1', 0, () => {
+      // 按压态透明度应在 0~1 之间
+      expect(true).assertEqual(BUTTON_PRESSED_OPACITY > 0 && BUTTON_PRESSED_OPACITY < 1);
+    });
+
+    it('styleSpec_disabledOpacity_between0and1', 0, () => {
+      // 禁用态透明度应在 0~1 之间
+      expect(true).assertEqual(BUTTON_DISABLED_OPACITY > 0 && BUTTON_DISABLED_OPACITY < 1);
+    });
+
+    it('styleSpec_cardPressedOpacity_between0and1', 0, () => {
+      // 卡片按压态透明度应在 0~1 之间
+      expect(true).assertEqual(CARD_PRESSED_OPACITY > 0 && CARD_PRESSED_OPACITY < 1);
+    });
+
+    it('styleSpec_disabledOpacity_lessThanPressed', 0, () => {
+      // 禁用态比按压态更透明
+      expect(true).assertEqual(BUTTON_DISABLED_OPACITY < BUTTON_PRESSED_OPACITY);
+    });
+
+    it('styleSpec_bgMainToken_nonEmpty', 0, () => {
+      // 页面背景 token 名称非空
+      expect(true).assertEqual(BG_MAIN_TOKEN.length > 0);
+    });
+
+    it('styleSpec_bgCardToken_nonEmpty', 0, () => {
+      // 卡片背景 token 名称非空
+      expect(true).assertEqual(BG_CARD_TOKEN.length > 0);
+    });
+
+    it('styleSpec_bgButtonToken_nonEmpty', 0, () => {
+      // 按钮背景 token 名称非空
+      expect(true).assertEqual(BG_BUTTON_TOKEN.length > 0);
+    });
+
+    it('styleSpec_bgTokens_distinct', 0, () => {
+      // 三个背景 token 互不相同
+      expect(true).assertEqual(BG_MAIN_TOKEN !== BG_CARD_TOKEN && BG_CARD_TOKEN !== BG_BUTTON_TOKEN);
+    });
+
+    it('styleSpec_isDesignAuditComplete_returnsTrue', 0, () => {
+      // 设计审计 token 完整性检查应返回 true
+      expect(true).assertEqual(isDesignAuditComplete());
     });
   });
 

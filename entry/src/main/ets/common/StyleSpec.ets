@@ -75,6 +75,46 @@ export const SEARCH_RESULT_TITLE_FONT_SIZE: number = 16;
 /** 加载中提示字号 */
 export const LOADING_HINT_FONT_SIZE: number = 14;
 
+// === 以下为 taste-skill / impeccable 设计审计吸收补充常量 ===
+
+/**
+ * Typography 层级 token（来源：DESIGN.md typography）
+ * 字重层级：H1=Medium(500)，其余=Regular(400)
+ */
+export const TITLE_FONT_WEIGHT: number = 500;
+export const BODY_FONT_WEIGHT: number = 400;
+
+/** 行高（来源：DESIGN.md typography lineHeight） */
+export const TITLE_LINE_HEIGHT: number = 20; // 16 * 1.25
+export const BODY_LINE_HEIGHT: number = 20; // 14 * 1.43 ≈ 20
+export const READER_LINE_HEIGHT: number = 80; // 50 * 1.6
+
+/**
+ * Interactivity 状态 token（来源：taste-skill Interactivity 审计）
+ * ArkTS 触屏设备无 hover，需覆盖 pressed 态
+ */
+/** 按钮按压态透明度 */
+export const BUTTON_PRESSED_OPACITY: number = 0.7;
+
+/** 按钮禁用态透明度 */
+export const BUTTON_DISABLED_OPACITY: number = 0.4;
+
+/** 卡片按压态透明度 */
+export const CARD_PRESSED_OPACITY: number = 0.8;
+
+/**
+ * Elevation 层次 token（来源：taste-skill Color 审计）
+ * 本 App 用色差分层代替阴影，以下为三档色差 token 名称（供审计引用）
+ */
+/** 页面背景（最深层）— tinted dark，非纯黑 */
+export const BG_MAIN_TOKEN: string = 'bg_main';
+
+/** 卡片背景（中间层） */
+export const BG_CARD_TOKEN: string = 'bg_card';
+
+/** 按钮背景（最浅层） */
+export const BG_BUTTON_TOKEN: string = 'bg_button';
+
 /**
  * 验证 ChapterListPage 风格常量是否与主界面规范一致。
  * UT 调用此函数断言所有关键风格值。
@@ -94,4 +134,21 @@ export function isChapterListStyleConsistent(
     && itemFontSize === CHAPTER_ITEM_FONT_SIZE
     && indexFontSize === CHAPTER_INDEX_FONT_SIZE
     && statusBarDefault === STATUS_BAR_INSET_DEFAULT;
+}
+
+/**
+ * 验证设计审计 token 完整性（taste-skill / impeccable 吸收）。
+ * UT 调用此函数断言新增常量已定义且值合理。
+ */
+export function isDesignAuditComplete(): boolean {
+  return TITLE_FONT_WEIGHT > BODY_FONT_WEIGHT
+    && TITLE_LINE_HEIGHT > 0
+    && BODY_LINE_HEIGHT > 0
+    && READER_LINE_HEIGHT > 0
+    && BUTTON_PRESSED_OPACITY > 0 && BUTTON_PRESSED_OPACITY < 1
+    && BUTTON_DISABLED_OPACITY > 0 && BUTTON_DISABLED_OPACITY < 1
+    && CARD_PRESSED_OPACITY > 0 && CARD_PRESSED_OPACITY < 1
+    && BG_MAIN_TOKEN.length > 0
+    && BG_CARD_TOKEN.length > 0
+    && BG_BUTTON_TOKEN.length > 0;
 }
