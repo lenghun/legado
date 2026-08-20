@@ -136,6 +136,37 @@ hdc             = E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.e
 ohpm            = E:\soft\DevEco Studio\tools\ohpm\bin\ohpm.bat
 ```
 
+## 技能体系索引
+
+> 完整文档: `docs/workflow/14-技能体系与研发流程.md`
+
+### 12步研发流程与skill对应
+
+| 步骤 | skill/工具 | 触发时机 |
+|------|-----------|---------|
+| 1. 需求追问 | grill-me | 需求模糊时 |
+| 2. 计划创建 | planning-with-files | 复杂任务(3+步) |
+| 3. 文档优先门控 | document-first-development | 改功能前 |
+| 4. TDD编码 | test-driven-development | 写代码前 |
+| 5. 编译验证 | harmonyos-arkts-development | 编译时 |
+| 6. 全量测试 | run-all-tests.ps1 | 编译后 |
+| 7. 系统调试 | systematic-debugging | 遇bug时 |
+| 8. 代码审查 | requesting-code-review | 提交前 |
+| 9. RCA回溯 | rca-release-gate | 发布前 |
+| 10. 风格审核 | release.ps1 Step 6.5 | 发布前 |
+| 11. 一键发布 | release.ps1 | RCA通过后 |
+| 12. 生命周期检查 | lifecycle-hooks | 发布后 |
+
+### 保留技能（12个 + superpowers插件）
+
+- **自建(11)**: lifecycle-hooks, grill-me, honesty-discipline, tiered-delegation, delegation-boundary, document-first-development, test-driven-development, systematic-debugging, rca-release-gate, requesting-code-review, harmonyos-arkts-development
+- **独立(1)**: planning-with-files
+- **插件**: superpowers（整体保留）
+
+### 全局规则技能
+
+- **honesty-discipline**: 详见全局 ~/AGENTS.md 第8节
+
 ## 日志标签
 
 - `A09901` — MainPage / ReaderPage / ContentCache / Storage / SelfTest / BookSourceManager
