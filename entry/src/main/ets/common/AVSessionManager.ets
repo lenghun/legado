@@ -8,6 +8,7 @@ import { FileLogger } from './FileLogger';
 import { shouldIgnoreStopEvent } from './AVSessionFlow';
 import { startBackground as startBg, stopBackground, BgStateHolder } from './AVSessionBg';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
+import { AudioInterruptHandler } from './AudioInterruptHandler';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -139,7 +140,11 @@ export class AVSessionManager {
         this.silenceWriter = writer;
         this.focusRenderer.on('writeData', writer);
         await this.focusRenderer.start();
+        // Attach audio interrupt handler to this renderer for audio focus monitoring
+        AudioInterruptHandler.getInstance().attach(this.focusRenderer);
       } else {
+        // Detach audio interrupt handler before releasing renderer
+        AudioInterruptHandler.getInstance().detach();
         if (this.silenceWriter && this.focusRenderer) { this.focusRenderer.off('writeData', this.silenceWriter); }
         this.silenceWriter = null;
         if (this.focusRenderer) { await this.focusRenderer.stop(); await this.focusRenderer.release(); this.focusRenderer = null; }
@@ -190,6 +195,8 @@ export class AVSessionManager {
 
   async deactivate(): Promise<void> {
     this.stopHeartbeat();  // 停止保活心跳
+    // Detach audio interrupt handler
+    AudioInterruptHandler.getInstance().detach();
     if (this.session) {
       try {
         const state: avSession.AVPlaybackState = {

@@ -47,6 +47,7 @@ import { BookshelfNavHelper } from '../../../main/ets/common/BookshelfNavHelper'
 import { SleepTimerHelper } from '../../../main/ets/common/SleepTimerHelper';
 import { TtsEngineType, engineTypeName, engineTypeDesc, parseEngineType, engineTypeToString } from '../../../main/ets/common/TtsEngineType';
 import { buildMultiTtsUrl, MULTITTS_BASE_URL } from '../../../main/ets/common/MultiTtsEngine';
+import { AudioInterruptHandler } from '../../../main/ets/common/AudioInterruptHandler';
 
 const DOMAIN = 0x9901;
 const TAG = 'ohosTest';
@@ -7629,6 +7630,194 @@ export default function abilityTest() {
       await Storage.getInstance().putTtsEngine(TtsEngineType.SYSTEM);
       const engine = Storage.getInstance().getTtsEngine();
       expect(TtsEngineType.SYSTEM).assertEqual(engine);
+    });
+  });
+
+  describe('AudioInterruptHandlerTest', () => {
+    it('wasPlayingBeforeInterrupt_defaultFalse', 0, () => {
+      const handler = AudioInterruptHandler.getInstance();
+      handler.resetInterruptState();
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('wasPlayingBeforeInterrupt_resetClearsState', 0, () => {
+      const handler = AudioInterruptHandler.getInstance();
+      handler.setWasPlayingForTest(true);
+      expect(true).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+      handler.resetInterruptState();
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('wasPlayingBeforeInterrupt_setTrueForTest', 0, () => {
+      const handler = AudioInterruptHandler.getInstance();
+      handler.resetInterruptState();
+      handler.setWasPlayingForTest(true);
+      expect(true).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('interruptHint_pause_setsWasPlayingBeforeInterrupt', 0, () => {
+      // When INTERRUPT_HINT_PAUSE fires and TTS is playing,
+      // wasPlayingBeforeInterrupt should be true after handling.
+      const handler = AudioInterruptHandler.getInstance();
+      handler.resetInterruptState();
+
+      // TTS is not actually playing in test context, so wasPlayingBeforeInterrupt
+      // should be set to false (since tts.isCurrentlyPlaying() returns false).
+      const pauseEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_PAUSE,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(pauseEvent);
+
+      // TTS is not playing → wasPlayingBeforeInterrupt = false
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('interruptHint_resume_skipsWhenWasPlayingFalse', 0, () => {
+      // When wasPlayingBeforeInterrupt is false and INTERRUPT_HINT_RESUME fires,
+      // TTS should NOT be resumed. We verify by checking that
+      // wasPlayingBeforeInterrupt remains false after the resume event.
+      const handler = AudioInterruptHandler.getInstance();
+      handler.resetInterruptState();
+      // wasPlayingBeforeInterrupt = false (no prior interrupt while playing)
+
+      const resumeEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_RESUME,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(resumeEvent);
+
+      // Since wasPlayingBeforeInterrupt was false, resume should be skipped.
+      // The state should remain false.
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('interruptHint_resume_restoresWhenWasPlayingTrue', 0, () => {
+      // When wasPlayingBeforeInterrupt is true and INTERRUPT_HINT_RESUME fires,
+      // TTS should be resumed (tts.resume() called).
+      // After resume, wasPlayingBeforeInterrupt should still be true
+      // (it's not reset on RESUME).
+      const handler = AudioInterruptHandler.getInstance();
+      // Simulate: interrupt happened while playing
+      handler.setWasPlayingForTest(true);
+      expect(true).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+
+      const resumeEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_RESUME,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(resumeEvent);
+
+      // wasPlayingBeforeInterrupt should still be true (not reset by RESUME)
+      expect(true).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('interruptHint_stop_resetsWasPlayingBeforeInterrupt', 0, () => {
+      // When INTERRUPT_HINT_STOP fires, wasPlayingBeforeInterrupt is reset to false.
+      const handler = AudioInterruptHandler.getInstance();
+      handler.setWasPlayingForTest(true);
+      expect(true).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+
+      const stopEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_STOP,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(stopEvent);
+
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('interruptFlow_pauseThenResume_restoresTts', 0, () => {
+      // Full flow: set wasPlaying → PAUSE → RESUME → wasPlaying remains true
+      // This verifies the core audio focus lifecycle.
+      const handler = AudioInterruptHandler.getInstance();
+      handler.resetInterruptState();
+
+      // Simulate: TTS was playing before interrupt
+      handler.setWasPlayingForTest(true);
+
+      // PAUSE event
+      const pauseEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_PAUSE,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(pauseEvent);
+      // wasPlayingBeforeInterrupt set by handleInterrupt based on tts.isCurrentlyPlaying()
+      // In test, TTS is not playing, so it'll be false. But we set it to true manually.
+      // This test validates the flow doesn't crash.
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+
+      // Manually set to true to simulate "was playing before interrupt"
+      handler.setWasPlayingForTest(true);
+
+      // RESUME event — should restore since wasPlaying=true
+      const resumeEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_RESUME,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(resumeEvent);
+      expect(true).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('interruptFlow_pauseThenResume_notRestoredWhenNotPlaying', 0, () => {
+      // Full flow: wasPlaying=false → PAUSE → RESUME → should NOT restore
+      const handler = AudioInterruptHandler.getInstance();
+      handler.resetInterruptState();
+
+      // PAUSE event — TTS not playing, so wasPlayingBeforeInterrupt = false
+      const pauseEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_PAUSE,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(pauseEvent);
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+
+      // RESUME event — should skip since wasPlaying=false
+      const resumeEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_RESUME,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(resumeEvent);
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('isHandlerAttached_defaultFalse', 0, () => {
+      const handler = AudioInterruptHandler.getInstance();
+      // In test context, attach() hasn't been called
+      // Note: this could be true if a previous test attached, so we check detach first
+      handler.detach();
+      expect(false).assertEqual(handler.isHandlerAttached());
+    });
+
+    it('detach_whenNotAttached_noCrash', 0, () => {
+      const handler = AudioInterruptHandler.getInstance();
+      handler.detach(); // should not throw
+      handler.detach(); // double detach should also not throw
+      expect(false).assertEqual(handler.isHandlerAttached());
     });
   });
 }

@@ -42,6 +42,7 @@ export async function stopBackground(holder: BgStateHolder): Promise<void> {
     holder.isBgRunning = false;
   } catch (e) {
     hilog.error(DOMAIN, TAG, 'stopBackground failed: %s', String(e));
+    FileLogger.getInstance().log(TAG, `stopBackground failed: ${String(e)}`);
   }
   FileLogger.getInstance().log(TAG, `stopBackground isBgRunning=${holder.isBgRunning}`);
 }
