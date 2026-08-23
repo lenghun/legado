@@ -1,24 +1,9 @@
-/**
- * Pagination — pure function for text pagination logic.
- * Extracted from ReaderPage.buildPages so it can be unit-tested.
- *
- * Splits paragraphs into pages, filling each page to capacity.
- * Paragraphs are split across page boundaries when they don't fit.
- */
 
 export interface PageResult {
   content: string[];      // page text per page
   paraStart: number[];    // starting paragraph index per page
 }
 
-/**
- * Paginate paragraphs into pages.
- * @param paragraphs - array of paragraph texts (without indent)
- * @param charsPerLine - max characters per visual line
- * @param linesPerPage - max lines per page
- * @param indentChars - indent character count (first line of each paragraph)
- * @returns PageResult with page content and paragraph start indices
- */
 export function paginate(
   paragraphs: string[],
   charsPerLine: number,
@@ -28,7 +13,6 @@ export function paginate(
   const content: string[] = [];
   const paraStart: number[] = [];
   if (!paragraphs || paragraphs.length === 0) return { content, paraStart };
-  // 守卫：charsPerLine <= 0 或 indentChars >= charsPerLine 会导致死循环
   if (charsPerLine <= 0 || linesPerPage <= 0 || indentChars >= charsPerLine) return { content, paraStart };
 
   let page = '';

@@ -1,7 +1,3 @@
-/**
- * SearchResultsList — 搜索结果列表子组件。
- * 从 BookshelfView 提取（P0 拆分），含进度行 + 本地/书源分区 + 单项行。
- */
 import { SearchResult, makeSearchKey } from '../../common/SearchSort';
 import { BookshelfManager } from '../../common/BookshelfManager';
 import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE } from '../../common/StyleSpec';

@@ -11,12 +11,13 @@ import { showAlert } from '../common/AlertDialogHelper';
 import { BookshelfNavHelper, SourceInfo } from '../common/BookshelfNavHelper';
 import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/UiVisibility';
 import { SearchResultsList } from './components/SearchResultsList';
-import { hilog } from '@kit.PerformanceAnalysisKit';
 import { inputMethod } from '@kit.IMEKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   TOP_BAR_BUTTON_HEIGHT, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
-  TEXT_ON_BUTTON } from '../common/StyleSpec';
+  TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
+  ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON } from '../common/StyleSpec';
 
 const TAG = 'BookshelfView';
 
@@ -38,6 +39,10 @@ export struct BookshelfView {
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
   }
 
+  aboutToDisappear(): void {
+    if (this.searchRefreshTimer) { clearTimeout(this.searchRefreshTimer); this.searchRefreshTimer = 0; }
+  }
+
   async aboutToAppear() {
     this.sources = this.srcMgr.getSources();
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
@@ -48,14 +53,10 @@ export struct BookshelfView {
   }
 
   onPageShow(): void {
-    // 从 ReaderPage 返回时刷新书架数据——确保 lastPageIndex/lastChapterIndex 是最新值
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
   }
 
-  /** MainPage.onBackPress 通过 AppStorage 通知清除搜索 */
   onSearchOverlayChanged(): void {
-    // 只有从 false 变化时才清除（MainPage 返回键触发）
-    // onChange 中设置 hasSearchOverlay 不会触发清除，因为 keyword 已由 TextInput 管理
     if (!this.hasSearchOverlay && this.searchResults.length > 0) {
       this.searchResults = [];
       this.searching = false;
@@ -78,7 +79,6 @@ export struct BookshelfView {
 
   build() {
     Column() {
-      // Search bar
       Row({ space: TOP_BAR_PADDING_H }) {
         if (this.searchResults.length > 0) {
           Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
@@ -94,8 +94,7 @@ export struct BookshelfView {
           .backgroundColor($r('app.color.bg_button')).borderRadius(BUTTON_RADIUS).fontColor($r('app.color.text_primary'))
           .onChange((v: string) => {
             this.keyword = v;
-            // 输入时实时过滤书架
-            if (v.trim().length === 0) {
+                    if (v.trim().length === 0) {
               this.searchResults = [];
               this.hasSearchOverlay = false;
               return;
@@ -134,13 +133,12 @@ export struct BookshelfView {
             this.doSearch();
           })
         Button('⋮', { type: ButtonType.Normal })
-          .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(18)
+          .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
           .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding(TOP_BAR_PADDING_H)
 
-      // More actions
       if (this.showMoreActions) {
         Row({ space: TOP_BAR_PADDING_H }) {
           Button('导入本地', { type: ButtonType.Normal })
@@ -154,7 +152,6 @@ export struct BookshelfView {
         .width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, bottom: 4 })
       }
 
-      // Status line — only when not in search overlay
       if (!this.hasSearchOverlay) {
         if (this.searching && this.searchProgress) {
           Text(this.searchProgress)
@@ -167,24 +164,22 @@ export struct BookshelfView {
         }
       }
 
-      // Bookshelf or search results
       if (this.hasSearchOverlay) {
         SearchResultsList({
           results: this.searchResults, progress: this.searchProgress,
           searching: this.searching, onSelect: (item: SearchResult) => this.openSearchResult(item)
         })
       } else if (this.bookshelf.length > 0) {
-        // Bookshelf list with dividers
         List({ space: 1 }) {
           ForEach(this.bookshelf, (item: BookshelfItem) => {
             ListItem() {
               Row({ space: 12 }) {
                 Column() {
-                  Text(item.bookName).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+                  Text(item.bookName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
                   Row({ space: 6 }) {
-                    Text(item.author).fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
+                    Text(item.author).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
                     if (item.sourceUrls.length > 1) {
-                      Text(`${item.sourceUrls.length}源`).fontSize(11).fontColor($r('app.color.text_secondary'))
+                      Text(`${item.sourceUrls.length}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
                     }
                   }
                   if (item.lastChapterName) {
@@ -210,7 +205,6 @@ export struct BookshelfView {
         .width('100%').layoutWeight(1)
         .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
       } else if (!this.searching) {
-        // Empty state — no icon, just text
         Column() {
           Text('暂无书籍').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))
           Text('搜索小说或导入本地书籍').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 4 })
@@ -268,8 +262,6 @@ export struct BookshelfView {
       const decoder = util.TextDecoder.create(encoding);
       const content = decoder.decodeWithStream(bytes);
 
-      // Derive book name from filename — picker URIs percent-encode the filename
-      // segment (e.g. %E8%AE%B0%E5%BD%95 for "记录"), so we must decodeURI it.
       const bookName = extractBookNameFromUri(uris[0]);
 
       const result = await LocalBookManager.getInstance().importBook(bookName, content);
@@ -307,7 +299,6 @@ export struct BookshelfView {
         sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local',
       };
     });
-    // 立即显示本地结果
     this.searchResults = localResults;
     if (this.sources.length === 0) {
       this.hasSearchOverlay = localResults.length > 0;
@@ -322,7 +313,6 @@ export struct BookshelfView {
     const BATCH_SIZE = 10;
     const keyword = this.keyword;
 
-    // searchOne merges results immediately on completion + schedules debounced refresh
     const searchOne = async (source: BookSource): Promise<void> => {
       try {
         const timeout = new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), 5000));
@@ -346,8 +336,7 @@ export struct BookshelfView {
           }
         }        if (this.searchRefreshTimer) clearTimeout(this.searchRefreshTimer);
         this.searchRefreshTimer = setTimeout(() => {
-          // 去重：网络结果中排除已在本地结果中的书
-          const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
+                const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
           const networkResults = sortResults(Array.from(bookMap.values()).filter((r: SearchResult) =>
             !localKeys.includes(makeSearchKey(r.name, r.author))
           ), keyword);
@@ -359,7 +348,6 @@ export struct BookshelfView {
       }
     };
 
-    // Batch 10 concurrent — allSettled so one failure doesn't block others
     for (let i = 0; i < this.sources.length; i += BATCH_SIZE) {
       const batch = this.sources.slice(i, i + BATCH_SIZE);
       await Promise.allSettled(batch.map(s => searchOne(s)));
@@ -367,7 +355,6 @@ export struct BookshelfView {
       this.searchProgress = `搜索中... ${searchedCount}/${this.sources.length}`;
     }
 
-    // Final flush — ensure last debounced results are applied immediately
     if (this.searchRefreshTimer) { clearTimeout(this.searchRefreshTimer); this.searchRefreshTimer = 0; }
     this.searchResults = [...localResults, ...sortResults(Array.from(bookMap.values()), keyword)];
 

@@ -9,7 +9,7 @@
 - 版本号: v1.3.3 (app.json5) → ✅
 - Git状态: clean → ✅
 - RCA: 38/38 PASS → ✅
-- 测试: 794 UT in Ability.test.ets
+- 测试: 806 UT in Ability.test.ets
 
 **grill-me 追问检查:**
 - GBK/UTF-8: extractBookNameFromUri_chineseFilename_decoded ✅
@@ -22,14 +22,14 @@
 **TDD检查:**
 - 7个文件名UT: extractBookNameFromUri_* (7个) ✅
 - 书源解析UT: parseSourceCode_*系列, guard_parseSourceCode*, ADV_parseSourceCode_* ✅
-- 总计794个UT ✅
+- 总计806个UT ✅
 
 ## Session 1 续 — 全方位梳理+对抗式诊断+文档补全
 
 ### 第一步: 功能×用例×UT矩阵
 - 源文件: 50个.ets (39 common/ + 1 entryability/ + 6 pages/ + 4 components/)
 - 用例模块: 10个 (M01-M10), 128项用例, 45已验证/83待验证 (35%)
-- UT: 794个 (62个describe块), 纯函数UT覆盖率100%
+- UT: 806个 (62个describe块), 纯函数UT覆盖率100%
 - 对抗式UT: ~280个 (38%), 端到端UT: ~60个 (8%), 回归UT: ~70个 (9%)
 - 输出: `docs/reports/04-功能用例UT矩阵.md`
 

@@ -84,7 +84,6 @@ export struct SettingsView {
 
   build() {
     Column() {
-      // ===== 数据管理 =====
       this.SectionHeader('数据管理')
       Column() {
         this.SettingRow('章节缓存', `${this.cacheSize} 条已缓存`, true, () => {
@@ -120,8 +119,6 @@ export struct SettingsView {
       }
       .backgroundColor($r('app.color.bg_card'))
       .borderRadius(12).margin({ left: 16, right: 16 })
-
-      // ===== 关于 =====
       this.SectionHeader('关于')
       Column() {
         this.SettingRow('版本', APP_VERSION, false, () => {})

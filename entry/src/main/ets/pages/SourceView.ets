@@ -54,7 +54,6 @@ export struct SourceView {
 
   build() {
     Column() {
-      // Search bar — filter existing sources
       Row({ space: TOP_BAR_PADDING_H }) {
         TextInput({ placeholder: '搜索书源...', text: this.filterKeyword })
           .layoutWeight(1)
@@ -70,7 +69,6 @@ export struct SourceView {
       }
       .width('100%').padding(TOP_BAR_PADDING_H)
 
-      // More actions — wrap to multiple rows if needed
       if (this.showMoreActions && !this.batchMode) {
         Flex({ wrap: FlexWrap.Wrap }) {
           Button('网络导入', { type: ButtonType.Normal })
@@ -96,7 +94,6 @@ export struct SourceView {
               this.checkStatus = '正在检测书源，无效书源将被清除...';
               this.srcMgr.checkAllSources().then(() => {
                 const before = this.allSources.length;
-                // 删除不可用的书源
                 const unavailable = this.allSources.filter((s: BookSource) => !s.available);
                 for (const s of unavailable) {
                   this.srcMgr.removeSource(s.url);
@@ -143,7 +140,6 @@ export struct SourceView {
         .width('100%').padding({ left: 4, right: 4, bottom: 4 })
       }
 
-      // Inline URL import input
       if (this.showImportInput) {
         Row({ space: TOP_BAR_PADDING_H }) {
           TextInput({ placeholder: '书源URL或合集链接', text: this.networkImportUrl })
@@ -167,7 +163,6 @@ export struct SourceView {
         .width('100%').padding({ left: 12, right: 12, bottom: 8 })
       }
 
-      // Check status indicator
       if (this.checkStatus) {
         Row({ space: 8 }) {
           LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
@@ -176,7 +171,6 @@ export struct SourceView {
         .width('100%').padding(12)
       }
 
-      // Import status indicator
       if (this.importStatus) {
         Row({ space: 8 }) {
           LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
@@ -185,7 +179,6 @@ export struct SourceView {
         .width('100%').padding(12)
       }
 
-      // Batch edit bar
       if (this.batchMode) {
         Row({ space: TOP_BAR_PADDING_H }) {
           Text(`已选 ${this.selectedUrls.length} 项`)
@@ -226,14 +219,12 @@ export struct SourceView {
         .width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, top: 4, bottom: 4 })
       }
 
-      // Status line
       if (!this.batchMode) {
         Text(`${this.allSources.length}个书源 · ${this.srcMgr.getEnabledCount()}个可用 · 长按删除`)
           .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
           .padding({ left: 12, top: 4, bottom: 4 })
       }
 
-      // Source list
       if (this.filteredSources.length === 0) {
         Column() {
           Text('暂无书源').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))

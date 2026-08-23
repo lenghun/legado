@@ -84,8 +84,6 @@ struct ReaderPage {
       }
     });
     const args = router.getParams() as ReaderParams;
-    hilog.info(0x9901, TAG, '[aboutToAppear] chapterIndex=%d startChunk=%d startPage=%d chapterListLen=%d',
-      args?.chapterIndex, args?.startChunk, args?.startPage, args?.chapterList?.length || 0);
     if (args) {
       this.params = args;
       this.currentIdx = args.chapterIndex;
@@ -138,7 +136,6 @@ struct ReaderPage {
       } else { this.errorMsg = ''; }
     } catch (e) {
       if (!this.isAlive) return;
-      // 超放宽：加载异常也不拒绝用户，显示空目录
       this.errorMsg = '';
       this.loading = false;
       this.content = '';
@@ -182,7 +179,6 @@ struct ReaderPage {
     this.stopSleepTimer();
     this.tts.onChapterComplete(() => {});
     this.tts.onStateChange(() => {});
-    if (this.params.bookKey) { hilog.info(0x9901, TAG, '[aboutToDisappear] chapter=%d page=%d', this.currentIdx, this.currentPage); }
   }
 
   async loadContent() {
@@ -218,7 +214,6 @@ struct ReaderPage {
       if (this.autoContinue && this.content) { this.speakChapter(); this.isPlaying = true; }
       else if (this.autoContinue && !this.content) { setTimeout(() => { this.handlePageComplete(); }, 0); }
     } catch (e) {
-      // 超放宽：内容加载失败也不拒绝用户，显示空白
       this.errorMsg = '';
       this.content = '';
       this.paragraphs = [];
@@ -277,7 +272,6 @@ struct ReaderPage {
   }
 
   private setPage(page: number): void {
-    const old = this.currentPage;
     const clamped = Math.max(0, Math.min(page, Math.max(0, this.totalPages - 1)));
     this.currentPage = clamped;
     this.updatePageParas();
@@ -286,7 +280,6 @@ struct ReaderPage {
         ? (this.params.chapterList[this.currentIdx]?.name || '') : '';
       BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, this.currentIdx, chapterName, this.tts.getCurrentChunk(), clamped);
     }
-    hilog.info(0x9901, TAG, '[setPage] %d→%d (persisted)', old, clamped);
   }
 
   private updatePageParas(): void {
@@ -306,7 +299,6 @@ struct ReaderPage {
   }
 
   private flipLeft(): void {
-    hilog.info(0x9901, TAG, '[flipLeft] page=%d isPlaying=%s', this.currentPage, String(this.isPlaying));
     if (this.currentPage > 0) {
       this.setPage(this.currentPage - 1);
       if (this.isPlaying) { this.speakChapter(); }
@@ -318,7 +310,6 @@ struct ReaderPage {
   }
 
   private flipRight(): void {
-    hilog.info(0x9901, TAG, '[flipRight] page=%d/%d isPlaying=%s', this.currentPage, this.totalPages, String(this.isPlaying));
     if (this.currentPage < this.totalPages - 1) {
       this.setPage(this.currentPage + 1);
       if (this.isPlaying) { this.speakChapter(); }
@@ -379,7 +370,7 @@ struct ReaderPage {
         Column() {
           Column() {
             ForEach(this.currentPageParas, (item: PagePara) => {
-              Text(item.text).fontSize(24).lineHeight(42)
+              Text(item.text).fontSize(this.FONT_SIZE).lineHeight(this.LINE_HEIGHT)
                 .fontColor(item.isReading ? $r('app.color.accent_blue') : $r('app.color.text_primary'))
                 .textAlign(TextAlign.Start).width('100%')
             })

@@ -17,11 +17,6 @@ interface ChapterUrl {
   url?: string;
 }
 
-/**
- * ContentCache — 章节内容 + 章节列表缓存。
- * LRU 淘汰，最多 10000 章内容。超过时淘汰最旧 50%。
- * 离线时可读缓存。
- */
 export class ContentCache {
   private static instance: ContentCache | null = null;
   private chapters: CacheEntry[] = [];
@@ -97,7 +92,6 @@ export class ContentCache {
   }
 
   clearBook(bookKey: string): void {
-    // 先从 TOC 中提取章节 URL，再清除对应的章节内容缓存
     const tocEntry = this.tocs.find(e => e.key === bookKey);
     if (tocEntry) {
       try {
@@ -140,8 +134,7 @@ export class ContentCache {
     Storage.getInstance().putFile('cache_tocs.json', JSON.stringify(this.tocs));
   }
 
-  /** Debounce file writes — batch multiple putChapterContent calls into one write */
-  private scheduleSave(): void {
+    private scheduleSave(): void {
     if (this.saveTimerId !== -1) {
       clearTimeout(this.saveTimerId);
     }
@@ -151,8 +144,7 @@ export class ContentCache {
     }, 500) as number;
   }
 
-  /** Flush pending writes immediately — call on app exit */
-  flush(): void {
+    flush(): void {
     if (this.saveTimerId !== -1) {
       clearTimeout(this.saveTimerId);
       this.saveTimerId = -1;

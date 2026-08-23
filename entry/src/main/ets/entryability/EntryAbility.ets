@@ -37,8 +37,6 @@ export default class EntryAbility extends UIAbility {
       }
       hilog.info(DOMAIN, TAG, 'onWindowStageCreate: loadContent OK');
     });
-
-    // 检查通知权限 — AVSession 通知栏卡片需要通知权限
     notificationManager.isNotificationEnabled().then((enabled: boolean) => {
       hilog.info(DOMAIN, TAG, 'notification enabled=%s', String(enabled));
       if (!enabled) {

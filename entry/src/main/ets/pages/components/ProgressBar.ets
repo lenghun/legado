@@ -1,8 +1,3 @@
-/**
- * ProgressBar — 顶部 2px 进度细条（不确定进度，脉动动画）。
- * 替代 LoadingProgress 转圈圈，不阻塞 UI、不占用布局空间。
- * absolute position overlay，颜色 #64b5f6（强调蓝）。
- */
 @Component
 export struct ProgressBar {
   @Prop active: boolean = false;
@@ -20,9 +15,6 @@ export struct ProgressBar {
   }
 
   aboutToAppear(): void {
-    // ponytail: pulsing opacity — simplest indeterminate indicator without complex translate math.
-    // Alternate playMode oscillates 1.0↔0.2 indefinitely. Screen width varies per device so
-    // a moving bar would need display measurement; pulse is device-independent.
     if (this.active) {
       this.barOpacity = 0.2;
     }

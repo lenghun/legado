@@ -4,7 +4,6 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 const TAG = 'FileLogger';
 const DOMAIN = 0x9905;
 
-/** 应用内文件日志 — 不依赖 USB 连接，关键日志写入文件，后续可读取。 */
 export class FileLogger {
   private static instance: FileLogger | null = null;
   private filesDir: string = '';
@@ -28,8 +27,7 @@ export class FileLogger {
     this.startPeriodicFlush();
   }
 
-  /** 启动定时flush（每5秒），确保即使进程被kill，最多丢失5秒日志 */
-  private startPeriodicFlush(): void {
+    private startPeriodicFlush(): void {
     if (this.periodicFlushTimerId !== -1) return;
     this.periodicFlushTimerId = setInterval(() => {
       this.flush();
@@ -55,8 +53,7 @@ export class FileLogger {
     this.scheduleFlush();
   }
 
-  /** 关键日志（TTS状态变化、AVSession状态、错误）立即flush到文件，防止OOM kill前丢失 */
-  logCritical(tag: string, message: string): void {
+    logCritical(tag: string, message: string): void {
     if (!this.filesDir) return;
     const now = new Date();
     const dateStr = this.formatDate(now);
@@ -98,8 +95,7 @@ export class FileLogger {
 
   flushNow(): void { this.flush(); }
 
-  /** 关闭FileLogger：停止定时器，flush剩余日志。在app退出或组件销毁时调用 */
-  shutdown(): void {
+    shutdown(): void {
     this.stopPeriodicFlush();
     if (this.flushTimerId !== -1) { clearTimeout(this.flushTimerId); this.flushTimerId = -1; }
     this.flush();
@@ -148,11 +144,7 @@ export class FileLogger {
     } catch (e) { return 'Read failed: ' + (e as Error).message; }
   }
 
-  /**
-   * 读取最新日志文件的完整内容（用于导出时截取最新部分）。
-   * 返回最新日志文件的全部文本内容；无文件时返回空字符串。
-   */
-  getLatestLogContent(): string {
+    getLatestLogContent(): string {
     const files = this.getLogFiles();
     if (files.length === 0) return '';
     try {

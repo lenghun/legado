@@ -1,6 +1,3 @@
-/**
- * AlertDialogHelper — 统一 AlertDialog.show 调用 + AlertConfig 构建。
- */
 
 import { DANGER_RED } from './StyleSpec';
 
@@ -10,7 +7,6 @@ export interface AlertButtonConfig {
   action: () => void;
 }
 
-/** Alert configuration built by buildAlertConfig for inspection/testing. */
 export interface AlertConfig {
   title: string;
   message: string;
@@ -18,11 +14,6 @@ export interface AlertConfig {
   secondaryButton: AlertButtonConfig;
 }
 
-/**
- * 构建 AlertDialog 配置（纯函数，便于 UT 测试）。
- * isDestructive=true 时 primaryButton.fontColor 设为 DANGER_RED。
- * secondaryText 为空时 secondaryButton.value 为空字符串。
- */
 export function buildAlertConfig(
   title: string,
   message: string,
@@ -63,7 +54,6 @@ export function buildAlertConfig(
   return config;
 }
 
-/** 显示 AlertDialog。文本左对齐。isDestructive=true 时主按钮用 $r('app.color.danger_red')，否则 $r('app.color.accent_blue')。 */
 export function showAlert(
   title: string,
   message: string,

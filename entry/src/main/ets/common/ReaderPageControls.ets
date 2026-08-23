@@ -1,7 +1,3 @@
-/**
- * ReaderPageControls — extracted from ReaderPage for file size compliance.
- * Handles: switch source, play/speed controls, AVSession, chapter list navigation.
- */
 import { router } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem } from './BookSourceEngine';
 import { TTSManager } from './TTSManager';

@@ -8,10 +8,6 @@ const TAG = 'Storage';
 const DOMAIN = 0x9901;
 const STORE_NAME = 'listenbook';
 
-/**
- * Storage — singleton wrapper for HarmonyOS preferences.
- * Persist book sources, bookshelf, and reading positions.
- */
 export class Storage {
   private static instance: Storage | null = null;
   private prefs: preferences.Preferences | null = null;
@@ -65,8 +61,6 @@ export class Storage {
       return false;
     }
   }
-
-  // File-based storage for large data (sources, cache)
   putFile(filename: string, data: string): void {
     if (!this.ctx || filename.includes('..') || filename.includes('/')) return;
     const path = this.ctx.filesDir + '/' + filename;

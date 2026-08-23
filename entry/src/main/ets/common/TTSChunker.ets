@@ -1,8 +1,3 @@
-/**
- * TTSChunker — pure functions extracted from TTSManager for testable
- * text chunking, param building, and PCM duration estimation.
- * No side effects, no `this`, safe to call from tests.
- */
 import { textToSpeech } from '@kit.CoreSpeechKit';
 
 const PCM_BYTES_PER_MS = 32; // 16000Hz * 1ch * 2 bytes(S16LE) / 1000ms = 32 bytes/ms
@@ -13,12 +8,8 @@ export interface ChunkResult {
   chunkParaMap: number[][];
 }
 
-/**
- * Split text into chunks — ONE paragraph per chunk.
- * Each paragraph gets its own chunk so onStart/onComplete fires per paragraph,
- * enabling accurate highlight sync. Paragraphs >maxLen are hard-split.
- */
 export function splitTextIntoChunks(text: string, maxLen: number): ChunkResult {
+  if (maxLen <= 0) return { chunks: [], chunkParaMap: [] };
   const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 0);
   const chunks: string[] = [];
   const chunkParaMap: number[][] = [];
@@ -33,10 +24,8 @@ export function splitTextIntoChunks(text: string, maxLen: number): ChunkResult {
   }
   return { chunks: chunks, chunkParaMap: chunkParaMap };
 }
-
-// ponytail: char-boundary split — simplest guarantee no chunk exceeds limit.
-// Ceiling: O(n) chars, no paragraph-aware boundary; upgrade to sentence-boundary if TTS cuts mid-sentence audibly.
 export function hardSplit(text: string, maxLen: number): string[] {
+  if (maxLen <= 0) return [text];
   const chunks: string[] = [];
   let pos = 0;
   while (pos < text.length) {
@@ -46,23 +35,17 @@ export function hardSplit(text: string, maxLen: number): string[] {
   return chunks.length > 0 ? chunks : [text];
 }
 
-/** Returns paragraph index for current chunk, or -1 if out of range. */
 export function getParagraphIdx(chunkParaMap: number[][], currentChunkIndex: number): number {
   if (currentChunkIndex < 0 || currentChunkIndex >= chunkParaMap.length) return -1;
   return chunkParaMap[currentChunkIndex][0];
 }
 
-/** Estimate PCM playback duration in ms from byte count. 16000Hz/1ch/S16LE = 32 bytes/ms. */
 export function estimatePcmDurationMs(pcmBytes: number): number {
   if (pcmBytes <= 0) return PLAYBACK_SAFETY_MS;
   return Math.ceil(pcmBytes / PCM_BYTES_PER_MS) + PLAYBACK_SAFETY_MS;
 }
 
-/** Build SpeakParams for a chunk. playType:1 = 系统播放（v2 事件驱动）。
- *  queueMode: 0=FLUSH(替换当前), 1=QUEUE(预热排队)
- */
 export function buildSpeakParams(speed: number, volume: number, pitch: number, requestId: string, queueMode: number = 0): textToSpeech.SpeakParams {
-  // 防御性 clamp — 调用方 setSpeed 已 clamp，但直接调用 buildSpeakParams 时需保护
   const safeSpeed = Math.max(0.5, Math.min(2.0, speed));
   const extraParam: Record<string, Object> = {
     'queueMode': queueMode,

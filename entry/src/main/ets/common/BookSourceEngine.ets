@@ -60,8 +60,7 @@ export class BookSourceEngine implements IBookSourceEngine {
     this.ready = true;
   }
 
-  /** Handle URL interception from WebView — returns true to intercept */
-  handleUrl(url: string): boolean {
+    handleUrl(url: string): boolean {
     const info = classifyBridgeUrl(url);
     switch (info.type) {
       case 'ready':
@@ -164,8 +163,7 @@ export class BookSourceEngine implements IBookSourceEngine {
     }
   }
 
-  /** Called from onConsole callback */
-  onConsoleMessage(message: string): void {
+    onConsoleMessage(message: string): void {
     hilog.info(DOMAIN, TAG, 'console: %s', message.substring(0, 200));
   }
 

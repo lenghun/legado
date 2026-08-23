@@ -20,10 +20,6 @@ export interface BookshelfItem {
   updatedAt: number;
 }
 
-/**
- * BookshelfManager — 书架持久化，多源支持。
- * 同一本书（name+author）合并多个书源，可切换。
- */
 export class BookshelfManager {
   private static instance: BookshelfManager | null = null;
   private items: BookshelfItem[] = [];
@@ -53,7 +49,6 @@ export class BookshelfManager {
   }
 
   static makeBookKey(name: string, author: string): string {
-    // 用 \u0001 作分隔符防止管道符碰撞（书名/作者含 | 时误合并）
     return (name.trim() + '\u0001' + author.trim()).toLowerCase();
   }
 
@@ -91,11 +86,8 @@ export class BookshelfManager {
   switchSource(bookKey: string, sourceUrl: string): void {
     const item = this.items.find(b => b.bookKey === bookKey);
     if (item && item.sourceUrls.includes(sourceUrl)) {
-      // 同源切换应为无操作（修复误触重置位置 bug）
       if (item.activeSourceUrl === sourceUrl) return;
       item.activeSourceUrl = sourceUrl;
-      // 保留 lastChapterName 供 UI 显示/下次打开；lastChapterIndex 重置为安全默认，
-      // ReaderPage 换源后按名匹配并调 updatePosition 覆盖；chunk/page 源相关，重置
       item.lastChapterIndex = 0;
       item.lastChunkIndex = 0;
       item.lastPageIndex = 0;
@@ -164,8 +156,7 @@ export class BookshelfManager {
     this.save();
   }
 
-  /** 书源被删除时，从所有书中移除该源引用 */
-  removeSourceFromBooks(sourceUrl: string): void {
+    removeSourceFromBooks(sourceUrl: string): void {
     for (const item of this.items) {
       if (item.sourceUrls.includes(sourceUrl)) {
         item.sourceUrls = item.sourceUrls.filter(u => u !== sourceUrl);

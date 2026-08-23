@@ -2,10 +2,6 @@ import { SourceOption } from '../../common/SwitchSourceManager';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   LIST_ITEM_PADDING, LOADING_HINT_FONT_SIZE } from '../../common/StyleSpec';
 
-/**
- * SwitchSourcePanel — 换源面板 UI 组件。
- * 从 ReaderPage 提取为独立组件。
- */
 @Component
 export struct SwitchSourcePanel {
   @Prop bookName: string = '';
@@ -17,7 +13,6 @@ export struct SwitchSourcePanel {
 
   build() {
     Column() {
-      // Header
       Row({ space: TOP_BAR_PADDING_H }) {
         Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
           .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
@@ -29,8 +24,6 @@ export struct SwitchSourcePanel {
           .layoutWeight(1).maxLines(1)
       }
       .width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, top: this.statusBarInset })
-
-      // Source list
       if (this.switchLoading) {
         Column({ space: 8 }) {
           LoadingProgress().width(40).height(40)

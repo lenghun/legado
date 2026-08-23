@@ -17,10 +17,6 @@ interface ImportResult {
   chapters: ChapterItem[];
 }
 
-/**
- * LocalBookManager — 本地 TXT 书籍导入与读取。
- * 解析 TXT 章节标题（第X章/节/回/卷），存储为 JSON 文件。
- */
 export class LocalBookManager {
   private static instance: LocalBookManager | null = null;
   private filesDir: string = '';
@@ -45,12 +41,9 @@ export class LocalBookManager {
     return `${this.filesDir}/local_${bookKey}.json`;
   }
 
-  /** Load book data from file (with in-memory cache) */
-  private getBookData(bookKey: string): LocalBookData | null {
-    // Check in-memory cache first
+    private getBookData(bookKey: string): LocalBookData | null {
     const cached = this.bookCache.get(bookKey);
     if (cached) return cached;
-    // Load from file
     try {
       const filePath = this.bookFilePath(bookKey);
       if (!fileIo.accessSync(filePath)) return null;

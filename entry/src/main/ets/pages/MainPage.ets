@@ -30,7 +30,6 @@ struct MainPage {
   private webController: webview.WebviewController = new webview.WebviewController();
 
   onBackPress(): boolean {
-    // 书架搜索界面 → 返回书架（不退出应用）
     if (this.currentTab === 0 && this.bookshelfHasSearch) {
       AppStorage.setOrCreate('bookshelfHasSearch', false);
       this.refreshTrigger++;
@@ -44,7 +43,6 @@ struct MainPage {
     FileLogger.getInstance().init(ctx.filesDir);
     await Storage.getInstance().init(ctx);
     LocalBookManager.getInstance().init(ctx);
-    // Load local data FIRST — bookshelf appears instantly. refreshTrigger only for later updates.
     BookSourceManager.getInstance().load();
     BookshelfManager.getInstance().load();
     ContentCache.getInstance().load();
@@ -54,8 +52,6 @@ struct MainPage {
     }).catch((e: Error) => { hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', e.message); });
 
     AVSessionManager.getInstance().init(ctx).catch((e: Error) => { hilog.error(0x9901, TAG, 'AVSession init failed: %s', e.message); });
-
-    // 启动时不检测书源 — 需要时由用户手动触发（书源→检测清除）
 
     this.tts.init().then(() => { hilog.info(0x9901, TAG, 'TTS ready'); })
       .catch((e: Error) => { hilog.error(0x9901, TAG, 'TTS init failed: %s', e.message); });
@@ -83,7 +79,6 @@ struct MainPage {
         .height('1px')
         .onControllerAttached(() => { this.engine.setController(this.webController); })
         .onUrlLoadIntercept((e) => {
-          // handleUrl returns true for bridge:// URLs (intercept), false otherwise (load normally)
           if (!e) { return false; }
           return this.engine.handleUrl(typeof e.data === 'string' ? e.data : '');
         })

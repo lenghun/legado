@@ -1,7 +1,3 @@
-/**
- * BookSourceTypes — interfaces shared across book source modules.
- * Extracted from BookSourceEngine for single-responsibility, testable files.
- */
 
 export interface BookItem {
   name: string;

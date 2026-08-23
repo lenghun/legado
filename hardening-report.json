@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "total_source_lines": 6555,
+    "ut_count": 843,
+    "ut_file_lines": 7291,
+    "version": "v1.3.3"
+  },
+  "findings": [],
+  "fixes": [],
+  "line_changes": []
+}

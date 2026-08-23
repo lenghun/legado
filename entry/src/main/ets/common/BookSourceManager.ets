@@ -3,39 +3,26 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
 import { BookSourceEngine, BookSource } from './BookSourceEngine';
 import { parseSourceCode as parseSourceCodeImpl } from './SourceParser';
-
-// Re-export BookSource so existing `import { BookSource } from './BookSourceManager'` still works
-// (single source of truth now in BookSourceEngine — was duplicated here pre-refactor)
 export { BookSource };
 export type { ImportResult };
 
-/** Result of importing sources from a URL. error is '' on success. */
 interface ImportResult {
   sources: BookSource[];
   error: string;
 }
 
-/** Specific error when fetched content is not a valid book source format. */
 const ERR_INVALID_FORMAT = '书源格式不对，请检查URL或内容';
-/** Error when URL is not a valid http(s) URL. */
 const ERR_INVALID_URL = '请输入有效的http(s)://URL';
 const TAG = 'BookSourceManager';
 const DOMAIN = 0x9901;
 const CHECK_TIMEOUT = 10000;
 const DEFAULT_UA = 'Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
-/** Result of URL validation. error is '' when valid. */
 export interface UrlValidationResult {
   valid: boolean;
   error: string;
 }
 
-/**
- * Pure function: validate an import URL.
- * Returns { valid, error } — error is '' when valid.
- * BUG-005 guard: non-http(s) URLs, empty strings, and whitespace-only
- * strings are rejected with a clear error message.
- */
 export function isValidImportUrl(url: string): UrlValidationResult {
   const trimmed = url.trim();
   if (trimmed.length === 0) {
@@ -46,7 +33,6 @@ export function isValidImportUrl(url: string): UrlValidationResult {
     const fail: UrlValidationResult = { valid: false, error: ERR_INVALID_URL };
     return fail;
   }
-  // Must have at least a domain after the scheme (e.g. "https://example.com").
   const afterScheme = trimmed.startsWith('https://') ? trimmed.slice(8) : trimmed.slice(7);
   if (afterScheme.length === 0 || afterScheme.startsWith('/')) {
     const fail: UrlValidationResult = { valid: false, error: ERR_INVALID_URL };
@@ -56,7 +42,6 @@ export function isValidImportUrl(url: string): UrlValidationResult {
   return result;
 }
 
-/** BookSourceManager — 独立模块，管理书源生命周期。导入/删除/校验/查询。 */
 export class BookSourceManager {
   private static instance: BookSourceManager | null = null;
   private sources: BookSource[] = [];
@@ -144,7 +129,6 @@ export class BookSourceManager {
   async importFromUrl(url: string): Promise<ImportResult> {
     const fail: ImportResult = { sources: [], error: ERR_INVALID_FORMAT };
     const ok = (s: BookSource[]): ImportResult => ({ sources: s, error: '' });
-    // BUG-005: validate URL format before any network call.
     const urlCheck = isValidImportUrl(url);
     if (!urlCheck.valid) {
       return { sources: [], error: urlCheck.error };
@@ -210,14 +194,9 @@ export class BookSourceManager {
     }
   }
 
-  /** 校验单个书源：10s超时搜索测试 */
-  async checkSource(url: string): Promise<boolean> {
+    async checkSource(url: string): Promise<boolean> {
     const source = this.getSource(url);
     if (!source) return false;
-    // BUG-002 rootA fix: removed false rejection of Legado JSON sources.
-    // Previously, code that starts with '{' but lacks @name/function was
-    // incorrectly treated as invalid — but Legado JSON is a legitimate
-    // source format (uses bookSourceName/bookSourceUrl, not @name/@url).
     try {
       const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CHECK_TIMEOUT));
       const test = this.engine.search(source.code, '测试', 1).then((r) => r.length > 0);
@@ -234,8 +213,7 @@ export class BookSourceManager {
     }
   }
 
-  /** 批量校验所有源 — 串行 */
-  async checkAllSources(): Promise<void> {
+    async checkAllSources(): Promise<void> {
     for (const s of this.sources) await this.checkSource(s.url);
     hilog.info(DOMAIN, TAG, 'All checked: %d available', this.getEnabledCount());
   }

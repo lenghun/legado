@@ -1,10 +1,6 @@
 import { ChapterItem } from '../../common/BookSourceEngine';
 import { BUTTON_RADIUS, LIST_ITEM_PADDING } from '../../common/StyleSpec';
 
-/**
- * ChapterListItems — 章节列表子组件
- * 支持搜索过滤、当前章节高亮定位
- */
 @Component
 export struct ChapterListItems {
   @Prop chapters: ChapterItem[];
@@ -28,7 +24,6 @@ export struct ChapterListItems {
 
   build() {
     Column() {
-      // 搜索框
       Row({ space: 8 }) {
         TextInput({ placeholder: '搜索章节...', text: this.searchText })
           .fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
@@ -40,8 +35,6 @@ export struct ChapterListItems {
         }
       }
       .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 4 })
-
-      // 章节列表
       List({ space: 1, scroller: this.scroller }) {
         ForEach(this.getFilteredChapters(), (item: ChapterItem, fIdx: number) => {
           ListItem() {
@@ -62,14 +55,12 @@ export struct ChapterListItems {
       .layoutWeight(1)
       .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
       .onScrollIndex((start: number, end: number) => {
-        // 首次渲染时滚动到当前章节
       })
     }
     .width('100%').layoutWeight(1)
   }
 
   aboutToAppear(): void {
-    // 延迟滚动到当前章节（等 List 渲染完成）
     if (this.currentChapterIndex >= 0) {
       setTimeout(() => {
         const filtered = this.getFilteredChapters();

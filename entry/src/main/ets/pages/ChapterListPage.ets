@@ -25,11 +25,6 @@ interface BookParams {
   chapterList: ChapterItem[];
 }
 
-/**
- * ChapterListPage — 章节目录查看页（薄组件）。
- * 风格与主界面统一：返回按钮(bg_button+白字+borderRadius8)、标题(16/Medium/text_primary)、
- * 副标题(12/text_secondary)、背景(bg_main)、状态栏适配(getWindowAvoidArea fallback 36)。
- */
 @Entry
 @Component
 struct ChapterListPage {
@@ -65,7 +60,6 @@ struct ChapterListPage {
 
   build() {
     Column() {
-      // Header — 与主界面统一：返回按钮(bg_button+白字+borderRadius8)
       Row({ space: TOP_BAR_PADDING_H }) {
         Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
           .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
@@ -85,8 +79,6 @@ struct ChapterListPage {
       .width('100%')
       .padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H,
         top: this.statusBarInset, bottom: 8 })
-
-      // Continue reading button — 与主界面按钮风格统一(bg_button+白字+borderRadius8)
       if (this.params.lastChapterIndex > 0 && this.params.lastChapterIndex < this.chapters.length) {
         Button(`继续阅读: ${this.params.lastChapterName || '第' + (this.params.lastChapterIndex + 1) + '章'}`,
           { type: ButtonType.Normal })
@@ -108,8 +100,7 @@ struct ChapterListPage {
     .backgroundColor($r('app.color.bg_main')).expandSafeArea()
   }
 
-  /** UX: Update position + router.back() — ReaderPage.onPageShow detects the change and reloads */
-  private openChapter(index: number): void {
+    private openChapter(index: number): void {
     if (this.params.bookKey && index >= 0 && index < this.chapters.length) {
       BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, index, this.chapters[index].name, 0, 0);
     }

@@ -14,7 +14,6 @@ const DOMAIN = 0x9902;
 const MAX_CHUNK_LENGTH = 8000;
 const SPEED_KEY = 'tts_speed';
 
-/** TTSManager v2 — 事件驱动（playType:1）. 系统播放，onComplete=完成推进. */
 export class TTSManager {
   private static instance: TTSManager | null = null;
   private engine: textToSpeech.TextToSpeechEngine | null = null;

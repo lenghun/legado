@@ -42,6 +42,9 @@ import { shouldExecuteFlip, getFlipTarget, FLIP_LOCK_DURATION_MS } from '../../.
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
+import { SwitchSourceManager, SourceOption } from '../../../main/ets/common/SwitchSourceManager';
+import { BookshelfNavHelper } from '../../../main/ets/common/BookshelfNavHelper';
+import { SleepTimerHelper } from '../../../main/ets/common/SleepTimerHelper';
 
 const DOMAIN = 0x9901;
 const TAG = 'ohosTest';
@@ -7286,6 +7289,129 @@ export default function abilityTest() {
       const logger = FileLogger.getInstance();
       logger.flushNow(); // 不应抛异常
       expect(true).assertEqual(true);
+    });
+  });
+
+  describe('SwitchSourceManagerTest', () => {
+    it('updateSourceStatus_updatesCorrectOption', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'u1', name: 's1', isCurrent: true, isAssociated: true, status: '' },
+        { url: 'u2', name: 's2', isCurrent: false, isAssociated: false, status: '搜索中...' },
+      ];
+      const updated = SwitchSourceManager.updateSourceStatus(opts, 1, '已找到', true);
+      expect(updated[1].status).assertEqual('已找到');
+      expect(updated[1].isAssociated).assertEqual(true);
+      expect(updated[0].status).assertEqual('');
+    });
+
+    it('updateSourceStatus_preservesOtherOptions', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'u1', name: 's1', isCurrent: false, isAssociated: false, status: '' },
+        { url: 'u2', name: 's2', isCurrent: true, isAssociated: true, status: '' },
+        { url: 'u3', name: 's3', isCurrent: false, isAssociated: true, status: '' },
+      ];
+      const updated = SwitchSourceManager.updateSourceStatus(opts, 0, '未找到', false);
+      expect(updated[0].status).assertEqual('未找到');
+      expect(updated[1].isCurrent).assertEqual(true);
+      expect(updated[2].status).assertEqual('');
+    });
+
+    it('updateSourceStatus_isAssociated_undefined_keepsOriginal', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'u1', name: 's1', isCurrent: false, isAssociated: true, status: '' },
+      ];
+      const updated = SwitchSourceManager.updateSourceStatus(opts, 0, '已找到', undefined);
+      expect(updated[0].isAssociated).assertEqual(true);
+      expect(updated[0].status).assertEqual('已找到');
+    });
+
+    it('updateSourceStatus_emptyArray_noError', 0, () => {
+      const updated = SwitchSourceManager.updateSourceStatus([], 0, 'x', true);
+      expect(updated.length).assertEqual(0);
+    });
+  });
+
+  describe('BookshelfNavHelperTest', () => {
+    it('buildReaderParams_returnsCorrectShape', 0, () => {
+      const params = BookshelfNavHelper.buildReaderParams(
+        'url1', 'book1', 'key1', 'src1', 5, 'ch5', 2, 3);
+      expect(params['bookUrl']).assertEqual('url1');
+      expect(params['bookName']).assertEqual('book1');
+      expect(params['bookKey']).assertEqual('key1');
+      expect(params['sourceCode']).assertEqual('src1');
+      expect(params['chapterIndex']).assertEqual(5);
+      expect(params['chapterName']).assertEqual('ch5');
+      expect(params['startChunk']).assertEqual(2);
+      expect(params['startPage']).assertEqual(3);
+      expect(params['chapterUrl']).assertEqual('');
+      expect(params['totalChapters']).assertEqual(0);
+    });
+
+    it('buildReaderParams_emptyStrings_handled', 0, () => {
+      const params = BookshelfNavHelper.buildReaderParams('', '', '', '', 0, '', 0, 0);
+      expect(params['bookUrl']).assertEqual('');
+      expect(params['bookName']).assertEqual('');
+    });
+
+    it('buildReaderParams_largeChapterIndex', 0, () => {
+      const params = BookshelfNavHelper.buildReaderParams('u', 'b', 'k', 's', 9999, 'ch', 99, 99);
+      expect(params['chapterIndex']).assertEqual(9999);
+    });
+  });
+
+  describe('SleepTimerHelperTest', () => {
+    it('initialState_notRunning', 0, () => {
+      const helper = new SleepTimerHelper({
+        onTick: (_r: number) => {},
+        onExpire: () => {},
+      });
+      expect(helper.isRunning()).assertEqual(false);
+      expect(helper.getMinutes()).assertEqual(0);
+      expect(helper.getRemaining()).assertEqual(0);
+    });
+
+    it('toggle_startsAndReturnsMinutes', 0, () => {
+      const helper = new SleepTimerHelper({
+        onTick: (_r: number) => {},
+        onExpire: () => {},
+      });
+      helper.toggle();
+      expect(helper.isRunning()).assertEqual(true);
+      expect(helper.getMinutes()).assertEqual(30);
+    });
+
+    it('stop_clearsTimer', 0, () => {
+      const helper = new SleepTimerHelper({
+        onTick: (_r: number) => {},
+        onExpire: () => {},
+      });
+      helper.toggle();
+      helper.stop();
+      expect(helper.isRunning()).assertEqual(false);
+      expect(helper.getMinutes()).assertEqual(0);
+    });
+
+    it('toggle_cyclesThroughStates', 0, () => {
+      const helper = new SleepTimerHelper({
+        onTick: (_r: number) => {},
+        onExpire: () => {},
+      });
+      // 状态机: 0 → 30 → 60 → 90 → 120 → -1 → 0
+      helper.toggle();
+      expect(helper.getMinutes()).assertEqual(30);
+      expect(helper.isRunning()).assertEqual(true);
+      helper.toggle();
+      expect(helper.getMinutes()).assertEqual(60);
+      expect(helper.isRunning()).assertEqual(true);
+    });
+
+    it('stop_whenNotRunning_noError', 0, () => {
+      const helper = new SleepTimerHelper({
+        onTick: (_r: number) => {},
+        onExpire: () => {},
+      });
+      helper.stop();
+      expect(helper.isRunning()).assertEqual(false);
     });
   });
 }
