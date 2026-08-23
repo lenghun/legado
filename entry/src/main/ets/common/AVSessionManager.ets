@@ -7,6 +7,7 @@ import { audio } from '@kit.AudioKit';
 import { FileLogger } from './FileLogger';
 import { shouldIgnoreStopEvent } from './AVSessionFlow';
 import { startBackground as startBg, stopBackground, BgStateHolder } from './AVSessionBg';
+import { hidebug } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -28,6 +29,8 @@ export class AVSessionManager {
   private silenceBuffer: ArrayBuffer = new ArrayBuffer(AVSessionManager.SILENCE_BUFFER_SIZE);
   private heartbeatTimerId: number = -1;
   private static readonly HEARTBEAT_INTERVAL_MS: number = 60000;
+  private memMonitorTimerId: number = -1;
+  private static readonly MEM_MONITOR_INTERVAL_MS: number = 30000;
 
   private constructor() {}
 
@@ -48,7 +51,11 @@ export class AVSessionManager {
         try {
           this.tts.resume();
           this.setPlaying(true);
-        } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession play callback: %s', String(e)); }
+          FileLogger.getInstance().log(TAG, 'AVSession play callback');
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'AVSession play callback: %s', String(e));
+          FileLogger.getInstance().logCritical(TAG, `play callback error: ${String(e)}`);
+        }
       });
       this.session.on('pause', () => {
               const now = Date.now();
@@ -57,6 +64,7 @@ export class AVSessionManager {
         }
         this.lastPauseTime = now;
         try { this.tts.pause(); this.setPlaying(false); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession pause callback: %s', String(e)); }
+        FileLogger.getInstance().logCritical(TAG, 'AVSession pause callback');
       });
       this.session.on('playNext', () => {
         try { if (this.chapterNextCallback) this.chapterNextCallback(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession next callback: %s', String(e)); }
@@ -79,6 +87,7 @@ export class AVSessionManager {
             this.setPlaying(true);
           }
         } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession stop callback: %s', String(e)); }
+        FileLogger.getInstance().logCritical(TAG, 'AVSession stop callback');
       });
 
       // Set initial metadata + playback state BEFORE activate (required by docs)
@@ -99,6 +108,7 @@ export class AVSessionManager {
     } catch (e) {
       const err = e as BusinessError;
       hilog.error(DOMAIN, TAG, 'AVSession init failed: code=%d msg=%s', err.code, err.message);
+      FileLogger.getInstance().logCritical(TAG, `AVSession init failed: code=${err.code} msg=${err.message}`);
     }
   }
 
@@ -141,8 +151,10 @@ export class AVSessionManager {
   async setPlaying(isPlaying: boolean, readChars: number = 0): Promise<void> {
     if (!this.session) {
       hilog.error(DOMAIN, TAG, 'setPlaying: session is null, skip');
+      FileLogger.getInstance().logCritical(TAG, `setPlaying: session null, isPlaying=${isPlaying}`);
       return;
     }
+    FileLogger.getInstance().log(TAG, `setPlaying isPlaying=${isPlaying} readChars=${readChars}`);
     try {
       if (isPlaying) {
         await this.session.activate();
@@ -166,6 +178,7 @@ export class AVSessionManager {
         this.isBgRunning = await startBg(bgHolder);
         if (!this.isBgRunning) {
           hilog.error(DOMAIN, TAG, 'startBackground failed — rolling back to PAUSE');
+          FileLogger.getInstance().logCritical(TAG, 'startBackground failed — rolling back to PAUSE');
           const rollback: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE, position: { elapsedTime: 0, updateTime: now }, speed: this.tts.getSpeed(), bufferedTime: 0 };
           await this.session.setAVPlaybackState(rollback);
         }
@@ -202,24 +215,47 @@ export class AVSessionManager {
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.heartbeatTimerId = setInterval(() => { this.checkSessionAlive(); }, AVSessionManager.HEARTBEAT_INTERVAL_MS) as number;
+    this.startMemMonitor();
   }
 
   private stopHeartbeat(): void {
     if (this.heartbeatTimerId !== -1) { clearInterval(this.heartbeatTimerId); this.heartbeatTimerId = -1; }
+    this.stopMemMonitor();
+  }
+
+  private startMemMonitor(): void {
+    if (this.memMonitorTimerId !== -1) return;
+    this.memMonitorTimerId = setInterval(() => { this.logMemoryWatermark(); }, AVSessionManager.MEM_MONITOR_INTERVAL_MS) as number;
+    this.logMemoryWatermark();
+  }
+
+  private stopMemMonitor(): void {
+    if (this.memMonitorTimerId !== -1) { clearInterval(this.memMonitorTimerId); this.memMonitorTimerId = -1; }
+  }
+
+  private logMemoryWatermark(): void {
+    try {
+      const memInfo = hidebug.getAppNativeMemInfo();
+      FileLogger.getInstance().log(TAG, `[mem] rss=${memInfo.rss}KB pss=${memInfo.pss}KB vss=${memInfo.vss}KB`);
+    } catch (e) {
+      FileLogger.getInstance().log(TAG, `[mem] getAppNativeMemInfo failed: ${String(e)}`);
+    }
   }
 
   private async checkSessionAlive(): Promise<void> {
     if (!this.session) {
       hilog.warn(DOMAIN, TAG, 'checkSessionAlive: session null → reconnect');
+      FileLogger.getInstance().logCritical(TAG, 'checkSessionAlive: session null → reconnect');
       if (this.context) { try { await this.init(this.context); } catch (e) { hilog.error(DOMAIN, TAG, 'reconnect failed: %s', String(e)); } }
       return;
     }
     try {
       const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, position: { elapsedTime: 0, updateTime: new Date().getTime() }, speed: this.tts.getSpeed(), bufferedTime: 0 };
       await this.session.setAVPlaybackState(state);
+      FileLogger.getInstance().log(TAG, 'checkSessionAlive: alive');
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'checkSessionAlive: DEAD → reconnect: %s', String(e));
-      FileLogger.getInstance().logCritical(TAG, `checkSessionAlive: DEAD reconnect`);
+      FileLogger.getInstance().logCritical(TAG, `checkSessionAlive: DEAD → reconnect: ${String(e)}`);
       this.session = null;
       if (this.context) { try { await this.init(this.context); } catch (e2) { hilog.error(DOMAIN, TAG, 'reconnect failed: %s', String(e2)); } }
     }

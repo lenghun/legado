@@ -119,6 +119,7 @@ export class TTSManager {
       return engine;
     } catch (e) {
       hilog.error(DOMAIN, TAG, '[createSystemEngine] FAILED: %s', String(e));
+      FileLogger.getInstance().logCritical(TAG, `[createSystemEngine] FAILED: ${String(e)}`);
       throw new Error(String(e));
     }
   }
@@ -131,6 +132,7 @@ export class TTSManager {
       return;
     }
     if (this.engine) { try { this.engine.shutdown(); } catch (e) { hilog.warn(DOMAIN, TAG, '[recreateEngine] shutdown: %s', (e as Error).message); } this.engine = null; }
+    FileLogger.getInstance().log(TAG, '[recreateEngine] old engine shut down, re-initializing');
     await this.init();
   }
 
@@ -284,7 +286,7 @@ export class TTSManager {
         }, PENDING_COMPLETE_MS) as number;
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        FileLogger.getInstance().log(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying}`);
+        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying}`);
         this.isSpeakingLock = false;
         if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
         if (this.isPlaying && reqId !== this.lastCompletedReqId) {
@@ -380,12 +382,15 @@ export class TTSManager {
   }
 
   shutdown(): void {
+    FileLogger.getInstance().logCritical(TAG, 'shutdown: engine shutting down');
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
     if (this.engineType === TtsEngineType.MULTITTS) {
       this.multiTts.shutdown();
+      FileLogger.getInstance().log(TAG, 'shutdown: MultiTTS engine shut down');
     } else if (this.engine) {
       try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'shutdown failed: %s', String(e)); }
       this.engine = null;
+      FileLogger.getInstance().log(TAG, 'shutdown: system engine shut down');
     }
     this.isPlaying = false; this.chunks = []; this.isSpeakingLock = false;
   }

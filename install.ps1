@@ -1,4 +1,4 @@
-# install.ps1 - Install HAP to device (uninstall old → install new → launch)
+﻿# install.ps1 - Install HAP to device (uninstall old → install new → launch)
 # Devices:
 #   -Device emulator (default): 127.0.0.1:5555
 #   -Device phone:               6CS9K26108013767

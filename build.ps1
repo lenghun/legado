@@ -1,4 +1,4 @@
-# build.ps1 - Universal build script for read-listen HarmonyOS project
+﻿# build.ps1 - Universal build script for read-listen HarmonyOS project
 # Modes:
 #   -Mode hap  (default): Build hap with zidong signing (for device testing)
 #   -Mode app : Build release .app with default signing (for production release)
@@ -129,3 +129,7 @@ Write-Host "================================================================" -F
 Write-Host "  BUILD SUCCESS" -ForegroundColor Green
 Write-Host "================================================================" -ForegroundColor Green
 exit 0
+
+# === 强制提醒: 编译成功后必须安装到模拟器验证 ===
+Write-Host "`n[REMINDER] 编译成功！请运行 install.ps1 -Device emulator 安装到模拟器验证。" -ForegroundColor Cyan
+Write-Host "[REMINDER] 不要让用户验真机，除非模拟器无法验证。" -ForegroundColor Cyan

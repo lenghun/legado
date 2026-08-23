@@ -10,6 +10,8 @@ const TAG = 'EntryAbility';
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, TAG, 'onCreate: launchReason=%d', launchParam.launchReason);
+    FileLogger.getInstance().init(this.context.filesDir);
+    FileLogger.getInstance().log(TAG, `onCreate: launchReason=${launchParam.launchReason}`);
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
     } catch (err) {
@@ -19,10 +21,13 @@ export default class EntryAbility extends UIAbility {
 
   onDestroy(): void {
     hilog.info(DOMAIN, TAG, 'onDestroy: app being killed');
+    FileLogger.getInstance().logCritical(TAG, 'onDestroy: app being killed');
+    FileLogger.getInstance().flushNow();
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     hilog.info(DOMAIN, TAG, 'onWindowStageCreate');
+    FileLogger.getInstance().log(TAG, 'onWindowStageCreate');
 
     windowStage.getMainWindow().then((mainWindow: window.Window) => {
       mainWindow.setWindowLayoutFullScreen(true);
@@ -53,6 +58,7 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageDestroy(): void {
     hilog.info(DOMAIN, TAG, 'onWindowStageDestroy');
+    FileLogger.getInstance().log(TAG, 'onWindowStageDestroy');
   }
 
   onForeground(): void {
