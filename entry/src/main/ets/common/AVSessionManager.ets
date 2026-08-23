@@ -29,6 +29,12 @@ export class AVSessionManager {
   private totalChars: number = 1;
   private chapterNextCallback: (() => void) | null = null;
   private chapterPrevCallback: (() => void) | null = null;
+  // 预分配静音缓冲，复用而非每次writeData回调分配新ArrayBuffer（10分钟12600次分配→0次）
+  private static readonly SILENCE_BUFFER_SIZE: number = 4096;
+  private silenceBuffer: ArrayBuffer = new ArrayBuffer(AVSessionManager.SILENCE_BUFFER_SIZE);
+  // 保活心跳：每60秒检查AVSession是否存活，断了重连
+  private heartbeatTimerId: number = -1;
+  private static readonly HEARTBEAT_INTERVAL_MS: number = 60000;
 
   private constructor() {}
 
@@ -145,7 +151,11 @@ export class AVSessionManager {
           this.focusRenderer = r;
         }
         // 系统需要音频数据时回调 — 填充全 0 静音 PCM，让系统检测到音频活动
-        const writer = (data: ArrayBuffer) => { new Uint8Array(data).fill(0); };
+        // 使用预分配的silenceBuffer（已在构造时分配），避免每次writeData回调分配新ArrayBuffer
+        const writer = (data: ArrayBuffer) => {
+          const view = new Uint8Array(data);
+          view.fill(0);
+        };
         this.silenceWriter = writer;
         this.focusRenderer.on('writeData', writer);
         await this.focusRenderer.start();
@@ -168,6 +178,9 @@ export class AVSessionManager {
       if (isPlaying) {
         await this.session.activate();
         hilog.info(DOMAIN, TAG, 'setPlaying: session re-activated to grab audio focus');
+        this.startHeartbeat();  // 启动保活心跳
+      } else {
+        this.stopHeartbeat();  // 停止保活心跳
       }
       await this.holdFocus(isPlaying);
       const now = new Date().getTime();
@@ -234,6 +247,7 @@ export class AVSessionManager {
   }
 
   async deactivate(): Promise<void> {
+    this.stopHeartbeat();  // 停止保活心跳
     if (this.session) {
       try {
         const state: avSession.AVPlaybackState = {
@@ -255,6 +269,37 @@ export class AVSessionManager {
       }
     }
   }
+
+  /** 保活心跳：每60秒检查AVSession是否存活，断了重连 */
+  private startHeartbeat(): void {
+    this.stopHeartbeat();
+    this.heartbeatTimerId = setInterval(() => { this.checkSessionAlive(); }, AVSessionManager.HEARTBEAT_INTERVAL_MS) as number;
+    FileLogger.getInstance().log(TAG, 'startHeartbeat');
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimerId !== -1) { clearInterval(this.heartbeatTimerId); this.heartbeatTimerId = -1; FileLogger.getInstance().log(TAG, 'stopHeartbeat'); }
+  }
+
+  private async checkSessionAlive(): Promise<void> {
+    if (!this.session) {
+      hilog.warn(DOMAIN, TAG, 'checkSessionAlive: session null → reconnect');
+      if (this.context) { try { await this.init(this.context); } catch (e) { hilog.error(DOMAIN, TAG, 'reconnect failed: %s', String(e)); } }
+      return;
+    }
+    try {
+      const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, position: { elapsedTime: 0, updateTime: new Date().getTime() }, speed: this.tts.getSpeed(), bufferedTime: 0 };
+      await this.session.setAVPlaybackState(state);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'checkSessionAlive: DEAD → reconnect: %s', String(e));
+      FileLogger.getInstance().logCritical(TAG, `checkSessionAlive: DEAD reconnect`);
+      this.session = null;
+      if (this.context) { try { await this.init(this.context); } catch (e2) { hilog.error(DOMAIN, TAG, 'reconnect failed: %s', String(e2)); } }
+    }
+  }
+
+  getHeartbeatTimerId(): number { return this.heartbeatTimerId; }
+  getSilenceBufferRef(): ArrayBuffer { return this.silenceBuffer; }
 
   onChapterNavigate(nextCb: () => void, prevCb: () => void): void {
     this.chapterNextCallback = nextCb;

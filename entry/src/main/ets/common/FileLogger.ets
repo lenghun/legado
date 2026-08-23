@@ -11,6 +11,8 @@ export class FileLogger {
   private currentDate: string = '';
   private logQueue: string[] = [];
   private flushTimerId: number = -1;
+  private periodicFlushTimerId: number = -1;
+  private static readonly PERIODIC_FLUSH_MS: number = 5000;
 
   private constructor() {}
 
@@ -23,6 +25,23 @@ export class FileLogger {
     this.filesDir = filesDir;
     hilog.info(DOMAIN, TAG, '[init] filesDir=%s', filesDir);
     this.cleanOldLogs();
+    this.startPeriodicFlush();
+  }
+
+  /** 启动定时flush（每5秒），确保即使进程被kill，最多丢失5秒日志 */
+  private startPeriodicFlush(): void {
+    if (this.periodicFlushTimerId !== -1) return;
+    this.periodicFlushTimerId = setInterval(() => {
+      this.flush();
+    }, FileLogger.PERIODIC_FLUSH_MS) as number;
+    hilog.info(DOMAIN, TAG, '[startPeriodicFlush] interval=%dms', FileLogger.PERIODIC_FLUSH_MS);
+  }
+
+  private stopPeriodicFlush(): void {
+    if (this.periodicFlushTimerId !== -1) {
+      clearInterval(this.periodicFlushTimerId);
+      this.periodicFlushTimerId = -1;
+    }
   }
 
   log(tag: string, message: string): void {
@@ -34,6 +53,18 @@ export class FileLogger {
     if (dateStr !== this.currentDate) { this.currentDate = dateStr; this.flush(); }
     this.logQueue.push(line);
     this.scheduleFlush();
+  }
+
+  /** 关键日志（TTS状态变化、AVSession状态、错误）立即flush到文件，防止OOM kill前丢失 */
+  logCritical(tag: string, message: string): void {
+    if (!this.filesDir) return;
+    const now = new Date();
+    const dateStr = this.formatDate(now);
+    const timeStr = this.formatTime(now);
+    const line = `${timeStr} ${tag}: ${message}\n`;
+    if (dateStr !== this.currentDate) { this.currentDate = dateStr; }
+    this.logQueue.push(line);
+    this.flush();  // 立即flush，不等待1秒延迟
   }
 
   private scheduleFlush(): void {
@@ -66,6 +97,14 @@ export class FileLogger {
   }
 
   flushNow(): void { this.flush(); }
+
+  /** 关闭FileLogger：停止定时器，flush剩余日志。在app退出或组件销毁时调用 */
+  shutdown(): void {
+    this.stopPeriodicFlush();
+    if (this.flushTimerId !== -1) { clearTimeout(this.flushTimerId); this.flushTimerId = -1; }
+    this.flush();
+    hilog.info(DOMAIN, TAG, '[shutdown] flushed all logs');
+  }
 
   private formatDate(d: Date): string {
     const m = String(d.getMonth() + 1).padStart(2, '0');

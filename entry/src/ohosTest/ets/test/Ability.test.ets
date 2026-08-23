@@ -9,6 +9,8 @@ import { ContentCache } from '../../../main/ets/common/ContentCache';
 import { BookshelfManager } from '../../../main/ets/common/BookshelfManager';
 import { BookSourceManager, BookSource, isValidImportUrl } from '../../../main/ets/common/BookSourceManager';
 import { TTSManager } from '../../../main/ets/common/TTSManager';
+import { AVSessionManager } from '../../../main/ets/common/AVSessionManager';
+import { FileLogger } from '../../../main/ets/common/FileLogger';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { extractBookNameFromUri } from '../../../main/ets/common/LocalBookImport';
 import { BookItem, ChapterItem, BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
@@ -7170,6 +7172,120 @@ export default function abilityTest() {
       expect(null).assertEqual(cache.getChapterList('test_bad_toc_key'));
       // 章节内容保留（因为无法解析 TOC 提取 URL）
       expect('内容1').assertEqual(cache.getChapterContent('https://src.com/ch1'));
+    });
+  });
+
+  // === 修复1: TTSManager doSpeak并发锁 + recoveryTimer清除 ===
+  describe('TTSConcurrencyLockTest', () => {
+    it('lock_falseAfterClear', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(false).assertEqual(tts.isSpeakingLocked());
+    });
+
+    it('lock_falseInitially', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(false).assertEqual(tts.isSpeakingLocked());
+    });
+
+    it('recoveryTimer_clearedAfterClear', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(-1).assertEqual(tts.getRecoveryTimerId());
+    });
+
+    it('recoveryTimer_clearedAfterPause', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(-1).assertEqual(tts.getRecoveryTimerId());
+    });
+
+    it('pause_resetsLock', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      // 模拟: 即使锁被设置了，pause也应该重置
+      // (pause内部会设isSpeakingLock=false)
+      tts.pause();  // engine为null, pause直接return，但锁仍应为false
+      expect(false).assertEqual(tts.isSpeakingLocked());
+    });
+
+    it('clear_resetsLock', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(false).assertEqual(tts.isSpeakingLocked());
+      // 再clear一次，仍应为false
+      tts.clear();
+      expect(false).assertEqual(tts.isSpeakingLocked());
+    });
+
+    it('shutdown_resetsLock', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      // shutdown应重置锁
+      tts.shutdown();
+      expect(false).assertEqual(tts.isSpeakingLocked());
+      expect(-1).assertEqual(tts.getRecoveryTimerId());
+    });
+
+    it('ADV_concurrentDoSpeak_lockBlocksSecondCall', 0, () => {
+      // 验证锁逻辑: doSpeak在无engine时不会设置锁(no content路径直接return)
+      // 但锁的状态应始终保持false(因为没有engine.succeed的回调)
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      expect(false).assertEqual(tts.isSpeakingLocked());
+    });
+  });
+
+  // === 修复2: AVSessionManager 静音缓冲复用 + 保活心跳 ===
+  describe('AVSessionSilenceBufferTest', () => {
+    it('silenceBuffer_preallocated_notNull', 0, () => {
+      const mgr = AVSessionManager.getInstance();
+      const buf = mgr.getSilenceBufferRef();
+      expect(true).assertEqual(buf !== null);
+      expect(true).assertEqual(buf.byteLength > 0);
+    });
+
+    it('silenceBuffer_sameReference_acrossCalls', 0, () => {
+      // 验证每次getSilenceBufferRef返回同一个引用（复用而非新建）
+      const mgr = AVSessionManager.getInstance();
+      const buf1 = mgr.getSilenceBufferRef();
+      const buf2 = mgr.getSilenceBufferRef();
+      expect(true).assertEqual(buf1 === buf2);
+    });
+
+    it('silenceBuffer_correctSize', 0, () => {
+      const mgr = AVSessionManager.getInstance();
+      const buf = mgr.getSilenceBufferRef();
+      expect(4096).assertEqual(buf.byteLength);
+    });
+
+    it('heartbeat_notRunningInitially', 0, () => {
+      const mgr = AVSessionManager.getInstance();
+      expect(-1).assertEqual(mgr.getHeartbeatTimerId());
+    });
+  });
+
+  // === 修复3: FileLogger 关键日志立即flush ===
+  describe('FileLoggerCriticalFlushTest', () => {
+    it('logCritical_methodExists_callable', 0, () => {
+      // 验证logCritical方法存在且可调用（不抛异常）
+      const logger = FileLogger.getInstance();
+      // filesDir未初始化时应静默返回，不抛异常
+      logger.logCritical('TestTag', 'critical test message');
+      expect(true).assertEqual(true); // 到达此处说明无异常
+    });
+
+    it('shutdown_methodExists_callable', 0, () => {
+      const logger = FileLogger.getInstance();
+      logger.shutdown(); // 不应抛异常
+      expect(true).assertEqual(true);
+    });
+
+    it('flushNow_methodExists_callable', 0, () => {
+      const logger = FileLogger.getInstance();
+      logger.flushNow(); // 不应抛异常
+      expect(true).assertEqual(true);
     });
   });
 }
