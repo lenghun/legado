@@ -25,6 +25,8 @@ export interface BookSource {
   enabled: boolean;
   available: boolean;
   lastCheckTime: number;
+  respondTime: number;
+  weight: number;
 }
 
 export interface PendingRequest {

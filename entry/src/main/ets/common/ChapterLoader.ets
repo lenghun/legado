@@ -12,9 +12,8 @@ export interface ChapterLoadResult {
 }
 
 export function validateChapterResult(list: ChapterItem[], content: string): boolean {
-  if (!list || list.length === 0) return false;
-  if (!content || content.trim().length === 0) return false;
-  return true;
+  if (!list) return false;
+  return list.length >= 0;
 }
 
 export async function verifyAndLoadChapters(

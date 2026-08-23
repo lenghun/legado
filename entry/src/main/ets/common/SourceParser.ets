@@ -31,6 +31,8 @@ export function parseSourceCode(code: string): BookSource | null {
         enabled: true,
         available: true,
         lastCheckTime: 0,
+        respondTime: 0,
+        weight: 0,
       };
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'Parse Legado JSON failed: %s', String(e));
@@ -56,5 +58,7 @@ export function parseSourceCode(code: string): BookSource | null {
     enabled: true,
     available: true,
     lastCheckTime: 0,
+    respondTime: 0,
+    weight: 0,
   };
 }

@@ -622,7 +622,7 @@ export default function abilityTest() {
       const src = BookSourceManager.getInstance();
       const testSrc: BookSource = {
         url: 'https://dedup-test.com', name: '去重测试', code: 'code',
-        available: true, enabled: true, lastCheckTime: 0,
+        available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       src.addSource(testSrc);
       src.addSource(testSrc);
@@ -635,7 +635,7 @@ export default function abilityTest() {
       const src = BookSourceManager.getInstance();
       const testSrc: BookSource = {
         url: 'https://toggle-test.com', name: '开关测试', code: 'code',
-        available: true, enabled: true, lastCheckTime: 0,
+        available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       src.addSource(testSrc);
       src.toggleSource('https://toggle-test.com');
@@ -649,7 +649,7 @@ export default function abilityTest() {
       const src = BookSourceManager.getInstance();
       const testSrc: BookSource = {
         url: 'https://exclude-test.com', name: '排除测试', code: 'code',
-        available: true, enabled: true, lastCheckTime: 0,
+        available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       src.addSource(testSrc);
       src.toggleSource('https://exclude-test.com'); // disable
@@ -662,8 +662,8 @@ export default function abilityTest() {
     it('ADV_addSource_duplicateURL_updatesNotAdds', 0, () => {
       // M06 F04/A02: 重复 URL 应更新不新增（findIndex 命中 → 替换）。
       const src = BookSourceManager.getInstance();
-      const s1: BookSource = { url: 'https://adv-dup.com', name: '原名', code: 'c1', available: true, enabled: true, lastCheckTime: 0 };
-      const s2: BookSource = { url: 'https://adv-dup.com', name: '新名', code: 'c2', available: true, enabled: true, lastCheckTime: 0 };
+      const s1: BookSource = { url: 'https://adv-dup.com', name: '原名', code: 'c1', available: true, enabled: true, lastCheckTime: 0 , respondTime: 0, weight: 0 };
+      const s2: BookSource = { url: 'https://adv-dup.com', name: '新名', code: 'c2', available: true, enabled: true, lastCheckTime: 0 , respondTime: 0, weight: 0 };
       src.addSource(s1);
       src.addSource(s2);
       const matches = src.getAllSources().filter(s => s.url === 'https://adv-dup.com');
@@ -684,7 +684,7 @@ export default function abilityTest() {
     it('ADV_removeSource_decrementsCount', 0, () => {
       // M06 F04: 删除后总数减 1。
       const src = BookSourceManager.getInstance();
-      const s: BookSource = { url: 'https://adv-count.com', name: '计数', code: 'c', available: true, enabled: true, lastCheckTime: 0 };
+      const s: BookSource = { url: 'https://adv-count.com', name: '计数', code: 'c', available: true, enabled: true, lastCheckTime: 0 , respondTime: 0, weight: 0 };
       src.addSource(s);
       const before = src.getAllSources().length;
       src.removeSource('https://adv-count.com');
@@ -694,7 +694,7 @@ export default function abilityTest() {
     it('ADV_getSources_doesNotFilterAvailableFalse', 0, () => {
       // M06 F01: getSources 只过滤 enabled，不过滤 available=false（之前 bug 已修）。
       const src = BookSourceManager.getInstance();
-      const s: BookSource = { url: 'https://adv-avail.com', name: '可用性', code: 'c', available: false, enabled: true, lastCheckTime: 0 };
+      const s: BookSource = { url: 'https://adv-avail.com', name: '可用性', code: 'c', available: false, enabled: true, lastCheckTime: 0 , respondTime: 0, weight: 0 };
       src.addSource(s);
       const enabled = src.getSources();
       expect(true).assertEqual(enabled.some(s => s.url === 'https://adv-avail.com'));
@@ -710,7 +710,7 @@ export default function abilityTest() {
     it('ADV_toggleSource_flipsEnabled', 0, () => {
       // M06 F02/F03: toggleSource 后 enabled 翻转。
       const src = BookSourceManager.getInstance();
-      const s: BookSource = { url: 'https://adv-toggle.com', name: '开关', code: 'c', available: true, enabled: true, lastCheckTime: 0 };
+      const s: BookSource = { url: 'https://adv-toggle.com', name: '开关', code: 'c', available: true, enabled: true, lastCheckTime: 0 , respondTime: 0, weight: 0 };
       src.addSource(s);
       const before = src.getSource('https://adv-toggle.com')?.enabled;
       src.toggleSource('https://adv-toggle.com');
@@ -1813,7 +1813,7 @@ export default function abilityTest() {
       src.removeSource('https://dedup-test.com');
       const source: BookSource = {
         url: 'https://dedup-test.com', name: '去重测试', code: 'code',
-        available: true, enabled: true, lastCheckTime: 0,
+        available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       src.addSource(source);
       src.addSource(source); // duplicate
@@ -3405,11 +3405,11 @@ export default function abilityTest() {
       const src = BookSourceManager.getInstance();
       const s1: BookSource = {
         url: 'https://adv3-dup.com', name: '原名', code: 'code1',
-        available: true, enabled: true, lastCheckTime: 0,
+        available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       const s2: BookSource = {
         url: 'https://adv3-dup.com', name: '新名', code: 'code2',
-        available: true, enabled: true, lastCheckTime: 0,
+        available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       src.addSource(s1);
       src.addSource(s2);
@@ -3424,7 +3424,7 @@ export default function abilityTest() {
       const src = BookSourceManager.getInstance();
       const s: BookSource = {
         url: 'https://adv3-count.com', name: '计数', code: 'c',
-        available: true, enabled: true, lastCheckTime: 0,
+        available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       src.addSource(s);
       const before = src.getAllSources().length;
@@ -3451,7 +3451,7 @@ export default function abilityTest() {
       const src = BookSourceManager.getInstance();
       const s: BookSource = {
         url: 'https://adv3-avail.com', name: '可用性测试', code: 'c',
-        available: false, enabled: true, lastCheckTime: 0,
+        available: false, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       src.addSource(s);
       const enabled = src.getSources();
@@ -3765,7 +3765,7 @@ export default function abilityTest() {
       const emptyBefore = src.getAllSources().filter(s => s.url === '').length;
       const s: BookSource = {
         url: '', name: '空URL源', code: 'c',
-        available: true, enabled: true, lastCheckTime: 0,
+        available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
       };
       src.addSource(s);
       src.addSource(s);
@@ -4753,8 +4753,8 @@ export default function abilityTest() {
     it('ADV_BSM_addSource_emptyUrl_notDeduplicated', 0, () => {
       // 设计 §4.2: url === '' 时不参与去重——findIndex 条件含 source.url !== '' 守卫。
       const src = BookSourceManager.getInstance();
-      const s1: BookSource = { name: 'ADV_FILL_TEST_empty1', url: '', code: 't1', enabled: true, available: false, lastCheckTime: 0 };
-      const s2: BookSource = { name: 'ADV_FILL_TEST_empty2', url: '', code: 't2', enabled: true, available: false, lastCheckTime: 0 };
+      const s1: BookSource = { name: 'ADV_FILL_TEST_empty1', url: '', code: 't1', enabled: true, available: false, lastCheckTime: 0 , respondTime: 0, weight: 0 };
+      const s2: BookSource = { name: 'ADV_FILL_TEST_empty2', url: '', code: 't2', enabled: true, available: false, lastCheckTime: 0 , respondTime: 0, weight: 0 };
       src.addSource(s1);
       src.addSource(s2);
       const emptyCount = src.getAllSources().filter(s => s.url === '').length;
@@ -4777,7 +4777,7 @@ export default function abilityTest() {
       // 设计 §4.2: removeSource 后 getSources 不包含。
       const src = BookSourceManager.getInstance();
       const testUrl = 'https://adv-fill-test-remove.test';
-      const testSource: BookSource = { name: 'ADV_FILL_TEST_remove', url: testUrl, code: '{}', enabled: true, available: false, lastCheckTime: 0 };
+      const testSource: BookSource = { name: 'ADV_FILL_TEST_remove', url: testUrl, code: '{}', enabled: true, available: false, lastCheckTime: 0 , respondTime: 0, weight: 0 };
       src.addSource(testSource);
       expect(true).assertEqual(src.getSource(testUrl) !== null);
       src.removeSource(testUrl);

@@ -4,6 +4,9 @@ import { ContentCache } from '../common/ContentCache';
 import { TTSManager } from '../common/TTSManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { truncateToLatestLines, EXPORT_LINE_LIMIT } from '../common/LogExporter';
+import { sortByRespondTime, sortByWeightAndTime } from '../common/SourceSort';
+import { canRequest, releaseRequest, isInFlight, clearAllInFlight } from '../common/SourceRateLimiter';
+import { AudioInterruptHandler } from '../common/AudioInterruptHandler';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'SelfTest';
@@ -172,7 +175,7 @@ export class SelfTest {
     results.push(SelfTest.check('BookSource parseSourceCode invalid', invalidParsed === null, `parsed=${invalidParsed === null ? 'null' : 'not-null'}`));
     const testSource: BookSource = {
       url: 'https://code-test.com', name: '代码测试源', code: 'var x=1',
-      available: true, enabled: true, lastCheckTime: 0,
+      available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
     };
     src.addSource(testSource);
     const retrievedCode = src.getSourceCode('https://code-test.com');
@@ -231,7 +234,7 @@ export class SelfTest {
     results.push(SelfTest.check('TTS splitText preserves paragraphs', fiveChunks.length === 5, `paras=${fiveChunks.length} chunks=${fiveChunks.length}`));
     const codeSrc: BookSource = {
       url: 'https://preserve.com', name: '保留代码', code: 'function search(){return []}',
-      available: false, enabled: true, lastCheckTime: 0,
+      available: false, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0,
     };
     src.addSource(codeSrc);
     const preservedCode = src.getSourceCode('https://preserve.com');
@@ -272,6 +275,63 @@ export class SelfTest {
     results.push(SelfTest.check('LogExport truncateToLatestLines trailing newline',
       truncNlLines.length === 2 && truncNlLines[0] === 'b' && truncNlLines[1] === 'c',
       `lines=${truncNlLines.length} result='${truncNl}'`));
+    // ─── SourceSort tests ───────────────────────────────
+    const sortSrc1: BookSource = { name: 'slow', url: 'https://slow.com', code: '', enabled: true, available: true, lastCheckTime: 0, respondTime: 3000, weight: 0 };
+    const sortSrc2: BookSource = { name: 'fast', url: 'https://fast.com', code: '', enabled: true, available: true, lastCheckTime: 0, respondTime: 500, weight: 0 };
+    const sortSrc3: BookSource = { name: 'mid', url: 'https://mid.com', code: '', enabled: true, available: true, lastCheckTime: 0, respondTime: 1500, weight: 0 };
+    const sortResult = sortByRespondTime([sortSrc1, sortSrc2, sortSrc3]);
+    results.push(SelfTest.check('SourceSort sortByRespondTime correctness',
+      sortResult[0].name === 'fast' && sortResult[1].name === 'mid' && sortResult[2].name === 'slow',
+      `order=${sortResult.map(s => s.name).join(',')}`));
+    const emptySort = sortByRespondTime([]);
+    results.push(SelfTest.check('SourceSort sortByRespondTime empty array',
+      emptySort.length === 0, `len=${emptySort.length}`));
+    const sameSrc1: BookSource = { name: 'a', url: 'https://a.com', code: '', enabled: true, available: true, lastCheckTime: 0, respondTime: 1000, weight: 0 };
+    const sameSrc2: BookSource = { name: 'b', url: 'https://b.com', code: '', enabled: true, available: true, lastCheckTime: 0, respondTime: 1000, weight: 0 };
+    const sameSrc3: BookSource = { name: 'c', url: 'https://c.com', code: '', enabled: true, available: true, lastCheckTime: 0, respondTime: 1000, weight: 0 };
+    const sameResult = sortByRespondTime([sameSrc1, sameSrc2, sameSrc3]);
+    results.push(SelfTest.check('SourceSort same respondTime preserves original order',
+      sameResult[0].name === 'a' && sameResult[1].name === 'b' && sameResult[2].name === 'c',
+      `order=${sameResult.map(s => s.name).join(',')}`));
+    const wSrc1: BookSource = { name: 'low-w-fast', url: 'https://lw1.com', code: '', enabled: true, available: true, lastCheckTime: 0, respondTime: 100, weight: 1 };
+    const wSrc2: BookSource = { name: 'high-w-slow', url: 'https://hw2.com', code: '', enabled: true, available: true, lastCheckTime: 0, respondTime: 5000, weight: 10 };
+    const wResult = sortByWeightAndTime([wSrc1, wSrc2]);
+    results.push(SelfTest.check('SourceSort sortByWeightAndTime weight priority',
+      wResult[0].name === 'high-w-slow' && wResult[1].name === 'low-w-fast',
+      `order=${wResult.map(s => s.name).join(',')}`));
+    results.push(SelfTest.check('SourceSort does not mutate original array',
+      [sortSrc1, sortSrc2, sortSrc3][0].name === 'slow',
+      `first=${sortSrc1.name}`));
+    // ─── SourceRateLimiter tests ─────────────────────────
+    clearAllInFlight();
+    results.push(SelfTest.check('SourceRateLimiter first request allowed',
+      canRequest('https://test-ratelimit.com') === true, `allowed=true`));
+    results.push(SelfTest.check('SourceRateLimiter duplicate request rejected',
+      canRequest('https://test-ratelimit.com') === false, `allowed=false`));
+    results.push(SelfTest.check('SourceRateLimiter different URL allowed',
+      canRequest('https://other-url.com') === true, `allowed=true`));
+    results.push(SelfTest.check('SourceRateLimiter isInFlight true for active',
+      isInFlight('https://test-ratelimit.com') === true, `inFlight=true`));
+    releaseRequest('https://test-ratelimit.com');
+    results.push(SelfTest.check('SourceRateLimiter released URL not in flight',
+      isInFlight('https://test-ratelimit.com') === false, `inFlight=false`));
+    results.push(SelfTest.check('SourceRateLimiter re-request after release allowed',
+      canRequest('https://test-ratelimit.com') === true, `allowed=true`));
+    clearAllInFlight();
+    results.push(SelfTest.check('SourceRateLimiter clearAll empties set',
+      isInFlight('https://test-ratelimit.com') === false && isInFlight('https://other-url.com') === false,
+      `both=false`));
+    // ─── AudioInterruptHandler tests ────────────────────
+    const interruptHandler = AudioInterruptHandler.getInstance();
+    interruptHandler.resetInterruptState();
+    results.push(SelfTest.check('AudioInterruptHandler initial state false',
+      interruptHandler.wasPlayingBeforeInterruptEvent() === false, `was=${interruptHandler.wasPlayingBeforeInterruptEvent()}`));
+    // Simulate interrupt state (we cannot test actual AVSession in unit test, but verify state logic)
+    interruptHandler.resetInterruptState();
+    results.push(SelfTest.check('AudioInterruptHandler reset works',
+      interruptHandler.wasPlayingBeforeInterruptEvent() === false, `was=${interruptHandler.wasPlayingBeforeInterruptEvent()}`));
+    results.push(SelfTest.check('AudioInterruptHandler singleton same instance',
+      AudioInterruptHandler.getInstance() === interruptHandler, `same=${AudioInterruptHandler.getInstance() === interruptHandler}`));
     // Log summary
     const passed = results.filter(r => r.passed).length;
     const failed = results.filter(r => !r.passed).length;
