@@ -45,6 +45,8 @@ import { audio } from '@kit.AudioKit';
 import { SwitchSourceManager, SourceOption } from '../../../main/ets/common/SwitchSourceManager';
 import { BookshelfNavHelper } from '../../../main/ets/common/BookshelfNavHelper';
 import { SleepTimerHelper } from '../../../main/ets/common/SleepTimerHelper';
+import { TtsEngineType, engineTypeName, engineTypeDesc, parseEngineType, engineTypeToString } from '../../../main/ets/common/TtsEngineType';
+import { buildMultiTtsUrl, MULTITTS_BASE_URL } from '../../../main/ets/common/MultiTtsEngine';
 
 const DOMAIN = 0x9901;
 const TAG = 'ohosTest';
@@ -7412,6 +7414,221 @@ export default function abilityTest() {
       });
       helper.stop();
       expect(helper.isRunning()).assertEqual(false);
+    });
+  });
+
+  describe('TtsEngineTypeTest', () => {
+    /**
+     * TtsEngineType 纯函数测试
+     */
+
+    it('engineTypeName_SYSTEM', 0, () => {
+      expect('系统TTS').assertEqual(engineTypeName(TtsEngineType.SYSTEM));
+    });
+
+    it('engineTypeName_MULTITTS', 0, () => {
+      expect('MultiTTS转发器').assertEqual(engineTypeName(TtsEngineType.MULTITTS));
+    });
+
+    it('engineTypeDesc_SYSTEM', 0, () => {
+      expect('默认，离线可用').assertEqual(engineTypeDesc(TtsEngineType.SYSTEM));
+    });
+
+    it('engineTypeDesc_MULTITTS', 0, () => {
+      expect('需安装MultiTTS应用，音质更好').assertEqual(engineTypeDesc(TtsEngineType.MULTITTS));
+    });
+
+    it('parseEngineType_0_returnsSYSTEM', 0, () => {
+      expect(TtsEngineType.SYSTEM).assertEqual(parseEngineType('0'));
+    });
+
+    it('parseEngineType_1_returnsMULTITTS', 0, () => {
+      expect(TtsEngineType.MULTITTS).assertEqual(parseEngineType('1'));
+    });
+
+    it('parseEngineType_MULTITTS_returnsMULTITTS', 0, () => {
+      expect(TtsEngineType.MULTITTS).assertEqual(parseEngineType('MULTITTS'));
+    });
+
+    it('parseEngineType_empty_returnsSYSTEM', 0, () => {
+      expect(TtsEngineType.SYSTEM).assertEqual(parseEngineType(''));
+    });
+
+    it('parseEngineType_garbage_returnsSYSTEM', 0, () => {
+      expect(TtsEngineType.SYSTEM).assertEqual(parseEngineType('garbage'));
+    });
+
+    it('parseEngineType_whitespace_trimmed', 0, () => {
+      expect(TtsEngineType.MULTITTS).assertEqual(parseEngineType('  1  '));
+    });
+
+    it('engineTypeToString_SYSTEM', 0, () => {
+      expect('0').assertEqual(engineTypeToString(TtsEngineType.SYSTEM));
+    });
+
+    it('engineTypeToString_MULTITTS', 0, () => {
+      expect('1').assertEqual(engineTypeToString(TtsEngineType.MULTITTS));
+    });
+
+    it('roundTrip_SYSTEM', 0, () => {
+      const str = engineTypeToString(TtsEngineType.SYSTEM);
+      expect(TtsEngineType.SYSTEM).assertEqual(parseEngineType(str));
+    });
+
+    it('roundTrip_MULTITTS', 0, () => {
+      const str = engineTypeToString(TtsEngineType.MULTITTS);
+      expect(TtsEngineType.MULTITTS).assertEqual(parseEngineType(str));
+    });
+  });
+
+  describe('MultiTtsUrlTest', () => {
+    /**
+     * MultiTtsEngine URL构建测试
+     */
+
+    it('buildUrl_containsBase', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 1.0, 1.0);
+      expect(true).assertEqual(url.startsWith(MULTITTS_BASE_URL));
+    });
+
+    it('buildUrl_containsTextParam', 0, () => {
+      const url = buildMultiTtsUrl('你好世界', '', 1.0, 1.0, 1.0);
+      expect(true).assertEqual(url.includes('text='));
+    });
+
+    it('buildUrl_textUrlEncoded', 0, () => {
+      const url = buildMultiTtsUrl('你好', '', 1.0, 1.0, 1.0);
+      expect(true).assertEqual(url.includes(encodeURIComponent('你好')));
+    });
+
+    it('buildUrl_noVoiceParam_whenEmpty', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 1.0, 1.0);
+      expect(false).assertEqual(url.includes('voice='));
+    });
+
+    it('buildUrl_hasVoiceParam_whenProvided', 0, () => {
+      const url = buildMultiTtsUrl('测试', 'voice123', 1.0, 1.0, 1.0);
+      expect(true).assertEqual(url.includes('voice=voice123'));
+    });
+
+    it('buildUrl_hasSpeedParam', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.5, 1.0, 1.0);
+      expect(true).assertEqual(url.includes('speed=1.5'));
+    });
+
+    it('buildUrl_speedClampedLow', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 0.1, 1.0, 1.0);
+      expect(true).assertEqual(url.includes('speed=0.5'));
+    });
+
+    it('buildUrl_speedClampedHigh', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 5.0, 1.0, 1.0);
+      expect(true).assertEqual(url.includes('speed=2'));
+    });
+
+    it('buildUrl_speedNaN_defaultsTo1', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', NaN, 1.0, 1.0);
+      expect(true).assertEqual(url.includes('speed=1'));
+    });
+
+    it('buildUrl_hasPitchParam', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 1.2, 1.0);
+      expect(true).assertEqual(url.includes('pitch=1.2'));
+    });
+
+    it('buildUrl_pitchClampedLow', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 0.1, 1.0);
+      expect(true).assertEqual(url.includes('pitch=0.5'));
+    });
+
+    it('buildUrl_pitchClampedHigh', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 5.0, 1.0);
+      expect(true).assertEqual(url.includes('pitch=1.5'));
+    });
+
+    it('buildUrl_hasVolumeParam', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 1.0, 0.8);
+      expect(true).assertEqual(url.includes('volume=0.8'));
+    });
+
+    it('buildUrl_volumeClampedHigh', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 1.0, 5.0);
+      expect(true).assertEqual(url.includes('volume=1'));
+    });
+
+    it('buildUrl_volumeClampedLow', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 1.0, -1.0);
+      expect(true).assertEqual(url.includes('volume=0'));
+    });
+
+    it('buildUrl_hasFormatWav', 0, () => {
+      const url = buildMultiTtsUrl('测试', '', 1.0, 1.0, 1.0);
+      expect(true).assertEqual(url.includes('format=wav'));
+    });
+
+    it('buildUrl_specialCharsEncoded', 0, () => {
+      const url = buildMultiTtsUrl('text with & and = signs', '', 1.0, 1.0, 1.0);
+      expect(false).assertEqual(url.includes('text with & and = signs'));
+      expect(true).assertEqual(url.includes(encodeURIComponent('text with & and = signs')));
+    });
+
+    it('buildUrl_emptyText_stillBuilds', 0, () => {
+      const url = buildMultiTtsUrl('', '', 1.0, 1.0, 1.0);
+      expect(true).assertEqual(url.startsWith(MULTITTS_BASE_URL));
+    });
+  });
+
+  describe('TtsEngineSwitchTest', () => {
+    /**
+     * 引擎切换逻辑测试 — 通过TTSManager API验证
+     */
+
+    it('ttsManager_getEngineType_defaultSystem', 0, () => {
+      const tts = TTSManager.getInstance();
+      // Default before init may vary, but setEngineType should work
+      tts.setEngineType(TtsEngineType.SYSTEM);
+      expect(TtsEngineType.SYSTEM).assertEqual(tts.getEngineType());
+    });
+
+    it('ttsManager_setEngineType_multiTts', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.setEngineType(TtsEngineType.MULTITTS);
+      expect(TtsEngineType.MULTITTS).assertEqual(tts.getEngineType());
+    });
+
+    it('ttsManager_setEngineType_backToSystem', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.setEngineType(TtsEngineType.MULTITTS);
+      tts.setEngineType(TtsEngineType.SYSTEM);
+      expect(TtsEngineType.SYSTEM).assertEqual(tts.getEngineType());
+    });
+
+    it('ttsManager_isEngineReady_multiTts_true', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.setEngineType(TtsEngineType.MULTITTS);
+      // MultiTTS doesn't need init(), isEngineReady should return true
+      expect(true).assertEqual(tts.isEngineReady());
+    });
+
+    it('ttsManager_shutdown_multiTts_noCrash', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.setEngineType(TtsEngineType.MULTITTS);
+      tts.shutdown();
+      expect(false).assertEqual(tts.isCurrentlyPlaying());
+    });
+
+    it('ttsManager_clear_multiTts_noCrash', 0, () => {
+      const tts = TTSManager.getInstance();
+      tts.setEngineType(TtsEngineType.MULTITTS);
+      tts.clear();
+      expect(false).assertEqual(tts.hasContent());
+    });
+
+    it('storage_getTtsEngine_defaultSystem', 0, async () => {
+      // Reset to SYSTEM to test default behavior
+      await Storage.getInstance().putTtsEngine(TtsEngineType.SYSTEM);
+      const engine = Storage.getInstance().getTtsEngine();
+      expect(TtsEngineType.SYSTEM).assertEqual(engine);
     });
   });
 }

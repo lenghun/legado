@@ -4,19 +4,24 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
 import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS, PENDING_COMPLETE_MS } from './TTSTypes';
-import { VoiceSelector } from './VoiceSelector';
 import { FileLogger } from './FileLogger';
+import { TtsEngineType, parseEngineType } from './TtsEngineType';
+import { MultiTtsEngine } from './MultiTtsEngine';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
+export { TtsEngineType, engineTypeName, parseEngineType } from './TtsEngineType';
 
 const TAG = 'TTSManager';
 const DOMAIN = 0x9902;
 const MAX_CHUNK_LENGTH = 8000;
 const SPEED_KEY = 'tts_speed';
+const ENGINE_KEY = 'tts_engine';
 
 export class TTSManager {
   private static instance: TTSManager | null = null;
   private engine: textToSpeech.TextToSpeechEngine | null = null;
+  private engineType: TtsEngineType = TtsEngineType.SYSTEM;
+  private multiTts: MultiTtsEngine = MultiTtsEngine.getInstance();
   private chunks: string[] = [];
   private chunkParaMap: number[][] = [];
   private currentChunkIndex: number = 0;
@@ -57,31 +62,93 @@ export class TTSManager {
     if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
   }
 
+  /**
+   * 获取当前引擎类型。
+   */
+  getEngineType(): TtsEngineType { return this.engineType; }
+
+  /**
+   * 设置引擎类型（供SettingsView调用）。
+   * 如果引擎类型变化，需要recreate。
+   */
+  setEngineType(type: TtsEngineType): void {
+    if (this.engineType !== type) {
+      this.engineType = type;
+      Storage.getInstance().put(ENGINE_KEY, type === TtsEngineType.MULTITTS ? '1' : '0');
+    }
+  }
+
   async init(): Promise<void> {
-    if (this.engine) { return; }
+    // 读取引擎类型
+    const savedEngine = Storage.getInstance().get(ENGINE_KEY, '0');
+    this.engineType = parseEngineType(savedEngine);
+
+    // 读取语速
     try { this.speed = parseFloat(Storage.getInstance().get(SPEED_KEY, '1.0')) || 1.0; } catch (e) { this.speed = 1.0; }
+
+    if (this.engineType === TtsEngineType.MULTITTS) {
+      // MultiTTS引擎 — 不需要createEngine，直接初始化参数
+      this.multiTts.setParams('', this.speed, 1.0, 1.0);
+      FileLogger.getInstance().log(TAG, '[init] MultiTTS engine ready');
+      if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
+      return;
+    }
+
+    // 系统TTS引擎
+    if (this.engine) { return; }
     try {
-      this.engine = await VoiceSelector.getInstance().createEngine();
+      this.engine = await this.createSystemEngine();
       this.engine.setListener(this.createListener());
-      FileLogger.getInstance().log(TAG, '[init] engine created (v2 playType:1)');
+      FileLogger.getInstance().log(TAG, '[init] system engine created (v2 playType:1)');
       if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
     } catch (e) { const err = e as BusinessError; hilog.error(DOMAIN, TAG, '[init] FAILED: %s', err.message); throw new Error(err.message); }
   }
 
+  /**
+   * 创建系统TTS引擎（原VoiceSelector逻辑，person=0默认）。
+   */
+  private async createSystemEngine(): Promise<textToSpeech.TextToSpeechEngine> {
+    hilog.info(DOMAIN, TAG, '[createSystemEngine] language=zh-CN person=0');
+    const initParams: textToSpeech.CreateEngineParams = {
+      language: 'zh-CN', person: 0, online: 1,
+      extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'EngineName' } as Record<string, Object>,
+    };
+    try {
+      const engine = await textToSpeech.createEngine(initParams);
+      hilog.info(DOMAIN, TAG, '[createSystemEngine] OK');
+      return engine;
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, '[createSystemEngine] FAILED: %s', String(e));
+      throw new Error(String(e));
+    }
+  }
+
   async recreateEngine(): Promise<void> {
+    if (this.engineType === TtsEngineType.MULTITTS) {
+      this.multiTts.shutdown();
+      this.multiTts.setParams('', this.speed, 1.0, 1.0);
+      FileLogger.getInstance().log(TAG, '[recreateEngine] MultiTTS reset');
+      return;
+    }
     if (this.engine) { try { this.engine.shutdown(); } catch (e) { hilog.warn(DOMAIN, TAG, '[recreateEngine] shutdown: %s', (e as Error).message); } this.engine = null; }
     await this.init();
   }
 
   speak(text: string, startChunk: number = 0): void {
-    if (!this.engine) { this.pendingText = text; this.pendingStartChunk = startChunk; return; }
+    if (this.engineType === TtsEngineType.SYSTEM && !this.engine) {
+      this.pendingText = text; this.pendingStartChunk = startChunk; return;
+    }
     const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
     this.chunks = r.chunks; this.chunkParaMap = r.chunkParaMap;
     this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
-    const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
-    if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
-    FileLogger.getInstance().log(TAG, `[speak] len=${text.length} chunks=${this.chunks.length}`);
+    if (this.engineType === TtsEngineType.MULTITTS) {
+      this.speakCurrentChunkMultiTts();
+    } else {
+      const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
+      if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
+    }
+    FileLogger.getInstance().log(TAG, `[speak] engine=${this.engineType === TtsEngineType.MULTITTS ? 'MultiTTS' : 'SYSTEM'} len=${text.length} chunks=${this.chunks.length}`);
   }
 
   preloadNextChunks(text: string): void {
@@ -95,8 +162,12 @@ export class TTSManager {
     this.chunks = this.nextChunks; this.chunkParaMap = this.nextChunkParaMap;
     this.nextChunks = []; this.nextChunkParaMap = [];
     this.currentChunkIndex = 0; this.isPlaying = true;
-    this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
-    this.doSpeak();
+    if (this.engineType === TtsEngineType.MULTITTS) {
+      this.speakCurrentChunkMultiTts();
+    } else {
+      this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
+      this.doSpeak();
+    }
     FileLogger.getInstance().log(TAG, `[speakPreloaded] chunks=${this.chunks.length}`);
     return true;
   }
@@ -107,6 +178,8 @@ export class TTSManager {
   }
 
   getCurrentParagraphIdx(): number { return getParagraphIdx(this.chunkParaMap, this.currentChunkIndex); }
+
+  // ─── 系统TTS路径 ───
 
   speakCurrentChunk(): void {
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
@@ -127,6 +200,51 @@ export class TTSManager {
       this.engine.speak(this.chunks[this.currentChunkIndex], params);
     } catch (e) { hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e)); this.isPlaying = false; this.notifyState(); }
     FileLogger.getInstance().log(TAG, `[doSpeak] idx=${this.currentChunkIndex}/${this.chunks.length} reqId=${this.requestId}`);
+  }
+
+  // ─── MultiTTS路径 ───
+
+  private speakCurrentChunkMultiTts(): void {
+    if (this.currentChunkIndex >= this.chunks.length) {
+      this.isPlaying = false; this.notifyState();
+      if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
+      return;
+    }
+    this.isSpeakingLock = true;
+    this.multiTts.setParams('', this.speed, 1.0, 1.0);
+    this.multiTts.speakChunk(
+      this.chunks[this.currentChunkIndex],
+      this.speed,
+      () => {
+        // onComplete
+        FileLogger.getInstance().log(TAG, `[multiTts onComplete] idx=${this.currentChunkIndex}/${this.chunks.length}`);
+        this.isSpeakingLock = false;
+        if (!this.isPlaying) { return; }
+        this.currentChunkIndex++;
+        if (this.currentChunkIndex < this.chunks.length) {
+          this.speakCurrentChunkMultiTts();
+        } else {
+          this.isPlaying = false; this.notifyState();
+          if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
+        }
+      },
+      (code: number, msg: string) => {
+        // onError
+        FileLogger.getInstance().logCritical(TAG, `[multiTts onError] code=${code} msg=${msg}`);
+        this.isSpeakingLock = false;
+        const wasPlaying = this.isPlaying;
+        this.isPlaying = false; this.notifyState();
+        if (!wasPlaying) return;
+        this.currentChunkIndex++;
+        if (this.currentChunkIndex < this.chunks.length) {
+          this.isPlaying = true;
+          this.speakCurrentChunkMultiTts();
+        } else {
+          this.triggerChapterComplete();
+        }
+      },
+    );
+    this.notifyState();
   }
 
   onChunkComplete(): void {
@@ -189,15 +307,27 @@ export class TTSManager {
   }
 
   pause(): void {
-    if (!this.engine) return;
     if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
     this.isSpeakingLock = false;
     this.isPlaying = false; this.lastCompletedReqId = this.requestId;
-    this.lastStopTime = Date.now(); this.engine.stop(); this.notifyState();
+    this.lastStopTime = Date.now();
+    if (this.engineType === TtsEngineType.MULTITTS) {
+      this.multiTts.stop();
+    } else if (this.engine) {
+      this.engine.stop();
+    }
+    this.notifyState();
     FileLogger.getInstance().log(TAG, 'pause');
   }
 
   resume(): void {
+    if (this.engineType === TtsEngineType.MULTITTS) {
+      if (this.currentChunkIndex >= this.chunks.length) return;
+      this.isPlaying = true;
+      this.speakCurrentChunkMultiTts();
+      FileLogger.getInstance().log(TAG, `[resume] MultiTTS idx=${this.currentChunkIndex}`);
+      return;
+    }
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) return;
     this.isPlaying = true; this.speakCurrentChunk();
     FileLogger.getInstance().log(TAG, `resume idx=${this.currentChunkIndex}`);
@@ -216,19 +346,27 @@ export class TTSManager {
     if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
     this.isSpeakingLock = false;
     this.lastCompletedReqId = this.requestId; this.lastStopTime = Date.now();
-    if (this.engine) this.engine.stop();
+    if (this.engineType === TtsEngineType.MULTITTS) {
+      this.multiTts.stop();
+    } else if (this.engine) {
+      this.engine.stop();
+    }
     afterStop();
-    if (shouldSpeak) { this.speakCurrentChunk(); } else { this.notifyState(); }
+    if (shouldSpeak) {
+      if (this.engineType === TtsEngineType.MULTITTS) { this.speakCurrentChunkMultiTts(); } else { this.speakCurrentChunk(); }
+    } else { this.notifyState(); }
   }
 
   getSpeed(): number { return this.speed; }
   getCurrentChunk(): number { return this.currentChunkIndex; }
-  isEngineReady(): boolean { return this.engine !== null; }
+  isEngineReady(): boolean {
+    if (this.engineType === TtsEngineType.MULTITTS) { return true; }
+    return this.engine !== null;
+  }
   hasContent(): boolean { return this.chunks.length > 0; }
   isCurrentlyPlaying(): boolean { return this.isPlaying; }
   isSpeakingLocked(): boolean { return this.isSpeakingLock; }
   getRecoveryTimerId(): number { return this.recoveryTimerId; }
-  getPerson(): number { return VoiceSelector.getInstance().getPerson(); }
   getLastCompleteTime(): number { return this.lastCompleteTime; }
 
   clear(): void {
@@ -243,7 +381,12 @@ export class TTSManager {
 
   shutdown(): void {
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
-    if (this.engine) { try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'shutdown failed: %s', String(e)); } this.engine = null; }
+    if (this.engineType === TtsEngineType.MULTITTS) {
+      this.multiTts.shutdown();
+    } else if (this.engine) {
+      try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'shutdown failed: %s', String(e)); }
+      this.engine = null;
+    }
     this.isPlaying = false; this.chunks = []; this.isSpeakingLock = false;
   }
 }

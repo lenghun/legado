@@ -1,13 +1,24 @@
-import { textToSpeech } from '@kit.CoreSpeechKit';
-import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { TtsEngineType, parseEngineType, engineTypeName } from './TtsEngineType';
+
+/**
+ * VoiceSelector — TTS引擎选择器
+ *
+ * 原 person/listVoices/downloadVoice 逻辑已删除。
+ * 现在只管理引擎类型（系统TTS / MultiTTS转发器）。
+ *
+ * 引擎创建逻辑已移入 TTSManager（createSystemEngine / MultiTtsEngine.speakChunk）。
+ * 本类只负责读取/持久化用户选择的引擎类型。
+ */
 
 const TAG = 'VoiceSelector';
 const DOMAIN = 0x9902;
+const ENGINE_KEY = 'tts_engine';
 
 export class VoiceSelector {
   private static instance: VoiceSelector | null = null;
-  private person: number = 0;
+  private engineType: TtsEngineType = TtsEngineType.SYSTEM;
 
   private constructor() {}
 
@@ -16,53 +27,32 @@ export class VoiceSelector {
     return VoiceSelector.instance;
   }
 
-    loadSaved(): number {
+  /**
+   * 从Storage加载保存的引擎类型。
+   * 默认为系统TTS。
+   */
+  loadSaved(): TtsEngineType {
     try {
-      const savedPerson = Storage.getInstance().get('tts_person', '0');
-      this.person = parseInt(savedPerson) || 0;
-      if (this.person !== 0) {
-        hilog.warn(DOMAIN, TAG, '[loadSaved] person=%d 非默认，清除回0', this.person);
-        this.person = 0;
-        Storage.getInstance().put('tts_person', '0');
-        Storage.getInstance().put('tts_person_desc', '默认');
-      }
-    } catch (e) { this.person = 0; }
-    return this.person;
+      const saved = Storage.getInstance().get(ENGINE_KEY, '0');
+      this.engineType = parseEngineType(saved);
+    } catch (e) {
+      this.engineType = TtsEngineType.SYSTEM;
+    }
+    hilog.info(DOMAIN, TAG, '[loadSaved] engineType=%s', engineTypeName(this.engineType));
+    return this.engineType;
   }
 
-  getPerson(): number { return this.person; }
+  /**
+   * 获取当前引擎类型。
+   */
+  getEngineType(): TtsEngineType { return this.engineType; }
 
-    async createEngine(): Promise<textToSpeech.TextToSpeechEngine> {
-    hilog.info(DOMAIN, TAG, '[createEngine] person=%d language=zh-CN', this.person);
-    const initParams: textToSpeech.CreateEngineParams = {
-      language: 'zh-CN', person: this.person, online: 1,
-      extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'EngineName' } as Record<string, Object>,
-    };
-    try {
-      const engine = await textToSpeech.createEngine(initParams);
-      hilog.info(DOMAIN, TAG, '[createEngine] OK — engine created');
-      return engine;
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, '[createEngine] FAILED: %s', String(e));
-      if (this.person !== 0) {
-        hilog.info(DOMAIN, TAG, '[createEngine] retry with person=0 (default)');
-        this.person = 0;
-        Storage.getInstance().put('tts_person', '0');
-        Storage.getInstance().put('tts_person_desc', '默认');
-        const fallbackParams: textToSpeech.CreateEngineParams = {
-          language: 'zh-CN', person: 0, online: 1,
-          extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'EngineName' } as Record<string, Object>,
-        };
-        try {
-          const engine = await textToSpeech.createEngine(fallbackParams);
-          hilog.info(DOMAIN, TAG, '[createEngine] OK with person=0 (fallback)');
-          return engine;
-        } catch (e2) {
-          hilog.error(DOMAIN, TAG, '[createEngine] fallback FAILED: %s', String(e2));
-          throw new Error(String(e2));
-        }
-      }
-      throw new Error(String(e));
-    }
+  /**
+   * 设置引擎类型并持久化。
+   */
+  setEngineType(type: TtsEngineType): void {
+    this.engineType = type;
+    Storage.getInstance().put(ENGINE_KEY, type === TtsEngineType.MULTITTS ? '1' : '0');
+    hilog.info(DOMAIN, TAG, '[setEngineType] type=%s', engineTypeName(type));
   }
 }

@@ -6,6 +6,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LogExporter } from '../common/LogExporter';
 import { BUTTON_RADIUS, APP_VERSION, SETTING_SECTION_FONT_SIZE, SETTING_TITLE_FONT_SIZE,
   SETTING_SUBTITLE_FONT_SIZE, SETTING_ARROW_FONT_SIZE, BUTTON_FONT_SIZE } from '../common/StyleSpec';
+import { Storage } from '../common/Storage';
+import { TtsEngineType, engineTypeName, engineTypeDesc } from '../common/TtsEngineType';
+import { TTSManager } from '../common/TTSManager';
 
 const TAG = 'SettingsView';
 
@@ -14,13 +17,19 @@ export struct SettingsView {
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
   @State cacheSize: number = 0;
   @State statusBarInset: number = 36;
+  @State ttsEngineType: TtsEngineType = TtsEngineType.SYSTEM;
+  @State ttsSpeed: number = 1.0;
 
   onRefresh(): void {
     this.cacheSize = ContentCache.getInstance().getCacheSize();
+    this.ttsEngineType = Storage.getInstance().getTtsEngine();
+    try { this.ttsSpeed = parseFloat(Storage.getInstance().get('tts_speed', '1.0')) || 1.0; } catch (e) { this.ttsSpeed = 1.0; }
   }
 
   async aboutToAppear() {
     this.cacheSize = ContentCache.getInstance().getCacheSize();
+    this.ttsEngineType = Storage.getInstance().getTtsEngine();
+    try { this.ttsSpeed = parseFloat(Storage.getInstance().get('tts_speed', '1.0')) || 1.0; } catch (e) { this.ttsSpeed = 1.0; }
     try {
       const mainWin = await window.getLastWindow(getContext(this));
       const area = mainWin.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
@@ -49,6 +58,44 @@ export struct SettingsView {
     } else {
       showAlert('导出日志', result.message, '知道了', () => {});
     }
+  }
+
+  private selectTtsEngine(type: TtsEngineType): void {
+    this.ttsEngineType = type;
+    Storage.getInstance().putTtsEngine(type);
+    TTSManager.getInstance().setEngineType(type);
+    TTSManager.getInstance().recreateEngine();
+  }
+
+  private showTtsEnginePicker(): void {
+    AlertDialog.show({
+      title: '选择TTS引擎',
+      message: `当前：${engineTypeName(this.ttsEngineType)}\n\n` +
+        '1. 系统TTS\n   默认，离线可用，无需安装额外应用\n\n' +
+        '2. MultiTTS转发器\n   需安装MultiTTS应用，音质更好\n   通过HTTP API(127.0.0.1:8774)转发',
+      primaryButton: {
+        value: '系统TTS',
+        fontColor: $r('app.color.accent_blue'),
+        action: () => { this.selectTtsEngine(TtsEngineType.SYSTEM); },
+      },
+      secondaryButton: {
+        value: 'MultiTTS',
+        action: () => { this.selectTtsEngine(TtsEngineType.MULTITTS); },
+      },
+    });
+  }
+
+  private showSpeedPicker(): void {
+    const speeds: number[] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+    const labels: string[] = speeds.map((s: number) => `${s}x`);
+    const currentIdx = speeds.indexOf(this.ttsSpeed);
+    const selectedIdx = currentIdx >= 0 ? currentIdx : 2;
+    // 简单实现：用showAlert展示当前语速，用户通过按钮调节
+    showAlert('语速调节',
+      `当前语速：${this.ttsSpeed}x\n\n` +
+      '语速范围：0.5x ~ 2.0x\n' +
+      '在阅读页可通过语速按钮快速调节',
+      '知道了', () => {});
   }
 
   @Builder
@@ -85,6 +132,18 @@ export struct SettingsView {
 
   build() {
     Column() {
+      this.SectionHeader('朗读设置')
+      Column() {
+        this.SettingRow('TTS引擎', `${engineTypeName(this.ttsEngineType)} — ${engineTypeDesc(this.ttsEngineType)}`, true, () => {
+          this.showTtsEnginePicker();
+        })
+        this.DividerLine()
+        this.SettingRow('语速', `${this.ttsSpeed}x`, true, () => {
+          this.showSpeedPicker();
+        })
+      }
+      .backgroundColor($r('app.color.bg_card'))
+      .borderRadius(12).margin({ left: 16, right: 16 })
       this.SectionHeader('数据管理')
       Column() {
         this.SettingRow('章节缓存', `${this.cacheSize} 条已缓存`, true, () => {
