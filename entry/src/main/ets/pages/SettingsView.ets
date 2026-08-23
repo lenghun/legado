@@ -4,7 +4,8 @@ import { showAlert } from '../common/AlertDialogHelper';
 import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LogExporter } from '../common/LogExporter';
-import { BUTTON_RADIUS, APP_VERSION } from '../common/StyleSpec';
+import { BUTTON_RADIUS, APP_VERSION, SETTING_SECTION_FONT_SIZE, SETTING_TITLE_FONT_SIZE,
+  SETTING_SUBTITLE_FONT_SIZE, SETTING_ARROW_FONT_SIZE, BUTTON_FONT_SIZE } from '../common/StyleSpec';
 
 const TAG = 'SettingsView';
 
@@ -53,7 +54,7 @@ export struct SettingsView {
   @Builder
   SectionHeader(title: string) {
     Text(title)
-      .fontSize(13).fontColor($r('app.color.text_secondary'))
+      .fontSize(SETTING_SECTION_FONT_SIZE).fontColor($r('app.color.text_secondary'))
       .margin({ left: 20, bottom: 8, top: 24 })
   }
 
@@ -61,16 +62,16 @@ export struct SettingsView {
   SettingRow(title: string, subtitle: string, showArrow: boolean, action: () => void) {
     Row() {
       Column() {
-        Text(title).fontSize(16).fontColor($r('app.color.text_primary'))
+        Text(title).fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
         if (subtitle.length > 0) {
-          Text(subtitle).fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+          Text(subtitle).fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
         }
       }
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
       if (showArrow) {
         Text('›')
-          .fontSize(22).fontColor($r('app.color.text_hint')).width(24).textAlign(TextAlign.Center)
+          .fontSize(SETTING_ARROW_FONT_SIZE).fontColor($r('app.color.text_hint')).width(24).textAlign(TextAlign.Center)
       }
     }
     .width('100%').height(56).padding({ left: 20, right: 20 })
@@ -98,13 +99,13 @@ export struct SettingsView {
         this.DividerLine()
         Row() {
           Column() {
-            Text('清除缓存').fontSize(16).fontColor($r('app.color.text_primary'))
-            Text('删除所有已缓存的章节内容').fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+            Text('清除缓存').fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
+            Text('删除所有已缓存的章节内容').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
           }
           .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
           Button('清除')
-            .height(36).fontSize(14)
+            .height(36).fontSize(BUTTON_FONT_SIZE)
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue'))
             .borderRadius(BUTTON_RADIUS).padding({ left: 20, right: 20 })
             .enabled(this.cacheSize > 0)
@@ -127,13 +128,13 @@ export struct SettingsView {
         this.DividerLine()
         Row() {
           Column() {
-            Text('导出日志').fontSize(16).fontColor($r('app.color.text_primary'))
-            Text('导出日志文件到下载目录').fontSize(12).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+            Text('导出日志').fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
+            Text('导出日志文件到下载目录').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
           }
           .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
           Button('导出')
-            .height(36).fontSize(14)
+            .height(36).fontSize(BUTTON_FONT_SIZE)
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue'))
             .borderRadius(BUTTON_RADIUS).padding({ left: 20, right: 20 })
             .onClick(() => { this.exportLog(); })

@@ -1,5 +1,5 @@
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  LOADING_HINT_FONT_SIZE, TEXT_ON_BUTTON } from '../../common/StyleSpec';
+  LOADING_HINT_FONT_SIZE, TEXT_ON_BUTTON, TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE } from '../../common/StyleSpec';
 import { shouldShowReaderTopBar, shouldShowReaderActionButtons } from '../../common/UiVisibility';
 
 @Component
@@ -34,9 +34,9 @@ export struct ReaderTopBar {
         if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
           Row() {
             Column() {
-              Text(this.chapterName).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+              Text(this.chapterName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
               Text(`${this.bookName} · ${this.currentIdx + 1}/${this.totalChapters}章`)
-                .fontSize(12).fontColor($r('app.color.text_hint')).maxLines(1)
+                .fontSize(SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
             }.alignItems(HorizontalAlign.Start).layoutWeight(1)
           }.width('100%').padding({ left: 16, right: 16, top: 4, bottom: 8 })
         }

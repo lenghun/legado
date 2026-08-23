@@ -14,7 +14,7 @@ import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   TOP_BAR_BUTTON_HEIGHT, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
-  ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON } from '../common/StyleSpec';
+  ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE } from '../common/StyleSpec';
 
 const TAG = 'BookshelfView';
 
@@ -191,7 +191,7 @@ export struct BookshelfView {
                     }
                   }
                   if (item.lastChapterName) {
-                    Text('读到: ' + item.lastChapterName).fontSize(12).fontColor($r('app.color.text_hint')).maxLines(1)
+                    Text('读到: ' + item.lastChapterName).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
                   }
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
@@ -208,7 +208,7 @@ export struct BookshelfView {
                 })
               )
             }
-          })
+          }, (item: BookshelfItem) => item.bookKey)
         }
         .width('100%').layoutWeight(1)
         .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
@@ -224,7 +224,7 @@ export struct BookshelfView {
         Column({ space: 4 }) {
           LoadingProgress().width(28).height(28)
           if (this.searchProgress) {
-            Text(this.searchProgress).fontSize(12).fontColor($r('app.color.text_secondary'))
+            Text(this.searchProgress).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_secondary'))
           }
         }
         .width('100%').margin({ bottom: 12 })

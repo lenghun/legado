@@ -5,7 +5,8 @@ import { BookshelfManager } from '../common/BookshelfManager';
 import { doNetworkImport, scanQRCode } from './SourceActions';
 import { BUTTON_RADIUS, TOP_BAR_PADDING_H, TOP_BAR_BUTTON_HEIGHT, MORE_BUTTON_WIDTH,
   SMALL_BUTTON_HEIGHT, EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE,
-  STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON } from '../common/StyleSpec';
+  STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON, ICON_BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
+  STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, TAG_FONT_SIZE, SOURCE_NAME_FONT_SIZE } from '../common/StyleSpec';
 
 @Component
 export struct SourceView {
@@ -80,7 +81,7 @@ export struct SourceView {
           .backgroundColor($r('app.color.bg_button')).borderRadius(BUTTON_RADIUS).fontColor($r('app.color.text_primary'))
           .onChange((v: string) => { this.filterKeyword = v; this.applyFilter(); })
         Button('⋮', { type: ButtonType.Normal })
-          .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(18)
+          .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
           .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }.width('100%').padding(TOP_BAR_PADDING_H)
@@ -110,13 +111,13 @@ export struct SourceView {
       if (this.showImportInput) {
         Row({ space: TOP_BAR_PADDING_H }) {
           TextInput({ placeholder: '书源URL或合集链接', text: this.networkImportUrl })
-            .layoutWeight(1).height(36).fontSize(13)
+            .layoutWeight(1).height(36).fontSize(SEARCH_HINT_FONT_SIZE)
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
             .onChange((v: string) => { this.networkImportUrl = v })
-          Button('导入', { type: ButtonType.Normal }).height(36).fontSize(13)
+          Button('导入', { type: ButtonType.Normal }).height(36).fontSize(SEARCH_HINT_FONT_SIZE)
             .backgroundColor($r('app.color.accent_blue')).fontColor($r('app.color.bg_main')).borderRadius(BUTTON_RADIUS)
             .onClick(() => { if (this.networkImportUrl) { this.showImportInput = false; this.startNetworkImport(); } })
-          Button('取消', { type: ButtonType.Normal }).height(36).fontSize(13)
+          Button('取消', { type: ButtonType.Normal }).height(36).fontSize(SEARCH_HINT_FONT_SIZE)
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BUTTON_RADIUS)
             .onClick(() => { this.showImportInput = false; })
         }.width('100%').padding({ left: 12, right: 12, bottom: 8 })
@@ -124,29 +125,29 @@ export struct SourceView {
 
       if (this.checkStatus) {
         Row({ space: 8 }) { LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
-          Text(this.checkStatus).fontSize(13).fontColor($r('app.color.accent_blue'))
+          Text(this.checkStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
         }.width('100%').padding(12)
       }
       if (this.importStatus) {
         Row({ space: 8 }) { LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
-          Text(this.importStatus).fontSize(13).fontColor($r('app.color.accent_blue'))
+          Text(this.importStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
         }.width('100%').padding(12)
       }
 
       if (this.batchMode) {
         Row({ space: TOP_BAR_PADDING_H }) {
-          Text(`已选 ${this.selectedUrls.length} 项`).fontSize(13).fontColor($r('app.color.text_secondary')).layoutWeight(1)
-          Button('全选', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(12)
+          Text(`已选 ${this.selectedUrls.length} 项`).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).layoutWeight(1)
+          Button('全选', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => { const all: string[] = []; for (const s of this.filteredSources) { all.push(s.url); } this.selectedUrls = all; })
-          Button('删除', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(12)
+          Button('删除', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
             .backgroundColor($r('app.color.danger_red')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => { if (this.selectedUrls.length === 0) return; const count = this.selectedUrls.length;
               showAlert('批量删除', `确定删除选中的 ${count} 个书源？`, '删除', () => {
                 for (const url of this.selectedUrls) { this.srcMgr.removeSource(url); BookshelfManager.getInstance().removeSourceFromBooks(url); }
                 this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); this.batchMode = false; this.selectedUrls = [];
               }, '取消', true); })
-          Button('完成', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(12)
+          Button('完成', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => { this.batchMode = false; this.selectedUrls = []; })
         }.width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, top: 4, bottom: 4 })
@@ -176,7 +177,7 @@ export struct SourceView {
                       else if (!checked && exists) { this.selectedUrls = this.selectedUrls.filter((u: string) => u !== source.url); }
                     }).margin({ right: 8 })
                 } else {
-                  Text(source.available ? '●' : '○').fontSize(10)
+                  Text(source.available ? '●' : '○').fontSize(TAG_FONT_SIZE)
                     .fontColor(source.available ? $r('app.color.text_secondary') : $r('app.color.text_hint')).width(12)
                 }
                 Text(source.name).fontSize(16).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)

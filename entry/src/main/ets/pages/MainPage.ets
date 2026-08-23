@@ -11,7 +11,7 @@ import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { FileLogger } from '../common/FileLogger';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { TEXT_ON_BUTTON } from '../common/StyleSpec';
+import { TEXT_ON_BUTTON, BUTTON_FONT_SIZE } from '../common/StyleSpec';
 import { BookshelfView } from './BookshelfView';
 import { SourceView } from './SourceView';
 import { SettingsView } from './SettingsView';
@@ -65,7 +65,7 @@ struct MainPage {
 
   @Builder tabBuilder(title: string, index: number) {
     Text(title)
-      .fontSize(14)
+      .fontSize(BUTTON_FONT_SIZE)
       .fontWeight(this.currentTab === index ? FontWeight.Bold : FontWeight.Normal)
       .fontColor(this.currentTab === index ? TEXT_ON_BUTTON : $r('app.color.text_hint'))
       .height(56)

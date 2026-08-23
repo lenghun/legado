@@ -51,6 +51,38 @@ export const TAG_FONT_SIZE: number = 10;
 
 export const META_FONT_SIZE: number = 11;
 
+export const TAG_SMALL_FONT_SIZE: number = 10;
+
+export const SOURCE_NAME_FONT_SIZE: number = 16;
+
+export const AUTHOR_FONT_SIZE: number = 13;
+
+export const HINT_SMALL_FONT_SIZE: number = 12;
+
+export const BUTTON_FONT_SIZE: number = 14;
+
+export const PLAY_BUTTON_FONT_SIZE: number = 18;
+
+export const SPEED_LABEL_FONT_SIZE: number = 15;
+
+export const TIMER_FONT_SIZE: number = 13;
+
+export const SETTING_TITLE_FONT_SIZE: number = 16;
+
+export const SETTING_SUBTITLE_FONT_SIZE: number = 12;
+
+export const SETTING_ARROW_FONT_SIZE: number = 22;
+
+export const SETTING_SECTION_FONT_SIZE: number = 13;
+
+export const CHAPTER_NUM_FONT_SIZE: number = 12;
+
+export const PAGE_INDICATOR_FONT_SIZE: number = 12;
+
+export const STATUS_MSG_FONT_SIZE: number = 13;
+
+export const SEARCH_HINT_FONT_SIZE: number = 13;
+
 export const ICON_BUTTON_FONT_SIZE: number = 18;
 
 export const SETTING_ICON_FONT_SIZE: number = 22;

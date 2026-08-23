@@ -20,7 +20,7 @@ import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  LOADING_HINT_FONT_SIZE, TEXT_ON_BUTTON } from '../common/StyleSpec';
+  LOADING_HINT_FONT_SIZE, TEXT_ON_BUTTON, PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE } from '../common/StyleSpec';
 
 const TAG = 'ReaderPage';
 const SPEEDS: number[] = [1.0, 1.5, 2.0];
@@ -256,7 +256,7 @@ struct ReaderPage {
           }.padding({ left: 12, right: 12, top: this.statusBarInset + 14, bottom: 8 })
           .width('100%').layoutWeight(1).alignItems(HorizontalAlign.Start)
           if (this.totalPages > 1) {
-            Text(`${this.currentPage + 1}/${this.totalPages}`).fontSize(12).fontColor($r('app.color.text_hint'))
+            Text(`${this.currentPage + 1}/${this.totalPages}`).fontSize(PAGE_INDICATOR_FONT_SIZE).fontColor($r('app.color.text_hint'))
               .width('100%').textAlign(TextAlign.Center).margin({ bottom: 16 })
           }
         }.width('100%').height('100%').alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Start)
@@ -285,7 +285,7 @@ struct ReaderPage {
         onToggleSleepTimer: () => { this.toggleSleepTimer(); }
       })
       if (this.statusMsg) {
-        Text(this.statusMsg).fontSize(13).fontColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_main'))
+        Text(this.statusMsg).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_main'))
           .padding({ left: 12, right: 12, top: 4, bottom: 4 }).borderRadius(4)
           .position({ x: '50%', y: '100%' }).markAnchor({ x: '50%', y: '100%' }).offset({ y: -70 })
       }
