@@ -1,12 +1,12 @@
 import { avSession } from '@kit.AVSessionKit';
-import { common, wantAgent } from '@kit.AbilityKit';
-import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
+import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { audio } from '@kit.AudioKit';
 import { FileLogger } from './FileLogger';
 import { shouldIgnoreStopEvent } from './AVSessionFlow';
+import { startBackground as startBg, stopBackground, BgStateHolder } from './AVSessionBg';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -162,7 +162,8 @@ export class AVSessionManager {
       await this.session.setAVPlaybackState(state);
       if (isPlaying) {
         this.playStartTime = now;
-        await this.startBackground();
+        const bgHolder: BgStateHolder = { isBgRunning: this.isBgRunning, context: this.context };
+        this.isBgRunning = await startBg(bgHolder);
         if (!this.isBgRunning) {
           hilog.error(DOMAIN, TAG, 'startBackground failed — rolling back to PAUSE');
           const rollback: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE, position: { elapsedTime: 0, updateTime: now }, speed: this.tts.getSpeed(), bufferedTime: 0 };
@@ -171,40 +172,6 @@ export class AVSessionManager {
       }
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'setPlaying: %s', String(e));
-    }
-  }
-
-  private async startBackground(): Promise<void> {
-    if (this.isBgRunning || !this.context) return;
-    try {
-      const wantAgentInfo: wantAgent.WantAgentInfo = {
-        wants: [{
-          bundleName: 'com.opensource.audiobook',
-          abilityName: 'EntryAbility',
-        }],
-        operationType: wantAgent.OperationType.START_ABILITY,
-        requestCode: 0,
-        wantAgentFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG],
-      };
-      const agent = await wantAgent.getWantAgent(wantAgentInfo);
-      await backgroundTaskManager.startBackgroundRunning(
-        this.context, backgroundTaskManager.BackgroundMode.AUDIO_PLAYBACK, agent
-      );
-      this.isBgRunning = true;
-    } catch (e) {
-      const err = e as BusinessError;
-      hilog.error(DOMAIN, TAG, 'startBackground failed: code=%d msg=%s', err.code, err.message);
-      this.isBgRunning = false;
-    }
-  }
-
-  private async stopBackground(): Promise<void> {
-    if (!this.isBgRunning || !this.context) return;
-    try {
-      await backgroundTaskManager.stopBackgroundRunning(this.context);
-      this.isBgRunning = false;
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, 'stopBackground failed: %s', String(e));
     }
   }
 
@@ -222,7 +189,9 @@ export class AVSessionManager {
         this.session.off('playPrevious');
         this.session.off('stop');
         await this.holdFocus(false);
-        await this.stopBackground();
+        const bgHolder: BgStateHolder = { isBgRunning: this.isBgRunning, context: this.context };
+        await stopBackground(bgHolder);
+        this.isBgRunning = bgHolder.isBgRunning;
         await this.session.deactivate();
       } catch (e) {
         hilog.error(DOMAIN, TAG, 'deactivate: %s', String(e));

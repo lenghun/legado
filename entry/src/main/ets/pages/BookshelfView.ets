@@ -1,18 +1,15 @@
 ﻿import { router, window } from '@kit.ArkUI';
-import { picker, fileIo } from '@kit.CoreFileKit';
-import { util } from '@kit.ArkTS';
-import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
+import { BookSourceEngine, BookSource } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
-import { LocalBookManager } from '../common/LocalBookManager';
-import { extractBookNameFromUri } from '../common/LocalBookImport';
-import { sortResults, SearchResult, makeSearchKey } from '../common/SearchSort';
+import { SearchResult } from '../common/SearchSort';
 import { showAlert } from '../common/AlertDialogHelper';
 import { BookshelfNavHelper, SourceInfo } from '../common/BookshelfNavHelper';
 import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/UiVisibility';
 import { SearchResultsList } from './components/SearchResultsList';
 import { inputMethod } from '@kit.IMEKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { pickLocalFile, doSearch } from './BookshelfActions';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   TOP_BAR_BUTTON_HEIGHT, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
@@ -65,16 +62,43 @@ export struct BookshelfView {
 
   onBackPress(): boolean {
     if (this.searchResults.length > 0) {
-      this.searchResults = [];
-      this.keyword = '';
-      this.hasSearchOverlay = false;
-      return true;
+      this.searchResults = []; this.keyword = ''; this.hasSearchOverlay = false; return true;
     }
-    if (this.showMoreActions) {
-      this.showMoreActions = false;
-      return true;
-    }
+    if (this.showMoreActions) { this.showMoreActions = false; return true; }
     return false;
+  }
+
+  private async doSearchAction(): Promise<void> {
+    doSearch(
+      this.keyword,
+      this.bookshelf,
+      this.sources,
+      this.resultSourceMap,
+      (r: SearchResult[]): void => { this.searchResults = r; },
+      (s: boolean): void => { this.searching = s; },
+      (p: string): void => { this.searchProgress = p; },
+      (o: boolean): void => { this.hasSearchOverlay = o; },
+      (): number => this.searchRefreshTimer,
+      (id: number): void => { this.searchRefreshTimer = id; },
+      this.engine,
+    );
+  }
+
+  private async pickLocalFileAction(): Promise<void> {
+    pickLocalFile((): void => { this.bookshelf = BookshelfManager.getInstance().getBookshelf(); });
+  }
+
+  private openSearchResult(item: SearchResult): void {
+    BookshelfNavHelper.openSearchResult(item, this.resultSourceMap, this.sources, () => {
+      this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+    });
+  }
+
+  private openBookshelfItem(item: BookshelfItem): void {
+    const isLocal = item.activeSourceUrl === 'local';
+    const bookUrl = isLocal ? (item.bookUrls['local'] || item.bookKey) : BookshelfManager.getInstance().getBookUrl(item.bookKey, item.activeSourceUrl);
+    const sourceCode = isLocal ? 'local' : this.srcMgr.getSourceCode(item.activeSourceUrl);
+    router.pushUrl({ url: 'pages/ReaderPage', params: BookshelfNavHelper.buildReaderParams(bookUrl, item.bookName, item.bookKey, sourceCode, item.lastChapterIndex, item.lastChapterName, item.lastChunkIndex, item.lastPageIndex || 0) });
   }
 
   build() {
@@ -84,39 +108,29 @@ export struct BookshelfView {
           Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
             .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
-            .onClick(() => {
-              this.searchResults = [];
-              this.keyword = '';
-            })
+            .onClick(() => { this.searchResults = []; this.keyword = ''; })
         }
         TextInput({ placeholder: '搜索小说...', text: this.keyword })
           .layoutWeight(1)
           .backgroundColor($r('app.color.bg_button')).borderRadius(BUTTON_RADIUS).fontColor($r('app.color.text_primary'))
           .onChange((v: string) => {
             this.keyword = v;
-                    if (v.trim().length === 0) {
-              this.searchResults = [];
-              this.hasSearchOverlay = false;
-              return;
+            if (v.trim().length === 0) {
+              this.searchResults = []; this.hasSearchOverlay = false; return;
             }
             const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
               b.bookName.includes(v) || b.author.includes(v) || v.includes(b.bookName)
             );
             if (localMatch.length > 0) {
               this.searchResults = localMatch.map((b: BookshelfItem): SearchResult => {
-                return {
-                  name: b.bookName, author: b.author, bookUrl: b.bookUrls[b.activeSourceUrl] || '',
+                return { name: b.bookName, author: b.author, bookUrl: b.bookUrls[b.activeSourceUrl] || '',
                   coverUrl: b.coverUrl, lastChapter: b.lastChapterName,
-                  sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local',
-                };
+                  sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local' };
               });
               this.hasSearchOverlay = true;
-            } else {
-              this.searchResults = [];
-              this.hasSearchOverlay = false;
-            }
+            } else { this.searchResults = []; this.hasSearchOverlay = false; }
           })
-          .onSubmit(() => { this.doSearch(); })
+          .onSubmit(() => { this.doSearchAction(); })
         Button('搜索', { type: ButtonType.Normal })
           .width(SEARCH_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT)
           .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
@@ -126,11 +140,8 @@ export struct BookshelfView {
               hilog.error(0x9901, TAG, 'stopInputSession failed: %s', (e as Error).message);
             });
             const hint = getNoSourceHint(this.sources.length);
-            if (hint) {
-              showAlert('提示', hint, '知道了', () => {});
-              return;
-            }
-            this.doSearch();
+            if (hint) { showAlert('提示', hint, '知道了', () => {}); return; }
+            this.doSearchAction();
           })
         Button('⋮', { type: ButtonType.Normal })
           .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
@@ -144,10 +155,7 @@ export struct BookshelfView {
           Button('导入本地', { type: ButtonType.Normal })
             .height(32)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
-            .onClick(() => {
-              this.showMoreActions = false;
-              this.pickLocalFile();
-            })
+            .onClick(() => { this.showMoreActions = false; this.pickLocalFileAction(); })
         }
         .width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, bottom: 4 })
       }
@@ -177,7 +185,7 @@ export struct BookshelfView {
                 Column() {
                   Text(item.bookName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
                   Row({ space: 6 }) {
-                    Text(item.author).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
+                    Text(item.author).fontSize(SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
                     if (item.sourceUrls.length > 1) {
                       Text(`${item.sourceUrls.length}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
                     }
@@ -223,156 +231,5 @@ export struct BookshelfView {
       }
     }
     .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
-  }
-
-  private async pickLocalFile(): Promise<void> {
-    try {
-      const options = new picker.DocumentSelectOptions();
-      options.maxSelectNumber = 1;
-      options.fileSuffixFilters = ['.txt'];
-      const documentPicker = new picker.DocumentViewPicker();
-      const uris: string[] = await documentPicker.select(options);
-      if (uris.length === 0) return;
-
-      const file = fileIo.openSync(uris[0], fileIo.OpenMode.READ_ONLY);
-      let buf: ArrayBuffer;
-      try {
-        const stat = fileIo.statSync(uris[0]);
-        if (stat.size > 50 * 1024 * 1024) {
-          showAlert('文件过大', 'TXT文件不能超过50MB', '知道了', () => {});
-          return;
-        }
-        buf = new ArrayBuffer(stat.size);
-        fileIo.readSync(file.fd, buf);
-      } finally {
-        try { fileIo.closeSync(file); } catch (e) { hilog.error(0x9901, TAG, 'closeSync failed: %s', (e as Error).message); }
-      }
-      const bytes = new Uint8Array(buf);
-      let encoding = 'utf-8';
-      if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
-        encoding = 'utf-8';
-      } else {
-        const testDecoder = util.TextDecoder.create('utf-8');
-        const tb = bytes.length > 4096 ? bytes.subarray(0, 4096) : bytes;
-        const ts = testDecoder.decodeWithStream(tb);
-        let ic = 0;
-        for (let i = 0; i < ts.length && i < 1000; i++) { if (ts.charCodeAt(i) === 0xFFFD) { ic++; } }
-        if (ic > 10) { encoding = 'gbk'; }
-      }
-      const decoder = util.TextDecoder.create(encoding);
-      const content = decoder.decodeWithStream(bytes);
-
-      const bookName = extractBookNameFromUri(uris[0]);
-
-      const result = await LocalBookManager.getInstance().importBook(bookName, content);
-      const bookKey = result.bookKey;
-      const chapters = result.chapters;
-      if (chapters.length === 0) {
-        showAlert('导入失败', '未解析到章节内容', '知道了', () => {});
-        return;
-      }
-
-      BookshelfManager.getInstance().addBook(bookName, '本地导入', 'local', bookKey, '');
-      this.bookshelf = BookshelfManager.getInstance().getBookshelf();
-
-      showAlert('导入成功', `「${bookName}」\n共 ${chapters.length} 章`, '阅读', () => {
-        router.pushUrl({ url: 'pages/ReaderPage', params: {
-          'bookUrl': bookKey, 'bookName': bookName, 'bookKey': BookshelfManager.makeBookKey(bookName, '本地导入'),
-          'sourceCode': 'local', 'chapterIndex': 0, 'chapterName': '', 'chapterUrl': '',
-          'totalChapters': chapters.length, 'chapterList': chapters, 'startChunk': 0, 'startPage': 0,
-        } as Record<string, Object> });
-      }, '稍后');
-    } catch (e) {
-      hilog.error(0x9901, TAG, 'pickLocalFile failed: %s', (e as Error).message);
-      showAlert('导入失败', (e as Error).message, '知道了', () => {});
-    }
-  }
-
-  private async doSearch(): Promise<void> {
-    if (!this.keyword) return;    const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
-      b.bookName.includes(this.keyword) || b.author.includes(this.keyword) || this.keyword.includes(b.bookName)
-    );
-    const localResults: SearchResult[] = localMatch.map((b: BookshelfItem): SearchResult => {
-      return {
-        name: b.bookName, author: b.author, bookUrl: b.bookUrls[b.activeSourceUrl] || '',
-        coverUrl: b.coverUrl, lastChapter: b.lastChapterName,
-        sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local',
-      };
-    });
-    this.searchResults = localResults;
-    if (this.sources.length === 0) {
-      this.hasSearchOverlay = localResults.length > 0;
-      return;
-    }
-    this.searching = true;
-    this.hasSearchOverlay = true;
-    this.searchProgress = `搜索中... 0/${this.sources.length}`;
-    this.resultSourceMap.clear();
-
-    const bookMap = new Map<string, SearchResult>();
-    const BATCH_SIZE = 10;
-    const keyword = this.keyword;
-
-    const searchOne = async (source: BookSource): Promise<void> => {
-      try {
-        const timeout = new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), 5000));
-        const items = await Promise.race([
-          this.engine.search(source.code, this.keyword, 1),
-          timeout,
-        ]);        for (const item of items) {
-          const info: SourceInfo = { code: source.code, name: source.name };
-          this.resultSourceMap.set(item.bookUrl, info);
-          const key = makeSearchKey(item.name, item.author);
-          const existing = bookMap.get(key);
-          if (existing) {
-            existing.sourceCount++;
-          } else {
-            const sr: SearchResult = {
-              name: item.name, author: item.author, bookUrl: item.bookUrl,
-              coverUrl: item.coverUrl, lastChapter: item.lastChapter,
-              sourceCount: 1, isLocal: false,
-            };
-            bookMap.set(key, sr);
-          }
-        }        if (this.searchRefreshTimer) clearTimeout(this.searchRefreshTimer);
-        this.searchRefreshTimer = setTimeout(() => {
-                const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
-          const networkResults = sortResults(Array.from(bookMap.values()).filter((r: SearchResult) =>
-            !localKeys.includes(makeSearchKey(r.name, r.author))
-          ), keyword);
-          this.searchResults = [...localResults, ...networkResults];
-          this.searchRefreshTimer = 0;
-        }, 100);
-      } catch (e) {
-        hilog.error(0x9901, TAG, 'searchOne failed for %s: %s', source.name, (e as Error).message);
-      }
-    };
-
-    for (let i = 0; i < this.sources.length; i += BATCH_SIZE) {
-      const batch = this.sources.slice(i, i + BATCH_SIZE);
-      await Promise.allSettled(batch.map(s => searchOne(s)));
-      const searchedCount = Math.min(i + BATCH_SIZE, this.sources.length);
-      this.searchProgress = `搜索中... ${searchedCount}/${this.sources.length}`;
-    }
-
-    if (this.searchRefreshTimer) { clearTimeout(this.searchRefreshTimer); this.searchRefreshTimer = 0; }
-    this.searchResults = [...localResults, ...sortResults(Array.from(bookMap.values()), keyword)];
-
-    this.searchProgress = '搜索完成';
-    this.searching = false;
-    setTimeout(() => { if (!this.searching) this.searchProgress = ''; }, 2000);
-  }
-
-  private openSearchResult(item: SearchResult): void {
-    BookshelfNavHelper.openSearchResult(item, this.resultSourceMap, this.sources, () => {
-      this.bookshelf = BookshelfManager.getInstance().getBookshelf();
-    });
-  }
-
-  private openBookshelfItem(item: BookshelfItem): void {
-    const isLocal = item.activeSourceUrl === 'local';
-    const bookUrl = isLocal ? (item.bookUrls['local'] || item.bookKey) : BookshelfManager.getInstance().getBookUrl(item.bookKey, item.activeSourceUrl);
-    const sourceCode = isLocal ? 'local' : this.srcMgr.getSourceCode(item.activeSourceUrl);
-    router.pushUrl({ url: 'pages/ReaderPage', params: BookshelfNavHelper.buildReaderParams(bookUrl, item.bookName, item.bookKey, sourceCode, item.lastChapterIndex, item.lastChapterName, item.lastChunkIndex, item.lastPageIndex || 0) });
   }
 }
