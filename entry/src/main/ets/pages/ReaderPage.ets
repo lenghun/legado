@@ -21,7 +21,8 @@ import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  LOADING_HINT_FONT_SIZE, TEXT_ON_BUTTON, PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE } from '../common/StyleSpec';
+  LOADING_HINT_FONT_SIZE, TEXT_ON_BUTTON, PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE,
+  CARD_RADIUS_LARGE, PAGE_PADDING, TITLE_LARGE, TITLE_MARGIN_BOTTOM } from '../common/StyleSpec';
 
 const TAG = 'ReaderPage';
 const SPEEDS: number[] = [1.0, 1.5, 2.0];
@@ -270,11 +271,11 @@ struct ReaderPage {
                 .fontColor(item.isReading ? $r('app.color.accent_blue') : $r('app.color.text_primary'))
                 .textAlign(TextAlign.Start).width('100%')
             })
-          }.padding({ left: 12, right: 12, top: this.statusBarInset + 14, bottom: 8 })
+          }.padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: this.statusBarInset + 20, bottom: 16 })
           .width('100%').layoutWeight(1).alignItems(HorizontalAlign.Start)
           if (this.totalPages > 1) {
             Text(`${this.currentPage + 1}/${this.totalPages}`).fontSize(PAGE_INDICATOR_FONT_SIZE).fontColor($r('app.color.text_hint'))
-              .width('100%').textAlign(TextAlign.Center).margin({ bottom: 16 })
+              .width('100%').textAlign(TextAlign.Center).margin({ bottom: 20 })
           }
         }.width('100%').height('100%').alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Start)
         .onClick(() => { if (!this.isSwipping) { this.showControls = !this.showControls; } })
@@ -303,7 +304,7 @@ struct ReaderPage {
       })
       if (this.statusMsg) {
         Text(this.statusMsg).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_main'))
-          .padding({ left: 12, right: 12, top: 4, bottom: 4 }).borderRadius(4)
+          .padding({ left: 16, right: 16, top: 6, bottom: 6 }).borderRadius(CARD_RADIUS_LARGE)
           .position({ x: '50%', y: '100%' }).markAnchor({ x: '50%', y: '100%' }).offset({ y: -70 })
       }
     }.width('100%').height('100%').expandSafeArea()

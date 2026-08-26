@@ -9,19 +9,25 @@ export const BUTTON_RADIUS: number = 8;
 
 export const CARD_RADIUS: number = 12;
 
-export const CARD_RADIUS_LARGE: number = 16;
+export const CARD_RADIUS_LARGE: number = 20;
 
 export const TOP_BAR_PADDING_H: number = 8;
 
-export const CARD_MARGIN_H: number = 16;
+export const CARD_MARGIN_H: number = 20;
 
-export const CARD_SPACING: number = 12;
+export const CARD_SPACING: number = 16;
 
-export const CARD_PADDING_H: number = 20;
+export const CARD_PADDING_H: number = 24;
 
-export const CARD_PADDING_V: number = 16;
+export const CARD_PADDING_V: number = 20;
 
-export const SECTION_MARGIN_TOP: number = 28;
+export const SECTION_MARGIN_TOP: number = 36;
+
+export const PAGE_PADDING: number = 24;
+
+export const TITLE_LARGE: number = 22;
+
+export const TITLE_MARGIN_BOTTOM: number = 16;
 
 export const SECTION_MARGIN_BOTTOM: number = 10;
 

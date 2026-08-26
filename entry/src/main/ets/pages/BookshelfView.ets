@@ -15,7 +15,8 @@ import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
   ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE,
-  CARD_RADIUS_LARGE, BUTTON_FONT_SIZE } from '../common/StyleSpec';
+  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_PADDING_V, CARD_SPACING, PAGE_PADDING,
+  BUTTON_FONT_SIZE } from '../common/StyleSpec';
 
 const TAG = 'BookshelfView';
 
@@ -149,7 +150,7 @@ export struct BookshelfView {
           .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
-      .width('100%').padding(TOP_BAR_PADDING_H)
+      .width('100%').padding(PAGE_PADDING)
 
       if (this.showMoreActions) {
         Row({ space: TOP_BAR_PADDING_H }) {
@@ -179,7 +180,7 @@ export struct BookshelfView {
           searching: this.searching, onSelect: (item: SearchResult) => this.openSearchResult(item)
         })
       } else if (this.bookshelf.length > 0) {
-        List({ space: 8 }) {
+        List({ space: CARD_SPACING }) {
           ForEach(this.bookshelf, (item: BookshelfItem) => {
             ListItem() {
               Row({ space: 12 }) {
@@ -197,7 +198,7 @@ export struct BookshelfView {
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
-              .width('100%').padding(16)
+              .width('100%').padding(CARD_PADDING_V)
               .backgroundColor($r('app.color.bg_card'))
               .borderRadius(CARD_RADIUS_LARGE)
               .onClick(() => { this.openBookshelfItem(item); })
@@ -213,7 +214,7 @@ export struct BookshelfView {
           }, (item: BookshelfItem) => item.bookKey)
         }
         .width('100%').layoutWeight(1)
-        .padding({ left: 16, right: 16 })
+        .padding({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
       } else if (!this.searching) {
         Column({ space: 12 }) {
           Text('📚')
@@ -223,7 +224,7 @@ export struct BookshelfView {
           Button('搜索小说', { type: ButtonType.Normal })
             .height(40).fontSize(BUTTON_FONT_SIZE)
             .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
-            .borderRadius(BUTTON_RADIUS).padding({ left: 32, right: 32 })
+            .borderRadius(CARD_RADIUS_LARGE).padding({ left: 32, right: 32 })
             .margin({ top: 8 })
             .onClick(() => { inputMethod.getController().stopInputSession().catch((e: Error) => {
               hilog.error(0x9901, TAG, 'stopInputSession failed: %s', (e as Error).message);

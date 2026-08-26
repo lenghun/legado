@@ -1,7 +1,8 @@
 import { SearchResult, makeSearchKey } from '../../common/SearchSort';
 import { BookshelfManager } from '../../common/BookshelfManager';
 import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE,
-  TAG_FONT_SIZE, META_FONT_SIZE, AUTHOR_FONT_SIZE, HINT_SMALL_FONT_SIZE } from '../../common/StyleSpec';
+  TAG_FONT_SIZE, META_FONT_SIZE, AUTHOR_FONT_SIZE, HINT_SMALL_FONT_SIZE,
+  CARD_RADIUS_LARGE, CARD_SPACING, CARD_PADDING_H, CARD_PADDING_V, PAGE_PADDING } from '../../common/StyleSpec';
 
 @Component
 export struct SearchResultsList {
@@ -35,20 +36,20 @@ export struct SearchResultsList {
   }
 
   @Builder SearchResultRow(item: SearchResult) {
-    Row({ space: 12 }) {
+    Row({ space: 16 }) {
       Column() {
-        Row({ space: 6 }) {
+        Row({ space: 8 }) {
           Text(item.name).fontSize(SEARCH_RESULT_TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
           if (this.isInShelf(item)) {
             Text('已在书架').fontSize(TAG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
-              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-              .backgroundColor($r('app.color.accent_blue_bg')).borderRadius(4)
+              .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+              .backgroundColor($r('app.color.accent_blue_bg')).borderRadius(CARD_RADIUS_LARGE)
           }
           if (item.sourceCount > 1) {
             Text(`${item.sourceCount}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
           }
         }
-        Row({ space: 6 }) {
+        Row({ space: 8 }) {
           Text(item.author).fontSize(AUTHOR_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
         }
         if (item.lastChapter) {
@@ -56,7 +57,8 @@ export struct SearchResultsList {
         }
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
     }
-    .width('100%').padding(14).backgroundColor($r('app.color.bg_card'))
+    .width('100%').padding({ left: CARD_PADDING_H, right: CARD_PADDING_H, top: CARD_PADDING_V, bottom: CARD_PADDING_V })
+    .backgroundColor($r('app.color.bg_card')).borderRadius(CARD_RADIUS_LARGE)
     .onClick(() => { this.onSelect(item); })
   }
 
@@ -65,19 +67,19 @@ export struct SearchResultsList {
       if (this.progress) {
         Text(this.progress)
           .fontSize(STATUS_LINE_FONT_SIZE).fontColor(this.searching ? $r('app.color.accent_blue') : $r('app.color.text_secondary'))
-          .width('100%').padding({ left: 12, top: 4, bottom: 4 })
+          .width('100%').padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
       }
-      List({ space: 1 }) {
+      List({ space: CARD_SPACING }) {
         if (this.results.length === 0 && !this.searching) {
           ListItem() {
             Text('暂无搜索结果').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))
-              .width('100%').textAlign(TextAlign.Center).padding({ top: 40 })
+              .width('100%').textAlign(TextAlign.Center).padding({ top: 60 })
           }
         }
         if (this.localResults.length > 0) {
           ListItem() {
             Text('本地书籍').fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint'))
-              .width('100%').padding({ left: 12, top: 8, bottom: 4 })
+              .width('100%').padding({ left: PAGE_PADDING, top: 12, bottom: 4 })
           }
         }
         ForEach(this.localResults, (item: SearchResult) => {
@@ -86,15 +88,14 @@ export struct SearchResultsList {
         if (this.remoteResults.length > 0) {
           ListItem() {
             Text('书源搜索结果').fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint'))
-              .width('100%').padding({ left: 12, top: 8, bottom: 4 })
+              .width('100%').padding({ left: PAGE_PADDING, top: 12, bottom: 4 })
           }
         }
         ForEach(this.remoteResults, (item: SearchResult) => {
           ListItem() { this.SearchResultRow(item) }
         }, (item: SearchResult) => `${item.name}_${item.author}`)
       }
-      .width('100%').layoutWeight(1)
-      .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
+      .width('100%').layoutWeight(1).padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
     }.width('100%').layoutWeight(1)
   }
 }

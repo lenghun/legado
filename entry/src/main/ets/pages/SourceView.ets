@@ -7,7 +7,7 @@ import { BUTTON_RADIUS, TOP_BAR_PADDING_H, TOP_BAR_BUTTON_HEIGHT, MORE_BUTTON_WI
   SMALL_BUTTON_HEIGHT, EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE,
   STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON, ICON_BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
   STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, TAG_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
-  CARD_RADIUS_LARGE, CARD_PADDING_H } from '../common/StyleSpec';
+  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_SPACING, CARD_PADDING_H, CARD_PADDING_V, PAGE_PADDING } from '../common/StyleSpec';
 
 @Component
 export struct SourceView {
@@ -85,7 +85,7 @@ export struct SourceView {
           .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
           .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
-      }.width('100%').padding(TOP_BAR_PADDING_H)
+      }.width('100%').padding(PAGE_PADDING)
 
       if (this.showMoreActions && !this.batchMode) {
         Flex({ wrap: FlexWrap.Wrap }) {
@@ -157,7 +157,7 @@ export struct SourceView {
       if (!this.batchMode) {
         Text(`${this.allSources.length}个书源 · ${this.srcMgr.getEnabledCount()}个可用 · 长按删除`)
           .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-          .padding({ left: 12, top: 4, bottom: 4 })
+          .padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
       }
 
       if (this.filteredSources.length === 0) {
@@ -169,13 +169,13 @@ export struct SourceView {
           Button('导入书源', { type: ButtonType.Normal })
             .height(40).fontSize(SEARCH_HINT_FONT_SIZE)
             .backgroundColor($r('app.color.accent_blue')).fontColor($r('app.color.text_primary'))
-            .borderRadius(BUTTON_RADIUS).padding({ left: 32, right: 32 })
+            .borderRadius(CARD_RADIUS_LARGE).padding({ left: 32, right: 32 })
             .margin({ top: 8 })
             .onClick(() => { this.showMoreActions = true; })
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
-        List({ space: 8 }) {
+        List({ space: CARD_SPACING }) {
           ForEach(this.filteredSources, (source: BookSource) => {
             ListItem() {
               Row() {
@@ -196,7 +196,7 @@ export struct SourceView {
                     .onChange((on: boolean) => { this.srcMgr.toggleSource(source.url); this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); })
                 }
               }
-              .width('100%').padding({ left: CARD_PADDING_H, right: CARD_PADDING_H, top: 14, bottom: 14 })
+              .width('100%').padding({ left: CARD_PADDING_H, right: CARD_PADDING_H, top: CARD_PADDING_V, bottom: CARD_PADDING_V })
               .backgroundColor($r('app.color.bg_card'))
               .borderRadius(CARD_RADIUS_LARGE)
               .gesture(LongPressGesture().onAction(() => {
@@ -211,7 +211,7 @@ export struct SourceView {
           })
         }
         .width('100%').layoutWeight(1)
-        .padding({ left: 16, right: 16 })
+        .padding({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
       }
     }
     .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
