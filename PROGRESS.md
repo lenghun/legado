@@ -49,3 +49,23 @@
 - 新增: `docs/reports/05-对抗式诊断报告-20轮.md`
 - 更新: `docs/README.md` 索引
 - 更新: `PROGRESS.md`
+
+## Session 2 — 2026-08-27
+
+### 跨章节翻页TTS停住修复
+
+**问题描述**: 用户在朗读状态下翻页跨章节时，TTS 播放停住不恢复。
+
+**根因**: `loadContent()` 内部调用 `tts.pause()` + `tts.clear()`，通过状态回调将 `isPlaying` 重置为 `false`。翻页完成后 `.then()` 回调检查 `this.isPlaying` 时已经是 `false`，导致 `speakChapter()` 从未被调用。
+
+**修复**:
+1. `flipLeft()` / `flipRight()` 在调用 `loadContent()` 之前用 `const wasPlaying = this.isPlaying` 捕获播放状态
+2. 新增 `FlipTtsResume.ets` 纯函数（`computeFlipRight` / `computeFlipLeft` / `resolvePrevChapterPage`），返回 `FlipDecision` 接口含 `shouldResumeTts` 字段
+3. 20 个 UT 覆盖所有分支（同章翻页、跨章翻页、首尾章边界、TTS 恢复/不恢复）
+
+**文件变更**:
+- 新增 `entry/src/main/ets/common/FlipTtsResume.ets`（104行）
+- 修改 `entry/src/main/ets/pages/ReaderPage.ets` flipLeft/flipRight
+- 新增 20 个 UT（FlipTtsResumeTest describe block）
+
+**测试**: 876→896 UT（+20），RCA 38/38 PASS
