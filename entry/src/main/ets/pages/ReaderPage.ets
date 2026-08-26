@@ -20,9 +20,8 @@ import { ReaderTopBar } from './components/ReaderTopBar';
 import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  LOADING_HINT_FONT_SIZE, TEXT_ON_BUTTON, PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE,
-  CARD_RADIUS_LARGE, PAGE_PADDING, TITLE_LARGE, TITLE_MARGIN_BOTTOM } from '../common/StyleSpec';
+import { PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE,
+  BTN_UNIFORM_RADIUS, PAGE_PADDING } from '../common/StyleSpec';
 
 const TAG = 'ReaderPage';
 const SPEEDS: number[] = [1.0, 1.5, 2.0];
@@ -303,8 +302,8 @@ struct ReaderPage {
         onToggleSleepTimer: () => { this.toggleSleepTimer(); }
       })
       if (this.statusMsg) {
-        Text(this.statusMsg).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_main'))
-          .padding({ left: 16, right: 16, top: 6, bottom: 6 }).borderRadius(CARD_RADIUS_LARGE)
+        Text(this.statusMsg).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_button'))
+          .padding({ left: 16, right: 16, top: 6, bottom: 6 }).borderRadius(BTN_UNIFORM_RADIUS)
           .position({ x: '50%', y: '100%' }).markAnchor({ x: '50%', y: '100%' }).offset({ y: -70 })
       }
     }.width('100%').height('100%').expandSafeArea()

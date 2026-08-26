@@ -1,7 +1,7 @@
 import { ChapterItem } from '../../common/BookSourceEngine';
-import { GROUP_RADIUS, CHAPTER_ITEM_FONT_SIZE,
-  CHAPTER_INDEX_FONT_SIZE, CARD_PADDING_H,
-  CARD_SPACING, TEXT_ON_BUTTON } from '../../common/StyleSpec';
+import { CHAPTER_ITEM_FONT_SIZE,
+  CHAPTER_INDEX_FONT_SIZE,
+  PAGE_PADDING, DIVIDER_COLOR } from '../../common/StyleSpec';
 
 @Component
 export struct ChapterListItems {
@@ -25,31 +25,27 @@ export struct ChapterListItems {
   }
 
   build() {
-    Column() {
-      List({ space: CARD_SPACING, scroller: this.scroller }) {
-        ForEach(this.getFilteredChapters(), (item: ChapterItem, fIdx: number) => {
-          ListItem() {
-            Row() {
-              Text(`${this.getOriginalIndex(fIdx) + 1}.`).fontSize(CHAPTER_INDEX_FONT_SIZE)
-                .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? TEXT_ON_BUTTON : $r('app.color.text_hint')).width(40)
-              Text(item.name).fontSize(CHAPTER_ITEM_FONT_SIZE)
-                .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? TEXT_ON_BUTTON : $r('app.color.text_primary'))
-                .maxLines(1).layoutWeight(1)
-            }
-            .width('100%').height(48)
-            .padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
-            .backgroundColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? $r('app.color.accent_blue') : $r('app.color.bg_card'))
-            .onClick(() => { this.onItemClick(this.getOriginalIndex(fIdx)); })
+    // 无色块，极淡分割线分隔，当前章节强调色高亮
+    List({ scroller: this.scroller }) {
+      ForEach(this.getFilteredChapters(), (item: ChapterItem, fIdx: number) => {
+        ListItem() {
+          Row() {
+            Text(`${this.getOriginalIndex(fIdx) + 1}.`).fontSize(CHAPTER_INDEX_FONT_SIZE)
+              .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? $r('app.color.accent_blue') : $r('app.color.text_hint')).width(40)
+            Text(item.name).fontSize(CHAPTER_ITEM_FONT_SIZE)
+              .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? $r('app.color.accent_blue') : $r('app.color.text_primary'))
+              .fontWeight(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? FontWeight.Bold : FontWeight.Regular)
+              .maxLines(1).layoutWeight(1)
           }
-        }, (item: ChapterItem) => item.name)
-      }
-      .width('100%').layoutWeight(1)
+          .width('100%').height(48)
+          .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+          .onClick(() => { this.onItemClick(this.getOriginalIndex(fIdx)); })
+        }
+        
+      }, (item: ChapterItem) => item.name)
     }
     .width('100%').layoutWeight(1)
-    .backgroundColor($r('app.color.bg_card'))
-    .borderRadius(GROUP_RADIUS)
-    .clip(true)
-    .padding({ left: 0, right: 0 })
+
   }
 
   aboutToAppear(): void {

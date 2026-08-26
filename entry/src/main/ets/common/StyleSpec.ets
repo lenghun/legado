@@ -5,7 +5,23 @@ export const BACK_BUTTON_TEXT: string = '←';
 
 export const BACK_BUTTON_SIZE: number = 40;
 
-export const BUTTON_RADIUS: number = 8;
+// === v2.0 统一规范常量 ===
+// 全App按钮统一：高度48、圆角20
+export const BTN_UNIFORM_HEIGHT: number = 48;
+export const BTN_UNIFORM_RADIUS: number = 20;
+// 全App搜索框统一：圆角20、高度48
+export const SEARCH_UNIFORM_RADIUS: number = 20;
+export const SEARCH_UNIFORM_HEIGHT: number = 48;
+// 极淡分割线色 #1A1A1E
+export const DIVIDER_COLOR: string = '#1A1A1E';
+// 悬浮菜单半透明底色（bg_button带透明度）
+export const FLOAT_MENU_BG_ALPHA: number = 0.92;
+// 文字层次色值
+export const TEXT_PRIMARY_HEX: string = '#FFFFFF';
+export const TEXT_SECONDARY_HEX: string = '#9999A0';
+export const TEXT_HINT_HEX: string = '#5C5C66';
+
+export const BUTTON_RADIUS: number = 20;
 
 export const CARD_RADIUS: number = 12;
 

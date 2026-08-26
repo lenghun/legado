@@ -10,13 +10,15 @@ import { SearchResultsList } from './components/SearchResultsList';
 import { inputMethod } from '@kit.IMEKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { pickLocalFile, doSearch } from './BookshelfActions';
-import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  TOP_BAR_BUTTON_HEIGHT, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH,
+import { BACK_BUTTON_TEXT,
+  BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
+  SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
+  TOP_BAR_PADDING_H, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
   ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE,
-  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_PADDING_H, CARD_SPACING,
-  GROUP_RADIUS, PAGE_PADDING, BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE } from '../common/StyleSpec';
+  PAGE_PADDING, BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
+  DIVIDER_COLOR } from '../common/StyleSpec';
 
 const TAG = 'BookshelfView';
 
@@ -105,17 +107,18 @@ export struct BookshelfView {
 
   build() {
     Column() {
+      // 搜索栏：搜索框+搜索按钮+更多按钮，统一圆角20高度48
       Row({ space: TOP_BAR_PADDING_H }) {
         if (this.searchResults.length > 0) {
           Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
-            .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
+            .width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.searchResults = []; this.keyword = ''; })
         }
         TextInput({ placeholder: '搜索书名或作者', text: this.keyword })
-          .layoutWeight(1).height(TOP_BAR_BUTTON_HEIGHT)
+          .layoutWeight(1).height(SEARCH_UNIFORM_HEIGHT)
           .backgroundColor($r('app.color.bg_button'))
-          .borderRadius(BUTTON_RADIUS)
+          .borderRadius(SEARCH_UNIFORM_RADIUS)
           .fontColor($r('app.color.text_primary'))
           .fontSize(SEARCH_HINT_FONT_SIZE)
           .placeholderColor($r('app.color.text_hint'))
@@ -139,8 +142,8 @@ export struct BookshelfView {
           })
           .onSubmit(() => { this.doSearchAction(); })
         Button('搜索', { type: ButtonType.Normal })
-          .width(SEARCH_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT)
-          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          .width(SEARCH_BUTTON_WIDTH).height(BTN_UNIFORM_HEIGHT)
+          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
           .enabled(shouldSearchButtonBeEnabled(this.searching, this.sources.length))
           .onClick(() => {
             inputMethod.getController().stopInputSession().catch((e: Error) => {
@@ -151,31 +154,31 @@ export struct BookshelfView {
             this.doSearchAction();
           })
         Button('⋮', { type: ButtonType.Normal })
-          .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
-          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          .width(MORE_BUTTON_WIDTH).height(BTN_UNIFORM_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
+          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
-      .width('100%').padding(PAGE_PADDING)
+      .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
 
       if (this.showMoreActions) {
         Row({ space: TOP_BAR_PADDING_H }) {
           Button('导入本地', { type: ButtonType.Normal })
-            .height(32)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+            .height(BTN_UNIFORM_HEIGHT)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.pickLocalFileAction(); })
         }
-        .width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, bottom: 4 })
+        .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, bottom: 4 })
       }
 
       if (!this.hasSearchOverlay) {
         if (this.searching && this.searchProgress) {
           Text(this.searchProgress)
             .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor($r('app.color.accent_blue'))
-            .padding({ left: 12, top: 4, bottom: 4 })
+            .padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
         } else {
           Text(`${this.bookshelf.length}本书 · ${this.sources.length}个书源 · 长按删除`)
             .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-            .padding({ left: 12, top: 4, bottom: 4 })
+            .padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
         }
       }
 
@@ -185,56 +188,52 @@ export struct BookshelfView {
           searching: this.searching, onSelect: (item: SearchResult) => this.openSearchResult(item)
         })
       } else if (this.bookshelf.length > 0) {
-        Column() {
-          List({ space: CARD_SPACING }) {
-            ForEach(this.bookshelf, (item: BookshelfItem) => {
-              ListItem() {
-                Row({ space: 12 }) {
-                  Column() {
-                    Text(item.bookName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
-                    Row({ space: 6 }) {
-                      Text(item.author).fontSize(SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
-                      if (item.sourceUrls.length > 1) {
-                        Text(`${item.sourceUrls.length}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-                      }
-                    }
-                    if (item.lastChapterName) {
-                      Text('读到: ' + item.lastChapterName).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
+        // 书列表：无色块，每行直接在背景上，极淡分割线分隔
+        List() {
+          ForEach(this.bookshelf, (item: BookshelfItem) => {
+            ListItem() {
+              Row({ space: 12 }) {
+                Column() {
+                  // 三级文字：书名白色粗→作者中灰→进度暗灰
+                  Text(item.bookName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+                  Row({ space: 6 }) {
+                    Text(item.author).fontSize(SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
+                    if (item.sourceUrls.length > 1) {
+                      Text(`${item.sourceUrls.length}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
                     }
                   }
-                  .alignItems(HorizontalAlign.Start).layoutWeight(1)
+                  if (item.lastChapterName) {
+                    Text('读到: ' + item.lastChapterName).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
+                  }
                 }
-                .width('100%').height(72).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
-                .backgroundColor($r('app.color.bg_card'))
-                .onClick(() => { this.openBookshelfItem(item); })
-                .gesture(
-                  LongPressGesture().onAction(() => {
-                    showAlert('移出书架', `确定将「${item.bookName}」移出书架？`, '移出', () => {
-                      BookshelfManager.getInstance().removeBook(item.bookKey);
-                      this.bookshelf = BookshelfManager.getInstance().getBookshelf();
-                    }, '取消', true);
-                  })
-                )
+                .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
-            }, (item: BookshelfItem) => item.bookKey)
-          }
-          .width('100%').layoutWeight(1)
+              .width('100%').height(72).padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+              .onClick(() => { this.openBookshelfItem(item); })
+              .gesture(
+                LongPressGesture().onAction(() => {
+                  showAlert('移出书架', `确定将「${item.bookName}」移出书架？`, '移出', () => {
+                    BookshelfManager.getInstance().removeBook(item.bookKey);
+                    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+                  }, '取消', true);
+                })
+              )
+            }
+          }, (item: BookshelfItem) => item.bookKey)
         }
         .width('100%').layoutWeight(1)
-        .padding({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
-        .backgroundColor($r('app.color.bg_card'))
-        .borderRadius(GROUP_RADIUS)
-        .clip(true)
+        .divider({ strokeWidth: 1, color: DIVIDER_COLOR, startMargin: PAGE_PADDING, endMargin: PAGE_PADDING })
       } else if (!this.searching) {
+        // 空状态：居中紧凑，不撑满
         Column({ space: 12 }) {
           Text('📚')
             .fontSize(48)
           Text('暂无书籍').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
           Text('搜索小说名称或导入本地书籍开始阅读').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
           Button('搜索小说', { type: ButtonType.Normal })
-            .height(40).fontSize(BUTTON_FONT_SIZE)
+            .height(BTN_UNIFORM_HEIGHT).fontSize(BUTTON_FONT_SIZE)
             .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
-            .borderRadius(CARD_RADIUS_LARGE).padding({ left: 32, right: 32 })
+            .borderRadius(BTN_UNIFORM_RADIUS).padding({ left: 32, right: 32 })
             .margin({ top: 8 })
             .onClick(() => { inputMethod.getController().stopInputSession().catch((e: Error) => {
               hilog.error(0x9901, TAG, 'stopInputSession failed: %s', (e as Error).message);

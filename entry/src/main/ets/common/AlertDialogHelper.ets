@@ -1,8 +1,10 @@
-import { DANGER_RED, ACCENT_BLUE, TEXT_ON_BUTTON } from './StyleSpec';
+import { DANGER_RED, ACCENT_BLUE, TEXT_ON_BUTTON, BTN_UNIFORM_RADIUS } from './StyleSpec';
 
 export interface AlertButtonConfig {
   value: string;
   fontColor?: string;
+  backgroundColor?: ResourceColor;
+  borderRadius?: number;
   action: () => void;
 }
 
@@ -29,10 +31,14 @@ export function buildAlertConfig(
       primaryButton: {
         value: primaryText,
         fontColor: DANGER_RED,
+        backgroundColor: $r('app.color.danger_red'),
+        borderRadius: BTN_UNIFORM_RADIUS,
         action: primaryAction,
       },
       secondaryButton: {
         value: secondaryText,
+        backgroundColor: $r('app.color.bg_button'),
+        borderRadius: BTN_UNIFORM_RADIUS,
         action: secondaryAction,
       },
     };
@@ -43,10 +49,14 @@ export function buildAlertConfig(
     message: message,
     primaryButton: {
       value: primaryText,
+      backgroundColor: $r('app.color.accent_blue'),
+      borderRadius: BTN_UNIFORM_RADIUS,
       action: primaryAction,
     },
     secondaryButton: {
       value: secondaryText,
+      backgroundColor: $r('app.color.bg_button'),
+      borderRadius: BTN_UNIFORM_RADIUS,
       action: secondaryAction,
     },
   };
@@ -69,7 +79,7 @@ export function showAlert(
     ? $r('app.color.danger_red') : $r('app.color.accent_blue');
 
   if (secondaryText.length > 0) {
-    // 有两个按钮时：主按钮带背景框，次按钮纯文字
+    // 有两个按钮时：主按钮accent_blue+白字+圆角20，次按钮bg_button+灰字+圆角20
     AlertDialog.show({
       title: title,
       message: message,
@@ -83,11 +93,12 @@ export function showAlert(
       secondaryButton: {
         value: secondaryText,
         fontColor: primaryColor,
+        backgroundColor: $r('app.color.bg_button'),
         action: () => {},
       },
     });
   } else {
-    // 单按钮"知道了" — 带明显按钮框（背景色+圆角通过backgroundColor实现）
+    // 单按钮"知道了" — 带明显按钮框（背景色+圆角20）
     AlertDialog.show({
       title: title,
       message: message,

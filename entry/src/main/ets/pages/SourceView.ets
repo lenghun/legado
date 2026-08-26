@@ -3,12 +3,13 @@ import { showAlert } from '../common/AlertDialogHelper';
 import { BookSourceManager, BookSource } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { doNetworkImport, scanQRCode } from './SourceActions';
-import { BUTTON_RADIUS, TOP_BAR_PADDING_H, TOP_BAR_BUTTON_HEIGHT, MORE_BUTTON_WIDTH,
-  SMALL_BUTTON_HEIGHT, EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE,
+import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
+  SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
+  TOP_BAR_PADDING_H, MORE_BUTTON_WIDTH,
+  EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE,
   STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON, ICON_BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
   STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, TAG_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
-  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_SPACING, CARD_PADDING_H, GROUP_RADIUS,
-  PAGE_PADDING } from '../common/StyleSpec';
+  PAGE_PADDING, DIVIDER_COLOR } from '../common/StyleSpec';
 
 @Component
 export struct SourceView {
@@ -77,33 +78,35 @@ export struct SourceView {
 
   build() {
     Column() {
+      // 搜索栏：统一圆角20高度48
       Row({ space: TOP_BAR_PADDING_H }) {
         TextInput({ placeholder: '搜索书源...', text: this.filterKeyword })
-          .layoutWeight(1)
-          .backgroundColor($r('app.color.bg_button')).borderRadius(BUTTON_RADIUS).fontColor($r('app.color.text_primary'))
+          .layoutWeight(1).height(SEARCH_UNIFORM_HEIGHT)
+          .backgroundColor($r('app.color.bg_button')).borderRadius(SEARCH_UNIFORM_RADIUS).fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_hint'))
           .onChange((v: string) => { this.filterKeyword = v; this.applyFilter(); })
         Button('⋮', { type: ButtonType.Normal })
-          .width(MORE_BUTTON_WIDTH).height(TOP_BAR_BUTTON_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
-          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          .width(MORE_BUTTON_WIDTH).height(BTN_UNIFORM_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
+          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
-      }.width('100%').padding(PAGE_PADDING)
+      }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
 
       if (this.showMoreActions && !this.batchMode) {
         Flex({ wrap: FlexWrap.Wrap }) {
-          Button('网络导入', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          Button('网络导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.networkImportUrl = ''; this.showImportInput = true; })
-          Button('二维码导入', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          Button('二维码导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.startScanQRCode(); })
-          Button('检测清除', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          Button('检测清除', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.doCheckClean(); })
-          Button('批量编辑', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          Button('批量编辑', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.batchMode = true; this.selectedUrls = []; })
-          Button('帮助 ⓘ', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BUTTON_RADIUS)
+          Button('帮助 ⓘ', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; showAlert('书源管理说明',
               '本应用支持开源书源格式，可导入第三方书源脚本（JSON 格式）。\n\n导入方式：\n• 网络导入：粘贴书源 JSON 链接\n• 二维码导入：扫描书源二维码\n\n功能说明：\n• 搜索框：实时过滤已有书源\n• 检测清除：检测并删除无效书源\n• 开关：启用/禁用书源\n• 长按书源：删除单个\n• 批量编辑：勾选删除',
               '知道了', () => {}); })
@@ -113,46 +116,46 @@ export struct SourceView {
       if (this.showImportInput) {
         Row({ space: TOP_BAR_PADDING_H }) {
           TextInput({ placeholder: '书源URL或合集链接', text: this.networkImportUrl })
-            .layoutWeight(1).height(36).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
+            .layoutWeight(1).height(SEARCH_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(SEARCH_UNIFORM_RADIUS)
             .onChange((v: string) => { this.networkImportUrl = v })
-          Button('导入', { type: ButtonType.Normal }).height(36).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          Button('导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
+            .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { if (this.networkImportUrl) { this.showImportInput = false; this.startNetworkImport(); } })
-          Button('取消', { type: ButtonType.Normal }).height(36).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BUTTON_RADIUS)
+          Button('取消', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showImportInput = false; })
-        }.width('100%').padding({ left: 12, right: 12, bottom: 8 })
+        }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, bottom: 4 })
       }
 
       if (this.checkStatus) {
         Row({ space: 8 }) { LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
           Text(this.checkStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
-        }.width('100%').padding(12)
+        }.width('100%').padding(PAGE_PADDING)
       }
       if (this.importStatus) {
         Row({ space: 8 }) { LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
           Text(this.importStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
-        }.width('100%').padding(12)
+        }.width('100%').padding(PAGE_PADDING)
       }
 
       if (this.batchMode) {
         Row({ space: TOP_BAR_PADDING_H }) {
           Text(`已选 ${this.selectedUrls.length} 项`).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).layoutWeight(1)
-          Button('全选', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          Button('全选', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { const all: string[] = []; for (const s of this.filteredSources) { all.push(s.url); } this.selectedUrls = all; })
-          Button('删除', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
-            .backgroundColor($r('app.color.danger_red')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          Button('删除', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
+            .backgroundColor($r('app.color.danger_red')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { if (this.selectedUrls.length === 0) return; const count = this.selectedUrls.length;
               showAlert('批量删除', `确定删除选中的 ${count} 个书源？`, '删除', () => {
                 for (const url of this.selectedUrls) { this.srcMgr.removeSource(url); BookshelfManager.getInstance().removeSourceFromBooks(url); }
                 this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); this.batchMode = false; this.selectedUrls = [];
               }, '取消', true); })
-          Button('完成', { type: ButtonType.Normal }).height(SMALL_BUTTON_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
+          Button('完成', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.batchMode = false; this.selectedUrls = []; })
-        }.width('100%').padding({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H, top: 4, bottom: 4 })
+        }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
       }
 
       if (!this.batchMode) {
@@ -168,56 +171,51 @@ export struct SourceView {
           Text('暂无书源').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
           Text('点击右上角 ⋮ 按钮导入书源').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
           Button('导入书源', { type: ButtonType.Normal })
-            .height(40).fontSize(SEARCH_HINT_FONT_SIZE)
+            .height(BTN_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
             .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
-            .borderRadius(CARD_RADIUS_LARGE).padding({ left: 32, right: 32 })
+            .borderRadius(BTN_UNIFORM_RADIUS).padding({ left: 32, right: 32 })
             .margin({ top: 8 })
             .onClick(() => { this.showMoreActions = true; })
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
-        Column() {
-          List({ space: CARD_SPACING }) {
-            ForEach(this.filteredSources, (source: BookSource) => {
-              ListItem() {
-                Row() {
-                  if (this.batchMode) {
-                    Checkbox().select(this.selectedUrls.indexOf(source.url) >= 0)
-                      .onChange((checked: boolean) => {
-                        const exists = this.selectedUrls.indexOf(source.url) >= 0;
-                        if (checked && !exists) { this.selectedUrls = [...this.selectedUrls, source.url]; }
-                        else if (!checked && exists) { this.selectedUrls = this.selectedUrls.filter((u: string) => u !== source.url); }
-                      }).margin({ right: 8 })
-                  } else {
-                    Text(source.available ? '●' : '○').fontSize(TAG_FONT_SIZE)
-                      .fontColor(source.available ? $r('app.color.text_secondary') : $r('app.color.text_hint')).width(12)
-                  }
-                  Text(source.name).fontSize(SOURCE_NAME_FONT_SIZE).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
-                  if (!this.batchMode) {
-                    Toggle({ type: ToggleType.Switch, isOn: source.enabled })
-                      .onChange((on: boolean) => { this.srcMgr.toggleSource(source.url); this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); })
-                  }
+        // 书源列表：无色块，极淡分割线分隔
+        List() {
+          ForEach(this.filteredSources, (source: BookSource) => {
+            ListItem() {
+              Row() {
+                if (this.batchMode) {
+                  Checkbox().select(this.selectedUrls.indexOf(source.url) >= 0)
+                    .onChange((checked: boolean) => {
+                      const exists = this.selectedUrls.indexOf(source.url) >= 0;
+                      if (checked && !exists) { this.selectedUrls = [...this.selectedUrls, source.url]; }
+                      else if (!checked && exists) { this.selectedUrls = this.selectedUrls.filter((u: string) => u !== source.url); }
+                    }).margin({ right: 8 })
+                } else {
+                  // 状态点：三级文字层次，白色书源名→灰色地址→状态点
+                  Text(source.available ? '●' : '○').fontSize(TAG_FONT_SIZE)
+                    .fontColor(source.available ? $r('app.color.text_secondary') : $r('app.color.text_hint')).width(12)
                 }
-                .width('100%').height(48).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
-                .backgroundColor($r('app.color.bg_card'))
-                .gesture(LongPressGesture().onAction(() => {
-                  if (!this.batchMode) {
-                    showAlert('删除书源', `确定删除「${source.name}」？`, '删除', () => {
-                      this.srcMgr.removeSource(source.url); BookshelfManager.getInstance().removeSourceFromBooks(source.url);
-                      this.allSources = this.srcMgr.getAllSources(); this.applyFilter();
-                    }, '取消', true);
-                  }
-                }))
+                Text(source.name).fontSize(SOURCE_NAME_FONT_SIZE).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+                if (!this.batchMode) {
+                  Toggle({ type: ToggleType.Switch, isOn: source.enabled })
+                    .onChange((on: boolean) => { this.srcMgr.toggleSource(source.url); this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); })
+                }
               }
-            })
-          }
-          .width('100%').layoutWeight(1)
+              .width('100%').height(52).padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+              .gesture(LongPressGesture().onAction(() => {
+                if (!this.batchMode) {
+                  showAlert('删除书源', `确定删除「${source.name}」？`, '删除', () => {
+                    this.srcMgr.removeSource(source.url); BookshelfManager.getInstance().removeSourceFromBooks(source.url);
+                    this.allSources = this.srcMgr.getAllSources(); this.applyFilter();
+                  }, '取消', true);
+                }
+              }))
+            }
+          })
         }
         .width('100%').layoutWeight(1)
-        .padding({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
-        .backgroundColor($r('app.color.bg_card'))
-        .borderRadius(GROUP_RADIUS)
-        .clip(true)
+        .divider({ strokeWidth: 1, color: DIVIDER_COLOR, startMargin: PAGE_PADDING, endMargin: PAGE_PADDING })
       }
     }
     .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))

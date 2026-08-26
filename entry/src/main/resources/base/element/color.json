@@ -10,6 +10,7 @@
     { "name": "accent_blue", "value": "#64b5f6" },
     { "name": "accent_blue_bg", "value": "#0D2840" },
     { "name": "danger_red", "value": "#ef5350" },
-    { "name": "divider", "value": "#1A1A1A" }
+    { "name": "divider", "value": "#1A1A1A" },
+    { "name": "divider_subtle", "value": "#1A1A1E" }
   ]
 }

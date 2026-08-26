@@ -1,9 +1,10 @@
 import { SourceOption } from '../../common/SwitchSourceManager';
-import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  LIST_ITEM_PADDING, LOADING_HINT_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
-  META_FONT_SIZE, HINT_SMALL_FONT_SIZE,
-  CARD_RADIUS_LARGE, PAGE_PADDING, CARD_SPACING, CARD_PADDING_H, CARD_PADDING_V,
-  TITLE_LARGE, TEXT_ON_BUTTON } from '../../common/StyleSpec';
+import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE,
+  BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
+  TOP_BAR_PADDING_H, LOADING_HINT_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
+  META_FONT_SIZE,
+  PAGE_PADDING, DIVIDER_COLOR,
+  TITLE_LARGE, FLOAT_MENU_BG_ALPHA } from '../../common/StyleSpec';
 
 @Component
 export struct SwitchSourcePanel {
@@ -15,11 +16,13 @@ export struct SwitchSourcePanel {
   onSelect: (opt: SourceOption, idx: number) => void = () => {};
 
   build() {
+    // 底部弹出，半透明深色底+大圆角顶部20
     Column() {
+      // 标题栏
       Row({ space: TOP_BAR_PADDING_H }) {
         Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
           .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
-          .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(CARD_RADIUS_LARGE)
+          .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BTN_UNIFORM_RADIUS)
           .onClick(() => { this.onClose(); })
 
         Text('换源 - ' + this.bookName)
@@ -27,6 +30,7 @@ export struct SwitchSourcePanel {
           .layoutWeight(1).maxLines(1)
       }
       .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: this.statusBarInset, bottom: 12 })
+
       if (this.switchLoading) {
         Column({ space: 16 }) {
           LoadingProgress().width(48).height(48)
@@ -34,16 +38,17 @@ export struct SwitchSourcePanel {
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
-        List({ space: CARD_SPACING }) {
+        // 列表项无色块，极淡分割线
+        List() {
           ForEach(this.sourceOptions, (opt: SourceOption, idx: number) => {
             ListItem() {
               Row({ space: 16 }) {
                 Column() {
                   Text(opt.name)
                     .fontSize(SOURCE_NAME_FONT_SIZE).fontWeight(FontWeight.Medium)
-                    .fontColor(opt.isCurrent ? TEXT_ON_BUTTON : $r('app.color.text_primary')).maxLines(1)
+                    .fontColor(opt.isCurrent ? $r('app.color.accent_blue') : $r('app.color.text_primary')).maxLines(1)
                   if (opt.isCurrent) {
-                    Text('当前书源').fontSize(META_FONT_SIZE).fontColor(TEXT_ON_BUTTON)
+                    Text('当前书源').fontSize(META_FONT_SIZE).fontColor($r('app.color.accent_blue'))
                   } else if (opt.status) {
                     Text(opt.status).fontSize(META_FONT_SIZE).fontColor(opt.status === '未找到' ? $r('app.color.danger_red') : $r('app.color.accent_blue'))
                   } else if (!opt.isAssociated) {
@@ -54,19 +59,21 @@ export struct SwitchSourcePanel {
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
-              .width('100%').padding({ left: CARD_PADDING_H, right: CARD_PADDING_H, top: CARD_PADDING_V, bottom: CARD_PADDING_V }).borderRadius(CARD_RADIUS_LARGE)
-              .backgroundColor(opt.isCurrent ? $r('app.color.accent_blue') : $r('app.color.bg_card'))
+              .width('100%').height(BTN_UNIFORM_HEIGHT).padding({ left: PAGE_PADDING, right: PAGE_PADDING })
               .onClick(() => {
                 if (!opt.isCurrent) {
                   this.onSelect(opt, idx);
                 }
               })
             }
+            
           }, (opt: SourceOption) => opt.name)
         }
-        .width('100%').layoutWeight(1).padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
+        .width('100%').layoutWeight(1).padding({ top: 4, bottom: 4 })
       }
     }
-    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
+    .width('100%').height('100%')
+    .backgroundColor($r('app.color.bg_button')).opacity(FLOAT_MENU_BG_ALPHA)
+    .borderRadius({ topLeft: BTN_UNIFORM_RADIUS, topRight: BTN_UNIFORM_RADIUS })
   }
 }

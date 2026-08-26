@@ -1,6 +1,8 @@
-import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  LOADING_HINT_FONT_SIZE, TEXT_ON_BUTTON, TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE,
-  CARD_RADIUS_LARGE, PAGE_PADDING, TITLE_LARGE, TITLE_MARGIN_BOTTOM } from '../../common/StyleSpec';
+import { BACK_BUTTON_TEXT,
+  BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
+  TOP_BAR_PADDING_H,
+  TEXT_ON_BUTTON, TITLE_LARGE, SUBTITLE_FONT_SIZE,
+  PAGE_PADDING, FLOAT_MENU_BG_ALPHA } from '../../common/StyleSpec';
 import { shouldShowReaderTopBar, shouldShowReaderActionButtons } from '../../common/UiVisibility';
 
 @Component
@@ -20,16 +22,19 @@ export struct ReaderTopBar {
 
   build() {
     if (shouldShowReaderTopBar(this.showControls, this.listLoading, this.loading, this.errorMsg)) {
+      // 半透明悬浮胶囊：bg_button带透明度+圆角20
       Column() {
         Row() {
-          Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal }).width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
+          Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal }).width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
+            .backgroundColor(Color.Transparent).fontColor($r('app.color.text_primary')).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.onBack(); })
           if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
-            Button('目录', { type: ButtonType.Normal }).height(40).layoutWeight(1).margin({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H })
-              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(CARD_RADIUS_LARGE).onClick(() => { this.onChapterList(); })
-            Button('换源', { type: ButtonType.Normal }).height(40)
-              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(CARD_RADIUS_LARGE).onClick(() => { this.onSwitchSource(); })
+            // 章节标题居中
+            Text(this.chapterName).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
+              .maxLines(1).layoutWeight(1).textAlign(TextAlign.Center).margin({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H })
+            Button('换源', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT)
+              .backgroundColor(Color.Transparent).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .onClick(() => { this.onSwitchSource(); })
           }
         }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: this.statusBarInset, bottom: 8 })
         if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
@@ -41,7 +46,10 @@ export struct ReaderTopBar {
             }.alignItems(HorizontalAlign.Start).layoutWeight(1)
           }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 12 })
         }
-      }.width('100%').backgroundColor($r('app.color.bg_main'))
+      }
+      .width('100%')
+      .backgroundColor($r('app.color.bg_button')).opacity(FLOAT_MENU_BG_ALPHA)
+      .borderRadius({ topLeft: BTN_UNIFORM_RADIUS, topRight: BTN_UNIFORM_RADIUS })
       .position({ x: 0, y: 0 })
     }
   }

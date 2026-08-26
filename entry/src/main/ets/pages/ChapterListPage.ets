@@ -4,8 +4,11 @@ import { ContentCache } from '../common/ContentCache';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { ChapterListItems } from './components/ChapterListItems';
-import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  CARD_RADIUS_LARGE, PAGE_PADDING, BUTTON_FONT_SIZE } from '../common/StyleSpec';
+import { BACK_BUTTON_TEXT,
+  BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
+  SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
+  TOP_BAR_PADDING_H,
+  PAGE_PADDING, BUTTON_FONT_SIZE } from '../common/StyleSpec';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterListPage';
@@ -60,22 +63,23 @@ struct ChapterListPage {
 
   build() {
     Column() {
-      // 返回 + 搜索并排，删掉书名作者
+      // 顶部栏：返回+搜索框并排，圆角20高度48，和书架页搜索栏统一
       Row({ space: TOP_BAR_PADDING_H }) {
         Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
-          .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
+          .width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
           .backgroundColor($r('app.color.bg_button'))
           .fontColor($r('app.color.text_primary'))
-          .borderRadius(BUTTON_RADIUS)
+          .borderRadius(BTN_UNIFORM_RADIUS)
           .onClick(() => { router.back(); })
         TextInput({ placeholder: '搜索章节...', text: this.searchText })
           .fontSize(BUTTON_FONT_SIZE).fontColor($r('app.color.text_primary')).layoutWeight(1)
-          .backgroundColor($r('app.color.bg_button')).borderRadius(CARD_RADIUS_LARGE).height(44)
+          .height(SEARCH_UNIFORM_HEIGHT)
+          .backgroundColor($r('app.color.bg_button')).borderRadius(SEARCH_UNIFORM_RADIUS)
           .placeholderColor($r('app.color.text_hint'))
           .onChange((v: string) => { this.searchText = v; })
         if (this.searchText.length > 0) {
-          Button('✕').width(44).height(44).fontSize(BUTTON_FONT_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(CARD_RADIUS_LARGE)
+          Button('✕').width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT).fontSize(BUTTON_FONT_SIZE)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.searchText = ''; })
         }
       }
