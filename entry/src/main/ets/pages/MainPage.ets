@@ -11,7 +11,9 @@ import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { FileLogger } from '../common/FileLogger';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { TEXT_ON_BUTTON, BUTTON_FONT_SIZE } from '../common/StyleSpec';
+import { BUTTON_FONT_SIZE,
+  TAB_BAR_HEIGHT, TAB_BAR_MARGIN_H, TAB_BAR_MARGIN_BOTTOM,
+  TAB_ITEM_RADIUS } from '../common/StyleSpec';
 import { BookshelfView } from './BookshelfView';
 import { SourceView } from './SourceView';
 import { SettingsView } from './SettingsView';
@@ -67,9 +69,12 @@ struct MainPage {
     Text(title)
       .fontSize(BUTTON_FONT_SIZE)
       .fontWeight(this.currentTab === index ? FontWeight.Bold : FontWeight.Normal)
-      .fontColor(this.currentTab === index ? TEXT_ON_BUTTON : $r('app.color.text_hint'))
-      .height(56)
+      .fontColor(this.currentTab === index ? $r('app.color.bg_main') : $r('app.color.text_hint'))
+      .height(40)
+      .padding({ left: 20, right: 20 })
       .textAlign(TextAlign.Center)
+      .backgroundColor(this.currentTab === index ? $r('app.color.text_primary') : Color.Transparent)
+      .borderRadius(TAB_ITEM_RADIUS)
   }
 
   build() {
@@ -91,8 +96,9 @@ struct MainPage {
       .barMode(BarMode.Fixed)
       .onChange((index: number) => { this.currentTab = index; this.refreshTrigger++; })
       .barWidth('100%')
-      .barHeight(56)
-      .backgroundColor($r('app.color.bg_card'))
+      .barHeight(TAB_BAR_HEIGHT)
+      .backgroundColor(Color.Transparent)
+      .padding({ left: TAB_BAR_MARGIN_H, right: TAB_BAR_MARGIN_H, bottom: TAB_BAR_MARGIN_BOTTOM })
     }
     .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
     .padding({ top: this.statusBarInset })

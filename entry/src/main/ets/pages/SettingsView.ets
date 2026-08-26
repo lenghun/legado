@@ -5,7 +5,9 @@ import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LogExporter } from '../common/LogExporter';
 import { BUTTON_RADIUS, APP_VERSION, SETTING_SECTION_FONT_SIZE, SETTING_TITLE_FONT_SIZE,
-  SETTING_SUBTITLE_FONT_SIZE, SETTING_ARROW_FONT_SIZE, BUTTON_FONT_SIZE } from '../common/StyleSpec';
+  SETTING_SUBTITLE_FONT_SIZE, SETTING_ARROW_FONT_SIZE, BUTTON_FONT_SIZE,
+  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_PADDING_H,
+  SECTION_MARGIN_TOP, SECTION_MARGIN_BOTTOM } from '../common/StyleSpec';
 import { Storage } from '../common/Storage';
 import { TtsEngineType } from '../common/TtsEngineType';
 import { TTSManager } from '../common/TTSManager';
@@ -71,7 +73,7 @@ export struct SettingsView {
   SectionHeader(title: string) {
     Text(title)
       .fontSize(SETTING_SECTION_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-      .margin({ left: 20, bottom: 8, top: 24 })
+      .margin({ left: CARD_MARGIN_H + 4, bottom: SECTION_MARGIN_BOTTOM, top: SECTION_MARGIN_TOP })
   }
 
   @Builder
@@ -80,7 +82,7 @@ export struct SettingsView {
       Column() {
         Text(title).fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
         if (subtitle.length > 0) {
-          Text(subtitle).fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+          Text(subtitle).fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 4 })
         }
       }
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
@@ -90,13 +92,8 @@ export struct SettingsView {
           .fontSize(SETTING_ARROW_FONT_SIZE).fontColor($r('app.color.text_hint')).width(24).textAlign(TextAlign.Center)
       }
     }
-    .width('100%').height(56).padding({ left: 20, right: 20 })
+    .width('100%').height(60).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
     .onClick(() => action())
-  }
-
-  @Builder
-  DividerLine() {
-    Divider().color($r('app.color.divider')).margin({ left: 20 })
   }
 
   @Builder
@@ -105,39 +102,37 @@ export struct SettingsView {
       Column() {
         Text(title).fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
         if (subtitle.length > 0) {
-          Text(subtitle).fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+          Text(subtitle).fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 4 })
         }
       }
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
-      // 自定义Radio样式 — 选中实心圆，未选中空心圆
       Stack() {
         Circle({ width: 20, height: 20 })
-          .fill($r('app.color.bg_card'))
+          .fill(selected ? $r('app.color.accent_blue') : $r('app.color.bg_button'))
           .stroke(selected ? $r('app.color.accent_blue') : $r('app.color.text_hint'))
           .strokeWidth(2)
         if (selected) {
-          Circle({ width: 12, height: 12 })
-            .fill($r('app.color.accent_blue'))
+          Circle({ width: 8, height: 8 })
+            .fill($r('app.color.text_primary'))
         }
       }
       .width(24).height(24)
     }
-    .width('100%').height(64).padding({ left: 20, right: 20 })
+    .width('100%').height(64).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
     .onClick(() => action())
   }
 
   build() {
     Column() {
       this.SectionHeader('朗读设置')
-      Column() {
+      Column({ space: 4 }) {
         this.EngineRadioRow(
           '系统TTS',
           '默认，离线可用，无需安装额外应用',
           this.ttsEngineType === TtsEngineType.SYSTEM,
           () => { this.selectTtsEngine(TtsEngineType.SYSTEM); },
         )
-        this.DividerLine()
         this.EngineRadioRow(
           'MultiTTS转发器',
           '需安装MultiTTS应用，音质更好',
@@ -146,19 +141,19 @@ export struct SettingsView {
         )
       }
       .backgroundColor($r('app.color.bg_card'))
-      .borderRadius(12).margin({ left: 16, right: 16 })
+      .borderRadius(CARD_RADIUS_LARGE).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
+
       this.SectionHeader('数据管理')
-      Column() {
+      Column({ space: 4 }) {
         this.SettingRow('章节缓存', `${this.cacheSize} 条已缓存`, true, () => {
           showAlert('章节缓存',
             '• 离线时可阅读已缓存章节\n• 最多缓存 10000 章\n• 超限时自动淘汰最旧 50%\n• 清除后需重新联网加载',
             '知道了', () => {});
         })
-        this.DividerLine()
         Row() {
           Column() {
             Text('清除缓存').fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
-            Text('删除所有已缓存的章节内容').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+            Text('删除所有已缓存的章节内容').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 4 })
           }
           .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
@@ -176,20 +171,19 @@ export struct SettingsView {
                 }, '取消', true);
             })
         }
-        .width('100%').height(64).padding({ left: 20, right: 20 })
+        .width('100%').height(64).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
       }
       .backgroundColor($r('app.color.bg_card'))
-      .borderRadius(12).margin({ left: 16, right: 16 })
+      .borderRadius(CARD_RADIUS_LARGE).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
+
       this.SectionHeader('关于')
-      Column() {
+      Column({ space: 4 }) {
         this.SettingRow('版本', APP_VERSION, false, () => {})
-        this.DividerLine()
         this.SettingRow('Bundle ID', 'com.opensource.audiobook', false, () => {})
-        this.DividerLine()
         Row() {
           Column() {
             Text('导出日志').fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
-            Text('导出日志文件到下载目录').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).margin({ top: 3 })
+            Text('导出日志文件到下载目录').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 4 })
           }
           .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
@@ -199,14 +193,12 @@ export struct SettingsView {
             .borderRadius(BUTTON_RADIUS).padding({ left: 20, right: 20 })
             .onClick(() => { this.exportLog(); })
         }
-        .width('100%').height(64).padding({ left: 20, right: 20 })
-        this.DividerLine()
+        .width('100%').height(64).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
         this.SettingRow('问题反馈', '提交 Bug 或功能建议', true, () => {
           showAlert('问题反馈',
             '• 浏览器打开 Issues 页面\n• 可提交 Bug 或功能建议\n• 如无法跳转请手动访问',
             '前往', () => { this.openIssues(); }, '取消', true);
         })
-        this.DividerLine()
         this.SettingRow('隐私政策', '查看完整隐私政策', true, () => {
           showAlert('隐私政策',
             '• 不收集任何用户个人数据\n• 所有数据存储在设备本地\n• 网络请求仅发往书源服务器\n• TTS 由系统引擎处理\n• 书源脚本在 WebView 沙箱执行',
@@ -214,7 +206,7 @@ export struct SettingsView {
         })
       }
       .backgroundColor($r('app.color.bg_card'))
-      .borderRadius(12).margin({ left: 16, right: 16 })
+      .borderRadius(CARD_RADIUS_LARGE).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
     }
     .width('100%').height('100%')
     .backgroundColor($r('app.color.bg_main'))

@@ -7,7 +7,33 @@ export const BACK_BUTTON_SIZE: number = 40;
 
 export const BUTTON_RADIUS: number = 8;
 
+export const CARD_RADIUS: number = 12;
+
+export const CARD_RADIUS_LARGE: number = 16;
+
 export const TOP_BAR_PADDING_H: number = 8;
+
+export const CARD_MARGIN_H: number = 16;
+
+export const CARD_SPACING: number = 12;
+
+export const CARD_PADDING_H: number = 20;
+
+export const CARD_PADDING_V: number = 16;
+
+export const SECTION_MARGIN_TOP: number = 28;
+
+export const SECTION_MARGIN_BOTTOM: number = 10;
+
+export const TAB_BAR_HEIGHT: number = 56;
+
+export const TAB_BAR_MARGIN_H: number = 20;
+
+export const TAB_BAR_MARGIN_BOTTOM: number = 12;
+
+export const TAB_BAR_RADIUS: number = 28;
+
+export const TAB_ITEM_RADIUS: number = 20;
 
 export const TITLE_FONT_SIZE: number = 16;
 
@@ -138,5 +164,11 @@ export function isDesignAuditComplete(): boolean {
     && CARD_PRESSED_OPACITY > 0 && CARD_PRESSED_OPACITY < 1
     && BG_MAIN_TOKEN.length > 0
     && BG_CARD_TOKEN.length > 0
-    && BG_BUTTON_TOKEN.length > 0;
+    && BG_BUTTON_TOKEN.length > 0
+    && CARD_RADIUS_LARGE > CARD_RADIUS
+    && CARD_SPACING > 0
+    && CARD_PADDING_H > 0
+    && CARD_PADDING_V > 0
+    && TAB_BAR_RADIUS > 0
+    && TAB_ITEM_RADIUS > 0;
 }

@@ -14,7 +14,8 @@ import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   TOP_BAR_BUTTON_HEIGHT, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
-  ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE } from '../common/StyleSpec';
+  ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE,
+  CARD_RADIUS_LARGE, BUTTON_FONT_SIZE } from '../common/StyleSpec';
 
 const TAG = 'BookshelfView';
 
@@ -178,7 +179,7 @@ export struct BookshelfView {
           searching: this.searching, onSelect: (item: SearchResult) => this.openSearchResult(item)
         })
       } else if (this.bookshelf.length > 0) {
-        List({ space: 1 }) {
+        List({ space: 8 }) {
           ForEach(this.bookshelf, (item: BookshelfItem) => {
             ListItem() {
               Row({ space: 12 }) {
@@ -196,8 +197,9 @@ export struct BookshelfView {
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
-              .width('100%').padding(14)
+              .width('100%').padding(16)
               .backgroundColor($r('app.color.bg_card'))
+              .borderRadius(CARD_RADIUS_LARGE)
               .onClick(() => { this.openBookshelfItem(item); })
               .gesture(
                 LongPressGesture().onAction(() => {
@@ -211,11 +213,21 @@ export struct BookshelfView {
           }, (item: BookshelfItem) => item.bookKey)
         }
         .width('100%').layoutWeight(1)
-        .divider({ strokeWidth: 0.5, color: $r('app.color.divider'), startMargin: 12, endMargin: 12 })
+        .padding({ left: 16, right: 16 })
       } else if (!this.searching) {
-        Column() {
-          Text('暂无书籍').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))
-          Text('搜索小说或导入本地书籍').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 4 })
+        Column({ space: 12 }) {
+          Text('📚')
+            .fontSize(48)
+          Text('暂无书籍').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+          Text('搜索小说名称或导入本地书籍开始阅读').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          Button('搜索小说', { type: ButtonType.Normal })
+            .height(40).fontSize(BUTTON_FONT_SIZE)
+            .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
+            .borderRadius(BUTTON_RADIUS).padding({ left: 32, right: 32 })
+            .margin({ top: 8 })
+            .onClick(() => { inputMethod.getController().stopInputSession().catch((e: Error) => {
+              hilog.error(0x9901, TAG, 'stopInputSession failed: %s', (e as Error).message);
+            }); this.doSearchAction(); })
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       }
