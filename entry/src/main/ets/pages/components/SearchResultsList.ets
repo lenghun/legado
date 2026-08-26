@@ -2,7 +2,7 @@ import { SearchResult, makeSearchKey } from '../../common/SearchSort';
 import { BookshelfManager } from '../../common/BookshelfManager';
 import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TAG_FONT_SIZE, META_FONT_SIZE, AUTHOR_FONT_SIZE, HINT_SMALL_FONT_SIZE,
-  CARD_RADIUS_LARGE, CARD_SPACING, CARD_PADDING_H, PAGE_PADDING } from '../../common/StyleSpec';
+  CARD_RADIUS_LARGE, CARD_SPACING, CARD_PADDING_H, PAGE_PADDING, GROUP_RADIUS } from '../../common/StyleSpec';
 
 @Component
 export struct SearchResultsList {
@@ -36,7 +36,7 @@ export struct SearchResultsList {
   }
 
   @Builder SearchResultRow(item: SearchResult) {
-    Row({ space: 16 }) {
+    Row() {
       Column() {
         Row({ space: 8 }) {
           Text(item.name).fontSize(SEARCH_RESULT_TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
@@ -58,7 +58,7 @@ export struct SearchResultsList {
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
     }
     .width('100%').height(72).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
-    .backgroundColor($r('app.color.bg_card')).borderRadius(CARD_RADIUS_LARGE)
+    .backgroundColor($r('app.color.bg_card'))
     .onClick(() => { this.onSelect(item); })
   }
 
@@ -69,33 +69,39 @@ export struct SearchResultsList {
           .fontSize(STATUS_LINE_FONT_SIZE).fontColor(this.searching ? $r('app.color.accent_blue') : $r('app.color.text_secondary'))
           .width('100%').padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
       }
-      List({ space: CARD_SPACING }) {
-        if (this.results.length === 0 && !this.searching) {
-          ListItem() {
-            Text('暂无搜索结果').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))
-              .width('100%').textAlign(TextAlign.Center).padding({ top: 60 })
+      if (this.results.length === 0 && !this.searching) {
+        Text('暂无搜索结果').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          .width('100%').textAlign(TextAlign.Center).padding({ top: 60 })
+      } else {
+        // 分组卡片：bg_card背景，GROUP_RADIUS圆角，clip(true)裁剪，单项无圆角
+        Column() {
+          List({ space: CARD_SPACING }) {
+            if (this.localResults.length > 0) {
+              ListItem() {
+                Text('本地书籍').fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint'))
+                  .width('100%').padding({ left: CARD_PADDING_H, top: 8, bottom: 4 })
+              }
+            }
+            ForEach(this.localResults, (item: SearchResult) => {
+              ListItem() { this.SearchResultRow(item) }
+            }, (item: SearchResult) => `${item.name}_${item.author}`)
+            if (this.remoteResults.length > 0) {
+              ListItem() {
+                Text('书源搜索结果').fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint'))
+                  .width('100%').padding({ left: CARD_PADDING_H, top: 8, bottom: 4 })
+              }
+            }
+            ForEach(this.remoteResults, (item: SearchResult) => {
+              ListItem() { this.SearchResultRow(item) }
+            }, (item: SearchResult) => `${item.name}_${item.author}`)
           }
+          .width('100%').layoutWeight(1)
         }
-        if (this.localResults.length > 0) {
-          ListItem() {
-            Text('本地书籍').fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint'))
-              .width('100%').padding({ left: PAGE_PADDING, top: 12, bottom: 4 })
-          }
-        }
-        ForEach(this.localResults, (item: SearchResult) => {
-          ListItem() { this.SearchResultRow(item) }
-        }, (item: SearchResult) => `${item.name}_${item.author}`)
-        if (this.remoteResults.length > 0) {
-          ListItem() {
-            Text('书源搜索结果').fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint'))
-              .width('100%').padding({ left: PAGE_PADDING, top: 12, bottom: 4 })
-          }
-        }
-        ForEach(this.remoteResults, (item: SearchResult) => {
-          ListItem() { this.SearchResultRow(item) }
-        }, (item: SearchResult) => `${item.name}_${item.author}`)
+        .width('100%').layoutWeight(1)
+        .backgroundColor($r('app.color.bg_card'))
+        .borderRadius(GROUP_RADIUS)
+        .clip(true)
       }
-      .width('100%').layoutWeight(1).padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
     }.width('100%').layoutWeight(1)
   }
 }

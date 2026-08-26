@@ -117,7 +117,7 @@ export struct SourceView {
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
             .onChange((v: string) => { this.networkImportUrl = v })
           Button('导入', { type: ButtonType.Normal }).height(36).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.accent_blue')).fontColor($r('app.color.bg_main')).borderRadius(BUTTON_RADIUS)
+            .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON).borderRadius(BUTTON_RADIUS)
             .onClick(() => { if (this.networkImportUrl) { this.showImportInput = false; this.startNetworkImport(); } })
           Button('取消', { type: ButtonType.Normal }).height(36).fontSize(SEARCH_HINT_FONT_SIZE)
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BUTTON_RADIUS)
@@ -169,7 +169,7 @@ export struct SourceView {
           Text('点击右上角 ⋮ 按钮导入书源').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
           Button('导入书源', { type: ButtonType.Normal })
             .height(40).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.accent_blue')).fontColor($r('app.color.text_primary'))
+            .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
             .borderRadius(CARD_RADIUS_LARGE).padding({ left: 32, right: 32 })
             .margin({ top: 8 })
             .onClick(() => { this.showMoreActions = true; })
@@ -192,7 +192,7 @@ export struct SourceView {
                     Text(source.available ? '●' : '○').fontSize(TAG_FONT_SIZE)
                       .fontColor(source.available ? $r('app.color.text_secondary') : $r('app.color.text_hint')).width(12)
                   }
-                  Text(source.name).fontSize(16).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+                  Text(source.name).fontSize(SOURCE_NAME_FONT_SIZE).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
                   if (!this.batchMode) {
                     Toggle({ type: ToggleType.Switch, isOn: source.enabled })
                       .onChange((on: boolean) => { this.srcMgr.toggleSource(source.url); this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); })

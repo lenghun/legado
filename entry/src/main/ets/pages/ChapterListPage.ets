@@ -5,8 +5,7 @@ import { BookshelfManager } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { ChapterListItems } from './components/ChapterListItems';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  SUBTITLE_FONT_SIZE, STATUS_BAR_INSET_DEFAULT,
-  TITLE_LARGE, PAGE_PADDING } from '../common/StyleSpec';
+  CARD_RADIUS_LARGE, PAGE_PADDING, BUTTON_FONT_SIZE } from '../common/StyleSpec';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterListPage';
@@ -29,7 +28,8 @@ interface BookParams {
 @Component
 struct ChapterListPage {
   @State chapters: ChapterItem[] = [];
-  @State statusBarInset: number = STATUS_BAR_INSET_DEFAULT;
+  @State statusBarInset: number = 36;
+  @State searchText: string = '';
   private params: BookParams = {
     bookUrl: '', bookName: '', author: '', bookKey: '', sourceCode: '',
     lastChapterIndex: 0, lastChapterName: '', lastChunkIndex: 0,
@@ -60,6 +60,7 @@ struct ChapterListPage {
 
   build() {
     Column() {
+      // 返回 + 搜索并排，删掉书名作者
       Row({ space: TOP_BAR_PADDING_H }) {
         Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
           .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
@@ -67,25 +68,25 @@ struct ChapterListPage {
           .fontColor($r('app.color.text_primary'))
           .borderRadius(BUTTON_RADIUS)
           .onClick(() => { router.back(); })
-        Column() {
-          Text(this.params.bookName || '未知')
-            .fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.text_primary')).maxLines(1)
-          if (this.params.author) {
-            Text(this.params.author)
-              .fontSize(SUBTITLE_FONT_SIZE)
-              .fontColor($r('app.color.text_secondary')).maxLines(1)
-              .margin({ top: 2 })
-          }
-        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+        TextInput({ placeholder: '搜索章节...', text: this.searchText })
+          .fontSize(BUTTON_FONT_SIZE).fontColor($r('app.color.text_primary')).layoutWeight(1)
+          .backgroundColor($r('app.color.bg_button')).borderRadius(CARD_RADIUS_LARGE).height(44)
+          .placeholderColor($r('app.color.text_hint'))
+          .onChange((v: string) => { this.searchText = v; })
+        if (this.searchText.length > 0) {
+          Button('✕').width(44).height(44).fontSize(BUTTON_FONT_SIZE)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(CARD_RADIUS_LARGE)
+            .onClick(() => { this.searchText = ''; })
+        }
       }
       .width('100%')
       .padding({ left: PAGE_PADDING, right: PAGE_PADDING,
-        top: this.statusBarInset, bottom: 12 })
+        top: this.statusBarInset, bottom: 8 })
 
       ChapterListItems({
         chapters: this.chapters,
         currentChapterIndex: this.params.lastChapterIndex,
+        searchText: this.searchText,
         onItemClick: (idx: number) => { this.openChapter(idx); }
       })
     }
