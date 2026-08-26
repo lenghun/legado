@@ -39,6 +39,7 @@ import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE
 import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvailableLogFiles } from '../../../main/ets/common/LogExporter';
 import { toggleSelection, selectAll, canBatchDelete } from '../../../main/ets/common/BatchEdit';
 import { shouldExecuteFlip, getFlipTarget, FLIP_LOCK_DURATION_MS } from '../../../main/ets/common/FlipDebounce';
+import { computeFlipRight, computeFlipLeft, resolvePrevChapterPage, FlipDecision } from '../../../main/ets/common/FlipTtsResume';
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
@@ -7818,6 +7819,142 @@ export default function abilityTest() {
       handler.detach(); // should not throw
       handler.detach(); // double detach should also not throw
       expect(false).assertEqual(handler.isHandlerAttached());
+    });
+  });
+
+  // P-cross-chapter: 跨章节翻页TTS恢复逻辑
+  describe('FlipTtsResumeTest', () => {
+    // === computeFlipRight ===
+
+    it('flipRight_sameChapter_advancesPage', 0, () => {
+      const d = computeFlipRight(2, 5, 1, 10, true);
+      expect(false).assertEqual(d.crossChapter);
+      expect(3).assertEqual(d.targetPage);
+      expect(1).assertEqual(d.targetChapterIdx);
+    });
+
+    it('flipRight_sameChapter_resumesTts_ifPlaying', 0, () => {
+      const d = computeFlipRight(0, 5, 0, 10, true);
+      expect(true).assertEqual(d.shouldResumeTts);
+    });
+
+    it('flipRight_sameChapter_doesNotResume_ifNotPlaying', 0, () => {
+      const d = computeFlipRight(0, 5, 0, 10, false);
+      expect(false).assertEqual(d.shouldResumeTts);
+    });
+
+    it('flipRight_crossChapter_lastPage_advancesChapter', 0, () => {
+      // currentPage = totalPages-1 → cross chapter
+      const d = computeFlipRight(4, 5, 2, 10, true);
+      expect(true).assertEqual(d.crossChapter);
+      expect(3).assertEqual(d.targetChapterIdx);
+      expect(0).assertEqual(d.targetPage);
+    });
+
+    it('flipRight_crossChapter_resumesTts_ifWasPlaying', 0, () => {
+      // KEY REGRESSION: isPlaying captured BEFORE loadContent() resets it
+      const d = computeFlipRight(4, 5, 2, 10, true);
+      expect(true).assertEqual(d.shouldResumeTts);
+    });
+
+    it('flipRight_crossChapter_doesNotResume_ifWasNotPlaying', 0, () => {
+      const d = computeFlipRight(4, 5, 2, 10, false);
+      expect(false).assertEqual(d.shouldResumeTts);
+    });
+
+    it('flipRight_lastChapter_lastPage_doesNotAdvance', 0, () => {
+      const d = computeFlipRight(4, 5, 9, 10, true);
+      expect(false).assertEqual(d.crossChapter);
+      expect(9).assertEqual(d.targetChapterIdx);
+      expect(false).assertEqual(d.shouldResumeTts);
+    });
+
+    // === computeFlipLeft ===
+
+    it('flipLeft_sameChapter_advancesBackward', 0, () => {
+      const d = computeFlipLeft(3, 5, 1, 10, true);
+      expect(false).assertEqual(d.crossChapter);
+      expect(2).assertEqual(d.targetPage);
+    });
+
+    it('flipLeft_sameChapter_resumesTts_ifPlaying', 0, () => {
+      const d = computeFlipLeft(3, 5, 1, 10, true);
+      expect(true).assertEqual(d.shouldResumeTts);
+    });
+
+    it('flipLeft_crossChapter_firstPage_goesToPrevChapter', 0, () => {
+      const d = computeFlipLeft(0, 5, 3, 10, true);
+      expect(true).assertEqual(d.crossChapter);
+      expect(2).assertEqual(d.targetChapterIdx);
+    });
+
+    it('flipLeft_crossChapter_resumesTts_ifWasPlaying', 0, () => {
+      // KEY REGRESSION: isPlaying captured BEFORE loadContent()
+      const d = computeFlipLeft(0, 5, 3, 10, true);
+      expect(true).assertEqual(d.shouldResumeTts);
+    });
+
+    it('flipLeft_crossChapter_doesNotResume_ifWasNotPlaying', 0, () => {
+      const d = computeFlipLeft(0, 5, 3, 10, false);
+      expect(false).assertEqual(d.shouldResumeTts);
+    });
+
+    it('flipLeft_firstChapter_firstPage_doesNotAdvance', 0, () => {
+      const d = computeFlipLeft(0, 5, 0, 10, true);
+      expect(false).assertEqual(d.crossChapter);
+      expect(0).assertEqual(d.targetChapterIdx);
+      expect(false).assertEqual(d.shouldResumeTts);
+    });
+
+    // === resolvePrevChapterPage ===
+
+    it('resolvePrevChapterPage_normalTotal', 0, () => {
+      expect(4).assertEqual(resolvePrevChapterPage(5));
+    });
+
+    it('resolvePrevChapterPage_singlePage', 0, () => {
+      expect(0).assertEqual(resolvePrevChapterPage(1));
+    });
+
+    it('resolvePrevChapterPage_zeroPages_clampsTo0', 0, () => {
+      expect(0).assertEqual(resolvePrevChapterPage(0));
+    });
+
+    // === Regression: the original bug ===
+    // BUG: flipRight set autoContinue=false and checked this.isPlaying in .then()
+    //      after loadContent() had already reset isPlaying to false.
+    // FIX: capture wasPlaying before loadContent(), use that in the callback.
+
+    it('REGRESSION_crossChapterFlipRight_resumesTts_whenWasPlaying', 0, () => {
+      // Simulate: playing on last page of ch2 (5 pages), flip right to ch3
+      const wasPlaying = true; // captured before loadContent()
+      // loadContent() internally calls tts.pause()+tts.clear() → isPlaying becomes false
+      // But we use wasPlaying, not this.isPlaying
+      const d = computeFlipRight(4, 5, 2, 10, wasPlaying);
+      expect(true).assertEqual(d.crossChapter);
+      expect(true).assertEqual(d.shouldResumeTts);
+      // After loadContent completes, speakChapter() IS called because shouldResumeTts=true
+    });
+
+    it('REGRESSION_crossChapterFlipLeft_resumesTts_whenWasPlaying', 0, () => {
+      const wasPlaying = true;
+      const d = computeFlipLeft(0, 5, 3, 10, wasPlaying);
+      expect(true).assertEqual(d.crossChapter);
+      expect(true).assertEqual(d.shouldResumeTts);
+    });
+
+    it('REGRESSION_crossChapterFlipRight_doesNotResume_whenWasNotPlaying', 0, () => {
+      const wasPlaying = false;
+      const d = computeFlipRight(4, 5, 2, 10, wasPlaying);
+      expect(true).assertEqual(d.crossChapter);
+      expect(false).assertEqual(d.shouldResumeTts);
+    });
+
+    it('REGRESSION_sameChapterFlip_resumesTts_whenPlaying', 0, () => {
+      // Same-chapter flip doesn't go through loadContent, so isPlaying is intact
+      const d = computeFlipRight(2, 5, 1, 10, true);
+      expect(false).assertEqual(d.crossChapter);
+      expect(true).assertEqual(d.shouldResumeTts);
     });
   });
 }

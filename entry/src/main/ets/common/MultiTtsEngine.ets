@@ -14,7 +14,6 @@
 
 import { http } from '@kit.NetworkKit';
 import { audio } from '@kit.AudioKit';
-import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { FileLogger } from './FileLogger';
 

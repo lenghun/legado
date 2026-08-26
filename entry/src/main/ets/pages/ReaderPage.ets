@@ -208,15 +208,23 @@ struct ReaderPage {
   private flipLeft(): void {
     if (this.currentPage > 0) { this.setPage(this.currentPage - 1); if (this.isPlaying) { this.speakChapter(); } }
     else if (this.currentIdx > 0) {
+      const wasPlaying = this.isPlaying;
       this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
-      this.loadContent().then(() => { this.setPage(this.totalPages - 1); if (this.isPlaying) { this.speakChapter(); } }).catch(() => {});
+      this.loadContent().then(() => {
+        this.setPage(this.totalPages - 1);
+        if (wasPlaying) { this.speakChapter(); this.isPlaying = true; }
+      }).catch(() => {});
     }
   }
   private flipRight(): void {
     if (this.currentPage < this.totalPages - 1) { this.setPage(this.currentPage + 1); if (this.isPlaying) { this.speakChapter(); } }
     else if (this.currentIdx < this.params.totalChapters - 1) {
+      const wasPlaying = this.isPlaying;
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
-      this.loadContent().then(() => { this.setPage(0); if (this.isPlaying) { this.speakChapter(); } }).catch(() => {});
+      this.loadContent().then(() => {
+        this.setPage(0);
+        if (wasPlaying) { this.speakChapter(); this.isPlaying = true; }
+      }).catch(() => {});
     }
   }
 
