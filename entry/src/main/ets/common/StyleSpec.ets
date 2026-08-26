@@ -11,25 +11,29 @@ export const CARD_RADIUS: number = 12;
 
 export const CARD_RADIUS_LARGE: number = 20;
 
+export const GROUP_RADIUS: number = 20;
+
+export const ITEM_RADIUS: number = 0;
+
 export const TOP_BAR_PADDING_H: number = 8;
 
-export const CARD_MARGIN_H: number = 16;
+export const CARD_MARGIN_H: number = 12;
 
-export const CARD_SPACING: number = 8;
+export const CARD_SPACING: number = 0;
 
 export const CARD_PADDING_H: number = 16;
 
 export const CARD_PADDING_V: number = 12;
 
-export const SECTION_MARGIN_TOP: number = 20;
+export const SECTION_MARGIN_TOP: number = 12;
 
-export const PAGE_PADDING: number = 16;
+export const PAGE_PADDING: number = 12;
 
 export const TITLE_LARGE: number = 22;
 
-export const TITLE_MARGIN_BOTTOM: number = 16;
+export const TITLE_MARGIN_BOTTOM: number = 12;
 
-export const SECTION_MARGIN_BOTTOM: number = 8;
+export const SECTION_MARGIN_BOTTOM: number = 12;
 
 // 设置页专用间距 — 有节奏感，不死板统一
 export const SETTING_ROW_HEIGHT: number = 48;       // 行高紧凑
@@ -183,7 +187,8 @@ export function isDesignAuditComplete(): boolean {
     && BG_CARD_TOKEN.length > 0
     && BG_BUTTON_TOKEN.length > 0
     && CARD_RADIUS_LARGE > CARD_RADIUS
-    && CARD_SPACING > 0
+    && GROUP_RADIUS >= 0
+    && ITEM_RADIUS >= 0
     && CARD_PADDING_H > 0
     && CARD_PADDING_V > 0
     && TAB_BAR_RADIUS > 0

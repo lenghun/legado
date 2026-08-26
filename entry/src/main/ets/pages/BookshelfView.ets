@@ -15,8 +15,8 @@ import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
   ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE,
-  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_PADDING_V, CARD_SPACING, PAGE_PADDING,
-  BUTTON_FONT_SIZE } from '../common/StyleSpec';
+  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_PADDING_H, CARD_SPACING,
+  GROUP_RADIUS, PAGE_PADDING, BUTTON_FONT_SIZE } from '../common/StyleSpec';
 
 const TAG = 'BookshelfView';
 
@@ -180,41 +180,46 @@ export struct BookshelfView {
           searching: this.searching, onSelect: (item: SearchResult) => this.openSearchResult(item)
         })
       } else if (this.bookshelf.length > 0) {
-        List({ space: CARD_SPACING }) {
-          ForEach(this.bookshelf, (item: BookshelfItem) => {
-            ListItem() {
-              Row({ space: 12 }) {
-                Column() {
-                  Text(item.bookName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
-                  Row({ space: 6 }) {
-                    Text(item.author).fontSize(SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
-                    if (item.sourceUrls.length > 1) {
-                      Text(`${item.sourceUrls.length}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+        Column() {
+          List({ space: CARD_SPACING }) {
+            ForEach(this.bookshelf, (item: BookshelfItem) => {
+              ListItem() {
+                Row({ space: 12 }) {
+                  Column() {
+                    Text(item.bookName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+                    Row({ space: 6 }) {
+                      Text(item.author).fontSize(SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
+                      if (item.sourceUrls.length > 1) {
+                        Text(`${item.sourceUrls.length}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+                      }
+                    }
+                    if (item.lastChapterName) {
+                      Text('读到: ' + item.lastChapterName).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
                     }
                   }
-                  if (item.lastChapterName) {
-                    Text('读到: ' + item.lastChapterName).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
-                  }
+                  .alignItems(HorizontalAlign.Start).layoutWeight(1)
                 }
-                .alignItems(HorizontalAlign.Start).layoutWeight(1)
+                .width('100%').height(72).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
+                .backgroundColor($r('app.color.bg_card'))
+                .onClick(() => { this.openBookshelfItem(item); })
+                .gesture(
+                  LongPressGesture().onAction(() => {
+                    showAlert('移出书架', `确定将「${item.bookName}」移出书架？`, '移出', () => {
+                      BookshelfManager.getInstance().removeBook(item.bookKey);
+                      this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+                    }, '取消', true);
+                  })
+                )
               }
-              .width('100%').padding(CARD_PADDING_V)
-              .backgroundColor($r('app.color.bg_card'))
-              .borderRadius(CARD_RADIUS_LARGE)
-              .onClick(() => { this.openBookshelfItem(item); })
-              .gesture(
-                LongPressGesture().onAction(() => {
-                  showAlert('移出书架', `确定将「${item.bookName}」移出书架？`, '移出', () => {
-                    BookshelfManager.getInstance().removeBook(item.bookKey);
-                    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
-                  }, '取消', true);
-                })
-              )
-            }
-          }, (item: BookshelfItem) => item.bookKey)
+            }, (item: BookshelfItem) => item.bookKey)
+          }
+          .width('100%').layoutWeight(1)
         }
         .width('100%').layoutWeight(1)
         .padding({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
+        .backgroundColor($r('app.color.bg_card'))
+        .borderRadius(GROUP_RADIUS)
+        .clip(true)
       } else if (!this.searching) {
         Column({ space: 12 }) {
           Text('📚')

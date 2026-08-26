@@ -67,7 +67,6 @@ export struct ReaderControls {
       .padding({ top: 12, bottom: 36, left: PAGE_PADDING, right: PAGE_PADDING })
       .backgroundColor($r('app.color.bg_card'))
       .borderRadius(CARD_RADIUS_LARGE)
-      .margin({ left: PAGE_PADDING, right: PAGE_PADDING })
       .position({ x: 0, y: '100%' }).markAnchor({ x: 0, y: '100%' })
     }
   }

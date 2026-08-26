@@ -7,7 +7,8 @@ import { BUTTON_RADIUS, TOP_BAR_PADDING_H, TOP_BAR_BUTTON_HEIGHT, MORE_BUTTON_WI
   SMALL_BUTTON_HEIGHT, EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE,
   STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON, ICON_BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
   STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, TAG_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
-  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_SPACING, CARD_PADDING_H, CARD_PADDING_V, PAGE_PADDING } from '../common/StyleSpec';
+  CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_SPACING, CARD_PADDING_H, GROUP_RADIUS,
+  PAGE_PADDING } from '../common/StyleSpec';
 
 @Component
 export struct SourceView {
@@ -175,43 +176,48 @@ export struct SourceView {
         }
         .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
-        List({ space: CARD_SPACING }) {
-          ForEach(this.filteredSources, (source: BookSource) => {
-            ListItem() {
-              Row() {
-                if (this.batchMode) {
-                  Checkbox().select(this.selectedUrls.indexOf(source.url) >= 0)
-                    .onChange((checked: boolean) => {
-                      const exists = this.selectedUrls.indexOf(source.url) >= 0;
-                      if (checked && !exists) { this.selectedUrls = [...this.selectedUrls, source.url]; }
-                      else if (!checked && exists) { this.selectedUrls = this.selectedUrls.filter((u: string) => u !== source.url); }
-                    }).margin({ right: 8 })
-                } else {
-                  Text(source.available ? '●' : '○').fontSize(TAG_FONT_SIZE)
-                    .fontColor(source.available ? $r('app.color.text_secondary') : $r('app.color.text_hint')).width(12)
+        Column() {
+          List({ space: CARD_SPACING }) {
+            ForEach(this.filteredSources, (source: BookSource) => {
+              ListItem() {
+                Row() {
+                  if (this.batchMode) {
+                    Checkbox().select(this.selectedUrls.indexOf(source.url) >= 0)
+                      .onChange((checked: boolean) => {
+                        const exists = this.selectedUrls.indexOf(source.url) >= 0;
+                        if (checked && !exists) { this.selectedUrls = [...this.selectedUrls, source.url]; }
+                        else if (!checked && exists) { this.selectedUrls = this.selectedUrls.filter((u: string) => u !== source.url); }
+                      }).margin({ right: 8 })
+                  } else {
+                    Text(source.available ? '●' : '○').fontSize(TAG_FONT_SIZE)
+                      .fontColor(source.available ? $r('app.color.text_secondary') : $r('app.color.text_hint')).width(12)
+                  }
+                  Text(source.name).fontSize(16).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+                  if (!this.batchMode) {
+                    Toggle({ type: ToggleType.Switch, isOn: source.enabled })
+                      .onChange((on: boolean) => { this.srcMgr.toggleSource(source.url); this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); })
+                  }
                 }
-                Text(source.name).fontSize(16).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
-                if (!this.batchMode) {
-                  Toggle({ type: ToggleType.Switch, isOn: source.enabled })
-                    .onChange((on: boolean) => { this.srcMgr.toggleSource(source.url); this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); })
-                }
+                .width('100%').height(48).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
+                .backgroundColor($r('app.color.bg_card'))
+                .gesture(LongPressGesture().onAction(() => {
+                  if (!this.batchMode) {
+                    showAlert('删除书源', `确定删除「${source.name}」？`, '删除', () => {
+                      this.srcMgr.removeSource(source.url); BookshelfManager.getInstance().removeSourceFromBooks(source.url);
+                      this.allSources = this.srcMgr.getAllSources(); this.applyFilter();
+                    }, '取消', true);
+                  }
+                }))
               }
-              .width('100%').padding({ left: CARD_PADDING_H, right: CARD_PADDING_H, top: CARD_PADDING_V, bottom: CARD_PADDING_V })
-              .backgroundColor($r('app.color.bg_card'))
-              .borderRadius(CARD_RADIUS_LARGE)
-              .gesture(LongPressGesture().onAction(() => {
-                if (!this.batchMode) {
-                  showAlert('删除书源', `确定删除「${source.name}」？`, '删除', () => {
-                    this.srcMgr.removeSource(source.url); BookshelfManager.getInstance().removeSourceFromBooks(source.url);
-                    this.allSources = this.srcMgr.getAllSources(); this.applyFilter();
-                  }, '取消', true);
-                }
-              }))
-            }
-          })
+            })
+          }
+          .width('100%').layoutWeight(1)
         }
         .width('100%').layoutWeight(1)
         .padding({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
+        .backgroundColor($r('app.color.bg_card'))
+        .borderRadius(GROUP_RADIUS)
+        .clip(true)
       }
     }
     .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))

@@ -2,7 +2,7 @@ import { SearchResult, makeSearchKey } from '../../common/SearchSort';
 import { BookshelfManager } from '../../common/BookshelfManager';
 import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TAG_FONT_SIZE, META_FONT_SIZE, AUTHOR_FONT_SIZE, HINT_SMALL_FONT_SIZE,
-  CARD_RADIUS_LARGE, CARD_SPACING, CARD_PADDING_H, CARD_PADDING_V, PAGE_PADDING } from '../../common/StyleSpec';
+  CARD_RADIUS_LARGE, CARD_SPACING, CARD_PADDING_H, PAGE_PADDING } from '../../common/StyleSpec';
 
 @Component
 export struct SearchResultsList {
@@ -57,7 +57,7 @@ export struct SearchResultsList {
         }
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
     }
-    .width('100%').padding({ left: CARD_PADDING_H, right: CARD_PADDING_H, top: CARD_PADDING_V, bottom: CARD_PADDING_V })
+    .width('100%').height(72).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
     .backgroundColor($r('app.color.bg_card')).borderRadius(CARD_RADIUS_LARGE)
     .onClick(() => { this.onSelect(item); })
   }

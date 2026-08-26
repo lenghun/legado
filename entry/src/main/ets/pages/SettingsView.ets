@@ -6,10 +6,11 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LogExporter } from '../common/LogExporter';
 import { BUTTON_RADIUS, APP_VERSION, SETTING_SECTION_FONT_SIZE, SETTING_TITLE_FONT_SIZE,
   SETTING_SUBTITLE_FONT_SIZE, SETTING_ARROW_FONT_SIZE, BUTTON_FONT_SIZE,
-  CARD_RADIUS_LARGE, CARD_MARGIN_H,
+  CARD_RADIUS_LARGE, CARD_MARGIN_H, GROUP_RADIUS,
   SECTION_MARGIN_TOP, SECTION_MARGIN_BOTTOM,
-  SETTING_ROW_HEIGHT, SETTING_CARD_PAD_H, SETTING_CARD_PAD_V, SETTING_CARD_SPACING,
-  SETTING_SCROLL_BOTTOM, SETTING_RADIO_SIZE, SETTING_RADIO_INNER,
+  SETTING_ROW_HEIGHT, SETTING_CARD_PAD_H,
+  SETTING_CARD_SPACING, SETTING_SCROLL_BOTTOM,
+  SETTING_RADIO_SIZE, SETTING_RADIO_INNER,
   SETTING_BTN_HEIGHT, SETTING_BTN_PAD_H } from '../common/StyleSpec';
 import { Storage } from '../common/Storage';
 import { TtsEngineType } from '../common/TtsEngineType';
@@ -97,7 +98,7 @@ export struct SettingsView {
       }
     }
     .width('100%').height(SETTING_ROW_HEIGHT)
-    .padding({ left: SETTING_CARD_PAD_H, right: SETTING_CARD_PAD_H, top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
+    .padding({ left: SETTING_CARD_PAD_H, right: SETTING_CARD_PAD_H })
     .onClick(() => action())
   }
 
@@ -126,7 +127,7 @@ export struct SettingsView {
       .margin({ left: 8 })
     }
     .width('100%').height(SETTING_ROW_HEIGHT)
-    .padding({ left: SETTING_CARD_PAD_H, right: SETTING_CARD_PAD_H, top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
+    .padding({ left: SETTING_CARD_PAD_H, right: SETTING_CARD_PAD_H })
     .onClick(() => action())
   }
 
@@ -134,7 +135,7 @@ export struct SettingsView {
     Scroll() {
       Column() {
         this.SectionHeader('朗读设置')
-        Column({ space: 2 }) {
+        Column({ space: 0 }) {
           this.EngineRadioRow(
             '系统TTS',
             '默认，离线可用，无需安装额外应用',
@@ -149,10 +150,10 @@ export struct SettingsView {
           )
         }
         .backgroundColor($r('app.color.bg_card'))
-        .borderRadius(CARD_RADIUS_LARGE).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
+        .borderRadius(GROUP_RADIUS).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
 
         this.SectionHeader('数据管理')
-        Column({ space: 2 }) {
+        Column({ space: 0 }) {
           this.SettingRow('章节缓存', `${this.cacheSize} 条已缓存`, true, () => {
             showAlert('章节缓存',
               '• 离线时可阅读已缓存章节\n• 最多缓存 10000 章\n• 超限时自动淘汰最旧 50%\n• 清除后需重新联网加载',
@@ -180,13 +181,13 @@ export struct SettingsView {
               })
           }
           .width('100%').height(SETTING_ROW_HEIGHT)
-          .padding({ left: SETTING_CARD_PAD_H, right: SETTING_CARD_PAD_H, top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
+          .padding({ left: SETTING_CARD_PAD_H, right: SETTING_CARD_PAD_H })
         }
         .backgroundColor($r('app.color.bg_card'))
-        .borderRadius(CARD_RADIUS_LARGE).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H, bottom: SETTING_CARD_SPACING })
+        .borderRadius(GROUP_RADIUS).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H, bottom: SETTING_CARD_SPACING })
 
         this.SectionHeader('关于')
-        Column({ space: 2 }) {
+        Column({ space: 0 }) {
           this.SettingRow('版本', APP_VERSION, false, () => {})
           this.SettingRow('Bundle ID', 'com.opensource.audiobook', false, () => {})
           Row() {
@@ -203,7 +204,7 @@ export struct SettingsView {
               .onClick(() => { this.exportLog(); })
           }
           .width('100%').height(SETTING_ROW_HEIGHT)
-          .padding({ left: SETTING_CARD_PAD_H, right: SETTING_CARD_PAD_H, top: SETTING_CARD_PAD_V, bottom: SETTING_CARD_PAD_V })
+          .padding({ left: SETTING_CARD_PAD_H, right: SETTING_CARD_PAD_H })
           this.SettingRow('问题反馈', '提交 Bug 或功能建议', true, () => {
             showAlert('问题反馈',
               '• 浏览器打开 Issues 页面\n• 可提交 Bug 或功能建议\n• 如无法跳转请手动访问',
@@ -216,7 +217,7 @@ export struct SettingsView {
           })
         }
         .backgroundColor($r('app.color.bg_card'))
-        .borderRadius(CARD_RADIUS_LARGE).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
+        .borderRadius(GROUP_RADIUS).margin({ left: CARD_MARGIN_H, right: CARD_MARGIN_H })
       }
       .width('100%').padding({ bottom: SETTING_SCROLL_BOTTOM })
     }
