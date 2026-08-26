@@ -16,7 +16,7 @@ import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
   TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
   ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE,
   CARD_RADIUS_LARGE, CARD_MARGIN_H, CARD_PADDING_H, CARD_SPACING,
-  GROUP_RADIUS, PAGE_PADDING, BUTTON_FONT_SIZE } from '../common/StyleSpec';
+  GROUP_RADIUS, PAGE_PADDING, BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE } from '../common/StyleSpec';
 
 const TAG = 'BookshelfView';
 
@@ -112,9 +112,14 @@ export struct BookshelfView {
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BUTTON_RADIUS)
             .onClick(() => { this.searchResults = []; this.keyword = ''; })
         }
-        TextInput({ placeholder: '搜索小说...', text: this.keyword })
-          .layoutWeight(1)
-          .backgroundColor($r('app.color.bg_button')).borderRadius(BUTTON_RADIUS).fontColor($r('app.color.text_primary'))
+        TextInput({ placeholder: '搜索书名或作者', text: this.keyword })
+          .layoutWeight(1).height(TOP_BAR_BUTTON_HEIGHT)
+          .backgroundColor($r('app.color.bg_button'))
+          .borderRadius(BUTTON_RADIUS)
+          .fontColor($r('app.color.text_primary'))
+          .fontSize(SEARCH_HINT_FONT_SIZE)
+          .placeholderColor($r('app.color.text_hint'))
+          .placeholderFont({ size: SEARCH_HINT_FONT_SIZE })
           .onChange((v: string) => {
             this.keyword = v;
             if (v.trim().length === 0) {
@@ -235,7 +240,9 @@ export struct BookshelfView {
               hilog.error(0x9901, TAG, 'stopInputSession failed: %s', (e as Error).message);
             }); this.doSearchAction(); })
         }
-        .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
+        .width('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+        .padding({ top: 40, bottom: 40 })
+        .margin({ top: 24 })
       }
 
       if (this.searching) {

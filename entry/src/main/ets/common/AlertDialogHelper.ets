@@ -1,4 +1,4 @@
-import { DANGER_RED, ACCENT_BLUE, TEXT_ON_BUTTON, CARD_RADIUS_LARGE } from './StyleSpec';
+import { DANGER_RED, ACCENT_BLUE, TEXT_ON_BUTTON } from './StyleSpec';
 
 export interface AlertButtonConfig {
   value: string;

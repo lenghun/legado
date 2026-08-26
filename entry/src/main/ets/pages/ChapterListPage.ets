@@ -5,10 +5,8 @@ import { BookshelfManager } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { ChapterListItems } from './components/ChapterListItems';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE, BUTTON_RADIUS, TOP_BAR_PADDING_H,
-  TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE, STATUS_BAR_INSET_DEFAULT,
-  CONTINUE_BUTTON_HEIGHT, CONTINUE_BUTTON_FONT_SIZE, TEXT_ON_BUTTON,
-  CARD_RADIUS_LARGE, PAGE_PADDING, TITLE_LARGE, TITLE_MARGIN_BOTTOM,
-  CARD_PADDING_H, CARD_PADDING_V, SECTION_MARGIN_TOP } from '../common/StyleSpec';
+  SUBTITLE_FONT_SIZE, STATUS_BAR_INSET_DEFAULT,
+  TITLE_LARGE, PAGE_PADDING } from '../common/StyleSpec';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterListPage';
@@ -67,30 +65,23 @@ struct ChapterListPage {
           .width(BACK_BUTTON_SIZE).height(BACK_BUTTON_SIZE)
           .backgroundColor($r('app.color.bg_button'))
           .fontColor($r('app.color.text_primary'))
-          .borderRadius(CARD_RADIUS_LARGE)
+          .borderRadius(BUTTON_RADIUS)
           .onClick(() => { router.back(); })
         Column() {
           Text(this.params.bookName || '未知')
             .fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.text_primary')).maxLines(1).margin({ bottom: 4 })
-          Text(this.params.author || '')
-            .fontSize(SUBTITLE_FONT_SIZE)
-            .fontColor($r('app.color.text_secondary')).maxLines(1)
+            .fontColor($r('app.color.text_primary')).maxLines(1)
+          if (this.params.author) {
+            Text(this.params.author)
+              .fontSize(SUBTITLE_FONT_SIZE)
+              .fontColor($r('app.color.text_secondary')).maxLines(1)
+              .margin({ top: 2 })
+          }
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       }
       .width('100%')
       .padding({ left: PAGE_PADDING, right: PAGE_PADDING,
         top: this.statusBarInset, bottom: 12 })
-      if (this.params.lastChapterIndex > 0 && this.params.lastChapterIndex < this.chapters.length) {
-        Button(`继续阅读: ${this.params.lastChapterName || '第' + (this.params.lastChapterIndex + 1) + '章'}`,
-          { type: ButtonType.Normal })
-          .width('90%').height(CONTINUE_BUTTON_HEIGHT)
-          .fontSize(CONTINUE_BUTTON_FONT_SIZE)
-          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON)
-          .borderRadius(CARD_RADIUS_LARGE)
-          .margin({ top: 8, bottom: 8 })
-          .onClick(() => { this.openChapter(this.params.lastChapterIndex); })
-      }
 
       ChapterListItems({
         chapters: this.chapters,

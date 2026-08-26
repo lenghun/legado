@@ -51,6 +51,7 @@ docs/
 │   ├── 17-测试体系与对抗式验证.md ← 741项测试 + 11个bug + 对抗方法论
 │   ├── 18-统一日志框架.md         ← hilog统一封装 + LogExporter
 │   ├── 19-设计审计清单.md         ← 设计审计token + 风格规范检查表
+│   ├── 20-UI设计规范.md           ← 全App统一UI设计规范（布局/配色/字体/交互）
 │   └── DESIGN.md                  ← Google DESIGN.md token 规范
 │
 ├── workflow/                    ← 流程规范（01-13连续编号）
