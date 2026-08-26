@@ -29,6 +29,8 @@ export class TTSManager {
   private speed: number = 1.0;
   private stateCallback: TTSStateCallback | null = null;
   private chapterCompleteCallback: (() => void) | null = null;
+  /** MultiTTS连续失败切回系统TTS时触发的回调（UI层注册显示提示） */
+  private engineFailCallback: (() => void) | null = null;
   private requestId: string = '';
   private lastCompletedReqId: string = '';
   private lastStopTime: number = 0;
@@ -53,6 +55,8 @@ export class TTSManager {
 
   onStateChange(callback: TTSStateCallback): void { this.stateCallback = callback; }
   onChapterComplete(callback: () => void): void { this.chapterCompleteCallback = callback; }
+  /** 注册MultiTTS连续失败切回回调（UI层调用，切回时显示提示） */
+  onEngineFail(callback: () => void): void { this.engineFailCallback = callback; }
 
   notifyState(): void {
     if (this.stateCallback) { this.stateCallback({ isPlaying: this.isPlaying, currentChunk: this.currentChunkIndex, totalChunks: this.chunks.length, speed: this.speed }); }
@@ -78,6 +82,35 @@ export class TTSManager {
     }
   }
 
+  /**
+   * MultiTTS连续失败后自动切回系统TTS引擎。
+   * 由MultiTtsEngine的失败回调触发。
+   */
+  private fallbackToSystemEngine(): void {
+    FileLogger.getInstance().logCritical(TAG,
+      '[fallbackToSystemEngine] MultiTTS连续失败，自动切回系统TTS引擎');
+    // 停止当前MultiTTS播放
+    this.multiTts.stop();
+    // 切换引擎类型并持久化
+    this.engineType = TtsEngineType.SYSTEM;
+    Storage.getInstance().put(ENGINE_KEY, '0');
+    // 通知UI层显示提示
+    if (this.engineFailCallback) {
+      const cb = this.engineFailCallback;
+      this.engineFailCallback = null;
+      cb();
+    }
+    this.notifyState();
+    // 异步创建系统引擎
+    this.init().then(() => {
+      FileLogger.getInstance().log(TAG,
+        '[fallbackToSystemEngine] 系统TTS引擎已创建，切换完成');
+    }).catch((e: Error) => {
+      FileLogger.getInstance().logCritical(TAG,
+        `[fallbackToSystemEngine] 系统TTS引擎创建失败: ${e.message}`);
+    });
+  }
+
   async init(): Promise<void> {
     // 读取引擎类型
     const savedEngine = Storage.getInstance().get(ENGINE_KEY, '0');
@@ -85,6 +118,9 @@ export class TTSManager {
 
     // 读取语速
     try { this.speed = parseFloat(Storage.getInstance().get(SPEED_KEY, '1.0')) || 1.0; } catch (e) { this.speed = 1.0; }
+
+    // 注册MultiTTS失败回调 — 连续失败达上限后自动切回系统TTS
+    this.multiTts.setEngineFailureCallback(() => { this.fallbackToSystemEngine(); });
 
     if (this.engineType === TtsEngineType.MULTITTS) {
       // MultiTTS引擎 — 不需要createEngine，直接初始化参数

@@ -53,3 +53,18 @@ ping -n 2 127.0.0.1    # 应0%丢包
 - hdc kill禁止（用`Stop-Service VPNService`代替）
 - VPNService停了之后loopback恢复，hdc正常工作
 - 无线调试可绕过USB watcher死锁问题
+
+## 附录：API Key归档
+
+### DeepSeek
+- 厂商：DeepSeek
+- API Key：sk-753c9ab562984eeaa7725052ff5937d0
+- API地址：https://api.deepseek.com/v1
+- 可用模型：deepseek-v4-flash, deepseek-v4-pro, deepseek-v4-flash-vision-exp
+- 注意：deepseek-v4-flash-vision-exp 支持视觉多模态
+
+### 火山引擎（volcengine）
+- 厂商：火山引擎AI Gateway
+- API Key：177db942-be4b-4a12-807a-67eabd65c8c8
+- API地址：https://st8tp3ajl0df3n8b8l8qu.apigateway-cn-beijing.volceapi.com/v1
+- 可用模型：glm-5.1, glm-5.2, glm-5.3, deepseek-v4-flash, deepseek-v4-pro等

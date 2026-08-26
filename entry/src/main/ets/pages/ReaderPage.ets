@@ -1,6 +1,7 @@
 ﻿import { router, window } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem } from '../common/BookSourceEngine';
 import { TTSManager, TTSState } from '../common/TTSManager';
+import { showAlert } from '../common/AlertDialogHelper';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { sanitizeChapterHtml } from '../common/HtmlSanitizer';
 import { SleepTimerHelper } from '../common/SleepTimerHelper';
@@ -91,6 +92,14 @@ struct ReaderPage {
       } else { this.readingParaIdx = -1; this.applyHighlight(); }
     });
     this.tts.onChapterComplete(() => { this.handlePageComplete(); });
+    // MultiTTS连续失败时切回系统TTS并提示用户
+    this.tts.onEngineFail(() => {
+      this.isPlaying = false;
+      this.statusMsg = 'MultiTTS连接失败，已切回系统TTS';
+      showAlert('引擎切换',
+        '• MultiTTS连续失败3次\n• 已自动切回系统TTS\n• 可在设置中重新选择',
+        '知道了', () => {});
+    });
     AVSessionManager.getInstance().onChapterNavigate(() => { this.nextChapter(); }, () => { this.prevChapter(); });
   }
 
@@ -137,7 +146,7 @@ struct ReaderPage {
   }
   aboutToDisappear() {
     this.isAlive = false; this.stopSleepTimer();
-    this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {});
+    this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {}); this.tts.onEngineFail(() => {});
   }
 
   async loadContent() {

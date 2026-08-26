@@ -34,6 +34,10 @@ const DEFAULT_PITCH: number = 1.0;
 const POLL_INTERVAL_MS: number = 100;
 /** 最大轮询次数（60秒） */
 const MAX_POLLS: number = 600;
+/** 连续失败次数上限，达到后停止请求并通知TTSManager切回系统TTS */
+const MAX_CONSECUTIVE_FAILURES: number = 3;
+/** MultiTTS失败回调类型（由TTSManager注册） */
+export type MultiTtsFailureCallback = () => void;
 
 /**
  * 构建MultiTTS请求URL。
@@ -109,6 +113,10 @@ export class MultiTtsEngine {
   private pcmOffset: number = 0;
   private writeDataCb: ((buffer: ArrayBuffer) => void) | null = null;
   private pollTimerId: number = -1;
+  /** 连续失败计数器 */
+  private consecutiveFailures: number = 0;
+  /** MultiTTS失败回调（由TTSManager注册，连续失败达上限时通知） */
+  private onEngineFailure: MultiTtsFailureCallback | null = null;
 
   private constructor() {}
 
@@ -117,6 +125,43 @@ export class MultiTtsEngine {
       MultiTtsEngine.instance = new MultiTtsEngine();
     }
     return MultiTtsEngine.instance;
+  }
+
+  /**
+   * 注册失败回调（由TTSManager调用）。
+   * 连续失败达上限后触发，TTSManager收到通知后应切回系统TTS。
+   */
+  setEngineFailureCallback(cb: MultiTtsFailureCallback): void {
+    this.onEngineFailure = cb;
+  }
+
+  /**
+   * 重置连续失败计数器（成功后或切回系统TTS后调用）。
+   */
+  resetFailureCount(): void {
+    this.consecutiveFailures = 0;
+  }
+
+  /**
+   * 获取当前连续失败次数（供测试/诊断）。
+   */
+  getConsecutiveFailures(): number {
+    return this.consecutiveFailures;
+  }
+
+  /** 检查是否已达失败上限，已满则停止请求并通知TTSManager */
+  private checkAndNotifyFailure(): boolean {
+    if (this.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      FileLogger.getInstance().logCritical(TAG,
+        `[checkAndNotifyFailure] 连续失败${this.consecutiveFailures}次，停止MultiTTS，切回系统TTS`);
+      if (this.onEngineFailure) {
+        const cb = this.onEngineFailure;
+        this.onEngineFailure = null;
+        cb();
+      }
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -148,6 +193,13 @@ export class MultiTtsEngine {
       onError(-1, 'engine busy');
       return;
     }
+    // 连续失败达上限，拒绝请求
+    if (this.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      FileLogger.getInstance().logCritical(TAG,
+        `[speakChunk] SKIP — consecutiveFailures=${this.consecutiveFailures} >= ${MAX_CONSECUTIVE_FAILURES}`);
+      onError(-4, 'MultiTTS disabled: too many failures');
+      return;
+    }
     if (text.length === 0) {
       onComplete();
       return;
@@ -164,6 +216,8 @@ export class MultiTtsEngine {
 
     try {
       const audioData = await this.fetchAudio(url);
+      // HTTP请求成功，重置连续失败计数
+      this.consecutiveFailures = 0;
       if (this.stopped) {
         FileLogger.getInstance().log(TAG, '[speakChunk] stopped after fetch');
         return;
@@ -181,8 +235,12 @@ export class MultiTtsEngine {
         return;
       }
       const err = e as BusinessError;
-      FileLogger.getInstance().logCritical(TAG, `[speakChunk] ERROR code=${err.code} msg=${err.message}`);
+      this.consecutiveFailures++;
+      FileLogger.getInstance().logCritical(TAG,
+        `[speakChunk] ERROR code=${err.code} msg=${err.message} consecutiveFailures=${this.consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}`);
       this.busy = false;
+      // 连续失败达上限，停止重试并通知TTSManager切回系统TTS
+      this.checkAndNotifyFailure();
       onError(err.code, err.message);
     }
   }
