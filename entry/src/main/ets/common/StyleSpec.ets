@@ -13,29 +13,29 @@ export const CARD_RADIUS_LARGE: number = 20;
 
 export const TOP_BAR_PADDING_H: number = 8;
 
-export const CARD_MARGIN_H: number = 20;
+export const CARD_MARGIN_H: number = 16;
 
-export const CARD_SPACING: number = 16;
+export const CARD_SPACING: number = 8;
 
-export const CARD_PADDING_H: number = 24;
+export const CARD_PADDING_H: number = 16;
 
-export const CARD_PADDING_V: number = 20;
+export const CARD_PADDING_V: number = 12;
 
-export const SECTION_MARGIN_TOP: number = 36;
+export const SECTION_MARGIN_TOP: number = 20;
 
-export const PAGE_PADDING: number = 24;
+export const PAGE_PADDING: number = 16;
 
 export const TITLE_LARGE: number = 22;
 
 export const TITLE_MARGIN_BOTTOM: number = 16;
 
-export const SECTION_MARGIN_BOTTOM: number = 10;
+export const SECTION_MARGIN_BOTTOM: number = 8;
 
 // 设置页专用间距 — 有节奏感，不死板统一
-export const SETTING_ROW_HEIGHT: number = 52;       // 行高紧凑
-export const SETTING_CARD_PAD_H: number = 20;        // 卡片内左右
-export const SETTING_CARD_PAD_V: number = 16;        // 卡片内上下（紧凑）
-export const SETTING_CARD_SPACING: number = 18;      // 卡片之间（分区明显）
+export const SETTING_ROW_HEIGHT: number = 48;       // 行高紧凑
+export const SETTING_CARD_PAD_H: number = 16;        // 卡片内左右
+export const SETTING_CARD_PAD_V: number = 12;        // 卡片内上下（紧凑）
+export const SETTING_CARD_SPACING: number = 12;      // 卡片之间（分区明显）
 export const SETTING_SCROLL_BOTTOM: number = 24;    // 滚动底部留白
 export const SETTING_RADIO_SIZE: number = 22;        // 勾选圆点适中
 export const SETTING_RADIO_INNER: number = 10;       // 内圆点

@@ -1,7 +1,7 @@
 import { ChapterItem } from '../../common/BookSourceEngine';
 import { CARD_RADIUS_LARGE, LIST_ITEM_PADDING, CHAPTER_ITEM_FONT_SIZE,
   CHAPTER_INDEX_FONT_SIZE, BUTTON_FONT_SIZE, CARD_PADDING_H, CARD_PADDING_V,
-  CARD_SPACING, TEXT_ON_BUTTON } from '../../common/StyleSpec';
+  CARD_SPACING, PAGE_PADDING, TEXT_ON_BUTTON } from '../../common/StyleSpec';
 
 @Component
 export struct ChapterListItems {
@@ -36,7 +36,7 @@ export struct ChapterListItems {
             .onClick(() => { this.searchText = ''; })
         }
       }
-      .width('100%').padding({ left: 24, right: 24, top: 8, bottom: 8 })
+      .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 8, bottom: 8 })
       List({ space: CARD_SPACING, scroller: this.scroller }) {
         ForEach(this.getFilteredChapters(), (item: ChapterItem, fIdx: number) => {
           ListItem() {
@@ -57,7 +57,7 @@ export struct ChapterListItems {
       }
       .width('100%')
       .layoutWeight(1)
-      .padding({ left: 24, right: 24, top: 4, bottom: 4 })
+      .padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
     }
     .width('100%').layoutWeight(1)
   }
