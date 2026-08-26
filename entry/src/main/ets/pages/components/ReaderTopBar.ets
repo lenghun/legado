@@ -1,6 +1,5 @@
 import { BACK_BUTTON_TEXT,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
-  TOP_BAR_PADDING_H,
   TEXT_ON_BUTTON, TITLE_LARGE, SUBTITLE_FONT_SIZE,
   PAGE_PADDING, FLOAT_MENU_BG_ALPHA } from '../../common/StyleSpec';
 import { shouldShowReaderTopBar, shouldShowReaderActionButtons } from '../../common/UiVisibility';
@@ -24,19 +23,20 @@ export struct ReaderTopBar {
     if (shouldShowReaderTopBar(this.showControls, this.listLoading, this.loading, this.errorMsg)) {
       // 半透明悬浮胶囊：bg_button带透明度+圆角20
       Column() {
+        // 第一行：返回← + 目录(中间layoutWeight) + 换源 —— 三个按钮始终显示，不受loading影响
         Row() {
           Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal }).width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
             .backgroundColor(Color.Transparent).fontColor($r('app.color.text_primary')).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.onBack(); })
-          if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
-            // 章节标题居中
-            Text(this.chapterName).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
-              .maxLines(1).layoutWeight(1).textAlign(TextAlign.Center).margin({ left: TOP_BAR_PADDING_H, right: TOP_BAR_PADDING_H })
-            Button('换源', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT)
-              .backgroundColor(Color.Transparent).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
-              .onClick(() => { this.onSwitchSource(); })
-          }
+          Button('目录', { type: ButtonType.Normal }).layoutWeight(1).height(BTN_UNIFORM_HEIGHT)
+            .backgroundColor(Color.Transparent).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+            .onClick(() => { this.onChapterList(); })
+          Button('换源', { type: ButtonType.Normal }).width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
+            .backgroundColor(Color.Transparent).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+            .onClick(() => { this.onSwitchSource(); })
         }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: this.statusBarInset, bottom: 8 })
+
+        // 第二行：章节标题 + 书名进度（loading时显示"加载中..."）
         if (shouldShowReaderActionButtons(this.listLoading, this.loading, this.errorMsg)) {
           Row() {
             Column() {
@@ -44,6 +44,11 @@ export struct ReaderTopBar {
               Text(`${this.bookName} · ${this.currentIdx + 1}/${this.totalChapters}章`)
                 .fontSize(SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
             }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+          }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 12 })
+        } else {
+          Row() {
+            Text('加载中...').fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.text_hint')).maxLines(1)
           }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 12 })
         }
       }

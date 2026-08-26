@@ -6778,8 +6778,8 @@ export default function abilityTest() {
     });
 
     it('styleSpec_buttonRadius_matchesMainInterface', 0, () => {
-      // 主界面所有按钮 borderRadius(8)
-      expect(8).assertEqual(BUTTON_RADIUS);
+      // 主界面所有按钮 borderRadius(20) —— 设计规范v2.0
+      expect(20).assertEqual(BUTTON_RADIUS);
     });
 
     it('styleSpec_isChapterListStyleConsistent_allMatch', 0, () => {
