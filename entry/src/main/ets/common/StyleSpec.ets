@@ -7,7 +7,7 @@ export const BACK_BUTTON_SIZE: number = 40;
 
 // === v2.0 统一规范常量 ===
 // 全App按钮统一：高度48、圆角20
-export const BTN_UNIFORM_HEIGHT: number = 48;
+export const BTN_UNIFORM_HEIGHT: number = 40;
 export const BTN_UNIFORM_RADIUS: number = 20;
 // 全App搜索框统一：圆角20、高度48
 export const SEARCH_UNIFORM_RADIUS: number = 20;
