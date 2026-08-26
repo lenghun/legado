@@ -31,6 +31,17 @@ export const TITLE_MARGIN_BOTTOM: number = 16;
 
 export const SECTION_MARGIN_BOTTOM: number = 10;
 
+// 设置页专用间距 — 有节奏感，不死板统一
+export const SETTING_ROW_HEIGHT: number = 52;       // 行高紧凑
+export const SETTING_CARD_PAD_H: number = 20;        // 卡片内左右
+export const SETTING_CARD_PAD_V: number = 16;        // 卡片内上下（紧凑）
+export const SETTING_CARD_SPACING: number = 18;      // 卡片之间（分区明显）
+export const SETTING_SCROLL_BOTTOM: number = 24;    // 滚动底部留白
+export const SETTING_RADIO_SIZE: number = 22;        // 勾选圆点适中
+export const SETTING_RADIO_INNER: number = 10;       // 内圆点
+export const SETTING_BTN_HEIGHT: number = 34;       // 按钮适中
+export const SETTING_BTN_PAD_H: number = 16;        // 按钮左右紧凑
+
 export const TAB_BAR_HEIGHT: number = 56;
 
 export const TAB_BAR_MARGIN_H: number = 20;
