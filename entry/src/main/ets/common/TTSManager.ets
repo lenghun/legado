@@ -93,27 +93,18 @@ export class TTSManager {
    */
   private fallbackToSystemEngine(): void {
     FileLogger.getInstance().logCritical(TAG,
-      '[fallbackToSystemEngine] MultiTTS连续失败，自动切回系统TTS引擎');
+      '[fallbackToSystemEngine] MultiTTS连续失败，提示用户但不自动切换');
     // 停止当前MultiTTS播放
     this.multiTts.stop();
-    // 切换引擎类型并持久化
-    this.engineType = TtsEngineType.SYSTEM;
-    Storage.getInstance().put(ENGINE_KEY, '0');
-    // 通知UI层显示提示
+    // 不自动切换引擎类型——保持用户选择，让用户自己决定
+    // 只通知UI层显示提示
     if (this.engineFailCallback) {
       const cb = this.engineFailCallback;
       this.engineFailCallback = null;
       cb();
     }
+    this.isPlaying = false;
     this.notifyState();
-    // 异步创建系统引擎
-    this.init().then(() => {
-      FileLogger.getInstance().log(TAG,
-        '[fallbackToSystemEngine] 系统TTS引擎已创建，切换完成');
-    }).catch((e: Error) => {
-      FileLogger.getInstance().logCritical(TAG,
-        `[fallbackToSystemEngine] 系统TTS引擎创建失败: ${e.message}`);
-    });
   }
 
   async init(): Promise<void> {

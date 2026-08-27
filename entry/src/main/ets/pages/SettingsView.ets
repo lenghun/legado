@@ -64,19 +64,11 @@ export struct SettingsView {
   }
 
   private selectTtsEngine(type: TtsEngineType): void {
-    // guard：如果TTSManager内部引擎类型已经是该类型，只更新UI状态，不recreate
-    const currentType = TTSManager.getInstance().getEngineType();
+    // 只保存状态+更新UI，不recreate，切换很顺畅
     this.ttsEngineType = type;
     Storage.getInstance().putTtsEngine(type);
-    if (currentType === type) {
-      // 引擎没变，只更新UI和Storage，重置失败计数器
-      TTSManager.getInstance().resetMultiTtsFailures();
-      return;
-    }
-    // 引擎变了，切换
     TTSManager.getInstance().setEngineType(type);
     TTSManager.getInstance().resetMultiTtsFailures();
-    TTSManager.getInstance().recreateEngine();
   }
 
   @Builder
