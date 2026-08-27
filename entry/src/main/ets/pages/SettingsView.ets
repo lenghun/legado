@@ -110,6 +110,7 @@ export struct SettingsView {
         }
       }
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
+      .hitTestBehavior(HitTestMode.None)
 
       Stack() {
         Circle({ width: SETTING_RADIO_SIZE, height: SETTING_RADIO_SIZE })
@@ -123,6 +124,7 @@ export struct SettingsView {
       }
       .width(SETTING_RADIO_SIZE).height(SETTING_RADIO_SIZE)
       .margin({ left: 8 })
+      .hitTestBehavior(HitTestMode.None)
     }
     .width('100%').height(BTN_UNIFORM_HEIGHT)
     .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
