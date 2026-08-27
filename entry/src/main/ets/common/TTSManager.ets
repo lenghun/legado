@@ -265,18 +265,15 @@ export class TTSManager {
         }
       },
       (code: number, msg: string) => {
-        // onError
+        // onError — 失败就停，不自动跳下一段，不翻页，只通知UI
         FileLogger.getInstance().logCritical(TAG, `[multiTts onError] code=${code} msg=${msg}`);
         this.isSpeakingLock = false;
-        const wasPlaying = this.isPlaying;
-        this.isPlaying = false; this.notifyState();
-        if (!wasPlaying) return;
-        this.currentChunkIndex++;
-        if (this.currentChunkIndex < this.chunks.length) {
-          this.isPlaying = true;
-          this.speakCurrentChunkMultiTts();
-        } else {
-          this.triggerChapterComplete();
+        this.isPlaying = false;
+        this.notifyState();
+        if (this.engineFailCallback) {
+          const cb = this.engineFailCallback;
+          this.engineFailCallback = null;
+          cb();
         }
       },
     );
