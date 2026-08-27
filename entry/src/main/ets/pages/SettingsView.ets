@@ -109,11 +109,6 @@ export struct SettingsView {
   build() {
     Scroll() {
       Column() {
-        // 大标题
-        Text('设置')
-          .fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
-          .margin({ left: PAGE_PADDING, top: this.statusBarInset + 12, bottom: 8 })
-
         // 朗读设置
         this.SectionHeader('朗读设置')
         Column() {
@@ -165,7 +160,7 @@ export struct SettingsView {
           })
         }
       }
-      .width('100%').padding({ bottom: SETTING_SCROLL_BOTTOM })
+      .width('100%').padding({ bottom: SETTING_SCROLL_BOTTOM }).alignItems(HorizontalAlign.Start)
     }
     .width('100%').height('100%')
     .scrollBar(BarState.Auto)

@@ -83,8 +83,8 @@ Write-Host "  Build duration: $([math]::Round($buildDuration, 1))s"
 # ============================================================================
 # === Step 1.5: Scan for compilation errors (even if exit code is 0) ===
 # ============================================================================
- = 
-foreach ( in ) {
+$hasError = $false
+foreach ($line in $buildOutput) {
   if ($line -match 'ERROR.*ArkTS Compiler' -or $line -match 'Error Message:' -or $line -match 'BUILD FAILED') {
     $hasError = $true
     Write-Host "  [ERROR] $line" -ForegroundColor Red
