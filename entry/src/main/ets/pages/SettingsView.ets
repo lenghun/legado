@@ -8,7 +8,7 @@ import { APP_VERSION, SETTING_SECTION_FONT_SIZE, SETTING_TITLE_FONT_SIZE,
   SETTING_SUBTITLE_FONT_SIZE, SETTING_ARROW_FONT_SIZE, BUTTON_FONT_SIZE,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SETTING_SCROLL_BOTTOM,
-  PAGE_PADDING, DIVIDER_COLOR } from '../common/StyleSpec';
+  PAGE_PADDING, DIVIDER_COLOR, TITLE_LARGE } from '../common/StyleSpec';
 
 const TAG = 'SettingsView';
 
@@ -60,7 +60,7 @@ export struct SettingsView {
   SectionHeader(title: string) {
     Text(title)
       .fontSize(SETTING_SECTION_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-      .margin({ left: PAGE_PADDING, bottom: 4, top: 16 })
+      .margin({ left: PAGE_PADDING, bottom: 4, top: 20 })
   }
 
   @Builder
@@ -85,9 +85,36 @@ export struct SettingsView {
     .onClick(() => action())
   }
 
+  // 带操作按钮的行——按钮融入行内，用文字链接样式
+  @Builder
+  SettingRowWithAction(title: string, subtitle: string, actionLabel: string, actionEnabled: boolean, action: () => void) {
+    Row() {
+      Column() {
+        Text(title).fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
+        if (subtitle.length > 0) {
+          Text(subtitle).fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 3 })
+        }
+      }
+      .alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+      Text(actionLabel)
+        .fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor(actionEnabled ? $r('app.color.accent_blue') : $r('app.color.text_hint'))
+        .padding({ left: 12, right: 4, top: 4, bottom: 4 })
+        .onClick(() => { if (actionEnabled) action(); })
+    }
+    .width('100%').height(BTN_UNIFORM_HEIGHT)
+    .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+  }
+
   build() {
     Scroll() {
       Column() {
+        // 大标题
+        Text('设置')
+          .fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
+          .margin({ left: PAGE_PADDING, top: this.statusBarInset + 12, bottom: 8 })
+
+        // 朗读设置
         this.SectionHeader('朗读设置')
         Column() {
           this.SettingRow('TTS引擎', '系统默认引擎（设置→文本转语音可切换）', true, () => {
@@ -97,6 +124,7 @@ export struct SettingsView {
           })
         }
 
+        // 数据管理
         this.SectionHeader('数据管理')
         Column() {
           this.SettingRow('章节缓存', `${this.cacheSize} 条已缓存`, true, () => {
@@ -105,52 +133,24 @@ export struct SettingsView {
               '知道了', () => {});
           })
           Divider().color(DIVIDER_COLOR).strokeWidth(1).margin({ left: PAGE_PADDING, right: PAGE_PADDING })
-          Row() {
-            Column() {
-              Text('清除缓存').fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
-              Text('删除所有已缓存的章节内容').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 3 })
-            }
-            .alignItems(HorizontalAlign.Start).layoutWeight(1)
-
-            Button('清除')
-              .height(BTN_UNIFORM_HEIGHT).fontSize(BUTTON_FONT_SIZE)
-              .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue'))
-              .borderRadius(BTN_UNIFORM_RADIUS).padding({ left: 16, right: 16 })
-              .enabled(this.cacheSize > 0)
-              .onClick(() => {
-                showAlert('清除缓存',
-                  `• 将清除 ${this.cacheSize} 条缓存\n• 离线阅读将不可用\n• 需重新联网加载`,
-                  '清除', () => {
-                    ContentCache.getInstance().clearAll();
-                    this.cacheSize = 0;
-                  }, '取消', true);
-              })
-          }
-          .width('100%').height(BTN_UNIFORM_HEIGHT)
-          .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+          this.SettingRowWithAction('清除缓存', '删除所有已缓存的章节内容', '清除', this.cacheSize > 0, () => {
+            showAlert('清除缓存',
+              `• 将清除 ${this.cacheSize} 条缓存\n• 离线阅读将不可用\n• 需重新联网加载`,
+              '清除', () => {
+                ContentCache.getInstance().clearAll();
+                this.cacheSize = 0;
+              }, '取消', true);
+          })
         }
 
+        // 关于
         this.SectionHeader('关于')
         Column() {
           this.SettingRow('版本', APP_VERSION, false, () => {})
           Divider().color(DIVIDER_COLOR).strokeWidth(1).margin({ left: PAGE_PADDING, right: PAGE_PADDING })
           this.SettingRow('Bundle ID', 'com.opensource.audiobook', false, () => {})
           Divider().color(DIVIDER_COLOR).strokeWidth(1).margin({ left: PAGE_PADDING, right: PAGE_PADDING })
-          Row() {
-            Column() {
-              Text('导出日志').fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
-              Text('导出日志文件到下载目录').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 3 })
-            }
-            .alignItems(HorizontalAlign.Start).layoutWeight(1)
-
-            Button('导出')
-              .height(BTN_UNIFORM_HEIGHT).fontSize(BUTTON_FONT_SIZE)
-              .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.accent_blue'))
-              .borderRadius(BTN_UNIFORM_RADIUS).padding({ left: 16, right: 16 })
-              .onClick(() => { this.exportLog(); })
-          }
-          .width('100%').height(BTN_UNIFORM_HEIGHT)
-          .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+          this.SettingRowWithAction('导出日志', '导出日志文件到下载目录', '导出', true, () => { this.exportLog(); })
           Divider().color(DIVIDER_COLOR).strokeWidth(1).margin({ left: PAGE_PADDING, right: PAGE_PADDING })
           this.SettingRow('问题反馈', '提交 Bug 或功能建议', true, () => {
             showAlert('问题反馈',

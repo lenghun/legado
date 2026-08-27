@@ -219,6 +219,10 @@ export class TTSManager {
   }
 
   pause(): void {
+    // 记录调用栈——追踪谁调了pause
+    const stack = new Error().stack || '';
+    const caller = stack.split('\n').slice(1, 4).map((s: string) => s.trim()).join(' | ');
+    FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller}`);
     if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
     this.isSpeakingLock = false;
     this.isPlaying = false; this.lastCompletedReqId = this.requestId;

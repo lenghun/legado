@@ -84,13 +84,17 @@ struct ReaderPage {
       this.calcPageLayout();
     } catch (e) { hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message); }
     this.tts.onStateChange((state: TTSState) => {
+      FileLogger.getInstance().log(TAG, `[onStateChange] isPlaying=${state.isPlaying} chunk=${state.currentChunk}/${state.totalChunks} wasPlaying=${this.isPlaying}`);
       this.isPlaying = state.isPlaying;
       if (state.isPlaying) {
         this.readingParaIdx = this.tts.getCurrentParagraphIdx(); this.applyHighlight();
         if (state.totalChunks > 1 && state.currentChunk >= state.totalChunks - 2) { this.preloadNextPageText(); }
       } else { this.readingParaIdx = -1; this.applyHighlight(); }
     });
-    this.tts.onChapterComplete(() => { this.handlePageComplete(); });
+    this.tts.onChapterComplete(() => {
+      FileLogger.getInstance().log(TAG, `[onChapterComplete] → handlePageComplete currentPage=${this.currentPage}/${this.totalPages} currentIdx=${this.currentIdx}/${this.params.totalChapters} isPlaying=${this.isPlaying} autoContinue=${this.autoContinue}`);
+      this.handlePageComplete();
+    });
     AVSessionManager.getInstance().onChapterNavigate(() => { this.nextChapter(); }, () => { this.prevChapter(); });
   }
 
@@ -112,9 +116,14 @@ struct ReaderPage {
   }
 
   onPageShow(): void {
+    FileLogger.getInstance().log(TAG, `onPageShow bookKey=${this.params.bookKey} currentIdx=${this.currentIdx} isPlaying=${this.isPlaying}`);
     if (!this.params.bookKey || !this.params.chapterList?.length) return;
     const item = BookshelfManager.getInstance().getItem(this.params.bookKey);
+    if (item) {
+      FileLogger.getInstance().log(TAG, `onPageShow item.lastChapterIndex=${item.lastChapterIndex} currentIdx=${this.currentIdx} match=${item.lastChapterIndex === this.currentIdx}`);
+    }
     if (item && item.lastChapterIndex !== this.currentIdx && item.lastChapterIndex < this.params.totalChapters) {
+      FileLogger.getInstance().log(TAG, `onPageShow → loadContent (chapter changed)`);
       this.setChapter(item.lastChapterIndex); this.savedPage = item.lastPageIndex || 0; this.loadContent();
     }
   }
