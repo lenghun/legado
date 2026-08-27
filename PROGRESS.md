@@ -69,3 +69,24 @@
 - 新增 20 个 UT（FlipTtsResumeTest describe block）
 
 **测试**: 876→896 UT（+20），RCA 38/38 PASS
+
+## v1.3.4 (2026-08-28)
+
+### Bug修复
+1. **章节切割不完整** — 23MB本地书籍只切出79章，实际333+章。正则增强匹配"大雄的性事上/下卷第XXX章"格式+垃圾行清理+尾部目录列表检测+状态机切割
+2. **本地书籍卡死** — 23MB整本JSON改为按章存储，选章节只读一章（几十KB）
+3. **MultiTTS引擎切换不响应** — @Builder参数是值传递不响应@State重渲染，改为内联Button直接读this.ttsEngineType
+4. **recreateEngine死循环** — 删除selectTtsEngine里的recreateEngine调用，切换只保存状态不recreate
+5. **MultiTTS连接失败自动切回** — 改为只提示用户不自动切回，保持用户选择
+6. **MultiTTS URL** — 127.0.0.1改为localhost + 添加network_config.json允许cleartext HTTP
+7. **clear死循环** — TTSManager.clear加防护：chunks已空时return
+8. **AudioInterruptHandler DUCK/UNDUCK** — hintType 4/5未处理，加break
+9. **阅读页目录按钮丢失** — 恢复目录按钮，首次进入不空白
+10. **按钮高度** — 48→40
+11. **UI设计规范v2.0** — 无色块+极淡分割线+统一按钮+悬浮菜单+全App统一
+
+### 技术要点
+- ArkTS @Builder参数是值传递，@State变化后@Builder不会自动重渲染 → 改用内联组件
+- ArkTS Circle组件在Stack里会拦截点击事件 → 用Button包裹
+- 本地书籍按章存储：index.json(章节名) + chapter_{idx}.txt(单章内容)
+- 章节切割状态机：逐行处理，区分标题行/垃圾行/正文行/结束标记行
