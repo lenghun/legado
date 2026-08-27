@@ -1,7 +1,7 @@
 /**
  * MultiTtsEngine — MultiTTS转发器HTTP引擎
  *
- * 通过HTTP请求 http://127.0.0.1:8774/forward 获取TTS音频。
+ * 通过HTTP请求 http://localhost:8774/forward 获取TTS音频。
  * MultiTTS返回的是完整音频流（WAV/MP3），不是流式PCM回调。
  *
  * 流程：
@@ -21,7 +21,7 @@ const TAG = 'MultiTtsEngine';
 const DOMAIN = 0x9902;
 
 /** MultiTTS API地址 */
-export const MULTITTS_BASE_URL: string = 'http://127.0.0.1:8774/forward';
+export const MULTITTS_BASE_URL: string = 'http://localhost:8774/forward';
 /** MultiTTS请求超时（ms） — TTS合成可能较慢 */
 const REQUEST_TIMEOUT_MS: number = 30000;
 /** 默认voice（发音人ID，空字符串表示使用服务端默认） */
