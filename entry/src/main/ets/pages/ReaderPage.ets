@@ -95,9 +95,9 @@ struct ReaderPage {
     // MultiTTS连续失败时切回系统TTS并提示用户
     this.tts.onEngineFail(() => {
       this.isPlaying = false;
-      this.statusMsg = 'MultiTTS连接失败，已切回系统TTS';
-      showAlert('引擎切换',
-        '• MultiTTS连续失败3次\n• 已自动切回系统TTS\n• 可在设置中重新选择',
+      this.statusMsg = 'MultiTTS连接失败';
+      showAlert('提示',
+        '• MultiTTS连接失败\n• 请确认MultiTTS应用已开启\n• 可在设置中切换引擎',
         '知道了', () => {});
     });
     AVSessionManager.getInstance().onChapterNavigate(() => { this.nextChapter(); }, () => { this.prevChapter(); });

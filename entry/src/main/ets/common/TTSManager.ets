@@ -169,6 +169,8 @@ export class TTSManager {
   }
 
   speak(text: string, startChunk: number = 0): void {
+    // 正在播放时不重复调用
+    if (this.isPlaying) { return; }
     if (this.engineType === TtsEngineType.SYSTEM && !this.engine) {
       this.pendingText = text; this.pendingStartChunk = startChunk; return;
     }
