@@ -18,6 +18,7 @@ import { SwitchSourcePanel } from './components/SwitchSourcePanel';
 import { ReaderTopBar } from './components/ReaderTopBar';
 import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
+import { FileLogger } from '../common/FileLogger';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE,
   BTN_UNIFORM_RADIUS, PAGE_PADDING } from '../common/StyleSpec';

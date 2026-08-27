@@ -81,6 +81,23 @@ $buildDuration = ((Get-Date) - $buildStartTime).TotalSeconds
 Write-Host "  Build duration: $([math]::Round($buildDuration, 1))s"
 
 # ============================================================================
+# === Step 1.5: Scan for compilation errors (even if exit code is 0) ===
+# ============================================================================
+ = 
+foreach ( in ) {
+  if ($line -match 'ERROR.*ArkTS Compiler' -or $line -match 'Error Message:' -or $line -match 'BUILD FAILED') {
+    $hasError = $true
+    Write-Host "  [ERROR] $line" -ForegroundColor Red
+  }
+}
+if ($hasError -and $buildExit -eq 0) {
+  Write-Host ""
+  Write-Host "  [FAIL] Build exit code is 0 but errors detected!" -ForegroundColor Red
+  Write-Host "  Full log: $BUILD_LOG" -ForegroundColor Yellow
+  exit 1
+}
+
+# ============================================================================
 # === Step 2: Check result ===
 # ============================================================================
 if ($buildExit -ne 0) {
