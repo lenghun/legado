@@ -407,7 +407,7 @@ export class TTSManager {
   getRecoveryTimerId(): number { return this.recoveryTimerId; }
   getLastCompleteTime(): number { return this.lastCompleteTime; }
 
-  clear(): void { if (this.chunks.length === 0 && this.currentChunkIndex === 0 && !this.isPlaying) return;
+  clear(): void { if (this.chunks.length === 0 && this.currentChunkIndex === 0 && !this.isPlaying && this.requestId === "") return;
     FileLogger.getInstance().log(TAG, `clear chunks=${this.chunks.length} idx=${this.currentChunkIndex}`);
     if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
     this.isSpeakingLock = false;

@@ -530,6 +530,112 @@ export default function abilityTest() {
     });
   });
 
+  // 按章存储重构 — 验证读写正确性、章节列表解析、单章异步读取
+  describe('LocalBookChapterStorageTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+      LocalBookManager.getInstance().init(ctx);
+    });
+
+    it('chapterStorage_writeAndRead_singleChapter', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 测试\n这是第一章的内容';
+      const result = await local.importBook('storage_single', txt);
+      const content = local.getChapterContent(result.bookKey, 0);
+      expect(true).assertEqual(content.includes('这是第一章的内容'));
+      local.removeBook(result.bookKey);
+    });
+
+    it('chapterStorage_writeAndRead_multipleChapters', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 开始\n内容1\n第二章 继续\n内容2\n第三章 结束\n内容3';
+      const result = await local.importBook('storage_multi', txt);
+      expect(3).assertEqual(result.chapters.length);
+      const c0 = local.getChapterContent(result.bookKey, 0);
+      const c1 = local.getChapterContent(result.bookKey, 1);
+      const c2 = local.getChapterContent(result.bookKey, 2);
+      expect(true).assertEqual(c0.includes('内容1'));
+      expect(true).assertEqual(c1.includes('内容2'));
+      expect(true).assertEqual(c2.includes('内容3'));
+      local.removeBook(result.bookKey);
+    });
+
+    it('chapterStorage_getChapterNames_returnsNames', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 名称A\n内容1\n第二章 名称B\n内容2';
+      const result = await local.importBook('storage_names', txt);
+      const names = local.getChapterNames(result.bookKey);
+      expect(2).assertEqual(names.length);
+      expect('第一章 名称A').assertEqual(names[0]);
+      expect('第二章 名称B').assertEqual(names[1]);
+      local.removeBook(result.bookKey);
+    });
+
+    it('chapterStorage_getChapterNames_nonExistent_returnsEmpty', 0, () => {
+      const local = LocalBookManager.getInstance();
+      const names = local.getChapterNames('nonexistent_storage_key');
+      expect(0).assertEqual(names.length);
+    });
+
+    it('chapterStorage_getChapterContentAsync_readsCorrectly', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 异步\n这是异步内容\n第二章 同步\n另一段内容';
+      const result = await local.importBook('storage_async', txt);
+      const content = await local.getChapterContentAsync(result.bookKey, 0);
+      expect(true).assertEqual(content.includes('这是异步内容'));
+      const content2 = await local.getChapterContentAsync(result.bookKey, 1);
+      expect(true).assertEqual(content2.includes('另一段内容'));
+      local.removeBook(result.bookKey);
+    });
+
+    it('chapterStorage_getChapterContentAsync_cacheHit', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 缓存\n缓存内容';
+      const result = await local.importBook('storage_cache', txt);
+      // 第一次读取
+      const c1 = await local.getChapterContentAsync(result.bookKey, 0);
+      expect(true).assertEqual(c1.includes('缓存内容'));
+      // 第二次应该从缓存读取（结果一致）
+      const c2 = await local.getChapterContentAsync(result.bookKey, 0);
+      expect(c1).assertEqual(c2);
+      local.removeBook(result.bookKey);
+    });
+
+    it('chapterStorage_getChapterContentAsync_ooo_returnsEmpty', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 边界\n内容';
+      const result = await local.importBook('storage_ooo', txt);
+      const content = await local.getChapterContentAsync(result.bookKey, 999);
+      expect('').assertEqual(content);
+      local.removeBook(result.bookKey);
+    });
+
+    it('chapterStorage_getChapterList_matchesChapterNames', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 列表A\n内容1\n第二章 列表B\n内容2\n第三章 列表C\n内容3';
+      const result = await local.importBook('storage_list', txt);
+      const list = local.getChapterList(result.bookKey);
+      expect(3).assertEqual(list.length);
+      expect('第一章 列表A').assertEqual(list[0].name);
+      expect('第二章 列表B').assertEqual(list[1].name);
+      expect('第三章 列表C').assertEqual(list[2].name);
+      expect(`local://${result.bookKey}/0`).assertEqual(list[0].url);
+      local.removeBook(result.bookKey);
+    });
+
+    it('chapterStorage_writeChapterContent_overwritesExisting', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 覆盖\n原始内容';
+      const result = await local.importBook('storage_overwrite', txt);
+      // 覆盖第0章内容
+      local.writeChapterContent(result.bookKey, 0, '新的内容');
+      const content = local.getChapterContent(result.bookKey, 0);
+      expect('新的内容').assertEqual(content);
+      local.removeBook(result.bookKey);
+    });
+  });
+
   // BUG-006: 导入本地文件名URL编码乱码 — picker URI 中文件名被 percent-encode
   describe('LocalBookImportNameTest', () => {
     it('extractBookNameFromUri_chineseFilename_decoded', 0, () => {

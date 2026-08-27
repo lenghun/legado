@@ -155,7 +155,10 @@ struct ReaderPage {
       const url = this.params.chapterList[this.currentIdx].url;
       let text: string = '';
       if (this.params.sourceCode === 'local') {
-        text = LocalBookManager.getInstance().getChapterContent(this.params.bookUrl || this.params.bookKey, this.currentIdx);
+        const chName = this.params.chapterList[this.currentIdx].name;
+        this.statusMsg = `正在加载：${chName}`;
+        text = await LocalBookManager.getInstance().getChapterContentAsync(this.params.bookUrl || this.params.bookKey, this.currentIdx);
+        this.statusMsg = '';
       } else {
         const cache = ContentCache.getInstance(); text = cache.getChapterContent(url) || '';
         if (!text) { text = await this.engine.chapterContent(this.params.sourceCode, url) || ''; if (text) cache.putChapterContent(url, text); }
