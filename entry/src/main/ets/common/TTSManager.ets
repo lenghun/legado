@@ -143,10 +143,11 @@ export class TTSManager {
     hilog.info(DOMAIN, TAG, '[createSystemEngine] language=zh-CN person=0');
     const initParams: textToSpeech.CreateEngineParams = {
       language: 'zh-CN', person: 0, online: 1,
-      extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'EngineName' } as Record<string, Object>,
+      extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'org.nobody.multitts' } as Record<string, Object>,
     };
     try {
       const engine = await textToSpeech.createEngine(initParams);
+      FileLogger.getInstance().log(TAG, `[createSystemEngine] engine created, extraParams=${JSON.stringify(initParams.extraParams)}`);
       hilog.info(DOMAIN, TAG, '[createSystemEngine] OK');
       return engine;
     } catch (e) {
@@ -294,11 +295,11 @@ export class TTSManager {
   private createListener(): textToSpeech.SpeakListener {
     return {
       onStart: (reqId: string, response: textToSpeech.StartResponse) => {
-        FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate}`);
-        this.lastStartTime = Date.now();
-        if (!this.isSpeakingLock) { this.isSpeakingLock = true; }
-        this.notifyState();
-      },
+              FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate} response=${JSON.stringify(response)}`);
+              this.lastStartTime = Date.now();
+              if (!this.isSpeakingLock) { this.isSpeakingLock = true; }
+              this.notifyState();
+            },
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
         if (response.type === 0) { this.lastSynthTime = Date.now(); return; }
