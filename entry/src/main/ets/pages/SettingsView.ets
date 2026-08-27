@@ -64,10 +64,12 @@ export struct SettingsView {
   }
 
   private selectTtsEngine(type: TtsEngineType): void {
-    if (this.ttsEngineType === type) { return; }
+    // 不用guard——允许重复选择同一引擎（fallback后UI状态可能不同步）
     this.ttsEngineType = type;
     Storage.getInstance().putTtsEngine(type);
     TTSManager.getInstance().setEngineType(type);
+    // 重置失败计数器——用户手动选择时清零
+    TTSManager.getInstance().resetMultiTtsFailures();
     TTSManager.getInstance().recreateEngine();
   }
 

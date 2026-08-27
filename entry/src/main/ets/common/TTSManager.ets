@@ -82,6 +82,11 @@ export class TTSManager {
     }
   }
 
+  /** 用户手动选择MultiTTS时重置失败计数器 */
+  resetMultiTtsFailures(): void {
+    this.multiTts.resetFailureCount();
+  }
+
   /**
    * MultiTTS连续失败后自动切回系统TTS引擎。
    * 由MultiTtsEngine的失败回调触发。
