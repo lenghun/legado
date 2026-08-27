@@ -32,7 +32,7 @@
       {
         "name": "default",
         "signingConfig": "zidong",
-        "targetSdkVersion": "1",
+        "targetSdkVersion": "5.1.0(18)",
         "compatibleSdkVersion": "5.1.0(18)",
         "runtimeOS": "HarmonyOS",
         "buildOption": {

@@ -3,14 +3,10 @@ import { fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { TtsEngineType, parseEngineType, engineTypeToString } from './TtsEngineType';
 
 const TAG = 'Storage';
 const DOMAIN = 0x9901;
 const STORE_NAME = 'listenbook';
-
-/** TTS引擎选择的存储key */
-export const KEY_TTS_ENGINE: string = 'tts_engine';
 
 export class Storage {
   private static instance: Storage | null = null;
@@ -98,19 +94,5 @@ export class Storage {
     } finally {
       if (fd) { try { fileIo.closeSync(fd); } catch (e) { hilog.error(DOMAIN, TAG, 'closeSync failed: %s', String(e)); } }
     }
-  }
-
-  /**
-   * 读取TTS引擎类型，默认为系统TTS。
-   */
-  getTtsEngine(): TtsEngineType {
-    return parseEngineType(this.get(KEY_TTS_ENGINE, '0'));
-  }
-
-  /**
-   * 持久化TTS引擎类型。
-   */
-  async putTtsEngine(type: TtsEngineType): Promise<void> {
-    await this.put(KEY_TTS_ENGINE, engineTypeToString(type));
   }
 }

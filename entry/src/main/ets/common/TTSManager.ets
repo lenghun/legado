@@ -5,23 +5,17 @@ import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
 import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS, PENDING_COMPLETE_MS } from './TTSTypes';
 import { FileLogger } from './FileLogger';
-import { TtsEngineType, parseEngineType } from './TtsEngineType';
-import { MultiTtsEngine } from './MultiTtsEngine';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
-export { TtsEngineType, engineTypeName, parseEngineType } from './TtsEngineType';
 
 const TAG = 'TTSManager';
 const DOMAIN = 0x9902;
 const MAX_CHUNK_LENGTH = 8000;
 const SPEED_KEY = 'tts_speed';
-const ENGINE_KEY = 'tts_engine';
 
 export class TTSManager {
   private static instance: TTSManager | null = null;
   private engine: textToSpeech.TextToSpeechEngine | null = null;
-  private engineType: TtsEngineType = TtsEngineType.SYSTEM;
-  private multiTts: MultiTtsEngine = MultiTtsEngine.getInstance();
   private chunks: string[] = [];
   private chunkParaMap: number[][] = [];
   private currentChunkIndex: number = 0;
@@ -29,8 +23,6 @@ export class TTSManager {
   private speed: number = 1.0;
   private stateCallback: TTSStateCallback | null = null;
   private chapterCompleteCallback: (() => void) | null = null;
-  /** MultiTTS连续失败切回系统TTS时触发的回调（UI层注册显示提示） */
-  private engineFailCallback: (() => void) | null = null;
   private requestId: string = '';
   private lastCompletedReqId: string = '';
   private lastStopTime: number = 0;
@@ -55,8 +47,6 @@ export class TTSManager {
 
   onStateChange(callback: TTSStateCallback): void { this.stateCallback = callback; }
   onChapterComplete(callback: () => void): void { this.chapterCompleteCallback = callback; }
-  /** 注册MultiTTS连续失败切回回调（UI层调用，切回时显示提示） */
-  onEngineFail(callback: () => void): void { this.engineFailCallback = callback; }
 
   notifyState(): void {
     if (this.stateCallback) { this.stateCallback({ isPlaying: this.isPlaying, currentChunk: this.currentChunkIndex, totalChunks: this.chunks.length, speed: this.speed }); }
@@ -66,65 +56,9 @@ export class TTSManager {
     if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
   }
 
-  /**
-   * 获取当前引擎类型。
-   */
-  getEngineType(): TtsEngineType { return this.engineType; }
-
-  /**
-   * 设置引擎类型（供SettingsView调用）。
-   * 如果引擎类型变化，需要recreate。
-   */
-  setEngineType(type: TtsEngineType): void {
-    if (this.engineType !== type) {
-      this.engineType = type;
-      Storage.getInstance().put(ENGINE_KEY, type === TtsEngineType.MULTITTS ? '1' : '0');
-    }
-  }
-
-  /** 用户手动选择MultiTTS时重置失败计数器 */
-  resetMultiTtsFailures(): void {
-    this.multiTts.resetFailureCount();
-  }
-
-  /**
-   * MultiTTS连续失败后自动切回系统TTS引擎。
-   * 由MultiTtsEngine的失败回调触发。
-   */
-  private fallbackToSystemEngine(): void {
-    FileLogger.getInstance().logCritical(TAG,
-      '[fallbackToSystemEngine] MultiTTS连续失败，提示用户但不自动切换');
-    // 停止当前MultiTTS播放
-    this.multiTts.stop();
-    // 不自动切换引擎类型——保持用户选择，让用户自己决定
-    // 只通知UI层显示提示
-    if (this.engineFailCallback) {
-      const cb = this.engineFailCallback;
-      this.engineFailCallback = null;
-      cb();
-    }
-    this.isPlaying = false;
-    this.notifyState();
-  }
-
   async init(): Promise<void> {
-    // 读取引擎类型
-    const savedEngine = Storage.getInstance().get(ENGINE_KEY, '0');
-    this.engineType = parseEngineType(savedEngine);
-
     // 读取语速
     try { this.speed = parseFloat(Storage.getInstance().get(SPEED_KEY, '1.0')) || 1.0; } catch (e) { this.speed = 1.0; }
-
-    // 注册MultiTTS失败回调 — 连续失败达上限后自动切回系统TTS
-    this.multiTts.setEngineFailureCallback(() => { this.fallbackToSystemEngine(); });
-
-    if (this.engineType === TtsEngineType.MULTITTS) {
-      // MultiTTS引擎 — 不需要createEngine，直接初始化参数
-      this.multiTts.setParams('', this.speed, 1.0, 1.0);
-      FileLogger.getInstance().log(TAG, '[init] MultiTTS engine ready');
-      if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
-      return;
-    }
 
     // 系统TTS引擎
     if (this.engine) { return; }
@@ -137,13 +71,13 @@ export class TTSManager {
   }
 
   /**
-   * 创建系统TTS引擎（原VoiceSelector逻辑，person=0默认）。
+   * 创建系统TTS引擎，person=0默认。
    */
   private async createSystemEngine(): Promise<textToSpeech.TextToSpeechEngine> {
     hilog.info(DOMAIN, TAG, '[createSystemEngine] language=zh-CN person=0');
     const initParams: textToSpeech.CreateEngineParams = {
       language: 'zh-CN', person: 0, online: 1,
-      extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN', 'name': 'org.nobody.multitts' } as Record<string, Object>,
+      extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN' } as Record<string, Object>,
     };
     try {
       const engine = await textToSpeech.createEngine(initParams);
@@ -158,12 +92,6 @@ export class TTSManager {
   }
 
   async recreateEngine(): Promise<void> {
-    if (this.engineType === TtsEngineType.MULTITTS) {
-      this.multiTts.shutdown();
-      this.multiTts.setParams('', this.speed, 1.0, 1.0);
-      FileLogger.getInstance().log(TAG, '[recreateEngine] MultiTTS reset');
-      return;
-    }
     if (this.engine) { try { this.engine.shutdown(); } catch (e) { hilog.warn(DOMAIN, TAG, '[recreateEngine] shutdown: %s', (e as Error).message); } this.engine = null; }
     FileLogger.getInstance().log(TAG, '[recreateEngine] old engine shut down, re-initializing');
     await this.init();
@@ -172,20 +100,16 @@ export class TTSManager {
   speak(text: string, startChunk: number = 0): void {
     // 正在播放时不重复调用
     if (this.isPlaying) { return; }
-    if (this.engineType === TtsEngineType.SYSTEM && !this.engine) {
+    if (!this.engine) {
       this.pendingText = text; this.pendingStartChunk = startChunk; return;
     }
     const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
     this.chunks = r.chunks; this.chunkParaMap = r.chunkParaMap;
     this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
-    if (this.engineType === TtsEngineType.MULTITTS) {
-      this.speakCurrentChunkMultiTts();
-    } else {
-      const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
-      if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
-    }
-    FileLogger.getInstance().log(TAG, `[speak] engine=${this.engineType === TtsEngineType.MULTITTS ? 'MultiTTS' : 'SYSTEM'} len=${text.length} chunks=${this.chunks.length}`);
+    const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
+    if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
+    FileLogger.getInstance().log(TAG, `[speak] engine=SYSTEM len=${text.length} chunks=${this.chunks.length}`);
   }
 
   preloadNextChunks(text: string): void {
@@ -199,12 +123,8 @@ export class TTSManager {
     this.chunks = this.nextChunks; this.chunkParaMap = this.nextChunkParaMap;
     this.nextChunks = []; this.nextChunkParaMap = [];
     this.currentChunkIndex = 0; this.isPlaying = true;
-    if (this.engineType === TtsEngineType.MULTITTS) {
-      this.speakCurrentChunkMultiTts();
-    } else {
-      this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
-      this.doSpeak();
-    }
+    this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
+    this.doSpeak();
     FileLogger.getInstance().log(TAG, `[speakPreloaded] chunks=${this.chunks.length}`);
     return true;
   }
@@ -237,48 +157,6 @@ export class TTSManager {
       this.engine.speak(this.chunks[this.currentChunkIndex], params);
     } catch (e) { hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e)); this.isPlaying = false; this.notifyState(); }
     FileLogger.getInstance().log(TAG, `[doSpeak] idx=${this.currentChunkIndex}/${this.chunks.length} reqId=${this.requestId}`);
-  }
-
-  // ─── MultiTTS路径 ───
-
-  private speakCurrentChunkMultiTts(): void {
-    if (this.currentChunkIndex >= this.chunks.length) {
-      this.isPlaying = false; this.notifyState();
-      if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
-      return;
-    }
-    this.isSpeakingLock = true;
-    this.multiTts.setParams('', this.speed, 1.0, 1.0);
-    this.multiTts.speakChunk(
-      this.chunks[this.currentChunkIndex],
-      this.speed,
-      () => {
-        // onComplete
-        FileLogger.getInstance().log(TAG, `[multiTts onComplete] idx=${this.currentChunkIndex}/${this.chunks.length}`);
-        this.isSpeakingLock = false;
-        if (!this.isPlaying) { return; }
-        this.currentChunkIndex++;
-        if (this.currentChunkIndex < this.chunks.length) {
-          this.speakCurrentChunkMultiTts();
-        } else {
-          this.isPlaying = false; this.notifyState();
-          if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
-        }
-      },
-      (code: number, msg: string) => {
-        // onError — 失败就停，不自动跳下一段，不翻页，只通知UI
-        FileLogger.getInstance().logCritical(TAG, `[multiTts onError] code=${code} msg=${msg}`);
-        this.isSpeakingLock = false;
-        this.isPlaying = false;
-        this.notifyState();
-        if (this.engineFailCallback) {
-          const cb = this.engineFailCallback;
-          this.engineFailCallback = null;
-          cb();
-        }
-      },
-    );
-    this.notifyState();
   }
 
   onChunkComplete(): void {
@@ -345,9 +223,7 @@ export class TTSManager {
     this.isSpeakingLock = false;
     this.isPlaying = false; this.lastCompletedReqId = this.requestId;
     this.lastStopTime = Date.now();
-    if (this.engineType === TtsEngineType.MULTITTS) {
-      this.multiTts.stop();
-    } else if (this.engine) {
+    if (this.engine) {
       this.engine.stop();
     }
     this.notifyState();
@@ -355,13 +231,6 @@ export class TTSManager {
   }
 
   resume(): void {
-    if (this.engineType === TtsEngineType.MULTITTS) {
-      if (this.currentChunkIndex >= this.chunks.length) return;
-      this.isPlaying = true;
-      this.speakCurrentChunkMultiTts();
-      FileLogger.getInstance().log(TAG, `[resume] MultiTTS idx=${this.currentChunkIndex}`);
-      return;
-    }
     if (!this.engine || this.currentChunkIndex >= this.chunks.length) return;
     this.isPlaying = true; this.speakCurrentChunk();
     FileLogger.getInstance().log(TAG, `resume idx=${this.currentChunkIndex}`);
@@ -380,21 +249,18 @@ export class TTSManager {
     if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
     this.isSpeakingLock = false;
     this.lastCompletedReqId = this.requestId; this.lastStopTime = Date.now();
-    if (this.engineType === TtsEngineType.MULTITTS) {
-      this.multiTts.stop();
-    } else if (this.engine) {
+    if (this.engine) {
       this.engine.stop();
     }
     afterStop();
     if (shouldSpeak) {
-      if (this.engineType === TtsEngineType.MULTITTS) { this.speakCurrentChunkMultiTts(); } else { this.speakCurrentChunk(); }
+      this.speakCurrentChunk();
     } else { this.notifyState(); }
   }
 
   getSpeed(): number { return this.speed; }
   getCurrentChunk(): number { return this.currentChunkIndex; }
   isEngineReady(): boolean {
-    if (this.engineType === TtsEngineType.MULTITTS) { return true; }
     return this.engine !== null;
   }
   hasContent(): boolean { return this.chunks.length > 0; }
@@ -416,10 +282,7 @@ export class TTSManager {
   shutdown(): void {
     FileLogger.getInstance().logCritical(TAG, 'shutdown: engine shutting down');
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
-    if (this.engineType === TtsEngineType.MULTITTS) {
-      this.multiTts.shutdown();
-      FileLogger.getInstance().log(TAG, 'shutdown: MultiTTS engine shut down');
-    } else if (this.engine) {
+    if (this.engine) {
       try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'shutdown failed: %s', String(e)); }
       this.engine = null;
       FileLogger.getInstance().log(TAG, 'shutdown: system engine shut down');

@@ -31,13 +31,7 @@
             ]
           }
         ],
-        "backgroundModes": ["audioPlayback"],
-        "metadata": [
-          {
-            "name": "ohos.net.network_security_config",
-            "resource": "$profile:network_config"
-          }
-        ]
+        "backgroundModes": ["audioPlayback"]
       }
     ],
     "requestPermissions": [
