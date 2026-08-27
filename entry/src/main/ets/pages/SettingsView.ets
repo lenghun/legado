@@ -102,32 +102,35 @@ export struct SettingsView {
 
   @Builder
   EngineRadioRow(title: string, subtitle: string, selected: boolean, action: () => void) {
-    Row() {
-      Column() {
-        Text(title).fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
-        if (subtitle.length > 0) {
-          Text(subtitle).fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 3 })
+    Button({ type: ButtonType.Normal }) {
+      Row() {
+        Column() {
+          Text(title).fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
+          if (subtitle.length > 0) {
+            Text(subtitle).fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 3 })
+          }
         }
-      }
-      .alignItems(HorizontalAlign.Start).layoutWeight(1)
-      .hitTestBehavior(HitTestMode.None)
+        .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
-      Stack() {
-        Circle({ width: SETTING_RADIO_SIZE, height: SETTING_RADIO_SIZE })
-          .fill(selected ? $r('app.color.accent_blue') : $r('app.color.bg_button'))
-          .stroke(selected ? $r('app.color.accent_blue') : $r('app.color.text_hint'))
-          .strokeWidth(2)
-        if (selected) {
-          Circle({ width: SETTING_RADIO_INNER, height: SETTING_RADIO_INNER })
-            .fill($r('app.color.text_primary'))
+        Stack() {
+          Circle({ width: SETTING_RADIO_SIZE, height: SETTING_RADIO_SIZE })
+            .fill(selected ? $r('app.color.accent_blue') : $r('app.color.bg_button'))
+            .stroke(selected ? $r('app.color.accent_blue') : $r('app.color.text_hint'))
+            .strokeWidth(2)
+          if (selected) {
+            Circle({ width: SETTING_RADIO_INNER, height: SETTING_RADIO_INNER })
+              .fill($r('app.color.text_primary'))
+          }
         }
+        .width(SETTING_RADIO_SIZE).height(SETTING_RADIO_SIZE)
+        .margin({ left: 8 })
       }
-      .width(SETTING_RADIO_SIZE).height(SETTING_RADIO_SIZE)
-      .margin({ left: 8 })
-      .hitTestBehavior(HitTestMode.None)
+      .width('100%').height(BTN_UNIFORM_HEIGHT)
+      .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
     }
     .width('100%').height(BTN_UNIFORM_HEIGHT)
-    .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+    .backgroundColor(Color.Transparent)
+    .borderRadius(0)
     .onClick(() => action())
   }
 
@@ -138,19 +141,67 @@ export struct SettingsView {
         this.SectionHeader('朗读设置')
         // 无色块容器，每行直接在背景上，极淡分割线分隔
         Column() {
-          this.EngineRadioRow(
-            '系统TTS',
-            '默认，离线可用，无需安装额外应用',
-            this.ttsEngineType === TtsEngineType.SYSTEM,
-            () => { this.selectTtsEngine(TtsEngineType.SYSTEM); },
-          )
+          // 系统TTS
+          Button({ type: ButtonType.Normal }) {
+            Row() {
+              Column() {
+                Text('系统TTS').fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
+                Text('默认，离线可用，无需安装额外应用').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 3 })
+              }
+              .alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+              Stack() {
+                Circle({ width: SETTING_RADIO_SIZE, height: SETTING_RADIO_SIZE })
+                  .fill(this.ttsEngineType === TtsEngineType.SYSTEM ? $r('app.color.accent_blue') : $r('app.color.bg_button'))
+                  .stroke(this.ttsEngineType === TtsEngineType.SYSTEM ? $r('app.color.accent_blue') : $r('app.color.text_hint'))
+                  .strokeWidth(2)
+                if (this.ttsEngineType === TtsEngineType.SYSTEM) {
+                  Circle({ width: SETTING_RADIO_INNER, height: SETTING_RADIO_INNER })
+                    .fill($r('app.color.text_primary'))
+                }
+              }
+              .width(SETTING_RADIO_SIZE).height(SETTING_RADIO_SIZE)
+              .margin({ left: 8 })
+            }
+            .width('100%').height(BTN_UNIFORM_HEIGHT)
+            .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+          }
+          .width('100%').height(BTN_UNIFORM_HEIGHT)
+          .backgroundColor(Color.Transparent)
+          .borderRadius(0)
+          .onClick(() => { this.selectTtsEngine(TtsEngineType.SYSTEM); })
+
           Divider().color(DIVIDER_COLOR).strokeWidth(1).margin({ left: PAGE_PADDING, right: PAGE_PADDING })
-          this.EngineRadioRow(
-            'MultiTTS转发器',
-            '需安装MultiTTS应用，音质更好',
-            this.ttsEngineType === TtsEngineType.MULTITTS,
-            () => { this.selectTtsEngine(TtsEngineType.MULTITTS); },
-          )
+
+          // MultiTTS转发器
+          Button({ type: ButtonType.Normal }) {
+            Row() {
+              Column() {
+                Text('MultiTTS转发器').fontSize(SETTING_TITLE_FONT_SIZE).fontColor($r('app.color.text_primary'))
+                Text('需安装MultiTTS应用，音质更好').fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_hint')).margin({ top: 3 })
+              }
+              .alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+              Stack() {
+                Circle({ width: SETTING_RADIO_SIZE, height: SETTING_RADIO_SIZE })
+                  .fill(this.ttsEngineType === TtsEngineType.MULTITTS ? $r('app.color.accent_blue') : $r('app.color.bg_button'))
+                  .stroke(this.ttsEngineType === TtsEngineType.MULTITTS ? $r('app.color.accent_blue') : $r('app.color.text_hint'))
+                  .strokeWidth(2)
+                if (this.ttsEngineType === TtsEngineType.MULTITTS) {
+                  Circle({ width: SETTING_RADIO_INNER, height: SETTING_RADIO_INNER })
+                    .fill($r('app.color.text_primary'))
+                }
+              }
+              .width(SETTING_RADIO_SIZE).height(SETTING_RADIO_SIZE)
+              .margin({ left: 8 })
+            }
+            .width('100%').height(BTN_UNIFORM_HEIGHT)
+            .padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+          }
+          .width('100%').height(BTN_UNIFORM_HEIGHT)
+          .backgroundColor(Color.Transparent)
+          .borderRadius(0)
+          .onClick(() => { this.selectTtsEngine(TtsEngineType.MULTITTS); })
         }
 
         this.SectionHeader('数据管理')
