@@ -219,9 +219,13 @@ struct ReaderPage {
   }
   private preloadAdjacent(): void { preloadAdjacentFn(this.engine, this.params.sourceCode, this.params.chapterList, this.currentIdx, this.params.totalChapters, this.preloadForward); }
   private flipLeft(): void {
-    if (this.currentPage > 0) { this.setPage(this.currentPage - 1); if (this.isPlaying) { this.speakChapter(); } }
+    if (this.currentPage > 0) {
+      this.setPage(this.currentPage - 1);
+      if (this.isPlaying) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
+    }
     else if (this.currentIdx > 0) {
       const wasPlaying = this.isPlaying;
+      if (wasPlaying) { this.tts.pause(); this.tts.clear(); }
       this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(this.totalPages - 1);
@@ -230,9 +234,13 @@ struct ReaderPage {
     }
   }
   private flipRight(): void {
-    if (this.currentPage < this.totalPages - 1) { this.setPage(this.currentPage + 1); if (this.isPlaying) { this.speakChapter(); } }
+    if (this.currentPage < this.totalPages - 1) {
+      this.setPage(this.currentPage + 1);
+      if (this.isPlaying) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
+    }
     else if (this.currentIdx < this.params.totalChapters - 1) {
       const wasPlaying = this.isPlaying;
+      if (wasPlaying) { this.tts.pause(); this.tts.clear(); }
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(0);
