@@ -8,5 +8,5 @@ export interface TTSState {
 
 export type TTSStateCallback = (state: TTSState) => void;
 
-export const ENGINE_RECOVERY_MS: number = 100;
-export const PENDING_COMPLETE_MS: number = 50;
+export const ENGINE_RECOVERY_MS: number = 0;
+export const PENDING_COMPLETE_MS: number = 0;
