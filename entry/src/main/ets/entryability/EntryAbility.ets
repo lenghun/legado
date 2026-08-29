@@ -68,7 +68,7 @@ export default class EntryAbility extends UIAbility {
 
   onBackground(): void {
     hilog.info(DOMAIN, TAG, 'onBackground: app moved to background');
-    FileLogger.getInstance().log(TAG, 'onBackground');
+    FileLogger.getInstance().logCritical(TAG, 'onBackground: app entering background — confirming long task alive');
     FileLogger.getInstance().flushNow();
   }
 }

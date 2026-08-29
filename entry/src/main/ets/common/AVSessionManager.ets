@@ -29,7 +29,7 @@ export class AVSessionManager {
   private static readonly SILENCE_BUFFER_SIZE: number = 4096;
   private silenceBuffer: ArrayBuffer = new ArrayBuffer(AVSessionManager.SILENCE_BUFFER_SIZE);
   private heartbeatTimerId: number = -1;
-  private static readonly HEARTBEAT_INTERVAL_MS: number = 60000;
+  private static readonly HEARTBEAT_INTERVAL_MS: number = 15000;
   private memMonitorTimerId: number = -1;
   private static readonly MEM_MONITOR_INTERVAL_MS: number = 30000;
 
@@ -250,8 +250,8 @@ export class AVSessionManager {
   }
 
   private async checkSessionAlive(): Promise<void> {
+    // 每15秒心跳：检查AVSession + 重新确认长时任务
     if (!this.session) {
-      hilog.warn(DOMAIN, TAG, 'checkSessionAlive: session null → reconnect');
       FileLogger.getInstance().logCritical(TAG, 'checkSessionAlive: session null → reconnect');
       if (this.context) { try { await this.init(this.context); } catch (e) { hilog.error(DOMAIN, TAG, 'reconnect failed: %s', String(e)); } }
       return;
@@ -259,9 +259,11 @@ export class AVSessionManager {
     try {
       const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, position: { elapsedTime: 0, updateTime: new Date().getTime() }, speed: this.tts.getSpeed(), bufferedTime: 0 };
       await this.session.setAVPlaybackState(state);
-      FileLogger.getInstance().log(TAG, 'checkSessionAlive: alive');
+      // 重新确认长时任务——idempotent，如果已活着系统返回success
+      const holder: BgStateHolder = { isBgRunning: false, context: this.context };
+      const ok = await startBg(holder);
+      FileLogger.getInstance().log(TAG, `checkSessionAlive: alive, bgRunning=${ok}`);
     } catch (e) {
-      hilog.error(DOMAIN, TAG, 'checkSessionAlive: DEAD → reconnect: %s', String(e));
       FileLogger.getInstance().logCritical(TAG, `checkSessionAlive: DEAD → reconnect: ${String(e)}`);
       this.session = null;
       if (this.context) { try { await this.init(this.context); } catch (e2) { hilog.error(DOMAIN, TAG, 'reconnect failed: %s', String(e2)); } }
