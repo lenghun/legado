@@ -280,6 +280,7 @@ export class TTSManager {
   hasContent(): boolean { return this.chunks.length > 0; }
   isCurrentlyPlaying(): boolean { return this.isPlaying; }
   isSpeakingLocked(): boolean { return this.isSpeakingLock; }
+  markInterrupted(): void { this.wasInterrupted = true; FileLogger.getInstance().logCritical(TAG, 'markInterrupted: wasInterrupted=true'); }
   getRecoveryTimerId(): number { return this.recoveryTimerId; }
   getLastCompleteTime(): number { return this.lastCompleteTime; }
 

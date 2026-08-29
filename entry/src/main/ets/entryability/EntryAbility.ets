@@ -3,6 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
 import { FileLogger } from '../common/FileLogger';
+import { TTSManager } from '../common/TTSManager';
 
 const DOMAIN = 0x9900;
 const TAG = 'EntryAbility';
@@ -69,6 +70,8 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     hilog.info(DOMAIN, TAG, 'onBackground: app moved to background');
     FileLogger.getInstance().logCritical(TAG, 'onBackground: app entering background — confirming long task alive');
+    // 标记中断——防止锁屏后onComplete被误当成正常播完跳段
+    TTSManager.getInstance().markInterrupted();
     FileLogger.getInstance().flushNow();
   }
 }
