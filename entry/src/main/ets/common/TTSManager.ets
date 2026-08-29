@@ -192,13 +192,14 @@ export class TTSManager {
         this.onChunkComplete();
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        // 加详细日志——追踪锁屏中断时onStop和onComplete的时序
         FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} lastCompletedReqId=${this.lastCompletedReqId} lastCompleteTime=${this.lastCompleteTime} lastStopTime=${this.lastStopTime}`);
         this.isSpeakingLock = false;
         if (this.isPlaying && reqId !== this.lastCompletedReqId) {
           // 中断时重新播当前chunk——不推进index
+          // 重置lastCompletedReqId为空，避免新request被旧request的回调干扰
           FileLogger.getInstance().logCritical(TAG, `onStop → INTERRUPTED, replaying chunk ${this.currentChunkIndex}`);
-          this.lastStopTime = Date.now(); this.lastCompletedReqId = reqId;
+          this.lastStopTime = Date.now();
+          this.lastCompletedReqId = '';  // 清空，让新request的onComplete能正常处理
           this.speakCurrentChunk();
         } else {
           FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (playing=${this.isPlaying} reqIdMatch=${reqId === this.lastCompletedReqId})`);
