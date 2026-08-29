@@ -5,6 +5,7 @@ import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
 import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS } from './TTSTypes';
 import { FileLogger } from './FileLogger';
+import { shouldSkipOnComplete, shouldReplayOnStop } from './TTSStateMachineFlow';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
 
@@ -188,13 +189,11 @@ export class TTSManager {
         FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} elapsed=${elapsed}ms curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted}`);
         this.lastCompleteTime = Date.now();
         this.isSpeakingLock = false;
-        if (reqId !== this.requestId || reqId === this.lastCompletedReqId) {
-          FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (reqIdMismatch=${reqId !== this.requestId} alreadyCompleted=${reqId === this.lastCompletedReqId})`);
-          return;
-        }
-        if (this.wasInterrupted) {
-          // 中断期间的complete不可信——不推进index
-          FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (wasInterrupted=true)`);
+        const reqIdMatches = reqId === this.requestId;
+        const alreadyCompleted = reqId === this.lastCompletedReqId;
+        const decision = shouldSkipOnComplete(this.wasInterrupted, reqIdMatches, alreadyCompleted);
+        if (decision.skip) {
+          FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (${decision.reason})`);
           return;
         }
         this.lastCompletedReqId = reqId;
@@ -203,7 +202,8 @@ export class TTSManager {
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
         FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted} isUserPaused=${this.isUserPaused}`);
         this.isSpeakingLock = false;
-        if (this.isPlaying && !this.isUserPaused) {
+        const stopDecision = shouldReplayOnStop(this.isPlaying, this.isUserPaused);
+        if (stopDecision.shouldReplay) {
           // 系统中断（锁屏/音频抢占）——标记中断，重播当前chunk
           this.wasInterrupted = true;
           FileLogger.getInstance().logCritical(TAG, `onStop → INTERRUPTED, replaying chunk ${this.currentChunkIndex}`);
@@ -211,7 +211,7 @@ export class TTSManager {
           this.lastCompletedReqId = '';
           this.speakCurrentChunk();
         } else {
-          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (playing=${this.isPlaying} isUserPaused=${this.isUserPaused})`);
+          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (${stopDecision.reason})`);
         }
       },
       onData: (_reqId: string, _audioData: ArrayBuffer, _response: textToSpeech.SynthesisResponse) => {},

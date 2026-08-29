@@ -40,6 +40,8 @@ import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvai
 import { toggleSelection, selectAll, canBatchDelete } from '../../../main/ets/common/BatchEdit';
 import { shouldExecuteFlip, getFlipTarget, FLIP_LOCK_DURATION_MS } from '../../../main/ets/common/FlipDebounce';
 import { computeFlipRight, computeFlipLeft, resolvePrevChapterPage, FlipDecision } from '../../../main/ets/common/FlipTtsResume';
+import { shouldSkipOnComplete, shouldReplayOnStop } from '../../../main/ets/common/TTSStateMachineFlow';
+import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/FlipTtsAction';
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
@@ -632,6 +634,24 @@ export default function abilityTest() {
       expect('新的内容').assertEqual(content);
       local.removeBook(result.bookKey);
     });
+
+    // === v1.4.x RCA 防护 UT: writeChapterContent 缓存失效 ===
+    // BUG: writeChapterContent 后 getChapterContent 返回旧内容（缓存未清除）
+    // FIX: writeChapterContent 内部清除 chapterCache 缓存
+    it('REGRESSION_writeChapterContent_invalidatesCache_returnsNewContent', 0, async () => {
+      const local = LocalBookManager.getInstance();
+      const txt = '第一章 缓存失效\n原始内容';
+      const result = await local.importBook('storage_cache_invalidate', txt);
+      // 先读取一次（填充缓存）
+      const oldContent = local.getChapterContent(result.bookKey, 0);
+      expect(true).assertEqual(oldContent.includes('原始内容'));
+      // 写入新内容（应清除缓存）
+      local.writeChapterContent(result.bookKey, 0, '全新的内容');
+      // 再次读取应返回新内容（不是缓存中的旧内容）
+      const newContent = local.getChapterContent(result.bookKey, 0);
+      expect('全新的内容').assertEqual(newContent);
+      local.removeBook(result.bookKey);
+    });
   });
 
   // BUG-006: 导入本地文件名URL编码乱码 — picker URI 中文件名被 percent-encode
@@ -1010,6 +1030,45 @@ export default function abilityTest() {
         if (c.includes('[')) { corrupt = true; }
       }
       expect(false).assertEqual(corrupt);
+    });
+
+    // === v1.5.0 RCA 防护 UT: wasInterrupted 标记 ===
+    // BUG: 锁屏后 onComplete 先到，导致跳段
+    // FIX: wasInterrupted=true 时 onComplete 不推进 index
+    it('REGRESSION_wasInterrupted_true_onCompleteDoesNotAdvance', 0, () => {
+      // wasInterrupted=true → onComplete 应跳过（不推进 chunk index）
+      const decision = shouldSkipOnComplete(true, true, false);
+      expect(true).assertEqual(decision.skip);
+      expect('wasInterrupted').assertEqual(decision.reason);
+    });
+
+    it('REGRESSION_wasInterrupted_false_onCompleteAdvances', 0, () => {
+      // wasInterrupted=false + reqId匹配 + 未处理过 → 应推进
+      const decision = shouldSkipOnComplete(false, true, false);
+      expect(false).assertEqual(decision.skip);
+    });
+
+    // === v1.5.0 RCA 防护 UT: isUserPaused 标记 ===
+    // BUG: 用户暂停后 onStop 被触发，导致重播
+    // FIX: isUserPaused=true 时 onStop 不重播
+    it('REGRESSION_isUserPaused_true_onStopDoesNotReplay', 0, () => {
+      // isUserPaused=true → onStop 不应重播（用户主动暂停，非系统中断）
+      const decision = shouldReplayOnStop(true, true);
+      expect(false).assertEqual(decision.shouldReplay);
+      expect(true).assertEqual(decision.skip);
+      expect('isUserPaused').assertEqual(decision.reason);
+    });
+
+    it('REGRESSION_isUserPaused_false_onStopReplays', 0, () => {
+      // isPlaying=true + isUserPaused=false → 系统中断，应重播
+      const decision = shouldReplayOnStop(true, false);
+      expect(true).assertEqual(decision.shouldReplay);
+    });
+
+    it('REGRESSION_notPlaying_onStopDoesNotReplay', 0, () => {
+      // isPlaying=false → onStop 不应重播
+      const decision = shouldReplayOnStop(false, false);
+      expect(false).assertEqual(decision.shouldReplay);
     });
   });
 
@@ -1680,6 +1739,21 @@ export default function abilityTest() {
       expect(true).assertEqual(r.isSynthesis);
       expect(false).assertEqual(r.advance);
     });
+
+    // === v1.4.9 RCA 防护 UT: togglePlay 恢复走 speakChapter 不走 resume ===
+    // BUG: 暂停后恢复从上次段落继续（resume），位置不对
+    // FIX: 恢复时走 speakChapter（从当前页第一段重新读）
+    it('REGRESSION_togglePlay_resume_usesSpeakChapter_notResume', 0, () => {
+      // isPlaying=false（暂停状态）→ 恢复 → 应走 speakChapter
+      const action = getTogglePlayAction(false);
+      expect('speakChapter').assertEqual(action);
+    });
+
+    it('REGRESSION_togglePlay_playing_usesPause', 0, () => {
+      // isPlaying=true（播放中）→ 应暂停
+      const action = getTogglePlayAction(true);
+      expect('pause').assertEqual(action);
+    });
   });
 
   describe('PageTransitionTest', () => {
@@ -1713,6 +1787,25 @@ export default function abilityTest() {
     it('ADV_transition_singlePageNotLastChapter_returnsNextChapter', 0, () => {
       // M03 C06: 单页（totalPages=1）非最后一章 → nextChapter。
       expect('nextChapter').assertEqual(getNextReadingTarget(0, 1, 0, 10));
+    });
+
+    // === v1.5.2 RCA 防护 UT: 翻页时 pause+clear ===
+    // BUG: flipLeft/flipRight 没 pause+clear，TTS 继续读旧页
+    // FIX: 翻页时 isPlaying=true → 先 pause + clear 再 speakChapter
+    it('REGRESSION_flipTtsAction_playing_needsPauseAndClear', 0, () => {
+      // TTS 正在播放时翻页 → 需要 pause + clear + speak
+      const action = getFlipTtsAction(true);
+      expect(true).assertEqual(action.needPause);
+      expect(true).assertEqual(action.needClear);
+      expect(true).assertEqual(action.needSpeak);
+    });
+
+    it('REGRESSION_flipTtsAction_notPlaying_noActionNeeded', 0, () => {
+      // TTS 未播放时翻页 → 不需要操作 TTS
+      const action = getFlipTtsAction(false);
+      expect(false).assertEqual(action.needPause);
+      expect(false).assertEqual(action.needClear);
+      expect(false).assertEqual(action.needSpeak);
     });
   });
 
@@ -7217,8 +7310,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_1_5_3', 0, () => {
-      expect('1.5.3').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_1_5_4', 0, () => {
+      expect('1.5.4').assertEqual(APP_VERSION);
     });
   });
 

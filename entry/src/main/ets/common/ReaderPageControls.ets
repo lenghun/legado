@@ -9,6 +9,7 @@ import { SwitchSourceManager, SourceOption } from './SwitchSourceManager';
 import { findChapterByName } from './ChapterMatch';
 import { fetchChapterListForSource } from './ChapterListLoader';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { getTogglePlayAction } from './FlipTtsAction';
 
 const TAG = 'ReaderPageControls';
 
@@ -73,12 +74,13 @@ export class ReaderPageControls {
 
   togglePlay(currentPage: number, pageContent: string[], isPlaying: boolean,
     onSetPlaying: (playing: boolean) => void, onSpeakChapter: () => void): void {
-    if (isPlaying) {
+    const action = getTogglePlayAction(isPlaying);
+    if (action === 'pause') {
       onSetPlaying(false);
       this.tts.pause();
       AVSessionManager.getInstance().setPlaying(false);
     } else {
-      // 恢复时从当前页第一段重新读，高亮第一段
+      // 恢复时从当前页第一段重新读（speakChapter），不走 resume
       onSetPlaying(true);
       onSpeakChapter();
     }

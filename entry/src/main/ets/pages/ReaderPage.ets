@@ -20,6 +20,7 @@ import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { FileLogger } from '../common/FileLogger';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { getFlipTtsAction } from '../common/FlipTtsAction';
 import { PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE,
   BTN_UNIFORM_RADIUS, PAGE_PADDING } from '../common/StyleSpec';
 
@@ -219,13 +220,14 @@ struct ReaderPage {
   }
   private preloadAdjacent(): void { preloadAdjacentFn(this.engine, this.params.sourceCode, this.params.chapterList, this.currentIdx, this.params.totalChapters, this.preloadForward); }
   private flipLeft(): void {
+    const ttsAction = getFlipTtsAction(this.isPlaying);
     if (this.currentPage > 0) {
       this.setPage(this.currentPage - 1);
-      if (this.isPlaying) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
+      if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
     }
     else if (this.currentIdx > 0) {
       const wasPlaying = this.isPlaying;
-      if (wasPlaying) { this.tts.pause(); this.tts.clear(); }
+      if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); }
       this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(this.totalPages - 1);
@@ -234,13 +236,14 @@ struct ReaderPage {
     }
   }
   private flipRight(): void {
+    const ttsAction = getFlipTtsAction(this.isPlaying);
     if (this.currentPage < this.totalPages - 1) {
       this.setPage(this.currentPage + 1);
-      if (this.isPlaying) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
+      if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
     }
     else if (this.currentIdx < this.params.totalChapters - 1) {
       const wasPlaying = this.isPlaying;
-      if (wasPlaying) { this.tts.pause(); this.tts.clear(); }
+      if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); }
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(0);
