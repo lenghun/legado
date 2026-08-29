@@ -13,3 +13,5 @@
 | 05 | 05-模块特性矩阵.md | 模块特性 × 业界对比 |
 | 06 | 06-TTS锁屏问题架构分析.md | TTS锁屏/后台播放问题深度分析 |
 | 07 | 07-业界对比分析.md | 业界听书App最佳实践对比 + 本次吸收的改进 |
+| 08 | 08-loopback被VPN驱动阻断.md | loopback TCP被Array SSL VPN ATP驱动阻断 |
+| 09 | 09-harmonyos音频知识归档.md | HarmonyOS音频焦点/后台保活知识 |

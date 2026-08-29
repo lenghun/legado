@@ -80,6 +80,33 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 | 覆盖率报告 | `docs/reports/03-测试覆盖率.md` | 修改代码后 — 覆盖率 |
 | `PROGRESS.md` | 根目录 | 了解当前进度 + 待验证项 |
 
+## 项目文档索引
+
+### 设计文档
+- docs/design/02-数据流.md — 7条核心数据流（搜索/导入/阅读/TTS/换源/后台/页码）
+- docs/design/21-听书交互规则.md — 听书行为规则（暂停恢复、锁屏、翻页、失败处理）
+- docs/design/22-TTS播放状态机设计.md — wasInterrupted+isUserPaused状态机
+- docs/design/23-TTS调用路径清单.md — 所有TTS调用路径+历史问题记录
+- docs/design/03-状态机.md — 4套核心状态机（TTS/ReaderPage/搜索/睡眠定时）
+- docs/design/04-算法设计.md — 8个核心算法（分页/排序/解析/分块/LRU等）
+- docs/design/00-系统总览.md — 全局架构 + 使用指南
+
+### 分析文档
+- docs/analysis/02-架构约束.md — 分层/ArkTS/通信机制（修改代码前必读）
+- docs/analysis/03-踩坑笔记.md — 踩过的坑（11条）
+- docs/analysis/04-错题记录.md — 错题记录（9条）
+- docs/analysis/05-模块特性矩阵.md — 模块特性 × 业界对比
+- docs/analysis/09-harmonyos音频知识归档.md — HarmonyOS音频焦点/后台保活知识
+
+### 研发流程
+- docs/workflow/代码修改检查清单.md — 每次改代码前必读（改前改后检查+虚拟架构师审核门控）
+- docs/workflow/01-研发流程.md — 9阶段研发流程 + TDD + 模拟器闭环
+- docs/workflow/05-文档优先流程.md — 文档优先流程（硬约束：先文档后编码）
+- scripts/quality-scan.py — 代码质量扫描脚本（集成到build.ps1）
+- build.ps1 — 编译脚本（含质量扫描+编译错误检查）
+- install.ps1 — 安装脚本（含版本验证+HAP新鲜度检查）
+- run-all-tests.ps1 — 全量测试脚本
+
 ## 核心约束
 
 - ArkTS 严格模式，禁止 `any`/`unknown`/`delete`/`Set`
