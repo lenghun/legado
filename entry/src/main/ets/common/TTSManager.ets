@@ -3,7 +3,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
-import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS, PENDING_COMPLETE_MS } from './TTSTypes';
+import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS } from './TTSTypes';
 import { FileLogger } from './FileLogger';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
@@ -29,8 +29,6 @@ export class TTSManager {
   private lastStartTime: number = 0;
   private lastSynthTime: number = 0;
   private lastCompleteTime: number = 0;
-  private pendingCompleteTimer: number = -1;
-  private pendingCompleteReqId: string = '';
   private recoveryTimerId: number = -1;
   private isSpeakingLock: boolean = false;
   private wasInterrupted: boolean = false;

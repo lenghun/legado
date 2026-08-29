@@ -140,6 +140,8 @@ export class LocalBookManager {
       const filePath = this.chapterFilePath(bookKey, idx);
       file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
       fileIo.writeSync(file.fd, content);
+      // 清除缓存——防止getChapterContent返回旧内容
+      this.chapterCache.delete(`${bookKey}/${idx}`);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'writeChapterContent failed: %s', String(e));
     } finally {
