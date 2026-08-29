@@ -181,19 +181,27 @@ export class TTSManager {
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
         if (response.type === 0) { this.lastSynthTime = Date.now(); return; }
-        FileLogger.getInstance().log(TAG, `onComplete type=1 reqId=${reqId} elapsed=${elapsed}ms`);
+        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} elapsed=${elapsed}ms curIdx=${this.currentChunkIndex} lastStopTime=${this.lastStopTime}`);
         this.lastCompleteTime = Date.now();
         this.isSpeakingLock = false;
-        if (reqId !== this.requestId || reqId === this.lastCompletedReqId) return;
+        if (reqId !== this.requestId || reqId === this.lastCompletedReqId) {
+          FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (reqIdMismatch=${reqId !== this.requestId} alreadyCompleted=${reqId === this.lastCompletedReqId})`);
+          return;
+        }
         this.lastCompletedReqId = reqId;
         this.onChunkComplete();
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying}`);
+        // 加详细日志——追踪锁屏中断时onStop和onComplete的时序
+        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} lastCompletedReqId=${this.lastCompletedReqId} lastCompleteTime=${this.lastCompleteTime} lastStopTime=${this.lastStopTime}`);
         this.isSpeakingLock = false;
         if (this.isPlaying && reqId !== this.lastCompletedReqId) {
+          // 中断时重新播当前chunk——不推进index
+          FileLogger.getInstance().logCritical(TAG, `onStop → INTERRUPTED, replaying chunk ${this.currentChunkIndex}`);
           this.lastStopTime = Date.now(); this.lastCompletedReqId = reqId;
           this.speakCurrentChunk();
+        } else {
+          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (playing=${this.isPlaying} reqIdMatch=${reqId === this.lastCompletedReqId})`);
         }
       },
       onData: (_reqId: string, _audioData: ArrayBuffer, _response: textToSpeech.SynthesisResponse) => {},
