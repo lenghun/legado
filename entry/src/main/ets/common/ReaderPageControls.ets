@@ -78,15 +78,9 @@ export class ReaderPageControls {
       this.tts.pause();
       AVSessionManager.getInstance().setPlaying(false);
     } else {
+      // 恢复时从当前页第一段重新读，高亮第一段
       onSetPlaying(true);
-      if (this.tts.isEngineReady() && this.tts.hasContent()) {
-        this.tts.resume();
-        let rc = 0;
-        for (let i = 0; i < currentPage; i++) rc += (pageContent[i] || '').replace(/\s/g, '').length;
-        AVSessionManager.getInstance().setPlaying(true, rc);
-      } else {
-        onSpeakChapter();
-      }
+      onSpeakChapter();
     }
   }
 
