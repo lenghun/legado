@@ -1,5 +1,5 @@
 import { avSession } from '@kit.AVSessionKit';
-import { common } from '@kit.AbilityKit';
+import { common, wantAgent } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -9,6 +9,7 @@ import { shouldIgnoreStopEvent } from './AVSessionFlow';
 import { startBackground as startBg, stopBackground, BgStateHolder } from './AVSessionBg';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
 import { AudioInterruptHandler } from './AudioInterruptHandler';
+import { window } from '@kit.ArkUI';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -47,6 +48,22 @@ export class AVSessionManager {
     this.context = context;
     try {
       this.session = await avSession.createAVSession(context, '开源听书', 'audio');
+
+      // setLaunchAbility: 点击通知栏可拉起 EntryAbility
+      try {
+        const wantAgentInfo: wantAgent.WantAgentInfo = {
+          wants: [{ bundleName: 'com.opensource.audiobook', abilityName: 'EntryAbility' }],
+          operationType: wantAgent.OperationType.START_ABILITY,
+          requestCode: 0,
+          wantAgentFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG],
+        };
+        const agent = await wantAgent.getWantAgent(wantAgentInfo);
+        await this.session.setLaunchAbility(agent);
+        FileLogger.getInstance().log(TAG, 'setLaunchAbility OK');
+      } catch (e) {
+        hilog.error(DOMAIN, TAG, 'setLaunchAbility failed: %s', String(e));
+        FileLogger.getInstance().logCritical(TAG, `setLaunchAbility failed: ${String(e)}`);
+      }
 
       this.session.on('play', () => {
         try {
@@ -133,6 +150,14 @@ export class AVSessionManager {
           const r = await audio.createAudioRenderer({ streamInfo: { samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_44100, channels: audio.AudioChannel.CHANNEL_1, sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE, encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW }, rendererInfo: { usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK, rendererFlags: 0 } });
           this.focusRenderer = r;
         }
+        // setSilentModeAndMixWithOthers: 静音混音，不影响其他音频播放
+        try {
+          await this.focusRenderer.setSilentModeAndMixWithOthers(true);
+          FileLogger.getInstance().log(TAG, 'setSilentModeAndMixWithOthers(true) OK');
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'setSilentModeAndMixWithOthers failed: %s', String(e));
+          FileLogger.getInstance().logCritical(TAG, `setSilentModeAndMixWithOthers failed: ${String(e)}`);
+        }
         const writer = (data: ArrayBuffer) => {
           const view = new Uint8Array(data);
           view.fill(0);
@@ -167,6 +192,19 @@ export class AVSessionManager {
       } else {
         this.stopHeartbeat();  // 停止保活心跳
       }
+
+      // setWindowKeepScreenOn: 播放时true防CPU降频，暂停时false
+      if (this.context) {
+        try {
+          const win = await window.getLastWindow(this.context);
+          await win.setWindowKeepScreenOn(isPlaying);
+          FileLogger.getInstance().log(TAG, `setWindowKeepScreenOn(${isPlaying}) OK`);
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'setWindowKeepScreenOn failed: %s', String(e));
+          FileLogger.getInstance().logCritical(TAG, `setWindowKeepScreenOn(${isPlaying}) failed: ${String(e)}`);
+        }
+      }
+
       await this.holdFocus(isPlaying);
       const now = new Date().getTime();
       const state: avSession.AVPlaybackState = {
