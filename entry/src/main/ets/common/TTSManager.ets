@@ -33,6 +33,8 @@ export class TTSManager {
   private pendingCompleteReqId: string = '';
   private recoveryTimerId: number = -1;
   private isSpeakingLock: boolean = false;
+  private wasInterrupted: boolean = false;
+  private isUserPaused: boolean = false;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
   private nextChunks: string[] = [];
@@ -107,6 +109,8 @@ export class TTSManager {
     this.chunks = r.chunks; this.chunkParaMap = r.chunkParaMap;
     this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
+    this.wasInterrupted = false;
+    this.isUserPaused = false;
     const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
     if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
     FileLogger.getInstance().log(TAG, `[speak] engine=SYSTEM len=${text.length} chunks=${this.chunks.length}`);
@@ -123,6 +127,7 @@ export class TTSManager {
     this.chunks = this.nextChunks; this.chunkParaMap = this.nextChunkParaMap;
     this.nextChunks = []; this.nextChunkParaMap = [];
     this.currentChunkIndex = 0; this.isPlaying = true;
+    this.wasInterrupted = false; this.isUserPaused = false;
     this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
     this.doSpeak();
     FileLogger.getInstance().log(TAG, `[speakPreloaded] chunks=${this.chunks.length}`);
@@ -173,36 +178,42 @@ export class TTSManager {
   private createListener(): textToSpeech.SpeakListener {
     return {
       onStart: (reqId: string, response: textToSpeech.StartResponse) => {
-              FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate} response=${JSON.stringify(response)}`);
+              FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate}`);
               this.lastStartTime = Date.now();
+              this.wasInterrupted = false;  // 新request开始播放，清除中断标记
               if (!this.isSpeakingLock) { this.isSpeakingLock = true; }
               this.notifyState();
             },
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
         if (response.type === 0) { this.lastSynthTime = Date.now(); return; }
-        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} elapsed=${elapsed}ms curIdx=${this.currentChunkIndex} lastStopTime=${this.lastStopTime}`);
+        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} elapsed=${elapsed}ms curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted}`);
         this.lastCompleteTime = Date.now();
         this.isSpeakingLock = false;
         if (reqId !== this.requestId || reqId === this.lastCompletedReqId) {
           FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (reqIdMismatch=${reqId !== this.requestId} alreadyCompleted=${reqId === this.lastCompletedReqId})`);
           return;
         }
+        if (this.wasInterrupted) {
+          // 中断期间的complete不可信——不推进index
+          FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (wasInterrupted=true)`);
+          return;
+        }
         this.lastCompletedReqId = reqId;
         this.onChunkComplete();
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} lastCompletedReqId=${this.lastCompletedReqId} lastCompleteTime=${this.lastCompleteTime} lastStopTime=${this.lastStopTime}`);
+        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted} isUserPaused=${this.isUserPaused}`);
         this.isSpeakingLock = false;
-        if (this.isPlaying && reqId !== this.lastCompletedReqId) {
-          // 中断时重新播当前chunk——不推进index
-          // 重置lastCompletedReqId为空，避免新request被旧request的回调干扰
+        if (this.isPlaying && !this.isUserPaused) {
+          // 系统中断（锁屏/音频抢占）——标记中断，重播当前chunk
+          this.wasInterrupted = true;
           FileLogger.getInstance().logCritical(TAG, `onStop → INTERRUPTED, replaying chunk ${this.currentChunkIndex}`);
           this.lastStopTime = Date.now();
-          this.lastCompletedReqId = '';  // 清空，让新request的onComplete能正常处理
+          this.lastCompletedReqId = '';
           this.speakCurrentChunk();
         } else {
-          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (playing=${this.isPlaying} reqIdMatch=${reqId === this.lastCompletedReqId})`);
+          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (playing=${this.isPlaying} isUserPaused=${this.isUserPaused})`);
         }
       },
       onData: (_reqId: string, _audioData: ArrayBuffer, _response: textToSpeech.SynthesisResponse) => {},
@@ -220,11 +231,11 @@ export class TTSManager {
   }
 
   pause(): void {
-    // 记录调用栈——追踪谁调了pause
     const stack = new Error().stack || '';
     const caller = stack.split('\n').slice(1, 4).map((s: string) => s.trim()).join(' | ');
     FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller}`);
     this.isSpeakingLock = false;
+    this.isUserPaused = true;
     this.isPlaying = false; this.lastCompletedReqId = this.requestId;
     this.lastStopTime = Date.now();
     if (this.engine) {
