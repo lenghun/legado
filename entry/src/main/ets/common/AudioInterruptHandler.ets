@@ -68,16 +68,14 @@ export class AudioInterruptHandler {
         break;
 
       case audio.InterruptHint.INTERRUPT_HINT_RESUME:
-        // 焦点恢复 → 只有中断前在播放才恢复
+        // 焦点恢复 → 从当前chunk重播（不走resume，确保从头读当前段）
         if (this.wasPlayingBeforeInterrupt) {
           try { this.tts.resume(); } catch (e) {
             hilog.error(DOMAIN, TAG, 'interrupt RESUME tts.resume failed: %s', String(e));
           }
-          FileLogger.getInstance().logCritical(TAG,
-            `audioInterrupt RESUME → tts.resume (wasPlaying=true)`);
+          FileLogger.getInstance().logCritical(TAG, `audioInterrupt RESUME → tts.resume (wasPlaying=true)`);
         } else {
-          FileLogger.getInstance().log(TAG,
-            `audioInterrupt RESUME → skip (wasPlaying=false)`);
+          FileLogger.getInstance().log(TAG, `audioInterrupt RESUME → skip (wasPlaying=false)`);
         }
         break;
 
