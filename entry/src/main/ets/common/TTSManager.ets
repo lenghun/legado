@@ -185,20 +185,12 @@ export class TTSManager {
         this.lastCompleteTime = Date.now();
         this.isSpeakingLock = false;
         if (reqId !== this.requestId || reqId === this.lastCompletedReqId) return;
-        this.pendingCompleteReqId = reqId;
-        this.pendingCompleteTimer = setTimeout(() => {
-          this.pendingCompleteTimer = -1;
-          if (this.pendingCompleteReqId === reqId) {
-            this.pendingCompleteReqId = '';
-            this.lastCompletedReqId = reqId;
-            this.onChunkComplete();
-          }
-        }, PENDING_COMPLETE_MS) as number;
+        this.lastCompletedReqId = reqId;
+        this.onChunkComplete();
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
         FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying}`);
         this.isSpeakingLock = false;
-        if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
         if (this.isPlaying && reqId !== this.lastCompletedReqId) {
           this.lastStopTime = Date.now(); this.lastCompletedReqId = reqId;
           this.speakCurrentChunk();
@@ -223,7 +215,6 @@ export class TTSManager {
     const stack = new Error().stack || '';
     const caller = stack.split('\n').slice(1, 4).map((s: string) => s.trim()).join(' | ');
     FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller}`);
-    if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
     this.isSpeakingLock = false;
     this.isPlaying = false; this.lastCompletedReqId = this.requestId;
     this.lastStopTime = Date.now();
@@ -250,7 +241,6 @@ export class TTSManager {
   }
 
   private stopAndSpeak(afterStop: () => void, shouldSpeak: boolean): void {
-    if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
     this.isSpeakingLock = false;
     this.lastCompletedReqId = this.requestId; this.lastStopTime = Date.now();
     if (this.engine) {
@@ -275,7 +265,6 @@ export class TTSManager {
 
   clear(): void { if (this.chunks.length === 0 && this.currentChunkIndex === 0 && !this.isPlaying && this.requestId === "") return;
     FileLogger.getInstance().log(TAG, `clear chunks=${this.chunks.length} idx=${this.currentChunkIndex}`);
-    if (this.pendingCompleteTimer !== -1) { clearTimeout(this.pendingCompleteTimer); this.pendingCompleteTimer = -1; this.pendingCompleteReqId = ''; }
     this.isSpeakingLock = false;
     this.chunks = []; this.chunkParaMap = []; this.nextChunks = []; this.nextChunkParaMap = [];
     this.currentChunkIndex = 0; this.isPlaying = false;
