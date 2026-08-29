@@ -15,7 +15,7 @@
 | 跨页自动继续 | ReaderPage.handlePageComplete | 否（isPlaying=false） | ✅ 走speakPreloaded |
 | loadContent完成 | ReaderPage.loadContent | 是（开头pause+clear） | ✅ |
 | 锁屏中断恢复 | TTSManager.onStop | 否（重播当前chunk） | ✅ v1.5.1修复 |
-| audioInterrupt RESUME | AudioInterruptHandler | 否（走resume） | ⚠️ 可能需要改 |
+| audioInterrupt RESUME | AudioInterruptHandler | 否（走resume） | ✅ 走resume |
 
 ## 修改TTS时的检查清单
 

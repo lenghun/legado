@@ -68,7 +68,7 @@ export class AudioInterruptHandler {
         break;
 
       case audio.InterruptHint.INTERRUPT_HINT_RESUME:
-        // 焦点恢复 → 从当前chunk重播（不走resume，确保从头读当前段）
+        // 焦点恢复 → 从暂停位置继续播放（走resume）
         if (this.wasPlayingBeforeInterrupt) {
           try { this.tts.resume(); } catch (e) {
             hilog.error(DOMAIN, TAG, 'interrupt RESUME tts.resume failed: %s', String(e));
