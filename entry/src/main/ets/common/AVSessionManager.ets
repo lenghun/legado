@@ -31,7 +31,7 @@ export class AVSessionManager {
   private heartbeatTimerId: number = -1;
   private static readonly HEARTBEAT_INTERVAL_MS: number = 15000;
   private memMonitorTimerId: number = -1;
-  private static readonly MEM_MONITOR_INTERVAL_MS: number = 30000;
+  private static readonly MEM_MONITOR_INTERVAL_MS: number = 15000;
 
   private constructor() {}
 
