@@ -3,6 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
 import { FileLogger } from '../common/FileLogger';
+import { TTSManager } from '../common/TTSManager';
 
 const DOMAIN = 0x9900;
 const TAG = 'EntryAbility';
@@ -68,8 +69,15 @@ export default class EntryAbility extends UIAbility {
 
   onBackground(): void {
     hilog.info(DOMAIN, TAG, 'onBackground: app moved to background');
-    FileLogger.getInstance().logCritical(TAG, 'onBackground: app entering background — confirming long task alive');
-    // v2.0.0: 不需要markInterrupted了，onStop统一读isListening状态
+    FileLogger.getInstance().logCritical(TAG, 'onBackground: app entering background — stepBack to prevent lock-screen skip');
+    // v2.0.2: onBackground时后退targetChunk一格，防止锁屏onComplete/onStop乱序导致跳段
+    const tts = TTSManager.getInstance();
+    if (tts.isCurrentlyListening()) {
+      tts.stepBack();
+      FileLogger.getInstance().logCritical(TAG, `onBackground: stepBack done, targetChunk=${tts.getCurrentChunk()}`);
+    } else {
+      FileLogger.getInstance().logCritical(TAG, 'onBackground: not listening — no stepBack needed');
+    }
     FileLogger.getInstance().flushNow();
   }
 }

@@ -15,7 +15,9 @@ const MAX_CHUNK_LENGTH = 8000;
 const SPEED_KEY = 'tts_speed';
 
 /**
- * TTS播放状态机 v2.0.0
+ * TTS播放状态机 v2.0.2
+ *
+ * v2.0.2: onBackground时stepBack后退一格，防止锁屏跳段。
  *
  * 状态:
  * - isListening: 用户是否想听（初始false）
@@ -24,11 +26,13 @@ const SPEED_KEY = 'tts_speed';
  * 回调规则:
  * - onComplete: if isListening → targetChunk++ → 读targetChunk
  * - onStop: if isListening → 读targetChunk（不推进）
+ * - onBackground: stepBack() → targetChunk--（或加载上一章最后一段）
  *
  * 动作:
  * - speak(text): isListening=true + 主动调engine.speak
  * - pause(): isListening=false + engine.stop()
  * - clear(): targetChunk=0 + isListening=false + 清空chunks
+ * - stepBack(): targetChunk后退一格（onBackground调用）
  */
 export class TTSManager {
   private static instance: TTSManager | null = null;
@@ -40,6 +44,7 @@ export class TTSManager {
   private speed: number = 1.0;
   private stateCallback: TTSStateCallback | null = null;
   private chapterCompleteCallback: (() => void) | null = null;
+  private needPrevChapterCallback: (() => void) | null = null;
   private requestId: string = '';
   private recoveryTimerId: number = -1;
   private pendingText: string = '';
@@ -56,6 +61,7 @@ export class TTSManager {
 
   onStateChange(callback: TTSStateCallback): void { this.stateCallback = callback; }
   onChapterComplete(callback: () => void): void { this.chapterCompleteCallback = callback; }
+  onNeedPrevChapter(callback: () => void): void { this.needPrevChapterCallback = callback; }
 
   notifyState(): void {
     if (this.stateCallback) {
@@ -67,13 +73,47 @@ export class TTSManager {
     if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
   }
 
+  /**
+   * stepBack: onBackground时后退targetChunk一格，防止锁屏跳段。
+   * - targetChunk > 0 → targetChunk--（当前页内后退）
+   * - targetChunk == 0 → 通知ReaderPage加载上一章最后一段
+   * - 第1章第1段 → 保持0，重读
+   *
+   * 不管onComplete/onStop怎么乱序，后退一格后只会在N和N-1之间横跳，永不跳到N+1。
+   */
+  stepBack(): void {
+    if (this.targetChunk > 0) {
+      this.targetChunk--;
+      FileLogger.getInstance().logCritical(TAG, `[stepBack] targetChunk ${this.targetChunk + 1} → ${this.targetChunk} (same page)`);
+    } else {
+      FileLogger.getInstance().logCritical(TAG, `[stepBack] targetChunk=0 → need prev chapter last chunk`);
+      if (this.needPrevChapterCallback) { this.needPrevChapterCallback(); }
+      else { FileLogger.getInstance().logCritical(TAG, `[stepBack] no needPrevChapterCallback — staying at chunk 0`); }
+    }
+    this.notifyState();
+  }
+
+  /**
+   * stepBackToPrevChapter: ReaderPage加载上一章后调用，设targetChunk为最后一段。
+   */
+  stepBackToPrevChapter(chunkCount: number): void {
+    if (chunkCount > 0) {
+      this.targetChunk = chunkCount - 1;
+      FileLogger.getInstance().logCritical(TAG, `[stepBackToPrevChapter] targetChunk=${this.targetChunk}/${chunkCount}`);
+    } else {
+      this.targetChunk = 0;
+      FileLogger.getInstance().logCritical(TAG, `[stepBackToPrevChapter] chunkCount=0, staying at 0`);
+    }
+    this.notifyState();
+  }
+
   async init(): Promise<void> {
     try { this.speed = parseFloat(Storage.getInstance().get(SPEED_KEY, '1.0')) || 1.0; } catch (e) { this.speed = 1.0; }
     if (this.engine) { return; }
     try {
       this.engine = await this.createSystemEngine();
       this.engine.setListener(this.createListener());
-      FileLogger.getInstance().log(TAG, '[init] system engine created (v2.0.0 state machine)');
+      FileLogger.getInstance().log(TAG, '[init] system engine created (v2.0.2 state machine)');
       if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
     } catch (e) { const err = e as BusinessError; hilog.error(DOMAIN, TAG, '[init] FAILED: %s', err.message); throw new Error(err.message); }
   }

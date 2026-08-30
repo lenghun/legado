@@ -96,6 +96,7 @@ struct ReaderPage {
       FileLogger.getInstance().log(TAG, `[onChapterComplete] → handlePageComplete currentPage=${this.currentPage}/${this.totalPages} currentIdx=${this.currentIdx}/${this.params.totalChapters} isListening=${this.isListening} autoContinue=${this.autoContinue}`);
       this.handlePageComplete();
     });
+    this.tts.onNeedPrevChapter(() => { this.handleNeedPrevChapter(); });
     AVSessionManager.getInstance().onChapterNavigate(() => { this.nextChapter(); }, () => { this.prevChapter(); });
   }
 
@@ -147,7 +148,7 @@ struct ReaderPage {
   }
   aboutToDisappear() {
     this.isAlive = false; this.stopSleepTimer();
-    this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {});
+    this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {}); this.tts.onNeedPrevChapter(() => {});
   }
 
   async loadContent() {
@@ -191,6 +192,49 @@ struct ReaderPage {
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.autoContinue = true; this.setChapter(this.currentIdx + 1); this.loadContent();
     } else { this.autoContinue = false; this.isListening = false; this.statusMsg = '本书已读完'; }
+  }
+
+  /**
+   * handleNeedPrevChapter: stepBack到targetChunk==0时，加载上一章最后一段。
+   * 获取上一章最后一页文本 → splitText → stepBackToPrevChapter设targetChunk为最后一段。
+   * 不主动speak，等onStop回调读。
+   */
+  private async handleNeedPrevChapter(): Promise<void> {
+    FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] currentIdx=${this.currentIdx} → loading prev chapter`);
+    if (this.currentIdx <= 0) {
+      FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] already at chapter 0 — cannot go back further`);
+      return;
+    }
+    const prevIdx: number = this.currentIdx - 1;
+    try {
+      const url: string = this.params.chapterList[prevIdx].url;
+      let text: string = '';
+      if (this.params.sourceCode === 'local') {
+        text = await LocalBookManager.getInstance().getChapterContentAsync(this.params.bookUrl || this.params.bookKey, prevIdx);
+      } else {
+        const cache = ContentCache.getInstance(); text = cache.getChapterContent(url) || '';
+        if (!text) { text = await this.engine.chapterContent(this.params.sourceCode, url) || ''; if (text) cache.putChapterContent(url, text); }
+      }
+      if (!this.isAlive) return;
+      text = sanitizeChapterHtml(text);
+      const prevParagraphs: string[] = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
+      const chName: string = this.params.chapterList[prevIdx].name;
+      prevParagraphs.unshift((this.params.sourceCode === 'local' || chName.startsWith('第')) ? chName : `第${prevIdx + 1}章 ${chName}`);
+      const prevState: PageState = { paragraphs: [], pageContent: [], pageParaStart: [], totalPages: 0 };
+      prevState.paragraphs = prevParagraphs;
+      buildPagesFn(prevState, prevParagraphs, this.charsPerLine, this.linesPerPage, this.INDENT_CHARS);
+      if (prevState.pageContent.length === 0) {
+        FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] prev chapter has no content`);
+        return;
+      }
+      const lastPageText: string = prevState.pageContent[prevState.pageContent.length - 1] || '';
+      if (!lastPageText) return;
+      const chunks: string[] = this.tts.splitText(lastPageText);
+      this.tts.stepBackToPrevChapter(chunks.length);
+      FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] prev chapter last page → ${chunks.length} chunks, targetChunk=${chunks.length - 1}`);
+    } catch (e) {
+      FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] FAILED: ${(e as Error).message}`);
+    }
   }
   private speakChapter(): void { speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx); }
   private preloadNextPageText(): void { preloadNextPageText(this.tts, this.pageContent, this.currentPage, this.totalPages); }
