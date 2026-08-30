@@ -249,6 +249,41 @@ export class TTSManager {
   }
 
   /**
+   * stopOnly: 只engine.stop()，不设isListening=false，不clear
+   * 用于翻页：用户还想听，等onStop回调来→isListening=true→读targetChunk（新页第1段）
+   */
+  stopOnly(): void {
+    FileLogger.getInstance().log(TAG, `[stopOnly] isListening=${this.isListening} targetChunk=${this.targetChunk}`);
+    if (this.engine) { this.engine.stop(); }
+  }
+
+  /**
+   * flipToPage: 翻页时调用——更新新页内容+targetChunk=0+isListening=true
+   * 不主动调speak/speakChapter。
+   *
+   * 两种情况：
+   * - 有活跃播放（requestId非空）：engine.stop() → onStop回调 → isListening=true → speakTargetChunk() → 读新页第1段
+   * - 无活跃播放（requestId为空，如跨章loadContent后）：直接speakTargetChunk() → 读新页第1段
+   */
+  flipToPage(text: string): void {
+    const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
+    this.chunks = r.chunks;
+    this.chunkParaMap = r.chunkParaMap;
+    this.nextChunks = [];
+    this.nextChunkParaMap = [];
+    this.targetChunk = 0;
+    this.isListening = true;
+    this.notifyState();
+    if (this.requestId !== '' && this.engine) {
+      FileLogger.getInstance().log(TAG, `[flipToPage] chunks=${this.chunks.length} → engine.stop() → wait onStop → speakTargetChunk`);
+      this.engine.stop();
+    } else {
+      FileLogger.getInstance().log(TAG, `[flipToPage] chunks=${this.chunks.length} requestId=empty → direct speakTargetChunk`);
+      this.speakTargetChunk();
+    }
+  }
+
+  /**
    * resume: 从targetChunk继续读（用于AVSession/音频中断恢复）
    */
   resume(): void {

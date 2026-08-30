@@ -20,7 +20,6 @@ import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { FileLogger } from '../common/FileLogger';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { getFlipTtsAction } from '../common/FlipTtsAction';
 import { PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE,
   BTN_UNIFORM_RADIUS, PAGE_PADDING } from '../common/StyleSpec';
 
@@ -220,34 +219,34 @@ struct ReaderPage {
   }
   private preloadAdjacent(): void { preloadAdjacentFn(this.engine, this.params.sourceCode, this.params.chapterList, this.currentIdx, this.params.totalChapters, this.preloadForward); }
   private flipLeft(): void {
-    const ttsAction = getFlipTtsAction(this.isListening);
+    if (!this.isListening) { this.setPage(Math.max(0, this.currentPage - 1)); return; }
     if (this.currentPage > 0) {
       this.setPage(this.currentPage - 1);
-      if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
-    }
-    else if (this.currentIdx > 0) {
+      this.tts.flipToPage(this.pageContent[this.currentPage] || '');
+      this.updateAVSession();
+    } else if (this.currentIdx > 0) {
       const wasListening = this.isListening;
-      if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); }
+      this.tts.stopOnly();
       this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(this.totalPages - 1);
-        if (wasListening) { this.speakChapter(); this.isListening = true; }
+        if (wasListening) { this.tts.flipToPage(this.pageContent[this.currentPage] || ''); }
       }).catch(() => {});
     }
   }
   private flipRight(): void {
-    const ttsAction = getFlipTtsAction(this.isListening);
+    if (!this.isListening) { this.setPage(Math.min(this.totalPages - 1, this.currentPage + 1)); return; }
     if (this.currentPage < this.totalPages - 1) {
       this.setPage(this.currentPage + 1);
-      if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
-    }
-    else if (this.currentIdx < this.params.totalChapters - 1) {
+      this.tts.flipToPage(this.pageContent[this.currentPage] || '');
+      this.updateAVSession();
+    } else if (this.currentIdx < this.params.totalChapters - 1) {
       const wasListening = this.isListening;
-      if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); }
+      this.tts.stopOnly();
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(0);
-        if (wasListening) { this.speakChapter(); this.isListening = true; }
+        if (wasListening) { this.tts.flipToPage(this.pageContent[this.currentPage] || ''); }
       }).catch(() => {});
     }
   }

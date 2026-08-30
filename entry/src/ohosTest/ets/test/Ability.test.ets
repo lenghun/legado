@@ -7308,8 +7308,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_0_0', 0, () => {
-      expect('2.0.0').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_0_1', 0, () => {
+      expect('2.0.1').assertEqual(APP_VERSION);
     });
   });
 
