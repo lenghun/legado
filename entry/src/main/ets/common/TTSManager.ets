@@ -200,8 +200,18 @@ export class TTSManager {
         this.onChunkComplete();
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted} isUserPaused=${this.isUserPaused}`);
+        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted} isUserPaused=${this.isUserPaused} currentReqId=${this.requestId}`);
         this.isSpeakingLock = false;
+        // 如果是旧request的stop回调（pause/stopAndSpeak的延迟onStop），不重播
+        if (reqId !== this.requestId) {
+          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (stale reqId, current=${this.requestId})`);
+          return;
+        }
+        // 如果stop发生在speak之前（pause的延迟onStop），不重播
+        if (this.lastStopTime > 0 && this.lastStartTime > 0 && this.lastStopTime < this.lastStartTime) {
+          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (stop before speak: lastStop=${this.lastStopTime} < lastStart=${this.lastStartTime})`);
+          return;
+        }
         const stopDecision = shouldReplayOnStop(this.isPlaying, this.isUserPaused);
         if (stopDecision.shouldReplay) {
           // 系统中断（锁屏/音频抢占）——标记中断，重播当前chunk
