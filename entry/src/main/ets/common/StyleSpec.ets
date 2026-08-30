@@ -100,7 +100,7 @@ export const SMALL_BUTTON_HEIGHT: number = 32;
 
 export const EMPTY_STATE_FONT_SIZE: number = 15;
 
-export const APP_VERSION: string = '1.5.5';
+export const APP_VERSION: string = '1.5.6';
 
 export const EMPTY_STATE_SUB_FONT_SIZE: number = 13;
 
