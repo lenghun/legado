@@ -38,7 +38,7 @@ interface ReaderParams {
 struct ReaderPage {
   @State content: string = ''; @State paragraphs: string[] = [];
   @State loading: boolean = true; @State errorMsg: string = '';
-  @State statusMsg: string = ''; @State isPlaying: boolean = false;
+  @State statusMsg: string = ''; @State isListening: boolean = false;
   @State speedIdx: number = 0; @State sleepMinutes: number = 0;
   @State sleepRemaining: number = 0; @State showControls: boolean = false;
   @State showSwitchPanel: boolean = false; @State sourceOptions: SourceOption[] = [];
@@ -68,7 +68,7 @@ struct ReaderPage {
       onTick: (remaining: number): void => { this.sleepRemaining = remaining; },
       onExpire: (): void => {
         this.autoContinue = false; this.tts.pause(); this.tts.clear();
-        this.isPlaying = false; this.statusMsg = '定时结束';
+        this.isListening = false; this.statusMsg = '定时结束';
       }
     });
     const args = router.getParams() as ReaderParams;
@@ -86,15 +86,15 @@ struct ReaderPage {
       this.calcPageLayout();
     } catch (e) { hilog.error(0x9901, TAG, 'getWindowAvoidArea failed: %s', (e as Error).message); }
     this.tts.onStateChange((state: TTSState) => {
-      FileLogger.getInstance().log(TAG, `[onStateChange] isPlaying=${state.isPlaying} chunk=${state.currentChunk}/${state.totalChunks} wasPlaying=${this.isPlaying}`);
-      this.isPlaying = state.isPlaying;
-      if (state.isPlaying) {
+      FileLogger.getInstance().log(TAG, `[onStateChange] isListening=${state.isListening} chunk=${state.currentChunk}/${state.totalChunks}`);
+      this.isListening = state.isListening;
+      if (state.isListening) {
         this.readingParaIdx = this.tts.getCurrentParagraphIdx(); this.applyHighlight();
         if (state.totalChunks > 1 && state.currentChunk >= state.totalChunks - 2) { this.preloadNextPageText(); }
       } else { this.readingParaIdx = -1; this.applyHighlight(); }
     });
     this.tts.onChapterComplete(() => {
-      FileLogger.getInstance().log(TAG, `[onChapterComplete] → handlePageComplete currentPage=${this.currentPage}/${this.totalPages} currentIdx=${this.currentIdx}/${this.params.totalChapters} isPlaying=${this.isPlaying} autoContinue=${this.autoContinue}`);
+      FileLogger.getInstance().log(TAG, `[onChapterComplete] → handlePageComplete currentPage=${this.currentPage}/${this.totalPages} currentIdx=${this.currentIdx}/${this.params.totalChapters} isListening=${this.isListening} autoContinue=${this.autoContinue}`);
       this.handlePageComplete();
     });
     AVSessionManager.getInstance().onChapterNavigate(() => { this.nextChapter(); }, () => { this.prevChapter(); });
@@ -118,7 +118,7 @@ struct ReaderPage {
   }
 
   onPageShow(): void {
-    FileLogger.getInstance().log(TAG, `onPageShow bookKey=${this.params.bookKey} currentIdx=${this.currentIdx} isPlaying=${this.isPlaying}`);
+    FileLogger.getInstance().log(TAG, `onPageShow bookKey=${this.params.bookKey} currentIdx=${this.currentIdx} isListening=${this.isListening}`);
     if (!this.params.bookKey || !this.params.chapterList?.length) return;
     const item = BookshelfManager.getInstance().getItem(this.params.bookKey);
     if (item) {
@@ -143,7 +143,7 @@ struct ReaderPage {
   onBackPress(): boolean {
     if (this.showSwitchPanel) { this.showSwitchPanel = false; return true; }
     if (this.showControls) { this.showControls = false; return true; }
-    if (this.isPlaying) { this.togglePlay(); return true; }
+    if (this.isListening) { this.togglePlay(); return true; }
     return false;
   }
   aboutToDisappear() {
@@ -176,7 +176,7 @@ struct ReaderPage {
         BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, this.currentIdx, this.params.chapterList[this.currentIdx].name, 0, this.currentPage);
       }
       this.updateAVSession();
-      if (this.autoContinue && this.content) { this.speakChapter(); this.isPlaying = true; }
+      if (this.autoContinue && this.content) { this.speakChapter(); this.isListening = true; }
       else if (this.autoContinue && !this.content) { setTimeout(() => { this.handlePageComplete(); }, 0); }
     } catch (e) { this.errorMsg = ''; this.content = ''; this.paragraphs = []; this.autoContinue = false; }
     finally { this.loading = false; }
@@ -185,13 +185,13 @@ struct ReaderPage {
   private handlePageComplete(): void {
     if (this.sleepMinutes === -1) {
       this.autoContinue = false; this.stopSleepTimer(); this.tts.pause(); this.tts.clear();
-      this.isPlaying = false; this.statusMsg = '本节已播完，定时停止'; return;
+      this.isListening = false; this.statusMsg = '本节已播完，定时停止'; return;
     }
     if (this.currentPage < this.totalPages - 1) {
-      this.isPlaying = true; if (!this.tts.speakPreloaded()) { this.speakChapter(); } this.setPage(this.currentPage + 1);
+      this.isListening = true; if (!this.tts.speakPreloaded()) { this.speakChapter(); } this.setPage(this.currentPage + 1);
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.autoContinue = true; this.setChapter(this.currentIdx + 1); this.loadContent();
-    } else { this.autoContinue = false; this.isPlaying = false; this.statusMsg = '本书已读完'; }
+    } else { this.autoContinue = false; this.isListening = false; this.statusMsg = '本书已读完'; }
   }
   private speakChapter(): void { speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx); }
   private preloadNextPageText(): void { preloadNextPageText(this.tts, this.pageContent, this.currentPage, this.totalPages); }
@@ -220,34 +220,34 @@ struct ReaderPage {
   }
   private preloadAdjacent(): void { preloadAdjacentFn(this.engine, this.params.sourceCode, this.params.chapterList, this.currentIdx, this.params.totalChapters, this.preloadForward); }
   private flipLeft(): void {
-    const ttsAction = getFlipTtsAction(this.isPlaying);
+    const ttsAction = getFlipTtsAction(this.isListening);
     if (this.currentPage > 0) {
       this.setPage(this.currentPage - 1);
       if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
     }
     else if (this.currentIdx > 0) {
-      const wasPlaying = this.isPlaying;
+      const wasListening = this.isListening;
       if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); }
       this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(this.totalPages - 1);
-        if (wasPlaying) { this.speakChapter(); this.isPlaying = true; }
+        if (wasListening) { this.speakChapter(); this.isListening = true; }
       }).catch(() => {});
     }
   }
   private flipRight(): void {
-    const ttsAction = getFlipTtsAction(this.isPlaying);
+    const ttsAction = getFlipTtsAction(this.isListening);
     if (this.currentPage < this.totalPages - 1) {
       this.setPage(this.currentPage + 1);
       if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); this.speakChapter(); }
     }
     else if (this.currentIdx < this.params.totalChapters - 1) {
-      const wasPlaying = this.isPlaying;
+      const wasListening = this.isListening;
       if (ttsAction.needPause) { this.tts.pause(); this.tts.clear(); }
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(0);
-        if (wasPlaying) { this.speakChapter(); this.isPlaying = true; }
+        if (wasListening) { this.speakChapter(); this.isListening = true; }
       }).catch(() => {});
     }
   }
@@ -310,7 +310,7 @@ struct ReaderPage {
       })
       ReaderControls({
         showControls: this.showControls, content: this.content, loading: this.loading,
-        isPlaying: this.isPlaying, isToggling: this.isToggling, speedLabel: `${SPEEDS[this.speedIdx]}x`,
+        isListening: this.isListening, isToggling: this.isToggling, speedLabel: `${SPEEDS[this.speedIdx]}x`,
         sleepMinutes: this.sleepMinutes, sleepRemaining: this.sleepRemaining,
         onCycleSpeed: () => { this.cycleSpeed(); },
         onTogglePlay: () => { this.togglePlay(); },
@@ -352,10 +352,10 @@ struct ReaderPage {
   }
   private togglePlay() {
     if (this.isToggling) return; this.isToggling = true;
-    this.controls.togglePlay(this.currentPage, this.pageContent, this.isPlaying,
-      (playing: boolean) => {
-        this.isPlaying = playing;
-        if (!playing) { this.autoContinue = false; this.readingParaIdx = -1; this.showControls = false; }
+    this.controls.togglePlay(this.currentPage, this.pageContent, this.isListening,
+      (listening: boolean) => {
+        this.isListening = listening;
+        if (!listening) { this.autoContinue = false; this.readingParaIdx = -1; this.showControls = false; }
         else { this.showControls = false; this.updateAVSession(); }
       }, () => { this.speakChapter(); });
     setTimeout(() => { this.isToggling = false; }, 100);

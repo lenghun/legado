@@ -5,7 +5,6 @@ import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { audio } from '@kit.AudioKit';
 import { FileLogger } from './FileLogger';
-import { shouldIgnoreStopEvent } from './AVSessionFlow';
 import { startBackground as startBg, stopBackground, BgStateHolder } from './AVSessionBg';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
 import { AudioInterruptHandler } from './AudioInterruptHandler';
@@ -22,8 +21,6 @@ export class AVSessionManager {
   private isBgRunning: boolean = false;
   private focusRenderer: audio.AudioRenderer | null = null;
   private silenceWriter: ((data: ArrayBuffer) => void) | null = null;
-  private playStartTime: number = 0;
-  private lastPauseTime: number = 0;
   private totalChars: number = 1;
   private chapterNextCallback: (() => void) | null = null;
   private chapterPrevCallback: (() => void) | null = null;
@@ -76,11 +73,6 @@ export class AVSessionManager {
         }
       });
       this.session.on('pause', () => {
-              const now = Date.now();
-        if (now - this.lastPauseTime < 3000) {
-          return;
-        }
-        this.lastPauseTime = now;
         try { this.tts.pause(); this.setPlaying(false); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession pause callback: %s', String(e)); }
         FileLogger.getInstance().logCritical(TAG, 'AVSession pause callback');
       });
@@ -91,18 +83,16 @@ export class AVSessionManager {
         try { if (this.chapterPrevCallback) this.chapterPrevCallback(); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession previous callback: %s', String(e)); }
       });
       this.session.on('stop', () => {
-              const stopTime = Date.now();
-        const lastCompleteTime = this.tts.getLastCompleteTime();
-        if (shouldIgnoreStopEvent(lastCompleteTime, stopTime)) {
-          return;
-        }
+        // v2.0.0: 状态机驱动 — isListening决定行为
+        // 用户想听且没在听 → resume
+        // 用户在听 → pause
         try {
-          if (this.tts.hasContent() && this.tts.isCurrentlyPlaying()) {
-            this.tts.pause();
-            this.setPlaying(false);
-          } else if (this.tts.hasContent()) {
+          if (this.tts.hasContent() && !this.tts.isCurrentlyListening()) {
             this.tts.resume();
             this.setPlaying(true);
+          } else if (this.tts.isCurrentlyListening()) {
+            this.tts.pause();
+            this.setPlaying(false);
           }
         } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession stop callback: %s', String(e)); }
         FileLogger.getInstance().logCritical(TAG, 'AVSession stop callback');
@@ -225,7 +215,6 @@ export class AVSessionManager {
       };
       await this.session.setAVPlaybackState(state);
       if (isPlaying) {
-        this.playStartTime = now;
         const bgHolder: BgStateHolder = { isBgRunning: this.isBgRunning, context: this.context };
         this.isBgRunning = await startBg(bgHolder);
         if (!this.isBgRunning) {
@@ -325,3 +314,4 @@ export class AVSessionManager {
     this.chapterPrevCallback = prevCb;
   }
 }
+

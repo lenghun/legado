@@ -1,6 +1,6 @@
 
 export interface TTSState {
-  isPlaying: boolean;
+  isListening: boolean;
   currentChunk: number;
   totalChunks: number;
   speed: number;

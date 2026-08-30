@@ -59,12 +59,12 @@ export class AudioInterruptHandler {
     switch (info.hintType) {
       case audio.InterruptHint.INTERRUPT_HINT_PAUSE:
         // 其他App抢了焦点 → 记录中断前状态 → 暂停TTS
-        this.wasPlayingBeforeInterrupt = this.tts.isCurrentlyPlaying();
+        this.wasPlayingBeforeInterrupt = this.tts.isCurrentlyListening();
         try { this.tts.pause(); } catch (e) {
           hilog.error(DOMAIN, TAG, 'interrupt PAUSE tts.pause failed: %s', String(e));
         }
         FileLogger.getInstance().logCritical(TAG,
-          `audioInterrupt PAUSE (wasPlaying=${this.wasPlayingBeforeInterrupt})`);
+          `audioInterrupt PAUSE (wasListening=${this.wasPlayingBeforeInterrupt})`);
         break;
 
       case audio.InterruptHint.INTERRUPT_HINT_RESUME:

@@ -14,25 +14,34 @@ const DOMAIN = 0x9902;
 const MAX_CHUNK_LENGTH = 8000;
 const SPEED_KEY = 'tts_speed';
 
+/**
+ * TTS播放状态机 v2.0.0
+ *
+ * 状态:
+ * - isListening: 用户是否想听（初始false）
+ * - targetChunk: 当前该读哪段（初始0）
+ *
+ * 回调规则:
+ * - onComplete: if isListening → targetChunk++ → 读targetChunk
+ * - onStop: if isListening → 读targetChunk（不推进）
+ *
+ * 动作:
+ * - speak(text): isListening=true + 主动调engine.speak
+ * - pause(): isListening=false + engine.stop()
+ * - clear(): targetChunk=0 + isListening=false + 清空chunks
+ */
 export class TTSManager {
   private static instance: TTSManager | null = null;
   private engine: textToSpeech.TextToSpeechEngine | null = null;
   private chunks: string[] = [];
   private chunkParaMap: number[][] = [];
-  private currentChunkIndex: number = 0;
-  private isPlaying: boolean = false;
+  private targetChunk: number = 0;
+  private isListening: boolean = false;
   private speed: number = 1.0;
   private stateCallback: TTSStateCallback | null = null;
   private chapterCompleteCallback: (() => void) | null = null;
   private requestId: string = '';
-  private lastCompletedReqId: string = '';
-  private lastStopTime: number = 0;
-  private lastStartTime: number = 0;
-  private lastSynthTime: number = 0;
-  private lastCompleteTime: number = 0;
   private recoveryTimerId: number = -1;
-  private isSpeakingLock: boolean = false;
-  private wasInterrupted: boolean = false;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
   private nextChunks: string[] = [];
@@ -49,7 +58,9 @@ export class TTSManager {
   onChapterComplete(callback: () => void): void { this.chapterCompleteCallback = callback; }
 
   notifyState(): void {
-    if (this.stateCallback) { this.stateCallback({ isPlaying: this.isPlaying, currentChunk: this.currentChunkIndex, totalChunks: this.chunks.length, speed: this.speed }); }
+    if (this.stateCallback) {
+      this.stateCallback({ isListening: this.isListening, currentChunk: this.targetChunk, totalChunks: this.chunks.length, speed: this.speed });
+    }
   }
 
   triggerChapterComplete(): void {
@@ -57,22 +68,16 @@ export class TTSManager {
   }
 
   async init(): Promise<void> {
-    // 读取语速
     try { this.speed = parseFloat(Storage.getInstance().get(SPEED_KEY, '1.0')) || 1.0; } catch (e) { this.speed = 1.0; }
-
-    // 系统TTS引擎
     if (this.engine) { return; }
     try {
       this.engine = await this.createSystemEngine();
       this.engine.setListener(this.createListener());
-      FileLogger.getInstance().log(TAG, '[init] system engine created (v2 playType:1)');
+      FileLogger.getInstance().log(TAG, '[init] system engine created (v2.0.0 state machine)');
       if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
     } catch (e) { const err = e as BusinessError; hilog.error(DOMAIN, TAG, '[init] FAILED: %s', err.message); throw new Error(err.message); }
   }
 
-  /**
-   * 创建系统TTS引擎，person=0默认。
-   */
   private async createSystemEngine(): Promise<textToSpeech.TextToSpeechEngine> {
     hilog.info(DOMAIN, TAG, '[createSystemEngine] language=zh-CN person=0');
     const initParams: textToSpeech.CreateEngineParams = {
@@ -97,20 +102,19 @@ export class TTSManager {
     await this.init();
   }
 
+  /**
+   * speak: 用户想听 → isListening=true + 主动调engine.speak
+   */
   speak(text: string, startChunk: number = 0): void {
-    // 正在播放时不重复调用
-    if (this.isPlaying) { return; }
     if (!this.engine) {
       this.pendingText = text; this.pendingStartChunk = startChunk; return;
     }
     const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
     this.chunks = r.chunks; this.chunkParaMap = r.chunkParaMap;
-    this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
-    this.isPlaying = true;
-    this.wasInterrupted = false;
-    const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
-    if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
-    FileLogger.getInstance().log(TAG, `[speak] engine=SYSTEM len=${text.length} chunks=${this.chunks.length}`);
+    this.targetChunk = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
+    this.isListening = true;
+    FileLogger.getInstance().log(TAG, `[speak] isListening=true targetChunk=${this.targetChunk} chunks=${this.chunks.length} len=${text.length}`);
+    this.speakTargetChunk();
   }
 
   preloadNextChunks(text: string): void {
@@ -123,11 +127,10 @@ export class TTSManager {
     if (this.nextChunks.length === 0) { return false; }
     this.chunks = this.nextChunks; this.chunkParaMap = this.nextChunkParaMap;
     this.nextChunks = []; this.nextChunkParaMap = [];
-    this.currentChunkIndex = 0; this.isPlaying = true;
-    this.wasInterrupted = false;
-    this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
+    this.targetChunk = 0; this.isListening = true;
+    this.requestId = Date.now().toString() + '-' + this.targetChunk;
     this.doSpeak();
-    FileLogger.getInstance().log(TAG, `[speakPreloaded] chunks=${this.chunks.length}`);
+    FileLogger.getInstance().log(TAG, `[speakPreloaded] isListening=true targetChunk=0 chunks=${this.chunks.length}`);
     return true;
   }
 
@@ -136,38 +139,49 @@ export class TTSManager {
     this.chunks = r.chunks; this.chunkParaMap = r.chunkParaMap; return r.chunks;
   }
 
-  getCurrentParagraphIdx(): number { return getParagraphIdx(this.chunkParaMap, this.currentChunkIndex); }
+  getCurrentParagraphIdx(): number { return getParagraphIdx(this.chunkParaMap, this.targetChunk); }
 
-  // ─── 系统TTS路径 ───
+  // ─── 状态机核心路径 ───
 
-  speakCurrentChunk(): void {
+  /**
+   * speakTargetChunk: 读targetChunk指向的段落
+   * isListening状态机驱动：只在isListening=true时读
+   */
+  speakTargetChunk(): void {
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
-    if (!this.engine || this.currentChunkIndex >= this.chunks.length) { this.isPlaying = false; this.notifyState(); return; }
-    const timeSinceStop = Date.now() - this.lastStopTime;
-    if (timeSinceStop >= ENGINE_RECOVERY_MS) { this.doSpeak(); return; }
-    const delay = ENGINE_RECOVERY_MS - timeSinceStop;
-    this.recoveryTimerId = setTimeout(() => { this.recoveryTimerId = -1; this.doSpeak(); }, delay) as number;
+    if (!this.engine || this.targetChunk >= this.chunks.length) {
+      this.isListening = false; this.notifyState(); return;
+    }
+    this.doSpeak();
   }
 
   private doSpeak(): void {
-    if (this.isSpeakingLock) { FileLogger.getInstance().logCritical(TAG, '[doSpeak] SKIP concurrent lock'); return; }
-    if (!this.engine || this.currentChunkIndex >= this.chunks.length) { this.isPlaying = false; this.notifyState(); return; }
-    this.isSpeakingLock = true;
-    this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
+    if (!this.engine || this.targetChunk >= this.chunks.length) {
+      this.isListening = false; this.notifyState(); return;
+    }
+    this.requestId = Date.now().toString() + '-' + this.targetChunk;
     const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId);
     try {
-      this.engine.speak(this.chunks[this.currentChunkIndex], params);
-    } catch (e) { hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e)); this.isPlaying = false; this.notifyState(); }
-    FileLogger.getInstance().log(TAG, `[doSpeak] idx=${this.currentChunkIndex}/${this.chunks.length} reqId=${this.requestId}`);
+      this.engine.speak(this.chunks[this.targetChunk], params);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e));
+      this.isListening = false; this.notifyState();
+    }
+    FileLogger.getInstance().log(TAG, `[doSpeak] targetChunk=${this.targetChunk}/${this.chunks.length} reqId=${this.requestId}`);
   }
 
+  /**
+   * onChunkComplete: 一段读完了
+   * 状态机: if isListening → targetChunk++ → 读targetChunk
+   */
   onChunkComplete(): void {
-    FileLogger.getInstance().log(TAG, `[onChunkComplete] idx=${this.currentChunkIndex}/${this.chunks.length}`);
-    this.lastCompletedReqId = this.requestId;
-    this.currentChunkIndex++;
-    if (this.isPlaying && this.currentChunkIndex < this.chunks.length) { this.speakCurrentChunk(); return; }
-    if (this.currentChunkIndex >= this.chunks.length) {
-      this.isPlaying = false; this.notifyState();
+    FileLogger.getInstance().log(TAG, `[onChunkComplete] targetChunk=${this.targetChunk}/${this.chunks.length} isListening=${this.isListening}`);
+    this.targetChunk++;
+    if (this.isListening && this.targetChunk < this.chunks.length) {
+      this.speakTargetChunk(); return;
+    }
+    if (this.targetChunk >= this.chunks.length) {
+      this.isListening = false; this.notifyState();
       if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
     }
   }
@@ -175,44 +189,32 @@ export class TTSManager {
   private createListener(): textToSpeech.SpeakListener {
     return {
       onStart: (reqId: string, response: textToSpeech.StartResponse) => {
-              FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate}`);
-              this.lastStartTime = Date.now();
-              this.wasInterrupted = false;  // 新request开始播放，清除中断标记
-              if (!this.isSpeakingLock) { this.isSpeakingLock = true; }
-              this.notifyState();
-            },
+        FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate}`);
+        this.notifyState();
+      },
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
-        const elapsed = this.lastStartTime > 0 ? Date.now() - this.lastStartTime : 0;
-        if (response.type === 0) { this.lastSynthTime = Date.now(); return; }
-        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} elapsed=${elapsed}ms curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted}`);
-        this.lastCompleteTime = Date.now();
-        this.isSpeakingLock = false;
+        if (response.type === 0) { return; } // 合成完成，忽略
+        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} targetChunk=${this.targetChunk} isListening=${this.isListening}`);
         const reqIdMatches = reqId === this.requestId;
-        const alreadyCompleted = reqId === this.lastCompletedReqId;
-        const decision = shouldSkipOnComplete(this.wasInterrupted, reqIdMatches, alreadyCompleted);
+        const decision = shouldSkipOnComplete(this.isListening, reqIdMatches);
         if (decision.skip) {
           FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (${decision.reason})`);
           return;
         }
-        this.lastCompletedReqId = reqId;
         this.onChunkComplete();
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted} currentReqId=${this.requestId}`);
-        this.isSpeakingLock = false;
-        // 如果是旧request的stop回调（pause/stopAndSpeak的延迟onStop），不重播
+        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} targetChunk=${this.targetChunk} isListening=${this.isListening} currentReqId=${this.requestId}`);
+        // 旧request的stop回调 → 忽略
         if (reqId !== this.requestId) {
           FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (stale reqId, current=${this.requestId})`);
           return;
         }
-        // 统一行为：正在播放 → 标记中断 + 重播当前chunk
-        const stopDecision = shouldReplayOnStop(this.isPlaying);
+        // 状态机: if isListening → 读targetChunk（不推进）
+        const stopDecision = shouldReplayOnStop(this.isListening);
         if (stopDecision.shouldReplay) {
-          this.wasInterrupted = true;
-          FileLogger.getInstance().logCritical(TAG, `onStop → INTERRUPTED, replaying chunk ${this.currentChunkIndex}`);
-          this.lastStopTime = Date.now();
-          this.lastCompletedReqId = '';
-          this.speakCurrentChunk();
+          FileLogger.getInstance().logCritical(TAG, `onStop → REPLAY targetChunk=${this.targetChunk}`);
+          this.speakTargetChunk();
         } else {
           FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (${stopDecision.reason})`);
         }
@@ -220,76 +222,83 @@ export class TTSManager {
       onData: (_reqId: string, _audioData: ArrayBuffer, _response: textToSpeech.SynthesisResponse) => {},
       onError: (reqId: string, errorCode: number, errorMessage: string) => {
         FileLogger.getInstance().logCritical(TAG, `onError code=${errorCode} msg=${errorMessage} reqId=${reqId}`);
-        this.isSpeakingLock = false;
         if (reqId !== this.requestId) return;
-        const wasPlaying = this.isPlaying;
-        this.isPlaying = false; this.notifyState();
-        if (!wasPlaying) return;
-        this.currentChunkIndex++;
-        if (this.currentChunkIndex < this.chunks.length) { this.isPlaying = true; this.speakCurrentChunk(); } else { this.triggerChapterComplete(); }
+        if (!this.isListening) return;
+        this.targetChunk++;
+        if (this.targetChunk < this.chunks.length) {
+          this.speakTargetChunk();
+        } else {
+          this.isListening = false; this.notifyState(); this.triggerChapterComplete();
+        }
       },
     };
   }
 
+  /**
+   * pause: 用户不想听了 → isListening=false + engine.stop()
+   * 不主动speak，等onStop回调来时isListening=false自然跳过
+   */
   pause(): void {
     const stack = new Error().stack || '';
     const caller = stack.split('\n').slice(1, 4).map((s: string) => s.trim()).join(' | ');
-    FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller}`);
-    this.isSpeakingLock = false;
-    this.isPlaying = false; this.lastCompletedReqId = this.requestId;
-    this.lastStopTime = Date.now();
-    if (this.engine) {
-      this.engine.stop();
-    }
+    FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller} isListening=${this.isListening}`);
+    this.isListening = false;
+    if (this.engine) { this.engine.stop(); }
     this.notifyState();
-    FileLogger.getInstance().log(TAG, 'pause');
+    FileLogger.getInstance().log(TAG, `[pause] isListening=false`);
   }
 
+  /**
+   * resume: 从targetChunk继续读（用于AVSession/音频中断恢复）
+   */
   resume(): void {
-    if (!this.engine || this.currentChunkIndex >= this.chunks.length) return;
-    this.isPlaying = true; this.speakCurrentChunk();
-    FileLogger.getInstance().log(TAG, `resume idx=${this.currentChunkIndex}`);
+    if (!this.engine || this.targetChunk >= this.chunks.length) return;
+    this.isListening = true;
+    this.speakTargetChunk();
+    FileLogger.getInstance().log(TAG, `[resume] isListening=true targetChunk=${this.targetChunk}`);
   }
 
-  next(): void { if (this.currentChunkIndex < this.chunks.length - 1) { this.stopAndSpeak(() => { this.currentChunkIndex++; }, this.isPlaying); } }
-  previous(): void { if (this.currentChunkIndex > 0) { this.stopAndSpeak(() => { this.currentChunkIndex--; }, this.isPlaying); } }
+  next(): void {
+    if (this.targetChunk < this.chunks.length - 1) {
+      this.targetChunk++;
+      if (this.isListening) { this.stopAndSpeak(); }
+    }
+  }
+
+  previous(): void {
+    if (this.targetChunk > 0) {
+      this.targetChunk--;
+      if (this.isListening) { this.stopAndSpeak(); }
+    }
+  }
 
   setSpeed(speed: number): void {
     this.speed = Math.max(0.5, Math.min(2.0, isNaN(speed) ? 1.0 : speed));
     Storage.getInstance().put(SPEED_KEY, String(this.speed));
-    if (this.isPlaying && this.chunks.length > 0 && this.currentChunkIndex < this.chunks.length) { this.stopAndSpeak(() => {}, true); } else { this.notifyState(); }
-  }
-
-  private stopAndSpeak(afterStop: () => void, shouldSpeak: boolean): void {
-    this.isSpeakingLock = false;
-    this.lastCompletedReqId = this.requestId; this.lastStopTime = Date.now();
-    if (this.engine) {
-      this.engine.stop();
-    }
-    afterStop();
-    if (shouldSpeak) {
-      this.speakCurrentChunk();
+    if (this.isListening && this.chunks.length > 0 && this.targetChunk < this.chunks.length) {
+      this.stopAndSpeak();
     } else { this.notifyState(); }
   }
 
-  getSpeed(): number { return this.speed; }
-  getCurrentChunk(): number { return this.currentChunkIndex; }
-  isEngineReady(): boolean {
-    return this.engine !== null;
+  private stopAndSpeak(): void {
+    if (this.engine) { this.engine.stop(); }
+    this.speakTargetChunk();
   }
-  hasContent(): boolean { return this.chunks.length > 0; }
-  isCurrentlyPlaying(): boolean { return this.isPlaying; }
-  isSpeakingLocked(): boolean { return this.isSpeakingLock; }
-  markInterrupted(): void { this.wasInterrupted = true; FileLogger.getInstance().logCritical(TAG, 'markInterrupted: wasInterrupted=true'); }
-  getRecoveryTimerId(): number { return this.recoveryTimerId; }
-  getLastCompleteTime(): number { return this.lastCompleteTime; }
 
-  clear(): void { if (this.chunks.length === 0 && this.currentChunkIndex === 0 && !this.isPlaying && this.requestId === "") return;
-    FileLogger.getInstance().log(TAG, `clear chunks=${this.chunks.length} idx=${this.currentChunkIndex}`);
-    this.isSpeakingLock = false;
+  getSpeed(): number { return this.speed; }
+  getCurrentChunk(): number { return this.targetChunk; }
+  isEngineReady(): boolean { return this.engine !== null; }
+  hasContent(): boolean { return this.chunks.length > 0; }
+  isCurrentlyListening(): boolean { return this.isListening; }
+  getRecoveryTimerId(): number { return this.recoveryTimerId; }
+  getLastCompleteTime(): number { return 0; }
+
+  clear(): void {
+    if (this.chunks.length === 0 && this.targetChunk === 0 && !this.isListening && this.requestId === '') return;
+    FileLogger.getInstance().log(TAG, `[clear] chunks=${this.chunks.length} targetChunk=${this.targetChunk} isListening=${this.isListening}`);
     this.chunks = []; this.chunkParaMap = []; this.nextChunks = []; this.nextChunkParaMap = [];
-    this.currentChunkIndex = 0; this.isPlaying = false;
-    this.requestId = ''; this.lastCompletedReqId = '';
+    this.targetChunk = 0; this.isListening = false;
+    this.requestId = '';
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
   }
 
@@ -301,6 +310,6 @@ export class TTSManager {
       this.engine = null;
       FileLogger.getInstance().log(TAG, 'shutdown: system engine shut down');
     }
-    this.isPlaying = false; this.chunks = []; this.isSpeakingLock = false;
+    this.isListening = false; this.chunks = [];
   }
 }

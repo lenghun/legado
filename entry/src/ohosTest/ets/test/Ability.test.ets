@@ -1032,40 +1032,39 @@ export default function abilityTest() {
       expect(false).assertEqual(corrupt);
     });
 
-    // === v1.5.0 RCA 防护 UT: wasInterrupted 标记 ===
-    // BUG: 锁屏后 onComplete 先到，导致跳段
-    // FIX: wasInterrupted=true 时 onComplete 不推进 index
-    it('REGRESSION_wasInterrupted_true_onCompleteDoesNotAdvance', 0, () => {
-      // wasInterrupted=true → onComplete 应跳过（不推进 chunk index）
-      const decision = shouldSkipOnComplete(true, true, false);
+    // === v2.0.0 状态机重构: isListening 驱动 onComplete ===
+    // v1.5: wasInterrupted=true 时 onComplete 不推进 index
+    // v2.0: isListening=false 时 onComplete 不推进（用户暂停或中断后）
+    it('REGRESSION_notListening_onCompleteDoesNotAdvance', 0, () => {
+      // isListening=false → onComplete 应跳过（不推进 chunk index）
+      const decision = shouldSkipOnComplete(false, true);
       expect(true).assertEqual(decision.skip);
-      expect('wasInterrupted').assertEqual(decision.reason);
+      expect('notListening').assertEqual(decision.reason);
     });
 
-    it('REGRESSION_wasInterrupted_false_onCompleteAdvances', 0, () => {
-      // wasInterrupted=false + reqId匹配 + 未处理过 → 应推进
-      const decision = shouldSkipOnComplete(false, true, false);
+    it('REGRESSION_isListening_onCompleteAdvances', 0, () => {
+      // isListening=true + reqId匹配 → 应推进
+      const decision = shouldSkipOnComplete(true, true);
       expect(false).assertEqual(decision.skip);
     });
 
-    // === v1.6.0 内容标识驱动架构: isPlaying 驱动 onStop 行为 ===
-    // pause() 已设 isPlaying=false，所以用户暂停后 onStop 不重播
-    it('REGRESSION_paused_onStopDoesNotReplay', 0, () => {
-      // isPlaying=false (pause已设) → onStop 不应重播
+    // === v2.0.0 状态机重构: isListening 驱动 onStop ===
+    // pause() 已设 isListening=false，所以用户暂停后 onStop 不重播
+    it('REGRESSION_notListening_onStopDoesNotReplay', 0, () => {
+      // isListening=false (pause已设) → onStop 不应重播
       const decision = shouldReplayOnStop(false);
       expect(false).assertEqual(decision.shouldReplay);
-      expect(true).assertEqual(decision.skip);
-      expect('notPlaying').assertEqual(decision.reason);
+      expect('notListening').assertEqual(decision.reason);
     });
 
-    it('REGRESSION_playing_onStopReplays', 0, () => {
-      // isPlaying=true → 系统中断，应重播
+    it('REGRESSION_isListening_onStopReplays', 0, () => {
+      // isListening=true → 系统中断，应重播
       const decision = shouldReplayOnStop(true);
       expect(true).assertEqual(decision.shouldReplay);
     });
 
-    it('REGRESSION_notPlaying_onStopDoesNotReplay', 0, () => {
-      // isPlaying=false → onStop 不应重播
+    it('REGRESSION_notListening_onStopDoesNotReplay_v2', 0, () => {
+      // isListening=false → onStop 不应重播
       const decision = shouldReplayOnStop(false);
       expect(false).assertEqual(decision.shouldReplay);
     });
@@ -1739,17 +1738,17 @@ export default function abilityTest() {
       expect(false).assertEqual(r.advance);
     });
 
-    // === v1.4.9 RCA 防护 UT: togglePlay 恢复走 speakChapter 不走 resume ===
+    // === v2.0.0 RCA 防护 UT: togglePlay 恢复走 speakChapter 不走 resume ===
     // BUG: 暂停后恢复从上次段落继续（resume），位置不对
     // FIX: 恢复时走 speakChapter（从当前页第一段重新读）
     it('REGRESSION_togglePlay_resume_usesSpeakChapter_notResume', 0, () => {
-      // isPlaying=false（暂停状态）→ 恢复 → 应走 speakChapter
+      // isListening=false（暂停状态）→ 恢复 → 应走 speakChapter
       const action = getTogglePlayAction(false);
       expect('speakChapter').assertEqual(action);
     });
 
     it('REGRESSION_togglePlay_playing_usesPause', 0, () => {
-      // isPlaying=true（播放中）→ 应暂停
+      // isListening=true（在听）→ 应暂停
       const action = getTogglePlayAction(true);
       expect('pause').assertEqual(action);
     });
@@ -1790,9 +1789,9 @@ export default function abilityTest() {
 
     // === v1.5.2 RCA 防护 UT: 翻页时 pause+clear ===
     // BUG: flipLeft/flipRight 没 pause+clear，TTS 继续读旧页
-    // FIX: 翻页时 isPlaying=true → 先 pause + clear 再 speakChapter
+    // FIX: 翻页时 isListening=true → 先 pause + clear 再 speakChapter
     it('REGRESSION_flipTtsAction_playing_needsPauseAndClear', 0, () => {
-      // TTS 正在播放时翻页 → 需要 pause + clear + speak
+      // 用户在听时翻页 → 需要 pause + clear + speak
       const action = getFlipTtsAction(true);
       expect(true).assertEqual(action.needPause);
       expect(true).assertEqual(action.needClear);
@@ -1800,7 +1799,7 @@ export default function abilityTest() {
     });
 
     it('REGRESSION_flipTtsAction_notPlaying_noActionNeeded', 0, () => {
-      // TTS 未播放时翻页 → 不需要操作 TTS
+      // 用户没在听时翻页 → 不需要操作 TTS
       const action = getFlipTtsAction(false);
       expect(false).assertEqual(action.needPause);
       expect(false).assertEqual(action.needClear);
@@ -3337,7 +3336,7 @@ export default function abilityTest() {
       tts.clear();
       tts.speak('');
       expect(false).assertEqual(tts.hasContent());
-      expect(false).assertEqual(tts.isCurrentlyPlaying());
+      expect(false).assertEqual(tts.isCurrentlyListening());
     });
 
     // --- Pagination 覆盖 ---
@@ -6093,8 +6092,8 @@ export default function abilityTest() {
     it('BUG3_ttsSpeakEmpty_notPlaying', 0, () => {
       const tts = TTSManager.getInstance();
       tts.speak('');
-      // speak 空字符串 → chunks.length=0 → isPlaying=false
-      expect(false).assertEqual(tts.isCurrentlyPlaying());
+      // speak 空字符串 → chunks.length=0 → isListening=false
+      expect(false).assertEqual(tts.isCurrentlyListening());
       expect(false).assertEqual(tts.hasContent());
     });
 
@@ -7309,8 +7308,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_1_6_0', 0, () => {
-      expect('1.6.0').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_0_0', 0, () => {
+      expect('2.0.0').assertEqual(APP_VERSION);
     });
   });
 
@@ -7378,18 +7377,20 @@ export default function abilityTest() {
     });
   });
 
-  // === 修复1: TTSManager doSpeak并发锁 + recoveryTimer清除 ===
+  // === v2.0.0 状态机重构: isListening + targetChunk ===
+  // v1.x: isSpeakingLock 并发锁
+  // v2.0: 删除锁，用 isListening 状态机统一控制
   describe('TTSConcurrencyLockTest', () => {
-    it('lock_falseAfterClear', 0, () => {
+    it('isListening_falseAfterClear', 0, () => {
       const tts = TTSManager.getInstance();
       tts.clear();
-      expect(false).assertEqual(tts.isSpeakingLocked());
+      expect(false).assertEqual(tts.isCurrentlyListening());
     });
 
-    it('lock_falseInitially', 0, () => {
+    it('isListening_falseInitially', 0, () => {
       const tts = TTSManager.getInstance();
       tts.clear();
-      expect(false).assertEqual(tts.isSpeakingLocked());
+      expect(false).assertEqual(tts.isCurrentlyListening());
     });
 
     it('recoveryTimer_clearedAfterClear', 0, () => {
@@ -7404,39 +7405,37 @@ export default function abilityTest() {
       expect(-1).assertEqual(tts.getRecoveryTimerId());
     });
 
-    it('pause_resetsLock', 0, () => {
+    it('pause_setsIsListeningFalse', 0, () => {
       const tts = TTSManager.getInstance();
       tts.clear();
-      // 模拟: 即使锁被设置了，pause也应该重置
-      // (pause内部会设isSpeakingLock=false)
-      tts.pause();  // engine为null, pause直接return，但锁仍应为false
-      expect(false).assertEqual(tts.isSpeakingLocked());
+      // v2.0: pause设isListening=false
+      tts.pause();
+      expect(false).assertEqual(tts.isCurrentlyListening());
     });
 
-    it('clear_resetsLock', 0, () => {
+    it('clear_setsIsListeningFalse', 0, () => {
       const tts = TTSManager.getInstance();
       tts.clear();
-      expect(false).assertEqual(tts.isSpeakingLocked());
+      expect(false).assertEqual(tts.isCurrentlyListening());
       // 再clear一次，仍应为false
       tts.clear();
-      expect(false).assertEqual(tts.isSpeakingLocked());
+      expect(false).assertEqual(tts.isCurrentlyListening());
     });
 
-    it('shutdown_resetsLock', 0, () => {
+    it('shutdown_setsIsListeningFalse', 0, () => {
       const tts = TTSManager.getInstance();
       tts.clear();
-      // shutdown应重置锁
+      // shutdown应重置isListening
       tts.shutdown();
-      expect(false).assertEqual(tts.isSpeakingLocked());
+      expect(false).assertEqual(tts.isCurrentlyListening());
       expect(-1).assertEqual(tts.getRecoveryTimerId());
     });
 
-    it('ADV_concurrentDoSpeak_lockBlocksSecondCall', 0, () => {
-      // 验证锁逻辑: doSpeak在无engine时不会设置锁(no content路径直接return)
-      // 但锁的状态应始终保持false(因为没有engine.succeed的回调)
+    it('ADV_stateMachine_isListeningFalse_noEngine', 0, () => {
+      // v2.0: 无engine时isListening保持false
       const tts = TTSManager.getInstance();
       tts.clear();
-      expect(false).assertEqual(tts.isSpeakingLocked());
+      expect(false).assertEqual(tts.isCurrentlyListening());
     });
   });
 
@@ -7644,7 +7643,7 @@ export default function abilityTest() {
       handler.resetInterruptState();
 
       // TTS is not actually playing in test context, so wasPlayingBeforeInterrupt
-      // should be set to false (since tts.isCurrentlyPlaying() returns false).
+      // should be set to false (since tts.isCurrentlyListening() returns false).
       const pauseEvent: audio.InterruptEvent = {
         hintType: audio.InterruptHint.INTERRUPT_HINT_PAUSE,
         interruptType: 0,
@@ -7739,7 +7738,7 @@ export default function abilityTest() {
         forceType: audio.InterruptForceType.INTERRUPT_FORCE,
       } as audio.InterruptEvent;
       handler.handleInterruptForTest(pauseEvent);
-      // wasPlayingBeforeInterrupt set by handleInterrupt based on tts.isCurrentlyPlaying()
+      // wasPlayingBeforeInterrupt set by handleInterrupt based on tts.isCurrentlyListening()
       // In test, TTS is not playing, so it'll be false. But we set it to true manually.
       // This test validates the flow doesn't crash.
       expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());

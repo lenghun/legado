@@ -10,7 +10,7 @@ export struct ReaderControls {
   @Prop showControls: boolean;
   @Prop content: string;
   @Prop loading: boolean;
-  @Prop isPlaying: boolean;
+  @Prop isListening: boolean;
   @Prop isToggling: boolean;
   @Prop speedLabel: string;
   @Prop sleepMinutes: number;
@@ -23,7 +23,7 @@ export struct ReaderControls {
     if (this.showControls && this.content && !this.loading) {
       // 半透明悬浮胶囊：和顶部栏风格完全一致
       Row() {
-        if (this.isPlaying) {
+        if (this.isListening) {
           // 语速按钮 — layoutWeight等分，间距8
           Button(this.speedLabel, { type: ButtonType.Normal })
             .layoutWeight(1).height(BTN_UNIFORM_HEIGHT)

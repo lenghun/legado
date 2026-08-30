@@ -1,11 +1,14 @@
 /**
- * TTS 播放状态机纯函数 — wasInterrupted 决策逻辑。
+ * TTS 播放状态机纯函数 v2.0.0 — isListening 驱动决策逻辑。
  *
- * 从 TTSManager.onComplete / onStop 回调中提取，用于可测试性。
+ * v2.0.0 重构：从6个标志位（wasInterrupted/isUserPaused/needSkipNextOnStop/
+ * lastStopTime/lastStartTime/lastCompletedReqId）简化为2个状态
+ * （isListening + targetChunk）。
  *
  * 核心场景：
- * - 锁屏/音频抢占 → onStop → wasInterrupted=true → 后续 onComplete 不推进 index
- * - 用户手动暂停 → isPlaying=false → onStop 不重播（pause已设isPlaying=false）
+ * - 锁屏/音频抢占 → onStop → isListening仍true → 重播targetChunk
+ * - 用户手动暂停 → pause()设isListening=false → onStop不重播
+ * - onComplete → if isListening → targetChunk++ → 读targetChunk
  */
 
 export interface OnCompleteDecision {
@@ -18,53 +21,51 @@ export interface OnCompleteDecision {
 /**
  * 决定 onComplete 是否应该推进 chunk index。
  *
- * @param wasInterrupted  是否处于中断状态（锁屏/音频抢占）
- * @param reqIdMatches    请求 ID 是否匹配当前请求
- * @param alreadyCompleted 该 reqId 是否已处理过
+ * v2.0.0: 只检查 isListening + reqId匹配。
+ * - isListening=false → 跳过（用户暂停或中断后不推进）
+ * - reqId不匹配 → 跳过（旧请求的延迟回调）
+ * - isListening=true + reqId匹配 → 推进
+ *
+ * @param isListening  用户是否想听
+ * @param reqIdMatches 请求 ID 是否匹配当前请求
  * @returns OnCompleteDecision
  */
 export function shouldSkipOnComplete(
-  wasInterrupted: boolean,
-  reqIdMatches: boolean,
-  alreadyCompleted: boolean
+  isListening: boolean,
+  reqIdMatches: boolean
 ): OnCompleteDecision {
   if (!reqIdMatches) {
     return { skip: true, reason: 'reqIdMismatch' };
   }
-  if (alreadyCompleted) {
-    return { skip: true, reason: 'alreadyCompleted' };
-  }
-  if (wasInterrupted) {
-    return { skip: true, reason: 'wasInterrupted' };
+  if (!isListening) {
+    return { skip: true, reason: 'notListening' };
   }
   return { skip: false, reason: '' };
 }
 
 export interface OnStopDecision {
-  /** 是否应标记为中断并重播当前 chunk */
+  /** 是否应重播当前 chunk */
   shouldReplay: boolean;
-  /** 是否应跳过（非播放状态） */
-  skip: boolean;
   /** 原因（用于日志） */
   reason: string;
 }
 
 /**
- * 决定 onStop 是否应该标记中断并重播当前 chunk。
+ * 决定 onStop 是否应该重播当前 chunk。
  *
- * 内容标识驱动架构：只检查 isPlaying。
- * - pause() 已设 isPlaying=false，所以 pause 的延迟 onStop 不会重播。
- * - 系统中断（锁屏/音频抢占）时 isPlaying 仍为 true，会重播当前 chunk。
+ * v2.0.0: 只检查 isListening。
+ * - isListening=false → 不重播（用户暂停，pause已设isListening=false）
+ * - isListening=true → 重播targetChunk（系统中断，用户还想听）
  *
- * @param isPlaying    TTS 当前是否在播放
+ * @param isListening  用户是否想听
  * @returns OnStopDecision
  */
 export function shouldReplayOnStop(
-  isPlaying: boolean
+  isListening: boolean
 ): OnStopDecision {
-  if (!isPlaying) {
-    return { shouldReplay: false, skip: true, reason: 'notPlaying' };
+  if (!isListening) {
+    return { shouldReplay: false, reason: 'notListening' };
   }
-  // 系统中断（锁屏/音频抢占）——标记中断，重播当前 chunk
-  return { shouldReplay: true, skip: false, reason: 'interrupted' };
+  // 系统中断（锁屏/音频抢占）——用户还想听，重播targetChunk
+  return { shouldReplay: true, reason: 'interrupted' };
 }

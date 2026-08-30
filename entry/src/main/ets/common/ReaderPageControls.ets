@@ -72,16 +72,16 @@ export class ReaderPageControls {
     }
   }
 
-  togglePlay(currentPage: number, pageContent: string[], isPlaying: boolean,
-    onSetPlaying: (playing: boolean) => void, onSpeakChapter: () => void): void {
-    const action = getTogglePlayAction(isPlaying);
+  togglePlay(currentPage: number, pageContent: string[], isListening: boolean,
+    onSetListening: (listening: boolean) => void, onSpeakChapter: () => void): void {
+    const action = getTogglePlayAction(isListening);
     if (action === 'pause') {
-      onSetPlaying(false);
+      onSetListening(false);
       this.tts.pause();
       AVSessionManager.getInstance().setPlaying(false);
     } else {
       // 恢复时从当前页第一段重新读（speakChapter），不走 resume
-      onSetPlaying(true);
+      onSetListening(true);
       onSpeakChapter();
     }
   }
