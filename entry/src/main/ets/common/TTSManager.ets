@@ -33,8 +33,6 @@ export class TTSManager {
   private recoveryTimerId: number = -1;
   private isSpeakingLock: boolean = false;
   private wasInterrupted: boolean = false;
-  private isUserPaused: boolean = false;
-  private needSkipNextOnStop: boolean = false;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
   private nextChunks: string[] = [];
@@ -110,8 +108,6 @@ export class TTSManager {
     this.currentChunkIndex = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isPlaying = true;
     this.wasInterrupted = false;
-    this.isUserPaused = false;
-    this.needSkipNextOnStop = false;
     const isEngineBusy = this.lastStopTime > 0 && this.lastCompletedReqId !== this.requestId;
     if (isEngineBusy) { this.stopAndSpeak(() => {}, true); } else { this.speakCurrentChunk(); }
     FileLogger.getInstance().log(TAG, `[speak] engine=SYSTEM len=${text.length} chunks=${this.chunks.length}`);
@@ -128,8 +124,7 @@ export class TTSManager {
     this.chunks = this.nextChunks; this.chunkParaMap = this.nextChunkParaMap;
     this.nextChunks = []; this.nextChunkParaMap = [];
     this.currentChunkIndex = 0; this.isPlaying = true;
-    this.wasInterrupted = false; this.isUserPaused = false;
-    this.needSkipNextOnStop = false;
+    this.wasInterrupted = false;
     this.requestId = Date.now().toString() + '-' + this.currentChunkIndex;
     this.doSpeak();
     FileLogger.getInstance().log(TAG, `[speakPreloaded] chunks=${this.chunks.length}`);
@@ -183,7 +178,6 @@ export class TTSManager {
               FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate}`);
               this.lastStartTime = Date.now();
               this.wasInterrupted = false;  // 新request开始播放，清除中断标记
-              this.needSkipNextOnStop = false;  // 新speak开始，清除pause延迟标记
               if (!this.isSpeakingLock) { this.isSpeakingLock = true; }
               this.notifyState();
             },
@@ -204,22 +198,16 @@ export class TTSManager {
         this.onChunkComplete();
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted} isUserPaused=${this.isUserPaused} currentReqId=${this.requestId}`);
+        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} playing=${this.isPlaying} curIdx=${this.currentChunkIndex} wasInterrupted=${this.wasInterrupted} currentReqId=${this.requestId}`);
         this.isSpeakingLock = false;
         // 如果是旧request的stop回调（pause/stopAndSpeak的延迟onStop），不重播
         if (reqId !== this.requestId) {
           FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (stale reqId, current=${this.requestId})`);
           return;
         }
-        // pause的延迟onStop（reqId已被新speak覆盖时不会走到这里；clear清空requestId后speak设新reqId）
-        if (this.needSkipNextOnStop) {
-          this.needSkipNextOnStop = false;
-          FileLogger.getInstance().logCritical(TAG, 'onStop → SKIPPED (pause delay)');
-          return;
-        }
-        const stopDecision = shouldReplayOnStop(this.isPlaying, this.isUserPaused);
+        // 统一行为：正在播放 → 标记中断 + 重播当前chunk
+        const stopDecision = shouldReplayOnStop(this.isPlaying);
         if (stopDecision.shouldReplay) {
-          // 系统中断（锁屏/音频抢占）——标记中断，重播当前chunk
           this.wasInterrupted = true;
           FileLogger.getInstance().logCritical(TAG, `onStop → INTERRUPTED, replaying chunk ${this.currentChunkIndex}`);
           this.lastStopTime = Date.now();
@@ -248,8 +236,6 @@ export class TTSManager {
     const caller = stack.split('\n').slice(1, 4).map((s: string) => s.trim()).join(' | ');
     FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller}`);
     this.isSpeakingLock = false;
-    this.isUserPaused = true;
-    this.needSkipNextOnStop = true;  // 标记下一次onStop是pause的延迟stop，应跳过
     this.isPlaying = false; this.lastCompletedReqId = this.requestId;
     this.lastStopTime = Date.now();
     if (this.engine) {
@@ -304,7 +290,6 @@ export class TTSManager {
     this.chunks = []; this.chunkParaMap = []; this.nextChunks = []; this.nextChunkParaMap = [];
     this.currentChunkIndex = 0; this.isPlaying = false;
     this.requestId = ''; this.lastCompletedReqId = '';
-    this.needSkipNextOnStop = false;
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
   }
 

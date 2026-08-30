@@ -1,11 +1,11 @@
 /**
- * TTS 播放状态机纯函数 — wasInterrupted / isUserPaused 决策逻辑。
+ * TTS 播放状态机纯函数 — wasInterrupted 决策逻辑。
  *
  * 从 TTSManager.onComplete / onStop 回调中提取，用于可测试性。
  *
  * 核心场景：
  * - 锁屏/音频抢占 → onStop → wasInterrupted=true → 后续 onComplete 不推进 index
- * - 用户手动暂停 → isUserPaused=true → onStop 不重播当前 chunk
+ * - 用户手动暂停 → isPlaying=false → onStop 不重播（pause已设isPlaying=false）
  */
 
 export interface OnCompleteDecision {
@@ -43,7 +43,7 @@ export function shouldSkipOnComplete(
 export interface OnStopDecision {
   /** 是否应标记为中断并重播当前 chunk */
   shouldReplay: boolean;
-  /** 是否应跳过（用户暂停或非播放状态） */
+  /** 是否应跳过（非播放状态） */
   skip: boolean;
   /** 原因（用于日志） */
   reason: string;
@@ -52,19 +52,18 @@ export interface OnStopDecision {
 /**
  * 决定 onStop 是否应该标记中断并重播当前 chunk。
  *
+ * 内容标识驱动架构：只检查 isPlaying。
+ * - pause() 已设 isPlaying=false，所以 pause 的延迟 onStop 不会重播。
+ * - 系统中断（锁屏/音频抢占）时 isPlaying 仍为 true，会重播当前 chunk。
+ *
  * @param isPlaying    TTS 当前是否在播放
- * @param isUserPaused 用户是否手动暂停
  * @returns OnStopDecision
  */
 export function shouldReplayOnStop(
-  isPlaying: boolean,
-  isUserPaused: boolean
+  isPlaying: boolean
 ): OnStopDecision {
   if (!isPlaying) {
     return { shouldReplay: false, skip: true, reason: 'notPlaying' };
-  }
-  if (isUserPaused) {
-    return { shouldReplay: false, skip: true, reason: 'isUserPaused' };
   }
   // 系统中断（锁屏/音频抢占）——标记中断，重播当前 chunk
   return { shouldReplay: true, skip: false, reason: 'interrupted' };
