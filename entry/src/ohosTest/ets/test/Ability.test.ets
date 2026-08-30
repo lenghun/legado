@@ -1048,26 +1048,25 @@ export default function abilityTest() {
       expect(false).assertEqual(decision.skip);
     });
 
-    // === v1.5.0 RCA 防护 UT: isUserPaused 标记 ===
-    // BUG: 用户暂停后 onStop 被触发，导致重播
-    // FIX: isUserPaused=true 时 onStop 不重播
-    it('REGRESSION_isUserPaused_true_onStopDoesNotReplay', 0, () => {
-      // isUserPaused=true → onStop 不应重播（用户主动暂停，非系统中断）
-      const decision = shouldReplayOnStop(true, true);
+    // === v1.6.0 内容标识驱动架构: isPlaying 驱动 onStop 行为 ===
+    // pause() 已设 isPlaying=false，所以用户暂停后 onStop 不重播
+    it('REGRESSION_paused_onStopDoesNotReplay', 0, () => {
+      // isPlaying=false (pause已设) → onStop 不应重播
+      const decision = shouldReplayOnStop(false);
       expect(false).assertEqual(decision.shouldReplay);
       expect(true).assertEqual(decision.skip);
-      expect('isUserPaused').assertEqual(decision.reason);
+      expect('notPlaying').assertEqual(decision.reason);
     });
 
-    it('REGRESSION_isUserPaused_false_onStopReplays', 0, () => {
-      // isPlaying=true + isUserPaused=false → 系统中断，应重播
-      const decision = shouldReplayOnStop(true, false);
+    it('REGRESSION_playing_onStopReplays', 0, () => {
+      // isPlaying=true → 系统中断，应重播
+      const decision = shouldReplayOnStop(true);
       expect(true).assertEqual(decision.shouldReplay);
     });
 
     it('REGRESSION_notPlaying_onStopDoesNotReplay', 0, () => {
       // isPlaying=false → onStop 不应重播
-      const decision = shouldReplayOnStop(false, false);
+      const decision = shouldReplayOnStop(false);
       expect(false).assertEqual(decision.shouldReplay);
     });
   });
