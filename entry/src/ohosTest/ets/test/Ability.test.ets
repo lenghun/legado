@@ -40,7 +40,7 @@ import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvai
 import { toggleSelection, selectAll, canBatchDelete } from '../../../main/ets/common/BatchEdit';
 import { shouldExecuteFlip, getFlipTarget, FLIP_LOCK_DURATION_MS } from '../../../main/ets/common/FlipDebounce';
 import { computeFlipRight, computeFlipLeft, resolvePrevChapterPage, FlipDecision } from '../../../main/ets/common/FlipTtsResume';
-import { shouldSkipOnComplete, shouldReplayOnStop } from '../../../main/ets/common/TTSStateMachineFlow';
+import { TtsState, dispatchCallback, shouldEnterStopping } from '../../../main/ets/common/TTSStateMachineFlow';
 import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/FlipTtsAction';
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
@@ -1032,41 +1032,94 @@ export default function abilityTest() {
       expect(false).assertEqual(corrupt);
     });
 
-    // === v2.0.0 状态机重构: isListening 驱动 onComplete ===
-    // v1.5: wasInterrupted=true 时 onComplete 不推进 index
-    // v2.0: isListening=false 时 onComplete 不推进（用户暂停或中断后）
-    it('REGRESSION_notListening_onCompleteDoesNotAdvance', 0, () => {
-      // isListening=false → onComplete 应跳过（不推进 chunk index）
-      const decision = shouldSkipOnComplete(false, true);
-      expect(true).assertEqual(decision.skip);
-      expect('notListening').assertEqual(decision.reason);
+    // === v2.0.5 三状态机重构: IDLE/SPEAKING/STOPPING 停稳协议 ===
+    // 旧v2.0.0 isListening决策已由状态机取代，readChunk对比/SPEAK_GUARD_MS删除
+    it('REGRESSION_dispatch_idleState_ignoresAllCallbacks', 0, () => {
+      // IDLE态：onComplete/onStop全忽略（天然免疫余波和引擎抽风）
+      const c1 = dispatchCallback(TtsState.IDLE, 'onComplete', true);
+      expect('ignore').assertEqual(c1.action);
+      expect('IGNORED_IDLE').assertEqual(c1.reason);
+      const c2 = dispatchCallback(TtsState.IDLE, 'onStop', true);
+      expect('ignore').assertEqual(c2.action);
+      expect('IGNORED_IDLE').assertEqual(c2.reason);
     });
 
-    it('REGRESSION_isListening_onCompleteAdvances', 0, () => {
-      // isListening=true + reqId匹配 → 应推进
-      const decision = shouldSkipOnComplete(true, true);
-      expect(false).assertEqual(decision.skip);
+    it('REGRESSION_dispatch_speaking_onCompleteAdvances', 0, () => {
+      // SPEAKING + isListening=true → onComplete推进
+      const d = dispatchCallback(TtsState.SPEAKING, 'onComplete', true);
+      expect('advance').assertEqual(d.action);
     });
 
-    // === v2.0.0 状态机重构: isListening 驱动 onStop ===
-    // pause() 已设 isListening=false，所以用户暂停后 onStop 不重播
-    it('REGRESSION_notListening_onStopDoesNotReplay', 0, () => {
-      // isListening=false (pause已设) → onStop 不应重播
-      const decision = shouldReplayOnStop(false);
-      expect(false).assertEqual(decision.shouldReplay);
-      expect('notListening').assertEqual(decision.reason);
+    it('REGRESSION_dispatch_speaking_onCompleteNotListeningIgnored', 0, () => {
+      // SPEAKING + isListening=false → onComplete忽略（用户已暂停）
+      const d = dispatchCallback(TtsState.SPEAKING, 'onComplete', false);
+      expect('ignore').assertEqual(d.action);
+      expect('IGNORED_notListening').assertEqual(d.reason);
     });
 
-    it('REGRESSION_isListening_onStopReplays', 0, () => {
-      // isListening=true → 系统中断，应重播
-      const decision = shouldReplayOnStop(true);
-      expect(true).assertEqual(decision.shouldReplay);
+    it('REGRESSION_dispatch_speaking_onStopReplays', 0, () => {
+      // SPEAKING + isListening=true → 系统中断（锁屏/音频抢占），重读targetChunk
+      const d = dispatchCallback(TtsState.SPEAKING, 'onStop', true);
+      expect('replay').assertEqual(d.action);
+      expect('REPLAY_interrupted').assertEqual(d.reason);
     });
 
-    it('REGRESSION_notListening_onStopDoesNotReplay_v2', 0, () => {
-      // isListening=false → onStop 不应重播
-      const decision = shouldReplayOnStop(false);
-      expect(false).assertEqual(decision.shouldReplay);
+    it('REGRESSION_dispatch_speaking_onStopNotListeningIgnored', 0, () => {
+      // SPEAKING + isListening=false（pause已设）→ onStop不重播
+      const d = dispatchCallback(TtsState.SPEAKING, 'onStop', false);
+      expect('ignore').assertEqual(d.action);
+      expect('IGNORED_notListening').assertEqual(d.reason);
+    });
+
+    it('REGRESSION_dispatch_stopping_aftermathOnCompleteIgnored', 0, () => {
+      // STOPPING余波窗口：假onComplete（11~50ms内到达）全忽略
+      const d = dispatchCallback(TtsState.STOPPING, 'onComplete', true);
+      expect('ignore').assertEqual(d.action);
+      expect('IGNORED_STOPPING_AFTERMATH').assertEqual(d.reason);
+    });
+
+    it('REGRESSION_dispatch_stopping_onStopTriggersSettle', 0, () => {
+      // STOPPING余波窗口：真onStop到达 → 停稳信号，触发pendingAction
+      const d = dispatchCallback(TtsState.STOPPING, 'onStop', true);
+      expect('settle').assertEqual(d.action);
+      expect('SETTLE_onStop').assertEqual(d.reason);
+    });
+
+    it('REGRESSION_requestStop_idleState_skipsStoppingPhase', 0, () => {
+      // IDLE态：没在读无余波 → 直接执行action，不进STOPPING
+      const d = shouldEnterStopping(TtsState.IDLE, true);
+      expect(false).assertEqual(d.needStopPhase);
+      expect('IDLE_direct').assertEqual(d.reason);
+    });
+
+    it('REGRESSION_requestStop_speakingState_entersStoppingPhase', 0, () => {
+      // SPEAKING态：需要停稳引擎吸收余波再执行action
+      const d = shouldEnterStopping(TtsState.SPEAKING, true);
+      expect(true).assertEqual(d.needStopPhase);
+    });
+
+    it('REGRESSION_requestStop_stoppingState_replacesPending', 0, () => {
+      // STOPPING重入（快速连翻）：重启余波窗口+替换pendingAction，最后一次请求生效
+      const d = shouldEnterStopping(TtsState.STOPPING, true);
+      expect(true).assertEqual(d.needStopPhase);
+      expect('STOPPING_replacePending').assertEqual(d.reason);
+    });
+
+    it('REGRESSION_requestStop_noEngine_directAction', 0, () => {
+      // 引擎不在（异常态）→ 不走余波窗口，直接执行action
+      const d1 = shouldEnterStopping(TtsState.SPEAKING, false);
+      expect(false).assertEqual(d1.needStopPhase);
+      const d2 = shouldEnterStopping(TtsState.STOPPING, false);
+      expect(false).assertEqual(d2.needStopPhase);
+    });
+
+    // v2.0.5 场景验证（纯函数层面）：
+    // 场景8: 跨章11ms极速假onComplete+假onStop → 全部落在STOPPING被忽略/settle
+    it('SCENARIO_crossChapter_11msFastAftermath_absorbedByStopping', 0, () => {
+      const fake1 = dispatchCallback(TtsState.STOPPING, 'onComplete', true);
+      expect('ignore').assertEqual(fake1.action);
+      const fake2 = dispatchCallback(TtsState.STOPPING, 'onStop', true);
+      expect('settle').assertEqual(fake2.action); // onStop触停稳→执行pendingAction（读新章第1段）
     });
   });
 

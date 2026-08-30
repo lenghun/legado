@@ -5,40 +5,44 @@ import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
 import { TTSState, TTSStateCallback } from './TTSTypes';
 import { FileLogger } from './FileLogger';
-import { shouldSkipOnComplete, shouldReplayOnStop } from './TTSStateMachineFlow';
+import { TtsState, dispatchCallback, shouldEnterStopping } from './TTSStateMachineFlow';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
+export { TtsState as TtsMachineState } from './TTSStateMachineFlow';
 
 const TAG = 'TTSManager';
 const DOMAIN = 0x9902;
 const MAX_CHUNK_LENGTH = 8000;
 const SPEED_KEY = 'tts_speed';
-const SPEAK_GUARD_MS = 300;
+const STOP_SETTLE_MS = 300;
 
 /**
- * TTS播放状态机 v2.0.4
+ * TTS播放状态机 v2.0.5 — 三状态机（IDLE/SPEAKING/STOPPING）+ 停稳协议。
  *
- * v2.0.4: readChunk内容标识驱动——每个请求记录"它读的是第几段"（readChunk），
- *        所有回调统一对比 readChunk vs targetChunk：
- *        - readChunk == targetChunk → 当前请求 → 按类型正常处理
- *        - readChunk != targetChunk → 旧请求遗留回调 → 不推进，直接读targetChunk
- *        解决翻页后假onComplete劫持导致新页第1段不读的bug。
+ * 所有历史bug根因：新speak落在旧stop的余波窗口（日志实测11~50ms），
+ * 余波里的假onComplete/假onStop打到新请求上 → 读两遍/读错段/跨章跳章。
  *
- * v2.0.2: onBackground时stepBack后退一格，防止锁屏跳段。
+ * v2.0.5 方案：状态机吸收余波——
+ * ```
+ * IDLE      没在读。任何回调→忽略（天然免疫余波和引擎抽风）
+ * SPEAKING  正在读。onComplete→推进读下一段；onStop→系统中断，重读targetChunk
+ * STOPPING  刚发engine.stop()，余波窗口（STOP_SETTLE_MS超时守卫）。
+ *           任何回调→忽略；onStop到达或超时→停稳→执行pendingAction→按需转SPEAKING
+ * ```
+ *
+ * 停稳协议：所有"停+读"场景（翻页/跨章/锁屏恢复/暂停后恢复）统一走：
+ *   1. state=STOPPING + 记pendingAction + engine.stop() + 起stopSettleTimer
+ *   2. 余波回调全部忽略
+ *   3. 停稳（onStop到或300ms超时）→ 执行pendingAction → pendingAction里有speak则转SPEAKING
  *
  * 状态:
- * - isListening: 用户是否想听（初始false）
- * - targetChunk: 当前该读哪段（初始0；-1为哨兵=待重读第0段）
- * - readChunk: 最近一次engine.speak实际读的段号（内容标识）
+ * - machineState: 状态机状态（IDLE/SPEAKING/STOPPING）
+ * - isListening: 用户是否想听
+ * - targetChunk: 当前该读哪段（-1为哨兵=待重读第0段）
+ * - pendingAction: 停稳后要执行的动作（null=纯停）
  *
- * 回调规则:
- * - onComplete: if isListening && readChunk==targetChunk → targetChunk++ → 读targetChunk
- *               if isListening && readChunk!=targetChunk → 旧请求假完成 → 不推进，读targetChunk
- * - onStop:     if isListening → 读targetChunk（不推进）
- * - onBackground: stepBack() → targetChunk--（或加载上一章最后一段；第1段→哨兵-1）
- *
- * 防重复speak: readTargetChunkSafe()用时间戳守卫，SPEAK_GUARD_MS内的重复读请求只执行一次
- * （假onComplete和真onStop都触发读targetChunk时只读一次）。
+ * v2.0.4的readChunk内容标识对比和SPEAK_GUARD_MS时间戳守卫已被状态机取代，删除。
+ * reqId检查保留为日志辅助（不再做跳过决策——状态机说了算）。
  */
 export class TTSManager {
   private static instance: TTSManager | null = null;
@@ -57,10 +61,11 @@ export class TTSManager {
   private pendingStartChunk: number = 0;
   private nextChunks: string[] = [];
   private nextChunkParaMap: number[][] = [];
-  // v2.0.4: 内容标识——本次请求实际读的段号 + 防重复speak时间戳守卫
-  private readChunk: number = -1;
-  private lastSpeakAt: number = 0;
-  private lastSpeakChunk: number = -2;
+  // ─── v2.0.5 三状态机 + 停稳协议 ───
+  private machineState: TtsState = TtsState.IDLE;
+  private pendingAction: (() => void) | null = null;
+  private pendingActionName: string = '';
+  private stopSettleTimerId: number = -1;
 
   private constructor() {}
 
@@ -83,12 +88,14 @@ export class TTSManager {
     if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
   }
 
+  /** 获取当前状态机状态（测试/日志用） */
+  getMachineState(): TtsState { return this.machineState; }
+
   /**
    * stepBack: onBackground时后退targetChunk一格，防止锁屏跳段。
    * - targetChunk > 0 → targetChunk--（当前页内后退）
    * - targetChunk == 0 → 通知ReaderPage加载上一章最后一段
-   * - 第1章第1段（callback未改变targetChunk，仍为0）→ 设哨兵-1：
-   *   使假onComplete的readChunk(0) != targetChunk(-1) → 不推进 → 读回第0段
+   * - 第1章第1段（callback未改变targetChunk，仍为0）→ 设哨兵-1：IDLE态自然忽略回调，转SPEAKING时归位读第0段
    */
   stepBack(): void {
     if (this.targetChunk > 0) {
@@ -100,7 +107,7 @@ export class TTSManager {
       if (this.needPrevChapterCallback) { this.needPrevChapterCallback(); }
       else { FileLogger.getInstance().logCritical(TAG, `[stepBack] no needPrevChapterCallback — staying at chunk 0`); }
       if (this.targetChunk === before) {
-        // 第1章第1段：无上一章可退 → 哨兵-1，防止假onComplete的readChunk=0被误判为当前请求
+        // 第1章第1段：无上一章可退 → 哨兵-1，转SPEAKING时归位读第0段
         this.targetChunk = -1;
         FileLogger.getInstance().logCritical(TAG, `[stepBack] first chunk of first chapter → sentinel targetChunk=-1`);
       }
@@ -128,7 +135,7 @@ export class TTSManager {
     try {
       this.engine = await this.createSystemEngine();
       this.engine.setListener(this.createListener());
-      FileLogger.getInstance().log(TAG, '[init] system engine created (v2.0.4 readChunk state machine)');
+      FileLogger.getInstance().log(TAG, '[init] system engine created (v2.0.5 3-state machine + settle protocol)');
       if (this.pendingText) { const t = this.pendingText; const c = this.pendingStartChunk; this.pendingText = ''; this.pendingStartChunk = 0; this.speak(t, c); }
     } catch (e) { const err = e as BusinessError; hilog.error(DOMAIN, TAG, '[init] FAILED: %s', err.message); throw new Error(err.message); }
   }
@@ -157,19 +164,98 @@ export class TTSManager {
     await this.init();
   }
 
+  // ─── 停稳协议核心 ───
+
   /**
-   * speak: 用户想听 → isListening=true + 主动调engine.speak
+   * requestStopThen: 所有"停+（可选）读"场景的统一入口。
+   * 1. SPEAKING/STOPPING（引擎在）→ state=STOPPING + pendingAction=action + engine.stop() + 起settleTimer
+   *    （STOPPING重入=快速连翻：替换pendingAction+重启窗口，最后一次请求生效）
+   * 2. IDLE（或引擎不在）→ 无余波，直接执行action
+   * 余波回调全部被STOPPING态吸收；停稳（onStop到或300ms超时）后执行pendingAction。
+   *
+   * @param action 停稳后要执行的动作；null=纯停（pause/stopOnly）
+   * @param name   动作名（日志用）
+   */
+  private requestStopThen(action: (() => void) | null, name: string): void {
+    const decision = shouldEnterStopping(this.machineState, this.engine !== null);
+    if (!decision.needStopPhase) {
+      FileLogger.getInstance().logCritical(TAG,
+        `[requestStopThen] ${decision.reason} → run action '${name}' immediately (state=${this.machineState})`);
+      if (action) { action(); }
+      return;
+    }
+    // 进入/重启STOPPING余波窗口
+    this.cancelStopSettleTimer();
+    const from: TtsState = this.machineState;
+    this.machineState = TtsState.STOPPING;
+    this.pendingAction = action;
+    this.pendingActionName = name;
+    if (this.engine) {
+      try { this.engine.stop(); } catch (e) {
+        hilog.warn(DOMAIN, TAG, 'engine.stop failed: %s', String(e));
+        FileLogger.getInstance().logCritical(TAG, `[requestStopThen] engine.stop FAILED: ${String(e)}`);
+      }
+    }
+    this.stopSettleTimerId = setTimeout(() => {
+      this.stopSettleTimerId = -1;
+      FileLogger.getInstance().logCritical(TAG, `[SETTLE] timeout ${STOP_SETTLE_MS}ms (onStop never came) → settle`);
+      this.settleFromStopping('TIMEOUT');
+    }, STOP_SETTLE_MS);
+    FileLogger.getInstance().logCritical(TAG,
+      `[STATE] ${from}→STOPPING (pending=${name || 'null'}) ${decision.reason} + settleTimer(${STOP_SETTLE_MS}ms)`);
+  }
+
+  private cancelStopSettleTimer(): void {
+    if (this.stopSettleTimerId !== -1) {
+      clearTimeout(this.stopSettleTimerId);
+      this.stopSettleTimerId = -1;
+    }
+  }
+
+  /**
+   * settleFromStopping: 停稳——余波窗口结束（onStop到达或超时）。
+   * 清timer → 执行pendingAction → pendingAction里的speak会把状态转成SPEAKING；
+   * 若无action或action未转入SPEAKING，则按语义归位（纯停→IDLE）。
+   */
+  private settleFromStopping(trigger: string): void {
+    if (this.machineState !== TtsState.STOPPING) {
+      FileLogger.getInstance().logCritical(TAG, `[SETTLE] ignored (state=${this.machineState}, trigger=${trigger})`);
+      return;
+    }
+    this.cancelStopSettleTimer();
+    const action = this.pendingAction;
+    const name = this.pendingActionName;
+    this.pendingAction = null;
+    this.pendingActionName = '';
+    FileLogger.getInstance().logCritical(TAG, `[SETTLE] trigger=${trigger} → run pendingAction '${name || 'null'}'`);
+    // 先归位IDLE；action里的doSpeak会转SPEAKING
+    this.machineState = TtsState.IDLE;
+    if (action) { action(); }
+    if (this.machineState === TtsState.IDLE) {
+      FileLogger.getInstance().logCritical(TAG, `[STATE] STOPPING→IDLE (settled, no speak)`);
+    } else {
+      FileLogger.getInstance().logCritical(TAG, `[STATE] STOPPING→${this.machineState} (settled → '${name}')`);
+    }
+  }
+
+  // ─── 外部接口（签名不变，内部走停稳协议） ───
+
+  /**
+   * speak: 用户想听 → 更新chunks + requestStopThen(读targetChunk)
+   * 先停稳旧请求（吸收余波），再读新文本第startChunk段。
    */
   speak(text: string, startChunk: number = 0): void {
     if (!this.engine) {
       this.pendingText = text; this.pendingStartChunk = startChunk; return;
     }
     const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
-    this.chunks = r.chunks; this.chunkParaMap = r.chunkParaMap;
+    this.chunks = r.chunks;
+    this.chunkParaMap = r.chunkParaMap;
     this.targetChunk = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isListening = true;
     FileLogger.getInstance().log(TAG, `[speak] isListening=true targetChunk=${this.targetChunk} chunks=${this.chunks.length} len=${text.length}`);
-    this.speakTargetChunk();
+    this.notifyState();
+    this.requestStopThen((): void => { this.speakTargetChunk(); }, `speak@${this.targetChunk}`);
   }
 
   preloadNextChunks(text: string): void {
@@ -178,13 +264,17 @@ export class TTSManager {
     this.nextChunks = r.chunks; this.nextChunkParaMap = r.chunkParaMap;
   }
 
+  /**
+   * speakPreloaded: 读预加载的下一页。走停稳协议——先把当前页停稳再读，吸收余波。
+   */
   speakPreloaded(): boolean {
     if (this.nextChunks.length === 0) { return false; }
     this.chunks = this.nextChunks; this.chunkParaMap = this.nextChunkParaMap;
     this.nextChunks = []; this.nextChunkParaMap = [];
     this.targetChunk = 0; this.isListening = true;
-    this.doSpeak();
     FileLogger.getInstance().log(TAG, `[speakPreloaded] isListening=true targetChunk=0 chunks=${this.chunks.length}`);
+    this.notifyState();
+    this.requestStopThen((): void => { this.doSpeak(); }, 'speakPreloaded@0');
     return true;
   }
 
@@ -198,53 +288,42 @@ export class TTSManager {
   // ─── 状态机核心路径 ───
 
   /**
-   * speakTargetChunk: 读targetChunk指向的段落
-   * isListening状态机驱动：只在isListening=true时读
+   * speakTargetChunk: 读targetChunk指向的段落。
+   * 只在非STOPPING时调（STOPPING期间的一切speak由pendingAction在停稳后执行）。
    */
   speakTargetChunk(): void {
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
     if (this.targetChunk < 0) { this.targetChunk = 0; } // 哨兵-1归位
     if (!this.engine || this.targetChunk >= this.chunks.length) {
-      this.isListening = false; this.notifyState(); return;
+      this.isListening = false;
+      this.machineState = TtsState.IDLE;
+      this.notifyState(); return;
     }
     this.doSpeak();
-  }
-
-  /**
-   * readTargetChunkSafe: 防重复speak读targetChunk。
-   * 假onComplete和真onStop都触发"读targetChunk"时，SPEAK_GUARD_MS内同一目标段只读一次。
-   */
-  private readTargetChunkSafe(): void {
-    const now: number = Date.now();
-    if (this.lastSpeakChunk === this.targetChunk && (now - this.lastSpeakAt) < SPEAK_GUARD_MS) {
-      FileLogger.getInstance().logCritical(TAG, `[readTargetChunkSafe] DUPLICATE speak suppressed targetChunk=${this.targetChunk} sinceLast=${now - this.lastSpeakAt}ms`);
-      return;
-    }
-    this.speakTargetChunk();
   }
 
   private doSpeak(): void {
     if (this.targetChunk < 0) { this.targetChunk = 0; } // 哨兵-1归位
     if (!this.engine || this.targetChunk >= this.chunks.length) {
-      this.isListening = false; this.notifyState(); return;
+      this.isListening = false;
+      this.machineState = TtsState.IDLE;
+      this.notifyState(); return;
     }
     this.requestId = Date.now().toString() + '-' + this.targetChunk;
-    this.readChunk = this.targetChunk; // v2.0.4 内容标识：本请求读的就是这一段
-    this.lastSpeakAt = Date.now();
-    this.lastSpeakChunk = this.targetChunk;
     const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId);
+    this.machineState = TtsState.SPEAKING;
     try {
       this.engine.speak(this.chunks[this.targetChunk], params);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e));
-      this.isListening = false; this.notifyState();
+      this.isListening = false; this.machineState = TtsState.IDLE; this.notifyState();
     }
     FileLogger.getInstance().log(TAG, `[doSpeak] targetChunk=${this.targetChunk}/${this.chunks.length} reqId=${this.requestId}`);
   }
 
   /**
-   * onChunkComplete: 当前请求一段真读完了（调用方已确认readChunk==targetChunk）
-   * 状态机: if isListening → targetChunk++ → 读targetChunk
+   * onChunkComplete: SPEAKING态一段真读完了 → targetChunk++ → 读下一段。
+   * 调用前已由状态机确认当前处于SPEAKING且isListening=true。
    */
   onChunkComplete(): void {
     FileLogger.getInstance().log(TAG, `[onChunkComplete] targetChunk=${this.targetChunk}/${this.chunks.length} isListening=${this.isListening}`);
@@ -253,7 +332,9 @@ export class TTSManager {
       this.speakTargetChunk(); return;
     }
     if (this.targetChunk >= this.chunks.length) {
-      this.isListening = false; this.notifyState();
+      this.isListening = false;
+      this.machineState = TtsState.IDLE;
+      this.notifyState();
       if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
     }
   }
@@ -266,86 +347,71 @@ export class TTSManager {
       },
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         if (response.type === 0) { return; } // 合成完成，忽略
-        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} readChunk=${this.readChunk} targetChunk=${this.targetChunk} isListening=${this.isListening}`);
-        if (!this.isListening) {
-          FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (notListening)`);
-          return;
-        }
-        // v2.0.4 核心判断：内容标识对比（reqId检查降为辅助——翻页时旧请求reqId可能仍等于currentReqId）
-        if (this.readChunk === this.targetChunk) {
-          // 当前请求正常完成 → 推进读下一段
-          const decision = shouldSkipOnComplete(this.isListening, reqId === this.requestId);
-          if (decision.skip) {
-            FileLogger.getInstance().logCritical(TAG, `onComplete → SKIPPED (${decision.reason})`);
-            return;
-          }
-          this.onChunkComplete();
-        } else {
-          // 旧请求遗留的假完成 → 不推进，直接读targetChunk（翻页场景=新页第1段）
-          FileLogger.getInstance().logCritical(TAG, `onComplete → STALE (readChunk=${this.readChunk} != targetChunk=${this.targetChunk}) → replay targetChunk (no advance)`);
-          this.readTargetChunkSafe();
-        }
+        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} state=${this.machineState} targetChunk=${this.targetChunk} isListening=${this.isListening}`);
+        const d = dispatchCallback(this.machineState, 'onComplete', this.isListening);
+        FileLogger.getInstance().logCritical(TAG, `onComplete → ${d.action} (${d.reason})`);
+        if (d.action === 'advance') { this.onChunkComplete(); }
+        // ignore / settle(onComplete不触停稳——只有onStop或超时停稳)
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} readChunk=${this.readChunk} targetChunk=${this.targetChunk} isListening=${this.isListening} currentReqId=${this.requestId}`);
-        // 旧request的stop回调（reqId不匹配且内容也不匹配）→ 忽略
-        if (reqId !== this.requestId && this.readChunk !== this.targetChunk) {
-          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (stale reqId, current=${this.requestId})`);
-          return;
+        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} state=${this.machineState} targetChunk=${this.targetChunk} isListening=${this.isListening} currentReqId=${this.requestId}`);
+        const d = dispatchCallback(this.machineState, 'onStop', this.isListening);
+        FileLogger.getInstance().logCritical(TAG, `onStop → ${d.action} (${d.reason})`);
+        if (d.action === 'replay') {
+          // SPEAKING态系统中断（锁屏/音频抢占）→ 停稳引擎再重读targetChunk，防重入
+          this.requestStopThen((): void => { this.speakTargetChunk(); }, `replay@${this.targetChunk}`);
+        } else if (d.action === 'settle') {
+          // STOPPING余波窗口收到onStop → 停稳，执行pendingAction
+          this.settleFromStopping('onStop');
         }
-        // 状态机: if isListening → 读targetChunk（不推进；无论readChunk是否==targetChunk都读当前目标段）
-        const stopDecision = shouldReplayOnStop(this.isListening);
-        if (stopDecision.shouldReplay) {
-          FileLogger.getInstance().logCritical(TAG, `onStop → REPLAY targetChunk=${this.targetChunk} (readChunk=${this.readChunk})`);
-          this.readTargetChunkSafe();
-        } else {
-          FileLogger.getInstance().logCritical(TAG, `onStop → SKIPPED (${stopDecision.reason})`);
-        }
+        // ignore（IDLE态）→ 不做任何事
       },
       onData: (_reqId: string, _audioData: ArrayBuffer, _response: textToSpeech.SynthesisResponse) => {},
       onError: (reqId: string, errorCode: number, errorMessage: string) => {
-        FileLogger.getInstance().logCritical(TAG, `onError code=${errorCode} msg=${errorMessage} reqId=${reqId}`);
-        if (reqId !== this.requestId) return;
+        FileLogger.getInstance().logCritical(TAG, `onError code=${errorCode} msg=${errorMessage} reqId=${reqId} state=${this.machineState}`);
+        if (this.machineState !== TtsState.SPEAKING) return; // 余波/空闲态的错误忽略
         if (!this.isListening) return;
         this.targetChunk++;
         if (this.targetChunk < this.chunks.length) {
           this.speakTargetChunk();
         } else {
-          this.isListening = false; this.notifyState(); this.triggerChapterComplete();
+          this.isListening = false;
+          this.machineState = TtsState.IDLE;
+          this.notifyState(); this.triggerChapterComplete();
         }
       },
     };
   }
 
   /**
-   * pause: 用户不想听了 → isListening=false + engine.stop()
-   * 不主动speak，等onStop回调来时isListening=false自然跳过
+   * pause: 用户不想听了 → isListening=false + 停稳协议纯停（action=null）。
+   * 余波里的onComplete/onStop全被STOPPING/IDLE态忽略。
    */
   pause(): void {
     const stack = new Error().stack || '';
     const caller = stack.split('\n').slice(1, 4).map((s: string) => s.trim()).join(' | ');
-    FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller} isListening=${this.isListening}`);
+    FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller} isListening=${this.isListening} state=${this.machineState}`);
     this.isListening = false;
-    if (this.engine) { this.engine.stop(); }
     this.notifyState();
+    this.requestStopThen(null, 'pause');
     FileLogger.getInstance().log(TAG, `[pause] isListening=false`);
   }
 
   /**
-   * stopOnly: 只engine.stop()，不设isListening=false，不clear
-   * 用于翻页：用户还想听，等onStop回调来→isListening=true→读targetChunk（新页第1段）
+   * stopOnly: 只停（不设isListening=false，不clear）。翻页/跨章前调用——
+   * 余波在STOPPING窗口被吸收，后续flipToPage/speak的pendingAction在新窗口执行。
    */
   stopOnly(): void {
-    FileLogger.getInstance().log(TAG, `[stopOnly] isListening=${this.isListening} targetChunk=${this.targetChunk}`);
-    if (this.engine) { this.engine.stop(); }
+    FileLogger.getInstance().log(TAG, `[stopOnly] isListening=${this.isListening} state=${this.machineState} targetChunk=${this.targetChunk}`);
+    this.requestStopThen(null, 'stopOnly');
   }
 
   /**
-   * flipToPage: 翻页时调用——更新新页内容+targetChunk=0+isListening=true
-   * 不主动调speak/speakChapter。
-   *
-   * v2.0.4: 无论假onComplete先到还是真onStop先到，回调里的readChunk(旧段) != targetChunk(0)
-   * 都会走"不推进直接读targetChunk"分支 → 新页第1段必然被读。防重复守卫保证只读一次。
+   * flipToPage: 翻页时调用——更新新页内容 + targetChunk=0 + isListening=true +
+   * requestStopThen(读新页第1段)。
+   * 旧页请求的余波（假onComplete/假onStop）全部落在STOPPING窗口被忽略；
+   * 停稳后只执行一次"读新页第1段" → 新页第1段必读且只读一遍。
+   * 快速连翻：每次flipToPage重启STOPPING窗口+替换pendingAction，只有最后一次的读被执行。
    */
   flipToPage(text: string): void {
     const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
@@ -356,24 +422,21 @@ export class TTSManager {
     this.targetChunk = 0;
     this.isListening = true;
     this.notifyState();
-    if (this.requestId !== '' && this.engine) {
-      FileLogger.getInstance().log(TAG, `[flipToPage] chunks=${this.chunks.length} → engine.stop() → wait callbacks → readChunk!=0 → replay targetChunk=0`);
-      this.engine.stop();
-    } else {
-      FileLogger.getInstance().log(TAG, `[flipToPage] chunks=${this.chunks.length} requestId=empty → direct speakTargetChunk`);
-      this.speakTargetChunk();
-    }
+    FileLogger.getInstance().log(TAG, `[flipToPage] chunks=${this.chunks.length} state=${this.machineState} → settle protocol → read chunk 0 once`);
+    this.requestStopThen((): void => { this.speakTargetChunk(); }, 'flipToPage@0');
   }
 
   /**
-   * resume: 从targetChunk继续读（用于AVSession/音频中断恢复）
+   * resume: 从targetChunk继续读（用于AVSession/音频中断恢复）。
+   * 走停稳协议：先吸收旧请求余波，停稳后读targetChunk。
    */
   resume(): void {
     if (this.targetChunk < 0) { this.targetChunk = 0; }
-    if (!this.engine || this.targetChunk >= this.chunks.length) return;
     this.isListening = true;
-    this.speakTargetChunk();
-    FileLogger.getInstance().log(TAG, `[resume] isListening=true targetChunk=${this.targetChunk}`);
+    this.notifyState();
+    FileLogger.getInstance().log(TAG, `[resume] isListening=true targetChunk=${this.targetChunk} state=${this.machineState}`);
+    if (!this.engine || this.targetChunk >= this.chunks.length) { return; }
+    this.requestStopThen((): void => { this.speakTargetChunk(); }, `resume@${this.targetChunk}`);
   }
 
   next(): void {
@@ -399,8 +462,7 @@ export class TTSManager {
   }
 
   private stopAndSpeak(): void {
-    if (this.engine) { this.engine.stop(); }
-    this.speakTargetChunk();
+    this.requestStopThen((): void => { this.speakTargetChunk(); }, `stopAndSpeak@${this.targetChunk}`);
   }
 
   getSpeed(): number { return this.speed; }
@@ -412,17 +474,24 @@ export class TTSManager {
   getLastCompleteTime(): number { return 0; }
 
   clear(): void {
-    if (this.chunks.length === 0 && this.targetChunk === 0 && !this.isListening && this.requestId === '') return;
-    FileLogger.getInstance().log(TAG, `[clear] chunks=${this.chunks.length} targetChunk=${this.targetChunk} isListening=${this.isListening}`);
+    if (this.chunks.length === 0 && this.targetChunk === 0 && !this.isListening && this.requestId === '' && this.machineState === TtsState.IDLE) return;
+    FileLogger.getInstance().log(TAG, `[clear] chunks=${this.chunks.length} targetChunk=${this.targetChunk} isListening=${this.isListening} state=${this.machineState}`);
+    this.cancelStopSettleTimer();
+    this.pendingAction = null;
+    this.pendingActionName = '';
     this.chunks = []; this.chunkParaMap = []; this.nextChunks = []; this.nextChunkParaMap = [];
     this.targetChunk = 0; this.isListening = false;
     this.requestId = '';
-    this.readChunk = -1;
+    this.machineState = TtsState.IDLE;
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
+    FileLogger.getInstance().logCritical(TAG, `[STATE] clear → IDLE`);
   }
 
   shutdown(): void {
     FileLogger.getInstance().logCritical(TAG, 'shutdown: engine shutting down');
+    this.cancelStopSettleTimer();
+    this.pendingAction = null;
+    this.pendingActionName = '';
     if (this.recoveryTimerId !== -1) { clearTimeout(this.recoveryTimerId); this.recoveryTimerId = -1; }
     if (this.engine) {
       try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'shutdown failed: %s', String(e)); }
@@ -430,6 +499,6 @@ export class TTSManager {
       FileLogger.getInstance().log(TAG, 'shutdown: system engine shut down');
     }
     this.isListening = false; this.chunks = [];
-    this.readChunk = -1;
+    this.machineState = TtsState.IDLE;
   }
 }
