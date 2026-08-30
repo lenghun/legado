@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.opensource.audiobook",
     "vendor": "listenbook",
-    "versionCode": 1002002,
-        "versionName": "2.0.2",
+    "versionCode": 1002003,
+        "versionName": "2.0.3",
     "buildVersion": "1",
     "icon": "$media:layered_image",
     "label": "$string:app_name"

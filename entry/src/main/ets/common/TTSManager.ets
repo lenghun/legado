@@ -3,7 +3,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
-import { TTSState, TTSStateCallback, ENGINE_RECOVERY_MS } from './TTSTypes';
+import { TTSState, TTSStateCallback } from './TTSTypes';
 import { FileLogger } from './FileLogger';
 import { shouldSkipOnComplete, shouldReplayOnStop } from './TTSStateMachineFlow';
 
