@@ -123,6 +123,15 @@ export class AVSessionManager {
       await this.session.setAVPlaybackState(initialState);
 
       await this.session.activate();
+
+      // 显式设置后台播放模式：让系统明确保护此会话
+      try {
+        await this.session.setBackgroundPlayMode(avSession.BackgroundPlayMode.ENABLE_BACKGROUND_PLAY);
+        FileLogger.getInstance().log(TAG, 'setBackgroundPlayMode(ENABLE_BACKGROUND_PLAY) OK');
+      } catch (e) {
+        hilog.error(DOMAIN, TAG, 'setBackgroundPlayMode failed: %s', String(e));
+        FileLogger.getInstance().logCritical(TAG, `setBackgroundPlayMode failed: ${String(e)}`);
+      }
     } catch (e) {
       const err = e as BusinessError;
       hilog.error(DOMAIN, TAG, 'AVSession init failed: code=%d msg=%s', err.code, err.message);
