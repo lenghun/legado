@@ -102,6 +102,21 @@ export class BookSourceManager {
     this.save();
   }
 
+  // P0-4: 批量导入用 — 只入内存不落盘，导入完成后调 save() 一次性写入。
+  // 1339 源合集逐个 addSource 是 O(n²) 落盘，批量模式把落盘压到 1 次。
+  addSourceNoSave(source: BookSource): void {
+    const idx = this.sources.findIndex(s => s.url === source.url && source.url !== '');
+    if (idx >= 0) {
+      this.sources[idx] = source;
+    } else {
+      this.sources.push(source);
+    }
+  }
+
+  saveNow(): void {
+    this.save();
+  }
+
   removeSource(url: string): void {
     this.sources = this.sources.filter(s => s.url !== url);
     this.save();
@@ -113,6 +128,18 @@ export class BookSourceManager {
     if (s) {
       s.enabled = !s.enabled;
       this.save();
+    }
+  }
+
+  // P0-2: 章节校验失败时把源标记为不可用（供 fallback 决策与 UI 降权展示）
+  markSourceUnavailable(url: string): void {
+    if (!url) return;
+    const s = this.sources.find(s => s.url === url);
+    if (s && s.available) {
+      s.available = false;
+      s.lastCheckTime = Date.now();
+      this.save();
+      hilog.info(DOMAIN, TAG, 'Marked unavailable: %s', s.name);
     }
   }
 
@@ -142,6 +169,7 @@ export class BookSourceManager {
       const processItems = async (items: Object[]): Promise<BookSource[]> => {
         const imported: BookSource[] = [];
         const total = items.length;
+        // P0-4: 批量模式 — 收集完一次性 save，替代逐源全量落盘（O(n²) → O(n)）
         for (let i = 0; i < items.length; i++) {
           if (this.importProgressCallback) this.importProgressCallback(i, total);
           const obj = items[i] as Record<string, Object>;
@@ -151,15 +179,16 @@ export class BookSourceManager {
               const sc = await this.fetchUrl(dlUrl);
               if (sc && sc.trim().length > 10) {
                 const src = this.parseSourceCode(sc);
-                if (src) { this.addSource(src); imported.push(src); continue; }
+                if (src) { this.addSourceNoSave(src); imported.push(src); continue; }
               }
             } catch (e) {
               hilog.error(DOMAIN, TAG, 'Fetch source fail %s: %s', dlUrl, String(e));
             }
           }
           const src = this.parseSourceCode(JSON.stringify(items[i]));
-          if (src) { this.addSource(src); imported.push(src); }
+          if (src) { this.addSourceNoSave(src); imported.push(src); }
         }
+        this.saveNow();
         if (this.importProgressCallback) this.importProgressCallback(total, total);
         return imported;
       };
@@ -198,8 +227,15 @@ export class BookSourceManager {
     const source = this.getSource(url);
     if (!source) return false;
     try {
+      // P0-2: 用源自带 checkKeyWord（165合集标准字段）替代固定"测试"；
+      // 无该字段时回落"我的"。搜索结果非空且首条 name 非空才算 available。
+      const keyword = this.extractCheckKeyWord(source.code) || '我的';
       const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CHECK_TIMEOUT));
-      const test = this.engine.search(source.code, '测试', 1).then((r) => r.length > 0);
+      const test = this.engine.search(source.code, keyword, 1).then((r) => {
+        if (!r || r.length === 0) return false;
+        const first = r[0];
+        return !!(first && first.name && first.name.trim().length > 0);
+      });
       const available = await Promise.race([test, timeout]);
       source.available = available;
       source.lastCheckTime = Date.now();
@@ -210,6 +246,19 @@ export class BookSourceManager {
       source.lastCheckTime = Date.now();
       this.save();
       return false;
+    }
+  }
+
+  // P0-2: 从书源 JSON code 中提取 checkKeyWord 字段（legado 标准字段，非 legado 源返回空）
+  private extractCheckKeyWord(code: string): string {
+    const trimmed = code.trimStart();
+    if (!trimmed.startsWith('{')) return '';
+    try {
+      const obj = JSON.parse(trimmed) as Record<string, Object>;
+      const kw = obj['checkKeyWord'] as string;
+      return (kw && kw.trim()) ? kw.trim() : '';
+    } catch (e) {
+      return '';
     }
   }
 

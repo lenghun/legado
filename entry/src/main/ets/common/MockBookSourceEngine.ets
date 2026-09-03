@@ -6,7 +6,9 @@ export type MockScenario =
   | 'empty_toc'
   | 'empty_content'
   | 'timeout'
-  | 'json_format';
+  | 'json_format'
+  | 'antibot_content'
+  | 'garbage_content';
 
 
 const ruleSearchNormal: Record<string, string> = { 'bookList': '$.data', 'name': '$.name', 'author': '$.author', 'bookUrl': '$.url' };
@@ -97,6 +99,14 @@ export class MockBookSourceEngine implements IBookSourceEngine {
     }
     if (this.scenario === 'empty_content') {
       return '';
+    }
+    // P0-2 可读性校验测试场景：反爬验证页文案（黑名单关键词 + 够长）
+    if (this.scenario === 'antibot_content') {
+      return '请开启JavaScript并刷新页面重试。访问过于频繁，请完成人机验证后继续访问本站。'.repeat(10);
+    }
+    // P0-2 可读性校验测试场景：垃圾短文案（<50字硬失败）
+    if (this.scenario === 'garbage_content') {
+      return '加载失败';
     }
     if (this.scenario === 'json_format') {
       return JSON.stringify({ content: MOCK_CHAPTER_CONTENT, title: '第一章' });

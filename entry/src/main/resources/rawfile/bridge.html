@@ -430,48 +430,95 @@ window._legadoEngine = (function() {
 
     if (fnName === 'chapterList') {
       var tocUrl = args[0];
-      var tocHtml = await legado.http.get(tocUrl, header);
-      // BUG-002 rootB fix: detect JSON vs HTML before parsing
-      var trimmedToc = tocHtml.trimStart();
-      var isTocJson = trimmedToc.startsWith('{') || trimmedToc.startsWith('[');
-      var tocDoc = isTocJson ? JSON.parse(tocHtml) : legado.dom.parse(tocHtml);
       var rt = source.ruleToc;
-      var chapEls = applyRule(tocDoc, rt.chapterList);
-      if (!Array.isArray(chapEls)) {
-        if (isTocJson) {
-          // JSON response: applyRule might have returned a single object or string
-          chapEls = chapEls ? [chapEls] : [];
-        } else {
-          var chapCss = rt.chapterList.split('@')[0].replace('class.', '.').replace('id.', '#');
-          chapEls = selectEls(tocDoc, chapCss);
-        }
-      }
       var chapters = [];
-      for (var el of chapEls) {
-        try {
-          var ch = {
-            name: applyRule(el, rt.chapterName) || '',
-            url: fullUrl(baseUrl, applyRule(el, rt.chapterUrl) || '')
-          };
-          if (ch.name && ch.url) chapters.push(ch);
-        } catch(e) {}
+      var seenUrls = {}; // chapterUrl dedup across pages
+      var MAX_TOC_PAGES = 50; // anti-infinite-loop cap
+      var pageCount = 0;
+      // P0-1: follow ruleToc.nextTocUrl pagination — paginated TOC sources
+      // previously returned only page 1 (incomplete chapter list root cause).
+      while (tocUrl && pageCount < MAX_TOC_PAGES) {
+        pageCount++;
+        var tocHtml = await legado.http.get(tocUrl, header);
+        // BUG-002 rootB fix: detect JSON vs HTML before parsing
+        var trimmedToc = tocHtml.trimStart();
+        var isTocJson = trimmedToc.startsWith('{') || trimmedToc.startsWith('[');
+        var tocDoc = isTocJson ? JSON.parse(tocHtml) : legado.dom.parse(tocHtml);
+        var chapEls = applyRule(tocDoc, rt.chapterList);
+        if (!Array.isArray(chapEls)) {
+          if (isTocJson) {
+            // JSON response: applyRule might have returned a single object or string
+            chapEls = chapEls ? [chapEls] : [];
+          } else {
+            var chapCss = rt.chapterList.split('@')[0].replace('class.', '.').replace('id.', '#');
+            chapEls = selectEls(tocDoc, chapCss);
+          }
+        }
+        for (var el of chapEls) {
+          try {
+            var ch = {
+              name: applyRule(el, rt.chapterName) || '',
+              url: fullUrl(baseUrl, applyRule(el, rt.chapterUrl) || '')
+            };
+            if (ch.name && ch.url && !seenUrls[ch.url]) {
+              seenUrls[ch.url] = true;
+              chapters.push(ch);
+            }
+          } catch(e) {}
+        }
+        // Resolve next page URL from current page DOM/JSON
+        var nextUrl = '';
+        if (rt.nextTocUrl) {
+          try {
+            var nextRaw = applyRule(tocDoc, rt.nextTocUrl);
+            if (nextRaw && String(nextRaw).trim()) nextUrl = fullUrl(tocUrl, String(nextRaw).trim());
+          } catch(e2) { nextUrl = ''; }
+        }
+        if (!nextUrl || nextUrl === tocUrl) break;
+        tocUrl = nextUrl;
+      }
+      if (pageCount >= MAX_TOC_PAGES) {
+        console.log('[legado] toc pagination hit 50-page cap, possible loop');
       }
       return chapters;
     }
 
     if (fnName === 'chapterContent') {
       var chapUrl = args[0];
-      var cHtml = await legado.http.get(chapUrl, header);
-      // BUG-002 rootB fix: detect JSON vs HTML before parsing
-      var trimmedC = cHtml.trimStart();
-      var isCJson = trimmedC.startsWith('{') || trimmedC.startsWith('[');
-      var cDoc = isCJson ? JSON.parse(cHtml) : legado.dom.parse(cHtml);
-      var content = applyRule(cDoc, source.ruleContent.content) || '';
-      // Apply replaceRegex if present
-      if (source.ruleContent.replaceRegex) {
-        try { content = content.replace(new RegExp(source.ruleContent.replaceRegex, 'g'), ''); } catch(e) {}
+      var rc = source.ruleContent;
+      var contentParts = [];
+      var MAX_CONTENT_PAGES = 50; // anti-infinite-loop cap
+      var contentPageCount = 0;
+      // P0-1: follow ruleContent.nextContentUrl pagination — long chapters
+      // split across pages are concatenated in order.
+      while (chapUrl && contentPageCount < MAX_CONTENT_PAGES) {
+        contentPageCount++;
+        var cHtml = await legado.http.get(chapUrl, header);
+        // BUG-002 rootB fix: detect JSON vs HTML before parsing
+        var trimmedC = cHtml.trimStart();
+        var isCJson = trimmedC.startsWith('{') || trimmedC.startsWith('[');
+        var cDoc = isCJson ? JSON.parse(cHtml) : legado.dom.parse(cHtml);
+        var pageContent = applyRule(cDoc, rc.content) || '';
+        // Apply replaceRegex if present
+        if (rc.replaceRegex) {
+          try { pageContent = pageContent.replace(new RegExp(rc.replaceRegex, 'g'), ''); } catch(e) {}
+        }
+        if (pageContent) contentParts.push(pageContent);
+        // Resolve next page URL from current page DOM/JSON
+        var nextCUrl = '';
+        if (rc.nextContentUrl) {
+          try {
+            var nextCRaw = applyRule(cDoc, rc.nextContentUrl);
+            if (nextCRaw && String(nextCRaw).trim()) nextCUrl = fullUrl(chapUrl, String(nextCRaw).trim());
+          } catch(e2) { nextCUrl = ''; }
+        }
+        if (!nextCUrl || nextCUrl === chapUrl) break;
+        chapUrl = nextCUrl;
       }
-      return content;
+      if (contentPageCount >= MAX_CONTENT_PAGES) {
+        console.log('[legado] content pagination hit 50-page cap, possible loop');
+      }
+      return contentParts.join('\n');
     }
 
     throw new Error('Unknown function: ' + fnName);

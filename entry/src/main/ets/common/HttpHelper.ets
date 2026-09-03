@@ -18,9 +18,10 @@ export async function httpFetch(url: string, method: string, body: string, heade
     if (headersStr && headersStr !== '{}') {
       try {
         const parsed = JSON.parse(headersStr) as Record<string, string>;
+        // P0-3: 放开 cookie/referer/origin/host 头 — 部分站点需要 referer 才能返回正确响应，
+        // 书源 header 里声明的头原样发送（用户已确认）。
         for (const key of Object.keys(parsed)) {
-          const lower = key.toLowerCase();
-          if (lower !== 'origin' && lower !== 'referer' && lower !== 'host' && lower !== 'cookie') headers[key] = parsed[key];
+          headers[key] = parsed[key];
         }
       } catch (e) { hilog.error(DOMAIN, TAG, 'httpFetch headers parse failed: %s', String(e)); }
     }

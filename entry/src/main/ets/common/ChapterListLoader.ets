@@ -50,8 +50,12 @@ export async function loadChapterListWithFallback(
     }
     return { ok: true, chapters: r.chapters, sourceCode, bookUrl, error: '' };
   }
+  // P0-2: 校验失败（可读性不过关/异常）→ 标记当前源不可用，再走备选源 fallback
   hilog.warn(DOMAIN, TAG, 'Primary source failed, trying alternatives');
   const item = BookshelfManager.getInstance().getItem(bookKey);
+  if (item) {
+    BookSourceManager.getInstance().markSourceUnavailable(item.activeSourceUrl);
+  }
   if (item && item.sourceUrls.length > 1) {
     for (const altUrl of item.sourceUrls) {
       if (altUrl === item.activeSourceUrl) continue;
@@ -68,6 +72,8 @@ export async function loadChapterListWithFallback(
         hilog.info(DOMAIN, TAG, 'Auto-switched to: %s', src.name);
         return { ok: true, chapters: r.chapters, sourceCode: altCode, bookUrl: altBookUrl, error: '' };
       }
+      // P0-2: 备选源也校验失败 → 标记不可用，不让垃圾文案进 UI/TTS
+      BookSourceManager.getInstance().markSourceUnavailable(altUrl);
     }
   }
   hilog.warn(DOMAIN, TAG, 'All sources returned empty/failed for book: %s, showing empty TOC', bookKey);

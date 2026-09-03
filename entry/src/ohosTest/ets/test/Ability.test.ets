@@ -29,6 +29,7 @@ import { sanitizeChapterHtml } from '../../../main/ets/common/HtmlSanitizer';
 import { SelfTest, TestResult } from '../../../main/ets/common/SelfTest';
 import { MockBookSourceEngine, MockScenario, MOCK_SOURCE_CODE_NORMAL, MOCK_SEARCH_RESULTS, MOCK_BOOK_INFO, MOCK_CHAPTER_LIST, MOCK_CHAPTER_CONTENT } from '../../../main/ets/common/MockBookSourceEngine';
 import { verifyAndLoadChapters } from '../../../main/ets/common/ChapterLoader';
+import { validateChapterText, cleanForMeasure } from '../../../main/ets/common/ContentValidator';
 import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, TITLE_FONT_SIZE, SUBTITLE_FONT_SIZE,
   CHAPTER_ITEM_FONT_SIZE, CHAPTER_INDEX_FONT_SIZE, STATUS_BAR_INSET_DEFAULT,
   BUTTON_RADIUS, isChapterListStyleConsistent,
@@ -3885,6 +3886,150 @@ export default function abilityTest() {
   });
 
   // ===========================================================================
+  // ContentValidatorTest — P0-2 章节正文可读性校验纯函数测试
+  // 维度：空内容 / 黑名单关键词 / 长度阈值 / 中文占比 / 纯英文放宽 / HTML残留
+  // ===========================================================================
+  describe('ContentValidatorTest', () => {
+    // --- 正常正文通过 ---
+    it('CV_normalChineseContent_passes', 0, () => {
+      const r = validateChapterText(MOCK_CHAPTER_CONTENT);
+      expect(true).assertEqual(r.ok);
+    });
+
+    it('CV_selfBuiltLongChineseText_passes', 0, () => {
+      const text = '这是一个测试章节。'.repeat(50); // 400字中文
+      const r = validateChapterText(text);
+      expect(true).assertEqual(r.ok);
+    });
+
+    // --- 空内容 ---
+    it('CV_emptyText_fails', 0, () => {
+      const r = validateChapterText('');
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('CV_whitespaceOnly_fails', 0, () => {
+      const r = validateChapterText('   \n  \t  ');
+      expect(false).assertEqual(r.ok);
+    });
+
+    // --- 黑名单关键词（硬失败） ---
+    it('CV_blacklist_enableJavascript_fails', 0, () => {
+      const r = validateChapterText('请开启JavaScript后重试页面加载失败这是一段凑字数的内容'.repeat(5));
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('CV_blacklist_cloudflare_fails', 0, () => {
+      const r = validateChapterText('Cloudflare is protecting this page. Verify you are human by completing the challenge below.');
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('CV_blacklist_caseInsensitive_fails', 0, () => {
+      const r = validateChapterText('CLOUDFLARE ray id verification page with enough padding text to pass length check');
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('CV_blacklist_typing_fails', 0, () => {
+      const r = validateChapterText('正在手打中，请稍后访问。'.repeat(20));
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('CV_blacklist_chapterError_fails', 0, () => {
+      const r = validateChapterText('章节错误，请报告给站长处理谢谢支持正版阅读');
+      expect(false).assertEqual(r.ok);
+    });
+
+    // --- 长度阈值 ---
+    it('CV_veryShortContent_under50_fails', 0, () => {
+      const r = validateChapterText('太短');
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('CV_shortChineseContent_50to200_reducedScore', 0, () => {
+      // 100字中文：中文率高但偏短 → 减20分，100-20=80 ≥ 60 应通过
+      const text = '这是一段偏短但正常的中文正文内容。'.repeat(5); // ~100字
+      const r = validateChapterText(text);
+      expect(r.ok).assertTrue();
+      expect(r.score < 100).assertTrue();
+    });
+
+    // --- 中文占比 ---
+    it('CV_lowChineseLowLetter_symbolGarbage_fails', 0, () => {
+      // 300字纯符号/数字 → 中文率0%、字母率0% → 减40 + 短内容等 → fail
+      const r = validateChapterText('1234567890······『』【】'.repeat(15));
+      expect(false).assertEqual(r.ok);
+    });
+
+    // --- 纯英文书源放宽 ---
+    it('CV_englishNovel_letterRatioPasses', 0, () => {
+      const text = 'It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness. ';
+      const long = text.repeat(5); // ~375字字母率>60%
+      const r = validateChapterText(long);
+      expect(true).assertEqual(r.ok);
+    });
+
+    // --- HTML 残留 ---
+    it('CV_heavyHtmlResidue_fails', 0, () => {
+      // 大量未清洗HTML标签包裹的极短正文 → 标签占比高 + 短 → fail
+      const r = validateChapterText('<div class="ad"><span>广告</span></div>'.repeat(30));
+      expect(false).assertEqual(r.ok);
+    });
+
+    // --- reason 字段可用于日志 ---
+    it('CV_reason_nonEmpty_onFail', 0, () => {
+      const r = validateChapterText('');
+      expect(r.reason.length > 0).assertTrue();
+    });
+
+    // --- cleanForMeasure 纯函数 ---
+    it('CV_cleanForMeasure_stripsTagsAndWhitespace', 0, () => {
+      const cleaned = cleanForMeasure('<p>第一段</p>\n\n<p>第二段</p>');
+      expect('第一段 第二段').assertEqual(cleaned);
+    });
+
+    it('CV_cleanForMeasure_emptyInput_returnsEmpty', 0, () => {
+      expect('').assertEqual(cleanForMeasure(''));
+    });
+  });
+
+  // ===========================================================================
+  // ChapterLoaderValidationTest — P0-2 verifyAndLoadChapters 可读性校验接入测试
+  // 试读第1章校验不通过 → ok=false（触发备选源 fallback）
+  // ===========================================================================
+  describe('ChapterLoaderValidationTest', () => {
+    // 1. 正常内容 → ok=true
+    it('CLV_normalContent_okTrue', 0, async () => {
+      const engine = new MockBookSourceEngine('normal');
+      const r = await verifyAndLoadChapters(engine, MOCK_SOURCE_CODE_NORMAL, '/book/1');
+      expect(r.ok).assertTrue();
+      expect(r.chapters.length > 0).assertTrue();
+    });
+
+    // 2. 反爬文案（黑名单）→ ok=false 触发 fallback
+    it('CLV_antibotContent_okFalse_triggersFallback', 0, async () => {
+      const engine = new MockBookSourceEngine('antibot_content');
+      const r = await verifyAndLoadChapters(engine, MOCK_SOURCE_CODE_NORMAL, '/book/1');
+      expect(false).assertEqual(r.ok);
+      expect(0).assertEqual(r.chapters.length);
+      expect('').assertEqual(r.firstContent);
+    });
+
+    // 3. 空内容 → ok=false
+    it('CLV_emptyContent_okFalse', 0, async () => {
+      const engine = new MockBookSourceEngine('empty_content');
+      const r = await verifyAndLoadChapters(engine, MOCK_SOURCE_CODE_NORMAL, '/book/1');
+      expect(false).assertEqual(r.ok);
+    });
+
+    // 4. 垃圾短文案 → ok=false
+    it('CLV_garbageShortContent_okFalse', 0, async () => {
+      const engine = new MockBookSourceEngine('garbage_content');
+      const r = await verifyAndLoadChapters(engine, MOCK_SOURCE_CODE_NORMAL, '/book/1');
+      expect(false).assertEqual(r.ok);
+    });
+  });
+
+  // ===========================================================================
   // RegressionChapterLoaderTest — 回归修复验证（TDD RED → GREEN）
   // 回归BUG：上一个改动把 verifyAndLoadChapters 的 catch 从 ok=false 改成 ok=true，
   // 导致主源抛异常时直接返回空章节、跳过换源回退 → 原本能正常阅读的书变成"暂无章节"。
@@ -7361,8 +7506,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_0_1', 0, () => {
-      expect('2.0.1').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_1_0', 0, () => {
+      expect('2.1.0').assertEqual(APP_VERSION);
     });
   });
 

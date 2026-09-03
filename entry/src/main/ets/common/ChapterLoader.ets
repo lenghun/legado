@@ -1,5 +1,6 @@
 import type { IBookSourceEngine } from './IBookSourceEngine';
 import { BookInfo, ChapterItem } from './BookSourceEngine';
+import { validateChapterText } from './ContentValidator';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterLoader';
@@ -28,6 +29,12 @@ export async function verifyAndLoadChapters(
       return { ok: false, chapters: [], firstContent: '' };
     }
     const testContent = await engine.chapterContent(sourceCode, list[0].url);
+    // P0-2: 试读第1章做可读性校验（替代恒真校验），不通过 → ok=false 触发备选源 fallback
+    const v = validateChapterText(testContent);
+    if (!v.ok) {
+      hilog.warn(DOMAIN, TAG, 'First chapter failed readability check: %s', v.reason);
+      return { ok: false, chapters: [], firstContent: '' };
+    }
     hilog.info(DOMAIN, TAG, 'Source verified OK: %d chapters, content len=%d', list.length, testContent ? testContent.length : 0);
     return { ok: true, chapters: list, firstContent: testContent };
   } catch (e) {
