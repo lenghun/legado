@@ -64,7 +64,9 @@ export struct SourceView {
 
   private doCheckClean(): void {
     this.checkStatus = '正在检测书源，无效书源将被清除...';
-    this.srcMgr.checkAllSources().then(() => {
+    this.srcMgr.checkAllSources((done: number, total: number): void => {
+      this.checkStatus = `正在检测 ${done}/${total}...`;
+    }).then(() => {
       const before = this.allSources.length;
       const unavailable = this.allSources.filter((s: BookSource) => !s.available);
       for (const s of unavailable) { this.srcMgr.removeSource(s.url); }

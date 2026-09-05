@@ -15,7 +15,8 @@ const ERR_INVALID_FORMAT = '书源格式不对，请检查URL或内容';
 const ERR_INVALID_URL = '请输入有效的http(s)://URL';
 const TAG = 'BookSourceManager';
 const DOMAIN = 0x9901;
-const CHECK_TIMEOUT = 10000;
+const CHECK_TIMEOUT = 5000;
+const CHECK_CONCURRENCY = 50; // 检测清除并发池大小
 const DEFAULT_UA = 'Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
 export interface UrlValidationResult {
@@ -223,31 +224,37 @@ export class BookSourceManager {
     }
   }
 
-    async checkSource(url: string): Promise<boolean> {
-    const source = this.getSource(url);
-    if (!source) return false;
-    try {
-      // P0-2: 用源自带 checkKeyWord（165合集标准字段）替代固定"测试"；
-      // 无该字段时回落"我的"。搜索结果非空且首条 name 非空才算 available。
-      const keyword = this.extractCheckKeyWord(source.code) || '我的';
-      const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CHECK_TIMEOUT));
-      const test = this.engine.search(source.code, keyword, 1).then((r) => {
-        if (!r || r.length === 0) return false;
-        const first = r[0];
-        return !!(first && first.name && first.name.trim().length > 0);
-      });
-      const available = await Promise.race([test, timeout]);
-      source.available = available;
-      source.lastCheckTime = Date.now();
-      this.save();
-      return available;
-    } catch (e) {
-      source.available = false;
-      source.lastCheckTime = Date.now();
-      this.save();
-      return false;
+    // 批量检测：内存标记可用性，全部完成后由调用方 saveNow() 一次性落盘（不逐源 save）。
+    // checkSourceNoSave 内含 CHECK_TIMEOUT 超时兜底：超时/异常 → available=false。
+    async checkSourceNoSave(url: string): Promise<boolean> {
+      const source = this.getSource(url);
+      if (!source) return false;
+      try {
+        // 用源自带 checkKeyWord（165合集标准字段）替代固定"测试"；
+        // 无该字段时回落"我的"。搜索结果非空且首条 name 非空才算 available。
+        const keyword = this.extractCheckKeyWord(source.code) || '我的';
+        const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CHECK_TIMEOUT));
+        const test = this.engine.search(source.code, keyword, 1).then((r) => {
+          if (!r || r.length === 0) return false;
+          const first = r[0];
+          return !!(first && first.name && first.name.trim().length > 0);
+        });
+        const available = await Promise.race([test, timeout]);
+        source.available = available;
+        source.lastCheckTime = Date.now();
+        return available;
+      } catch (e) {
+        source.available = false;
+        source.lastCheckTime = Date.now();
+        return false;
+      }
     }
-  }
+
+    async checkSource(url: string): Promise<boolean> {
+      const ok = await this.checkSourceNoSave(url);
+      this.saveNow();
+      return ok;
+    }
 
   // P0-2: 从书源 JSON code 中提取 checkKeyWord 字段（legado 标准字段，非 legado 源返回空）
   private extractCheckKeyWord(code: string): string {
@@ -262,8 +269,60 @@ export class BookSourceManager {
     }
   }
 
-    async checkAllSources(): Promise<void> {
-    for (const s of this.sources) await this.checkSource(s.url);
+  // 检测清除并发池：50 路并发 + 单源 5 秒超时（CHECK_TIMEOUT）。
+  // worker 模式（数组+activeCount）：worker 从 queue 取 URL，取空即退出；
+  // Promise.all 等 50 个 worker 全部跑完。检测期间只改内存标记，全部完成后
+  // saveNow() 一次性落盘，无并发写盘。onProgress(done, total) 供 UI 实时刷新。
+  async checkAllSourcesWithPool(
+    urls: string[],
+    concurrency: number,
+    timeoutMs: number,
+    checkFn: (url: string) => Promise<boolean>,
+    onProgress: ((done: number, total: number) => void) | null,
+  ): Promise<void> {
+    const total = urls.length;
+    if (total === 0) {
+      if (onProgress) onProgress(0, 0);
+      return;
+    }
+    let nextIndex = 0;
+    let doneCount = 0;
+    const worker = async (): Promise<void> => {
+      while (true) {
+        if (nextIndex >= total) return;
+        const url = urls[nextIndex];
+        nextIndex++;
+        // 单源超时兜底：checkFn 挂死也最多等 timeoutMs，超时按失败处理
+        const timed = Promise.race([
+          checkFn(url).catch((e: Error) => false),
+          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), timeoutMs)),
+        ]);
+        try {
+          await timed;
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'Pool check fail: %s', url);
+        }
+        doneCount++;
+        if (onProgress) onProgress(doneCount, total);
+      }
+    };
+    const workers: Promise<void>[] = [];
+    const workerCount = Math.min(Math.max(concurrency, 1), total);
+    for (let i = 0; i < workerCount; i++) {
+      workers.push(worker());
+    }
+    await Promise.all(workers);
+    hilog.info(DOMAIN, TAG, 'Pool check done: %d/%d', doneCount, total);
+  }
+
+  // 默认检测：50 并发 + CHECK_TIMEOUT 超时，全量源。
+  async checkAllSources(onProgress?: (done: number, total: number) => void): Promise<void> {
+    const urls: string[] = [];
+    for (const s of this.sources) urls.push(s.url);
+    const checkFn = (url: string): Promise<boolean> => this.checkSourceNoSave(url);
+    await this.checkAllSourcesWithPool(urls, CHECK_CONCURRENCY, CHECK_TIMEOUT, checkFn,
+      onProgress === undefined ? null : onProgress);
+    this.saveNow(); // 批量模式：全部完成后一次性落盘，替代逐源 save（1339次 → 1次）
     hilog.info(DOMAIN, TAG, 'All checked: %d available', this.getEnabledCount());
   }
 

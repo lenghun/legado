@@ -874,6 +874,88 @@ export default function abilityTest() {
       expect(true).assertEqual(stored!.available);
       src.removeSource('https://legado-check.com');
     });
+
+    // ---- 检测清除并发池 (v2.1.2): 50 并发 + 5 秒超时 ----
+
+    // 并发池语义 1: checkFn 全部失败 → 所有源标记 available=false（批量模式，无逐源 save）
+    it('ADV_checkPool_allFail_allMarkedUnavailable', 0, async () => {
+      const src = BookSourceManager.getInstance();
+      const urls: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const url = 'https://pool-fail-' + i + '.com';
+        urls.push(url);
+        const s: BookSource = { url: url, name: '池测失败' + i, code: 'c', available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0 };
+        src.addSource(s);
+      }
+      const failFn = (u: string): Promise<boolean> => new Promise<boolean>((resolve: (v: boolean) => void) => resolve(false));
+      await src.checkAllSourcesWithPool(urls, 50, 300, failFn, null);
+      for (const u of urls) {
+        const stored = src.getSource(u);
+        expect(true).assertEqual(stored !== null && !stored!.available);
+        expect(true).assertEqual(stored!.lastCheckTime > 0);
+      }
+      for (const u of urls) { src.removeSource(u); }
+    });
+
+    // 并发池语义 2: 部分挂死超时 → 超时的标记不可用，成功的保持可用（timeoutMs 兜底生效）
+    it('ADV_checkPool_partialTimeout_markedUnavailable', 0, async () => {
+      const src = BookSourceManager.getInstance();
+      const okUrl = 'https://pool-timeout-ok.com';
+      const hangUrl = 'https://pool-timeout-hang.com';
+      const okSrc: BookSource = { url: okUrl, name: '池测成功', code: 'c', available: false, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0 };
+      const hangSrc: BookSource = { url: hangUrl, name: '池测挂死', code: 'c', available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0 };
+      src.addSource(okSrc);
+      src.addSource(hangSrc);
+      const mixedFn = (u: string): Promise<boolean> => {
+        if (u === okUrl) {
+          return new Promise<boolean>((resolve: (v: boolean) => void) => { setTimeout(() => resolve(true), 20); });
+        }
+        return new Promise<boolean>(() => {}); // never resolves → must hit pool timeout
+      };
+      const start = Date.now();
+      await src.checkAllSourcesWithPool([okUrl, hangUrl], 50, 300, mixedFn, null);
+      expect(true).assertEqual(Date.now() - start < 5000); // 挂死被 300ms timeout 截断，未拖满
+      expect(true).assertEqual(src.getSource(okUrl)!.available); // 池本身不改成功源标记
+      expect(true).assertEqual(!src.getSource(hangUrl)!.available); // checkFn 挂死 → 超时按失败
+      src.removeSource(okUrl);
+      src.removeSource(hangUrl);
+    });
+
+    // 并发池语义 3: 分批调度正确性 — 150 任务 / 50 并发：每任务恰好执行一次，进度最终 (total,total)
+    it('ADV_checkPool_scheduling_eachOnce_progressTotal', 0, async () => {
+      const src = BookSourceManager.getInstance();
+      const urls: string[] = [];
+      for (let i = 0; i < 150; i++) { urls.push('https://pool-sched-' + i + '.com'); }
+      const executed: string[] = [];
+      let maxConcurrent = 0;
+      let inFlight = 0;
+      let lastDone = -1;
+      let lastTotal = -1;
+      const schedFn = (u: string): Promise<boolean> => {
+        inFlight++;
+        if (inFlight > maxConcurrent) { maxConcurrent = inFlight; }
+        return new Promise<boolean>((resolve: (v: boolean) => void) => {
+          setTimeout(() => {
+            inFlight--;
+            executed.push(u);
+            resolve(true);
+          }, 5);
+        });
+      };
+      await src.checkAllSourcesWithPool(urls, 50, 3000, schedFn, (done: number, total: number) => {
+        lastDone = done; lastTotal = total;
+      });
+      expect(150).assertEqual(executed.length);
+      // 每任务恰好执行一次（无重复无遗漏）
+      const seen: string[] = [];
+      for (const u of executed) {
+        expect(false).assertEqual(seen.indexOf(u) >= 0);
+        seen.push(u);
+      }
+      expect(true).assertEqual(maxConcurrent <= 50); // 并发不超池上限
+      expect(150).assertEqual(lastDone); // 进度最终 done=total
+      expect(150).assertEqual(lastTotal);
+    });
   });
   describe('TTSStateMachineTest', () => {
     /**
@@ -7506,8 +7588,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_1_1', 0, () => {
-      expect('2.1.1').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_1_2', 0, () => {
+          expect('2.1.2').assertEqual(APP_VERSION);
     });
   });
 
