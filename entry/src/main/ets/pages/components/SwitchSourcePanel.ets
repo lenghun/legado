@@ -56,10 +56,14 @@ export struct SwitchSourcePanel {
                   } else {
                     Text('已关联').fontSize(META_FONT_SIZE).fontColor($r('app.color.accent_blue'))
                   }
+                  if (opt.chapterCount >= 0) {
+                    Text(opt.chapterCount + '章' + (opt.lastChapter ? ' · ' + opt.lastChapter : ''))
+                      .fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
+                  }
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
               }
-              .width('100%').height(BTN_UNIFORM_HEIGHT).padding({ left: PAGE_PADDING, right: PAGE_PADDING })
+              .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 8, bottom: 8 })
               .onClick(() => {
                 if (!opt.isCurrent) {
                   this.onSelect(opt, idx);

@@ -7,7 +7,7 @@ import { SleepTimerHelper } from '../common/SleepTimerHelper';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
-import { SwitchSourceManager, SourceOption } from '../common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions } from '../common/SwitchSourceManager';
 import { loadChapterListWithFallback } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
@@ -368,12 +368,26 @@ struct ReaderPage {
   }
   private openSwitchPanel(): void {
     if (!this.params.bookKey) { return; }
-    this.sourceOptions = this.controls.buildOptions(this.params.bookKey);
-    if (!BookshelfManager.getInstance().getItem(this.params.bookKey)) { return; }
+    const item = BookshelfManager.getInstance().getItem(this.params.bookKey);
+    const snapshot = this.controls.buildOptions(this.params.bookKey);
+    this.sourceOptions = snapshot;
+    if (!item) { return; }
     this.showSwitchPanel = true;
-    this.controls.autoSearchUnassociated(this.params.bookKey, this.sourceOptions, (idx: number, status: string, isAssociated?: boolean) => {
-      this.sourceOptions = SwitchSourceManager.updateSourceStatus(this.sourceOptions, idx, status, isAssociated);
-    });
+    // 回调携带的是 snapshot 序号；重排后按 url 映射回当前数组下标，避免排序漂移
+    const applyUpdate = (snapshotIdx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => {
+      if (snapshotIdx < 0 || snapshotIdx >= snapshot.length) { return; }
+      const url = snapshot[snapshotIdx].url;
+      const curIdx = this.sourceOptions.findIndex((o: SourceOption) => o.url === url);
+      if (curIdx < 0) { return; }
+      let updated = SwitchSourceManager.updateSourceStatus(this.sourceOptions, curIdx, status, isAssociated, chapterCount, lastChapter);
+      updated = sortSourceOptions(updated);
+      this.sourceOptions = updated;
+    };
+    // 已关联源（含当前源）异步探测章节数/最新章，探测前显示 -1（不显示数字），不阻塞面板
+    for (const url of item.sourceUrls) {
+      this.controls.getSwitchSourceMgr().probeAssociatedSource(item, url, snapshot, applyUpdate).catch(() => {});
+    }
+    this.controls.autoSearchUnassociated(this.params.bookKey, snapshot, applyUpdate);
   }
   private async selectSource(opt: SourceOption, idx: number): Promise<void> {
     await this.controls.selectSource(opt, idx, this.params.bookKey, this.sourceOptions,

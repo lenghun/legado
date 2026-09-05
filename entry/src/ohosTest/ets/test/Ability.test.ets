@@ -46,7 +46,7 @@ import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
-import { SwitchSourceManager, SourceOption } from '../../../main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions } from '../../../main/ets/common/SwitchSourceManager';
 import { BookshelfNavHelper } from '../../../main/ets/common/BookshelfNavHelper';
 import { SleepTimerHelper } from '../../../main/ets/common/SleepTimerHelper';
 import { AudioInterruptHandler } from '../../../main/ets/common/AudioInterruptHandler';
@@ -7506,8 +7506,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_1_0', 0, () => {
-      expect('2.1.0').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_1_1', 0, () => {
+      expect('2.1.1').assertEqual(APP_VERSION);
     });
   });
 
@@ -7692,8 +7692,8 @@ export default function abilityTest() {
   describe('SwitchSourceManagerTest', () => {
     it('updateSourceStatus_updatesCorrectOption', 0, () => {
       const opts: SourceOption[] = [
-        { url: 'u1', name: 's1', isCurrent: true, isAssociated: true, status: '' },
-        { url: 'u2', name: 's2', isCurrent: false, isAssociated: false, status: '搜索中...' },
+        { url: 'u1', name: 's1', isCurrent: true, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' },
+        { url: 'u2', name: 's2', isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' },
       ];
       const updated = SwitchSourceManager.updateSourceStatus(opts, 1, '已找到', true);
       expect(updated[1].status).assertEqual('已找到');
@@ -7703,9 +7703,9 @@ export default function abilityTest() {
 
     it('updateSourceStatus_preservesOtherOptions', 0, () => {
       const opts: SourceOption[] = [
-        { url: 'u1', name: 's1', isCurrent: false, isAssociated: false, status: '' },
-        { url: 'u2', name: 's2', isCurrent: true, isAssociated: true, status: '' },
-        { url: 'u3', name: 's3', isCurrent: false, isAssociated: true, status: '' },
+        { url: 'u1', name: 's1', isCurrent: false, isAssociated: false, status: '', chapterCount: -1, lastChapter: '' },
+        { url: 'u2', name: 's2', isCurrent: true, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' },
+        { url: 'u3', name: 's3', isCurrent: false, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' },
       ];
       const updated = SwitchSourceManager.updateSourceStatus(opts, 0, '未找到', false);
       expect(updated[0].status).assertEqual('未找到');
@@ -7715,7 +7715,7 @@ export default function abilityTest() {
 
     it('updateSourceStatus_isAssociated_undefined_keepsOriginal', 0, () => {
       const opts: SourceOption[] = [
-        { url: 'u1', name: 's1', isCurrent: false, isAssociated: true, status: '' },
+        { url: 'u1', name: 's1', isCurrent: false, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' },
       ];
       const updated = SwitchSourceManager.updateSourceStatus(opts, 0, '已找到', undefined);
       expect(updated[0].isAssociated).assertEqual(true);
@@ -7725,6 +7725,64 @@ export default function abilityTest() {
     it('updateSourceStatus_emptyArray_noError', 0, () => {
       const updated = SwitchSourceManager.updateSourceStatus([], 0, 'x', true);
       expect(updated.length).assertEqual(0);
+    });
+  });
+
+  describe('SortSourceOptionsTest', () => {
+    it('sortSourceOptions_descendingByChapterCount', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'u1', name: 's1', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: 'a' },
+        { url: 'u2', name: 's2', isCurrent: false, isAssociated: true, status: '', chapterCount: 2000, lastChapter: 'b' },
+        { url: 'u3', name: 's3', isCurrent: false, isAssociated: true, status: '', chapterCount: 500, lastChapter: 'c' },
+      ];
+      const sorted = sortSourceOptions(opts);
+      expect(sorted[0].url).assertEqual('u2');
+      expect(sorted[1].url).assertEqual('u3');
+      expect(sorted[2].url).assertEqual('u1');
+    });
+
+    it('sortSourceOptions_unknownCount_sinksToBottom', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'u1', name: 's1', isCurrent: false, isAssociated: false, status: '未找到', chapterCount: -1, lastChapter: '' },
+        { url: 'u2', name: 's2', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: 'a' },
+        { url: 'u3', name: 's3', isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' },
+      ];
+      const sorted = sortSourceOptions(opts);
+      expect(sorted[0].url).assertEqual('u2');
+      expect(sorted[1].chapterCount).assertEqual(-1);
+      expect(sorted[2].chapterCount).assertEqual(-1);
+    });
+
+    it('sortSourceOptions_currentSourceNotPinnedTop', 0, () => {
+      // 当前源章节数最少：不置顶，完全参与章节数降序
+      const opts: SourceOption[] = [
+        { url: 'cur', name: 'curSrc', isCurrent: true, isAssociated: true, status: '', chapterCount: 50, lastChapter: 'x' },
+        { url: 'u2', name: 's2', isCurrent: false, isAssociated: true, status: '', chapterCount: 300, lastChapter: 'y' },
+        { url: 'u3', name: 's3', isCurrent: false, isAssociated: true, status: '', chapterCount: 120, lastChapter: 'z' },
+      ];
+      const sorted = sortSourceOptions(opts);
+      expect(sorted[0].url).assertEqual('u2');
+      expect(sorted[1].url).assertEqual('u3');
+      expect(sorted[2].url).assertEqual('cur');
+      expect(sorted[2].isCurrent).assertEqual(true);
+    });
+
+    it('sortSourceOptions_stable_sameCountKeepsOriginalOrder', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'a', name: 'sa', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
+        { url: 'b', name: 'sb', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
+        { url: 'c', name: 'sc', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
+        { url: 'big', name: 'sbig', isCurrent: false, isAssociated: true, status: '', chapterCount: 900, lastChapter: '' },
+      ];
+      const sorted = sortSourceOptions(opts);
+      expect(sorted[0].url).assertEqual('big');
+      expect(sorted[1].url).assertEqual('a');
+      expect(sorted[2].url).assertEqual('b');
+      expect(sorted[3].url).assertEqual('c');
+    });
+
+    it('sortSourceOptions_emptyArray_noError', 0, () => {
+      expect(sortSourceOptions([]).length).assertEqual(0);
     });
   });
 
