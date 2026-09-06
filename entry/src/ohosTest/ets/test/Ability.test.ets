@@ -2463,9 +2463,9 @@ export default function abilityTest() {
     // 排序：equal 优先于 tags 优先于 contains，同级按 sourceCount 降序
     it('sort_equal_before_tags_before_contains', 0, () => {
       const results: SearchResult[] = [
-        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
-        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
-        { name: '斗破苍穹 外传', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹 外传', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
       expect('斗破苍穹').assertEqual(sorted[0].name);
@@ -2475,8 +2475,8 @@ export default function abilityTest() {
 
     it('sort_same_matchType_by_sourceCount_desc', 0, () => {
       const results: SearchResult[] = [
-        { name: '斗破苍穷', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
-        { name: '斗破苍穷', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+        { name: '斗破苍穷', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穷', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破苍穷');
       expect(5).assertEqual(sorted[0].sourceCount);
@@ -2485,13 +2485,70 @@ export default function abilityTest() {
 
     it('sort_does_not_mutate_input', 0, () => {
       const results: SearchResult[] = [
-        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
-        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, 'A');
       // 入参顺序不变
       expect('B').assertEqual(results[0].name);
       expect('A').assertEqual(sorted[0].name);
+    });
+
+    // 章节数降序：同matchType，已探测章节多的在前
+    it('sort_same_matchType_by_chapterCount_desc', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 500 },
+        { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 2000 },
+        { name: '斗破苍穹', author: '', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 1200 },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect(2000).assertEqual(sorted[0].chapterCount);
+      expect(1200).assertEqual(sorted[1].chapterCount);
+      expect(500).assertEqual(sorted[2].chapterCount);
+    });
+
+    // -1（未探测/失败）沉底：即使sourceCount更高也排在已探测结果之后
+    it('sort_unprobed_negOne_sinks_below_probed', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 9, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 10 },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect('u2').assertEqual(sorted[0].bookUrl);
+      expect('u1').assertEqual(sorted[1].bookUrl);
+    });
+
+    // 三级兜底：同matchType同chapterCount(-1) → sourceCount降序
+    it('sort_same_chapterCount_unprobed_by_sourceCount_desc', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect(5).assertEqual(sorted[0].sourceCount);
+      expect(2).assertEqual(sorted[1].sourceCount);
+    });
+
+    // matchType 优先于 chapterCount：equal但章节少 仍排在 contains但章节多 之前
+    it('sort_matchType_beats_chapterCount', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹 外传', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 9000 },
+        { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 5 },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect('u2').assertEqual(sorted[0].bookUrl);
+      expect('u1').assertEqual(sorted[1].bookUrl);
+    });
+
+    // 章节数相同 → sourceCount降序兜底
+    it('sort_same_chapterCount_by_sourceCount_desc', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 800 },
+        { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 4, isLocal: false, chapterCount: 800 },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect('u2').assertEqual(sorted[0].bookUrl);
+      expect('u1').assertEqual(sorted[1].bookUrl);
     });
   });
 
@@ -3506,9 +3563,9 @@ export default function abilityTest() {
     // 不变式：结果长度 = 输入长度
     it('MUT_sortResults_length_equals_input', 0, () => {
       const results: SearchResult[] = [
-        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
-        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
-        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
       expect(sorted.length).assertEqual(results.length);
@@ -3517,10 +3574,10 @@ export default function abilityTest() {
     // M1 变异：升序变降序 → matchType 非递增不变式失败
     it('MUT_sortResults_matchType_non_decreasing', 0, () => {
       const results: SearchResult[] = [
-        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
-        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
-        { name: '斗破苍穹 外传', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
-        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+        { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹 外传', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
+        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
       // 排序后 matchType 应非递减（equal(0) → tags(1) → contains(2) → other(3)）
@@ -3534,9 +3591,9 @@ export default function abilityTest() {
     // M2 变异：不拷贝入参直接 sort → 入参被修改
     it('MUT_sortResults_does_not_mutate_input', 0, () => {
       const results: SearchResult[] = [
-        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
-        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
-        { name: 'C', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
+        { name: 'C', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
       ];
       const originalNames: string[] = [];
       for (const r of results) { originalNames.push(r.name); }
@@ -4358,7 +4415,7 @@ export default function abilityTest() {
     it('INDADV_sortResults_singleElement_returnsSingle', 0, () => {
       // IND-ADV: sortResults 单元素 → 返回单元素
       const results: SearchResult[] = [
-        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破');
       expect(1).assertEqual(sorted.length);
@@ -4367,9 +4424,9 @@ export default function abilityTest() {
     it('INDADV_sortResults_sameMatchType_bySourceCountDesc', 0, () => {
       // IND-ADV: 全部same matchType → 按 sourceCount 降序
       const results: SearchResult[] = [
-        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
-        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
-        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
       expect(5).assertEqual(sorted[0].sourceCount);
@@ -5026,8 +5083,8 @@ export default function abilityTest() {
     it('INDINV_sortResults_lengthEqualsInput', 0, () => {
       // IND-ADV: 排序后长度=输入长度（不变式）
       const results: SearchResult[] = [
-        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false },
-        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false },
+        { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
+        { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破');
       expect(results.length).assertEqual(sorted.length);
@@ -5036,8 +5093,8 @@ export default function abilityTest() {
     it('INDINV_sortResults_doesNotMutateInput', 0, () => {
       // IND-ADV: 不修改入参（不变式）
       const results: SearchResult[] = [
-        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false },
-        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false },
+        { name: 'B', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+        { name: 'A', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
       ];
       const originalFirst = results[0].name;
       sortResults(results, 'A');
@@ -7588,8 +7645,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_1_2', 0, () => {
-          expect('2.1.2').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_1_3', 0, () => {
+          expect('2.1.3').assertEqual(APP_VERSION);
     });
   });
 

@@ -42,8 +42,9 @@ export struct SwitchSourcePanel {
         List() {
           ForEach(this.sourceOptions, (opt: SourceOption, idx: number) => {
             ListItem() {
-              Row({ space: 16 }) {
-                Column() {
+              Row({ space: 12 }) {
+                // 左列：源名+状态行
+                Column({ space: 4 }) {
                   Text(opt.name)
                     .fontSize(SOURCE_NAME_FONT_SIZE).fontWeight(FontWeight.Medium)
                     .fontColor(opt.isCurrent ? $r('app.color.accent_blue') : $r('app.color.text_primary')).maxLines(1)
@@ -56,21 +57,29 @@ export struct SwitchSourcePanel {
                   } else {
                     Text('已关联').fontSize(META_FONT_SIZE).fontColor($r('app.color.accent_blue'))
                   }
-                  if (opt.chapterCount >= 0) {
-                    Text(opt.chapterCount + '章' + (opt.lastChapter ? ' · ' + opt.lastChapter : ''))
-                      .fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
-                  }
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+                // 右列：章节数+最新章，右对齐
+                Column({ space: 4 }) {
+                  if (opt.chapterCount >= 0) {
+                    Text(opt.chapterCount + '章').fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+                  }
+                  if (opt.lastChapter) {
+                    Text(opt.lastChapter).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(2)
+                  }
+                }
+                .alignItems(HorizontalAlign.End).justifyContent(FlexAlign.Center)
               }
               .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 8, bottom: 8 })
+              .alignItems(VerticalAlign.Center)
               .onClick(() => {
                 if (!opt.isCurrent) {
                   this.onSelect(opt, idx);
                 }
               })
             }
-            
+
           }, (opt: SourceOption) => opt.name)
         }
         .width('100%').layoutWeight(1).padding({ top: 4, bottom: 4 })

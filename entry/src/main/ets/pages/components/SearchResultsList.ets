@@ -36,9 +36,9 @@ export struct SearchResultsList {
   }
 
   @Builder SearchResultRow(item: SearchResult) {
-    Row() {
-      Column() {
-        // 三级文字：书名白色粗→作者中灰→来源暗灰
+    Row({ space: 12 }) {
+      // 左列：书名行（书名+已在书架+N源）+作者行
+      Column({ space: 4 }) {
         Row({ space: 8 }) {
           Text(item.name).fontSize(SEARCH_RESULT_TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
           if (this.isInShelf(item)) {
@@ -50,15 +50,23 @@ export struct SearchResultsList {
             Text(`${item.sourceCount}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
           }
         }
-        Row({ space: 8 }) {
-          Text(item.author).fontSize(AUTHOR_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
+        Text(item.author).fontSize(AUTHOR_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1)
+      }
+      .alignItems(HorizontalAlign.Start).layoutWeight(1)
+
+      // 右列：章节数（-1不显示）+最新章名，右对齐
+      Column({ space: 4 }) {
+        if (item.chapterCount >= 0) {
+          Text(`${item.chapterCount}章`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
         }
         if (item.lastChapter) {
-          Text(item.lastChapter).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
+          Text(item.lastChapter).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(2)
         }
-      }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+      }
+      .alignItems(HorizontalAlign.End).justifyContent(FlexAlign.Center)
     }
-    .width('100%').height(72).padding({ left: CARD_PADDING_H, right: CARD_PADDING_H })
+    .width('100%').padding({ left: CARD_PADDING_H, right: CARD_PADDING_H, top: 12, bottom: 12 })
+    .alignItems(VerticalAlign.Center)
     .onClick(() => { this.onSelect(item); })
   }
 

@@ -7,6 +7,7 @@ export interface SearchResult {
   lastChapter: string;
   sourceCount: number;
   isLocal: boolean;
+  chapterCount: number; // -1 = 未探测/探测失败，探测成功后随节流刷新更新
   matchType?: number; // 由 sortResults 填充（0-3），仅供调试观察
 }
 
@@ -30,10 +31,16 @@ export function getMatchType(name: string, keyword: string): MatchType {
 
 export function sortResults(results: SearchResult[], keyword: string): SearchResult[] {
   const arr = [...results];
+  // 三级排序：matchType升序 → 章节数降序(-1沉底) → sourceCount降序兜底；JS sort为稳定排序
   arr.sort((a: SearchResult, b: SearchResult) => {
     const ta = getMatchType(a.name, keyword);
     const tb = getMatchType(b.name, keyword);
     if (ta !== tb) return ta - tb;
+    const ca = a.chapterCount;
+    const cb = b.chapterCount;
+    if (ca >= 0 && cb >= 0 && ca !== cb) return cb - ca;
+    if (ca >= 0 && cb < 0) return -1;
+    if (ca < 0 && cb >= 0) return 1;
     return b.sourceCount - a.sourceCount;
   });
   return arr;

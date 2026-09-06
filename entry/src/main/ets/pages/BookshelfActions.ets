@@ -11,6 +11,10 @@ import { SourceInfo } from '../common/BookshelfNavHelper';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfActions';
+const SEARCH_CONCURRENCY = 50; // 搜索worker池并发
+const SEARCH_TIMEOUT_MS = 5000; // 单源搜索超时
+const PROBE_CONCURRENCY = 30; // 章节数探测并发
+const PROBE_TIMEOUT_MS = 8000; // 单本探测超时
 
 export async function pickLocalFile(refreshBookshelf: () => void): Promise<void> {
   try {
@@ -89,7 +93,8 @@ export async function doSearch(
   );
   const localResults: SearchResult[] = localMatch.map((b: BookshelfItem): SearchResult => {
     return { name: b.bookName, author: b.author, bookUrl: b.bookUrls[b.activeSourceUrl] || '',
-      coverUrl: b.coverUrl, lastChapter: b.lastChapterName, sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local' };
+      coverUrl: b.coverUrl, lastChapter: b.lastChapterName, sourceCount: b.sourceUrls.length,
+      isLocal: b.activeSourceUrl === 'local', chapterCount: -1 };
   });
   setResults(localResults);
   if (sources.length === 0) { setOverlay(localResults.length > 0); return; }
@@ -97,13 +102,37 @@ export async function doSearch(
   setProgress(`搜索中... 0/${sources.length}`);
   resultSourceMap.clear();
   const bookMap = new Map<string, SearchResult>();
-  const BATCH_SIZE = 10;
-  for (let i = 0; i < sources.length; i += BATCH_SIZE) {
-    const batch = sources.slice(i, i + BATCH_SIZE);
-    await Promise.allSettled(batch.map(async (source) => {
+
+  // 节流刷新：100ms 合并一次 setResults，探测到章节数也走同一刷新路径触发重排
+  const scheduleRefresh = (): void => {
+    if (getRefreshTimer()) clearTimeout(getRefreshTimer());
+    setRefreshTimer(setTimeout(() => {
+      const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
+      const networkResults = sortResults(Array.from(bookMap.values()).filter((r: SearchResult) =>
+        !localKeys.includes(makeSearchKey(r.name, r.author))), keyword);
+      setResults([...localResults, ...networkResults]);
+      setRefreshTimer(0);
+    }, 100) as number);
+  };
+
+  // 1. 搜索：50并发worker池（数组+游标+计数器），单源5秒超时，完成即补位
+  const total = sources.length;
+  let nextIndex = 0;
+  let doneCount = 0;
+  const searchWorker = async (): Promise<void> => {
+    while (true) {
+      if (nextIndex >= total) return;
+      const source = sources[nextIndex];
+      nextIndex++;
+      const timed = Promise.race([
+        engine.search(source.code, keyword, 1).catch((e: Error): BookItem[] => {
+          hilog.error(0x9901, TAG, 'searchOne fail %s: %s', source.code, e.message);
+          return [];
+        }),
+        new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), SEARCH_TIMEOUT_MS)),
+      ]);
       try {
-        const timeout = new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), 5000));
-        const items: BookItem[] = await Promise.race([engine.search(source.code, keyword, 1), timeout]);
+        const items: BookItem[] = await timed;
         for (const item of items) {
           const info: SourceInfo = { code: source.code, name: source.name };
           resultSourceMap.set(item.bookUrl, info);
@@ -111,22 +140,74 @@ export async function doSearch(
           const existing = bookMap.get(key);
           if (existing) { existing.sourceCount++; }
           else { bookMap.set(key, { name: item.name, author: item.author, bookUrl: item.bookUrl,
-            coverUrl: item.coverUrl, lastChapter: item.lastChapter, sourceCount: 1, isLocal: false }); }
+            coverUrl: item.coverUrl, lastChapter: item.lastChapter, sourceCount: 1, isLocal: false,
+            chapterCount: -1 }); }
         }
-        if (getRefreshTimer()) clearTimeout(getRefreshTimer());
-        setRefreshTimer(setTimeout(() => {
-          const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
-          const networkResults = sortResults(Array.from(bookMap.values()).filter((r: SearchResult) =>
-            !localKeys.includes(makeSearchKey(r.name, r.author))), keyword);
-          setResults([...localResults, ...networkResults]);
-          setRefreshTimer(0);
-        }, 100) as number);
-      } catch (e) { hilog.error(0x9901, TAG, 'searchOne failed: %s', (e as Error).message); }
-    }));
-    setProgress(`搜索中... ${Math.min(i + BATCH_SIZE, sources.length)}/${sources.length}`);
-  }
+        scheduleRefresh();
+      } catch (e) {
+        hilog.error(0x9901, TAG, 'searchOne failed: %s', (e as Error).message);
+      }
+      doneCount++;
+      setProgress(`搜索中... ${doneCount}/${total}`);
+    }
+  };
+  const workers: Promise<void>[] = [];
+  const workerCount = Math.min(Math.max(SEARCH_CONCURRENCY, 1), total);
+  for (let i = 0; i < workerCount; i++) { workers.push(searchWorker()); }
+  await Promise.all(workers);
+
   if (getRefreshTimer()) { clearTimeout(getRefreshTimer()); setRefreshTimer(0); }
   setResults([...localResults, ...sortResults(Array.from(bookMap.values()), keyword)]);
   setProgress('搜索完成'); setSearching(false);
   setTimeout(() => { if (!keyword) setProgress(''); }, 2000);
+
+  // 2. 章节数探测：搜索主流程完成后异步启动，不阻塞；30并发+8秒超时，
+  //    探测到即更新bookMap并走100ms节流刷新+重排（-1保持沉底直到成功）
+  if (bookMap.size === 0) return;
+  const probeTargets: SearchResult[] = Array.from(bookMap.values());
+  let probeNext = 0;
+  let probeDone = 0;
+  const probeWorker = async (): Promise<void> => {
+    while (true) {
+      if (probeNext >= probeTargets.length) return;
+      const target = probeTargets[probeNext];
+      probeNext++;
+      const cached = resultSourceMap.get(target.bookUrl);
+      if (!cached) { probeDone++; continue; }
+      const timed = Promise.race([
+        probeOne(engine, cached.code, target).catch((): boolean => false),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), PROBE_TIMEOUT_MS)),
+      ]);
+      try { await timed; } catch (e) { /* 探测失败保持-1 */ }
+      probeDone++;
+      if (probeDone === probeTargets.length) {
+        // 全部探测结束：不再有增量更新，最后刷一次即可
+        if (getRefreshTimer()) { clearTimeout(getRefreshTimer()); setRefreshTimer(0); }
+        const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
+        const networkResults = sortResults(Array.from(bookMap.values()).filter((r: SearchResult) =>
+          !localKeys.includes(makeSearchKey(r.name, r.author))), keyword);
+        setResults([...localResults, ...networkResults]);
+      } else {
+        scheduleRefresh();
+      }
+    }
+  };
+  const probeWorkers: Promise<void>[] = [];
+  const probeWorkerCount = Math.min(Math.max(PROBE_CONCURRENCY, 1), probeTargets.length);
+  for (let i = 0; i < probeWorkerCount; i++) { probeWorkers.push(probeWorker()); }
+  Promise.all(probeWorkers).catch((e: Error) => {
+    hilog.error(0x9901, TAG, 'probe pool failed: %s', e.message);
+  });
+}
+
+/** 探测单本章节数+最后一章名，成功则原地更新target并返回true，失败返回false */
+async function probeOne(engine: BookSourceEngine, sourceCode: string, target: SearchResult): Promise<boolean> {
+  if (!sourceCode) return false;
+  const info = await engine.bookInfo(sourceCode, target.bookUrl);
+  const tocUrl = (info && info.tocUrl) ? info.tocUrl : target.bookUrl;
+  const chapters = await engine.chapterList(sourceCode, tocUrl);
+  if (!chapters || chapters.length === 0) return false;
+  target.chapterCount = chapters.length;
+  target.lastChapter = chapters[chapters.length - 1].name;
+  return true;
 }

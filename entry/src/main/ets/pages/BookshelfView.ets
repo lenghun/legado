@@ -135,7 +135,7 @@ export struct BookshelfView {
               this.searchResults = localMatch.map((b: BookshelfItem): SearchResult => {
                 return { name: b.bookName, author: b.author, bookUrl: b.bookUrls[b.activeSourceUrl] || '',
                   coverUrl: b.coverUrl, lastChapter: b.lastChapterName,
-                  sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local' };
+                  sourceCount: b.sourceUrls.length, isLocal: b.activeSourceUrl === 'local', chapterCount: -1 };
               });
               this.hasSearchOverlay = true;
             } else { this.searchResults = []; this.hasSearchOverlay = false; }
