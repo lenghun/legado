@@ -2,6 +2,17 @@
 import { BookSourceManager } from './BookSourceManager';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
+import { Storage } from './Storage';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+
+const TAG = 'SwitchSourceManager';
+const DOMAIN = 0x9901;
+const CACHE_KEY_PREFIX = 'switch_source_cache_';
+export const SEARCH_TIMEOUT_MS = 5000; // 单源搜索超时（与BookshelfActions对齐）
+export const PROBE_TIMEOUT_MS = 8000; // 章节探测超时
+export const PANEL_SWEEP_TIMEOUT_MS = 10000; // 面板打开后兜底清扫超时
+const REFRESH_CONCURRENCY = 50; // 全量刷新搜索并发（worker池）
+const PROBE_CONCURRENCY = 30; // 章节探测并发（worker池）
 
 export interface SourceOption {
   url: string;
@@ -19,10 +30,33 @@ export interface ProbeResult {
   lastChapter: string;
 }
 
+/** 缓存条目：单源在换源面板中的持久化快照 */
+export interface CachedSourceEntry {
+  url: string;
+  name: string;
+  isAssociated: boolean;
+  chapterCount: number;
+  lastChapter: string;
+}
+
+/** 全量刷新阶段2的探测目标（搜索严格命中后的中间产物） */
+interface RefreshHit {
+  url: string;
+  bookUrl: string;
+}
+
 /** 排序稳定化包装（携带原下标） */
 interface SortWrap {
   opt: SourceOption;
   idx: number;
+}
+
+/**
+ * 严格书名匹配（换源场景专用）：结果书名与目标书名 trim 后完全相等才算命中。
+ * 搜书阶段（BookshelfActions.doSearch）的模糊匹配不经过此函数，保持不动。
+ */
+export function isStrictNameMatch(resultName: string, targetName: string): boolean {
+  return resultName.trim() === targetName.trim();
 }
 
 /** 纯函数：章节数降序固定排序；-1（未探测/未命中）沉底；当前源不置顶，完全参与排序；稳定排序 */
@@ -48,6 +82,61 @@ export function sortSourceOptions(options: SourceOption[]): SourceOption[] {
 
 export class SwitchSourceManager {
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
+
+  // ---------------- 缓存秒开 ----------------
+
+  /** 读缓存：还原上次面板快照（含chapterCount/lastChapter/排序）；缓存中缺失的启用源补'搜索中...'行 */
+  loadCachedOptions(bookKey: string): SourceOption[] {
+    if (!bookKey) return [];
+    const options: SourceOption[] = [];
+    try {
+      const json = Storage.getInstance().get(CACHE_KEY_PREFIX + bookKey, '');
+      if (json) {
+        const entries = JSON.parse(json) as CachedSourceEntry[];
+        const currentUrl = BookshelfManager.getInstance().getActiveSourceUrl(bookKey);
+        for (const e of entries) {
+          const isCurrent = e.url === currentUrl;
+          const opt: SourceOption = {
+            url: e.url, name: e.name, isCurrent: isCurrent,
+            isAssociated: e.isAssociated || isCurrent,
+            status: '',
+            chapterCount: e.chapterCount, lastChapter: e.lastChapter,
+          };
+          options.push(opt);
+        }
+      }
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'loadCachedOptions failed: %s', String(e));
+    }
+    // 缓存之外新增的启用源（新导入的书源等）补一行'搜索中...'，等全量刷新覆盖
+    if (options.length > 0) {
+      const item = BookshelfManager.getInstance().getItem(bookKey);
+      const srcMgr = BookSourceManager.getInstance();
+      if (item) {
+        for (const s of srcMgr.getSources()) {
+          const exists = options.some((o: SourceOption) => o.url === s.url);
+          if (!exists) {
+            const opt: SourceOption = { url: s.url, name: s.name, isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' };
+            options.push(opt);
+          }
+        }
+      }
+      return sortSourceOptions(options);
+    }
+    return [];
+  }
+
+  /** 写缓存：按 bookKey 持久化当前列表快照 */
+  saveCachedOptions(bookKey: string, options: SourceOption[]): void {
+    if (!bookKey) return;
+    const entries: CachedSourceEntry[] = [];
+    for (const o of options) {
+      entries.push({ url: o.url, name: o.name, isAssociated: o.isAssociated, chapterCount: o.chapterCount, lastChapter: o.lastChapter });
+    }
+    Storage.getInstance().put(CACHE_KEY_PREFIX + bookKey, JSON.stringify(entries));
+  }
+
+  // ---------------- 面板构建（无缓存时的全量列表） ----------------
 
   buildOptions(bookKey: string): SourceOption[] {
     const item = BookshelfManager.getInstance().getItem(bookKey);
@@ -75,6 +164,124 @@ export class SwitchSourceManager {
     return sortSourceOptions(options);
   }
 
+  // ---------------- 后台全量刷新 ----------------
+
+  /**
+   * 后台全量刷新：对全部启用源重新搜索（50并发worker池），命中后30并发探测章节数。
+   * 命中校验严格书名匹配（trim后完全相等），不匹配视为未命中 → onMiss 移除。
+   * 搜索未命中/搜索超时/探测失败/探测超时 → onMiss(url)（isCurrent 保护由调用方处理）。
+   * 探测成功 → addBook 关联 + onUpdate(url, count, last) 随到随刷。
+   */
+  async refreshAllSources(item: BookshelfItem,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string) => void,
+    onMiss: (url: string) => void): Promise<void> {
+    const srcMgr = BookSourceManager.getInstance();
+    const sources = srcMgr.getSources();
+    const total = sources.length;
+    if (total === 0) return;
+
+    // 阶段1：搜索，50并发worker池（数组+游标），单源5秒超时，严格书名匹配
+    const hits: RefreshHit[] = [];
+    let nextIndex = 0;
+    const searchWorker = async (): Promise<void> => {
+      while (true) {
+        if (nextIndex >= total) return;
+        const source = sources[nextIndex];
+        nextIndex++;
+        let hitBookUrl = '';
+        try {
+          const timed = Promise.race([
+            this.engine.search(source.code, item.bookName, 1).catch((): BookItem[] => { return []; }),
+            new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), SEARCH_TIMEOUT_MS)),
+          ]);
+          const items: BookItem[] = await timed;
+          for (const b of items) {
+            if (isStrictNameMatch(b.name, item.bookName)) { hitBookUrl = b.bookUrl; break; }
+          }
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'refresh search error %s: %s', source.url, String(e));
+        }
+        if (hitBookUrl) {
+          const hit: RefreshHit = { url: source.url, bookUrl: hitBookUrl };
+          hits.push(hit);
+        } else {
+          onMiss(source.url);
+        }
+      }
+    };
+    const workers: Promise<void>[] = [];
+    const workerCount = Math.min(Math.max(REFRESH_CONCURRENCY, 1), total);
+    for (let i = 0; i < workerCount; i++) { workers.push(searchWorker()); }
+    await Promise.all(workers);
+
+    // 阶段2：探测章节数+末章名，30并发worker池，单源8秒超时
+    let probeNext = 0;
+    const probeWorker = async (): Promise<void> => {
+      while (true) {
+        if (probeNext >= hits.length) return;
+        const hit = hits[probeNext];
+        probeNext++;
+        // 已关联源沿用书架存储的 bookUrl（避免与旧映射错位），未关联用搜索命中的
+        const stored = BookshelfManager.getInstance().getBookUrl(item.bookKey, hit.url);
+        const bookUrl = stored || hit.bookUrl;
+        const timed = Promise.race([
+          this.probeSourceChapterInfo(srcMgr, hit.url, bookUrl),
+          new Promise<ProbeResult>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), PROBE_TIMEOUT_MS)),
+        ]);
+        const probed = await timed;
+        if (probed.chapterCount < 0) {
+          onMiss(hit.url); // 探测失败/超时 → 移除
+        } else {
+          BookshelfManager.getInstance().addBook(item.bookName, item.author, hit.url, bookUrl, '');
+          onUpdate(hit.url, probed.chapterCount, probed.lastChapter);
+        }
+      }
+    };
+    if (hits.length > 0) {
+      const probeWorkers: Promise<void>[] = [];
+      const probeWorkerCount = Math.min(Math.max(PROBE_CONCURRENCY, 1), hits.length);
+      for (let i = 0; i < probeWorkerCount; i++) { probeWorkers.push(probeWorker()); }
+      await Promise.all(probeWorkers);
+    }
+  }
+
+  // ---------------- 移除与清扫（纯函数，UT可测） ----------------
+
+  /**
+   * 从 options 移除一个源（失败/超时/未命中清扫）。isCurrent 的源永不移除。
+   * 原地修改 options（面板 @State 数组复用），返回 true 表示有移除发生。
+   */
+  static removeSourceOption(options: SourceOption[], url: string): boolean {
+    let removed = false;
+    const kept: SourceOption[] = [];
+    for (const o of options) {
+      if (o.url === url && !o.isCurrent) { removed = true; continue; }
+      kept.push(o);
+    }
+    if (removed) {
+      options.length = 0;
+      for (const k of kept) { options.push(k); }
+    }
+    return removed;
+  }
+
+  /**
+   * 兜底清扫：移除仍在'搜索中...'的源（面板打开超时后调用）。isCurrent 永不移除。
+   * 返回新数组；无清扫发生时原样返回。
+   */
+  static purgeStaleSearching(options: SourceOption[]): SourceOption[] {
+    const stale = options.some((o: SourceOption) => o.status === '搜索中...' && !o.isCurrent);
+    if (!stale) return options;
+    const kept: SourceOption[] = [];
+    for (const o of options) {
+      if (o.status === '搜索中...' && !o.isCurrent) { continue; }
+      kept.push(o);
+    }
+    return kept;
+  }
+
+  // ---------------- 自动搜索未关联源（保留API，严格匹配同步收紧） ----------------
+
   async autoSearchUnassociated(item: BookshelfItem, options: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => void): Promise<void> {
     const srcMgr = BookSourceManager.getInstance();
     const promises = options.map(async (opt: SourceOption, idx: number) => {
@@ -84,7 +291,9 @@ export class SwitchSourceManager {
       try {
         const results = await this.engine.search(sourceCode, item.bookName, 1);
         if (results.length === 0) { onUpdate(idx, '未找到'); return; }
-        const match = results.find((b: BookItem) => b.name === item.bookName) || results[0];
+        // 严格书名匹配：不一致直接丢弃（不搞相似度、不取results[0]兜底）
+        const match = results.find((b: BookItem) => isStrictNameMatch(b.name, item.bookName));
+        if (!match) { onUpdate(idx, '未找到'); return; }
         BookshelfManager.getInstance().addBook(item.bookName, item.author, opt.url, match.bookUrl, match.coverUrl);
         // 命中后追加探测章节数/最新章（静默降级，不影响面板）
         const probed = await this.probeSourceChapterInfo(srcMgr, opt.url, match.bookUrl);
@@ -113,16 +322,23 @@ export class SwitchSourceManager {
     }
   }
 
-  /** 探测已关联源（含当前源）的章节数/最新章；bookUrls 里没有该书源映射时静默跳过 */
-  async probeAssociatedSource(item: BookshelfItem, url: string, options: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => void): Promise<void> {
+  /** 探测已关联源（含当前源）的章节数/最新章；8秒探测超时；失败（chapterCount<0）返回 false 交由调用方移除 */
+  async probeAssociatedSource(item: BookshelfItem, url: string, options: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => void): Promise<boolean> {
     const srcMgr = BookSourceManager.getInstance();
     const bookUrl = BookshelfManager.getInstance().getBookUrl(item.bookKey, url);
-    if (!bookUrl) return;
-    const probed = await this.probeSourceChapterInfo(srcMgr, url, bookUrl);
-    if (probed.chapterCount < 0) return; // 探测失败保持 -1 沉底
+    if (!bookUrl) return false;
+    const timed = Promise.race([
+      this.probeSourceChapterInfo(srcMgr, url, bookUrl),
+      new Promise<ProbeResult>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), PROBE_TIMEOUT_MS)),
+    ]);
+    const probed = await timed;
     const idx = options.findIndex((o: SourceOption) => o.url === url);
-    if (idx < 0) return;
+    if (idx < 0) return false;
+    if (probed.chapterCount < 0) {
+      return false; // 探测失败：调用方负责移除（isCurrent 除外）
+    }
     onUpdate(idx, '', undefined, probed.chapterCount, probed.lastChapter);
+    return true;
   }
 
   async selectSource(opt: SourceOption, idx: number, bookKey: string, onUpdate: (idx: number, status: string, isAssociated?: boolean) => void, onSwitch: (bookKey: string, url: string) => void, onClose: () => void): Promise<void> {
@@ -139,7 +355,9 @@ export class SwitchSourceManager {
     try {
       const results = await this.engine.search(sourceCode, item.bookName, 1);
       if (results.length === 0) { onUpdate(idx, '未找到'); return; }
-      const match = results.find((b: BookItem) => b.name === item.bookName) || results[0];
+      // 严格书名匹配：不一致直接丢弃
+      const match = results.find((b: BookItem) => isStrictNameMatch(b.name, item.bookName));
+      if (!match) { onUpdate(idx, '未找到'); return; }
       BookshelfManager.getInstance().addBook(item.bookName, item.author, opt.url, match.bookUrl, match.coverUrl);
       onUpdate(idx, '已找到', true);
       setTimeout(() => { onSwitch(bookKey, opt.url); onClose(); }, 800);

@@ -7,7 +7,7 @@ import { SleepTimerHelper } from '../common/SleepTimerHelper';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
-import { SwitchSourceManager, SourceOption, sortSourceOptions } from '../common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions, PANEL_SWEEP_TIMEOUT_MS } from '../common/SwitchSourceManager';
 import { loadChapterListWithFallback } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
@@ -47,6 +47,7 @@ struct ReaderPage {
   @State currentPageParas: PagePara[] = []; @State readingParaIdx: number = -1;
   @State isSwipping: boolean = false; @State savedPage: number = 0;
   @State listLoading: boolean = false;
+  private switchSweepTimer: number = -1; // 换源面板10秒兜底清扫定时器
   private sleepTimerHelper: SleepTimerHelper | null = null;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
@@ -148,6 +149,7 @@ struct ReaderPage {
   }
   aboutToDisappear() {
     this.isAlive = false; this.stopSleepTimer();
+    if (this.switchSweepTimer >= 0) { clearTimeout(this.switchSweepTimer); this.switchSweepTimer = -1; }
     this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {}); this.tts.onNeedPrevChapter(() => {});
   }
 
@@ -368,26 +370,50 @@ struct ReaderPage {
   }
   private openSwitchPanel(): void {
     if (!this.params.bookKey) { return; }
-    const item = BookshelfManager.getInstance().getItem(this.params.bookKey);
-    const snapshot = this.controls.buildOptions(this.params.bookKey);
-    this.sourceOptions = snapshot;
+    const bookKey = this.params.bookKey;
+    const item = BookshelfManager.getInstance().getItem(bookKey);
+    // 缓存秒开：先读上次快照立即显示；无缓存才走全量构建
+    const cached = this.controls.loadCachedOptions(bookKey);
+    this.sourceOptions = cached.length > 0 ? cached : this.controls.buildOptions(bookKey);
     if (!item) { return; }
     this.showSwitchPanel = true;
-    // 回调携带的是 snapshot 序号；重排后按 url 映射回当前数组下标，避免排序漂移
-    const applyUpdate = (snapshotIdx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => {
-      if (snapshotIdx < 0 || snapshotIdx >= snapshot.length) { return; }
-      const url = snapshot[snapshotIdx].url;
+    // 全部回调按 url 映射回当前数组下标，避免重排漂移；每笔变更写回缓存
+    const persist = (): void => { this.controls.saveCachedOptions(bookKey, this.sourceOptions); };
+    const applyUpdate = (url: string, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => {
       const curIdx = this.sourceOptions.findIndex((o: SourceOption) => o.url === url);
       if (curIdx < 0) { return; }
       let updated = SwitchSourceManager.updateSourceStatus(this.sourceOptions, curIdx, status, isAssociated, chapterCount, lastChapter);
       updated = sortSourceOptions(updated);
       this.sourceOptions = updated;
+      persist();
     };
-    // 已关联源（含当前源）异步探测章节数/最新章，探测前显示 -1（不显示数字），不阻塞面板
+    const removeSource = (url: string) => {
+      if (SwitchSourceManager.removeSourceOption(this.sourceOptions, url)) { persist(); }
+    };
+    const applyProbe = (url: string, chapterCount: number, lastChapter: string) => {
+      applyUpdate(url, '', undefined, chapterCount, lastChapter);
+    };
+    // 10秒兜底清扫：仍在'搜索中...'的源一律移除（isCurrent 保留），防'搜索中...'卡死
+    if (this.switchSweepTimer >= 0) { clearTimeout(this.switchSweepTimer); }
+    this.switchSweepTimer = setTimeout(() => {
+      this.switchSweepTimer = -1;
+      const swept = SwitchSourceManager.purgeStaleSearching(this.sourceOptions);
+      if (swept !== this.sourceOptions) { this.sourceOptions = swept; persist(); }
+    }, PANEL_SWEEP_TIMEOUT_MS) as number;
+    // 已关联源（含当前源）异步探测章节数/最新章；探测失败→移除（isCurrent 内部保护）
     for (const url of item.sourceUrls) {
-      this.controls.getSwitchSourceMgr().probeAssociatedSource(item, url, snapshot, applyUpdate).catch(() => {});
+      const onUpdateByIdx = (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => {
+        // probeAssociatedSource 传入的是 options 当前快照下标，url 从快照取，防重排漂移
+        const probedOpts = this.sourceOptions;
+        if (idx < 0 || idx >= probedOpts.length) { return; }
+        applyUpdate(probedOpts[idx].url, status, isAssociated, chapterCount, lastChapter);
+      };
+      this.controls.getSwitchSourceMgr().probeAssociatedSource(item, url, this.sourceOptions, onUpdateByIdx)
+        .then((ok: boolean) => { if (!ok) { removeSource(url); } })
+        .catch(() => { removeSource(url); });
     }
-    this.controls.autoSearchUnassociated(this.params.bookKey, snapshot, applyUpdate);
+    // 后台全量刷新：全部启用源重搜（50并发）→严格匹配→探测（30并发），随到随刷覆盖缓存旧数据
+    this.controls.refreshAllSources(bookKey, applyProbe, removeSource);
   }
   private async selectSource(opt: SourceOption, idx: number): Promise<void> {
     await this.controls.selectSource(opt, idx, this.params.bookKey, this.sourceOptions,

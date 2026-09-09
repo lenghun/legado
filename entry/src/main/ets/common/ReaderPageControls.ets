@@ -29,6 +29,24 @@ export class ReaderPageControls {
     return this.switchSourceMgr.buildOptions(bookKey);
   }
 
+  /** 缓存秒开：读上次面板快照 */
+  loadCachedOptions(bookKey: string): SourceOption[] {
+    return this.switchSourceMgr.loadCachedOptions(bookKey);
+  }
+
+  /** 写缓存：持久化面板快照 */
+  saveCachedOptions(bookKey: string, opts: SourceOption[]): void {
+    this.switchSourceMgr.saveCachedOptions(bookKey, opts);
+  }
+
+  /** 后台全量刷新：全部源重搜+严格匹配+探测，随到随刷（url寻址防漂移） */
+  refreshAllSources(bookKey: string,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string) => void,
+    onMiss: (url: string) => void): void {
+    const item = BookshelfManager.getInstance().getItem(bookKey);
+    if (item) { this.switchSourceMgr.refreshAllSources(item, onUpdate, onMiss); }
+  }
+
   autoSearchUnassociated(bookKey: string, opts: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean) => void): void {
     const item = BookshelfManager.getInstance().getItem(bookKey);
     if (item) { this.switchSourceMgr.autoSearchUnassociated(item, opts, onUpdate); }

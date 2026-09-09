@@ -46,7 +46,7 @@ import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
-import { SwitchSourceManager, SourceOption, sortSourceOptions } from '../../../main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions, isStrictNameMatch, removeSourceOption, purgeStaleSearching } from '../../../main/ets/common/SwitchSourceManager';
 import { BookshelfNavHelper } from '../../../main/ets/common/BookshelfNavHelper';
 import { SleepTimerHelper } from '../../../main/ets/common/SleepTimerHelper';
 import { AudioInterruptHandler } from '../../../main/ets/common/AudioInterruptHandler';
@@ -7645,8 +7645,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_1_3', 0, () => {
-          expect('2.1.3').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_1_4', 0, () => {
+          expect('2.1.4').assertEqual(APP_VERSION);
     });
   });
 
@@ -8330,6 +8330,113 @@ export default function abilityTest() {
       const d = computeFlipRight(2, 5, 1, 10, true);
       expect(false).assertEqual(d.crossChapter);
       expect(true).assertEqual(d.shouldResumeTts);
+    });
+  });
+
+  // v2.1.4: 换源面板数据质量改造 — 严格书名匹配/失败移除/缓存读写
+  describe('SwitchSourceQualityTest', () => {
+    beforeAll(async () => {
+      const ctx = TestContext.get();
+      await Storage.getInstance().init(ctx);
+    });
+
+    // 严格书名匹配（换源场景）：trim后完全相等才算命中，无相似度兜底
+    it('strictMatch_rejectsDifferentBookName', 0, () => {
+      expect(false).assertEqual(isStrictNameMatch('木仙传', '剑徒之路'));
+    });
+
+    it('strictMatch_acceptsExactSameName', 0, () => {
+      expect(true).assertEqual(isStrictNameMatch('剑徒之路', '剑徒之路'));
+    });
+
+    it('strictMatch_trimmedEqualityCountsAsMatch', 0, () => {
+      expect(true).assertEqual(isStrictNameMatch('  剑徒之路  ', '剑徒之路'));
+      expect(true).assertEqual(isStrictNameMatch('剑徒之路', '　剑徒之路 '));
+    });
+
+    it('strictMatch_emptyVsNonEmpty_rejected', 0, () => {
+      expect(false).assertEqual(isStrictNameMatch('', '剑徒之路'));
+      expect(false).assertEqual(isStrictNameMatch('剑徒之路', ''));
+    });
+
+    // 失败移除：探测失败/搜索未命中的源从列表移除
+    it('removeSourceOption_removesEntryFromList', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'https://a.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
+        { url: 'https://b.com', name: '源B', isCurrent: false, isAssociated: true, status: '', chapterCount: 80, lastChapter: '' },
+      ];
+      const removed = removeSourceOption(opts, 'https://b.com');
+      expect(true).assertEqual(removed);
+      expect(1).assertEqual(opts.length);
+      expect('https://a.com').assertEqual(opts[0].url);
+    });
+
+    it('removeSourceOption_missingUrl_noChange', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'https://a.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
+      ];
+      const removed = removeSourceOption(opts, 'https://missing.com');
+      expect(false).assertEqual(removed);
+      expect(1).assertEqual(opts.length);
+    });
+
+    // isCurrent 保护：当前书正在用的源永远保留显示
+    it('removeSourceOption_currentSourceNeverRemoved', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'https://cur.com', name: '当前源', isCurrent: true, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
+        { url: 'https://b.com', name: '源B', isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' },
+      ];
+      const removed = removeSourceOption(opts, 'https://cur.com');
+      expect(false).assertEqual(removed);
+      expect(2).assertEqual(opts.length);
+      expect('https://cur.com').assertEqual(opts[0].url);
+    });
+
+    // 10秒兜底清扫：仍在'搜索中...'的源移除，isCurrent 的'搜索中...'保留
+    it('purgeStaleSearching_removesStaleKeepsCurrent', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'https://cur.com', name: '当前源', isCurrent: true, isAssociated: true, status: '搜索中...', chapterCount: -1, lastChapter: '' },
+        { url: 'https://stale.com', name: '卡死源', isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' },
+        { url: 'https://ok.com', name: '正常源', isCurrent: false, isAssociated: true, status: '', chapterCount: 50, lastChapter: '' },
+      ];
+      const swept = purgeStaleSearching(opts);
+      expect(2).assertEqual(swept.length);
+      expect('https://cur.com').assertEqual(swept[0].url);
+      expect('https://ok.com').assertEqual(swept[1].url);
+    });
+
+    it('purgeStaleSearching_noStale_returnsSameArray', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'https://ok.com', name: '正常源', isCurrent: false, isAssociated: true, status: '', chapterCount: 50, lastChapter: '' },
+      ];
+      expect(true).assertEqual(purgeStaleSearching(opts) === opts);
+    });
+
+    // 缓存读写：存→读→还原一致（chapterCount/lastChapter/isAssociated/isCurrent推导）
+    it('switchCache_roundtrip_saveLoadRestore', 0, () => {
+      const mgr = new SwitchSourceManager();
+      const key = 'ut_switch_cache_key_v214';
+      const opts: SourceOption[] = [
+        { url: 'https://a.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 1200, lastChapter: '大结局' },
+        { url: 'https://b.com', name: '源B', isCurrent: false, isAssociated: false, status: '未找到', chapterCount: -1, lastChapter: '' },
+      ];
+      mgr.saveCachedOptions(key, opts);
+      const loaded = mgr.loadCachedOptions(key);
+      expect(2).assertEqual(loaded.length);
+      // 章节数降序排序后：a(1200)在前，b(-1)沉底
+      expect('https://a.com').assertEqual(loaded[0].url);
+      expect(1200).assertEqual(loaded[0].chapterCount);
+      expect('大结局').assertEqual(loaded[0].lastChapter);
+      expect(true).assertEqual(loaded[0].isAssociated);
+      expect('https://b.com').assertEqual(loaded[1].url);
+      expect(-1).assertEqual(loaded[1].chapterCount);
+      expect(false).assertEqual(loaded[1].isAssociated);
+    });
+
+    it('switchCache_emptyKey_returnsEmpty', 0, () => {
+      const mgr = new SwitchSourceManager();
+      expect(0).assertEqual(mgr.loadCachedOptions('').length);
+      expect(0).assertEqual(mgr.loadCachedOptions('ut_never_saved_key_v214').length);
     });
   });
 }
