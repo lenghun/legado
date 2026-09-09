@@ -2,6 +2,7 @@
 import { BookSourceManager } from './BookSourceManager';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
+import type { IBookSourceEngine } from './IBookSourceEngine';
 import { Storage } from './Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
@@ -11,8 +12,38 @@ const CACHE_KEY_PREFIX = 'switch_source_cache_';
 export const SEARCH_TIMEOUT_MS = 5000; // 单源搜索超时（与BookshelfActions对齐）
 export const PROBE_TIMEOUT_MS = 8000; // 章节探测超时
 export const PANEL_SWEEP_TIMEOUT_MS = 10000; // 面板打开后兜底清扫超时
-const REFRESH_CONCURRENCY = 50; // 全量刷新搜索并发（worker池）
-const PROBE_CONCURRENCY = 30; // 章节探测并发（worker池）
+const REFRESH_CONCURRENCY = 8; // 全量刷新搜索并发（worker池，串行WebView bridge下高并发只会排队超时）
+const PROBE_CONCURRENCY = 8; // 章节探测并发（worker池）
+export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发降档（生产代码不使用）
+export const REFRESH_SEARCH_TIMEOUT_MS = 15000; // 换源全量刷新的单源搜索超时（串行排队需要更长窗口）
+export const REFRESH_PROBE_TIMEOUT_MS = 15000; // 换源全量刷新的章节探测超时
+
+/** 全量刷新单源搜索判定结果 */
+export interface RefreshSearchVerdict {
+  verdict: string; // 'hit' | 'miss' | 'keep'
+  bookUrl: string; // verdict==='hit' 时的命中bookUrl，否则空串
+}
+
+/**
+ * 全量刷新单源搜索判定（纯函数，UT可测，白名单制核心逻辑）：
+ * - 命中严格匹配 → hit（bookUrl=命中条目的bookUrl）
+ * - 搜索有结果但无严格匹配 → miss（站点上真没有这本书，确认不合格）
+ * - 搜索结果为空（超时/网络异常/无结果无法区分）→ keep（保留原状，不移除）
+ */
+export function judgeRefreshSearch(items: BookItem[], targetName: string): RefreshSearchVerdict {
+  if (items.length === 0) {
+    const keep: RefreshSearchVerdict = { verdict: 'keep', bookUrl: '' };
+    return keep;
+  }
+  for (const b of items) {
+    if (isStrictNameMatch(b.name, targetName)) {
+      const hitV: RefreshSearchVerdict = { verdict: 'hit', bookUrl: b.bookUrl };
+      return hitV;
+    }
+  }
+  const miss: RefreshSearchVerdict = { verdict: 'miss', bookUrl: '' };
+  return miss;
+}
 
 export interface SourceOption {
   url: string;
@@ -82,6 +113,11 @@ export function sortSourceOptions(options: SourceOption[]): SourceOption[] {
 
 export class SwitchSourceManager {
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
+
+  /** 测试注入：替换底层引擎（仅UT使用，生产走单例） */
+  setEngineForTest(engine: IBookSourceEngine): void {
+    this.engine = engine as BookSourceEngine;
+  }
 
   // ---------------- 缓存秒开 ----------------
 
@@ -167,10 +203,11 @@ export class SwitchSourceManager {
   // ---------------- 后台全量刷新 ----------------
 
   /**
-   * 后台全量刷新：对全部启用源重新搜索（50并发worker池），命中后30并发探测章节数。
-   * 命中校验严格书名匹配（trim后完全相等），不匹配视为未命中 → onMiss 移除。
-   * 搜索未命中/搜索超时/探测失败/探测超时 → onMiss(url)（isCurrent 保护由调用方处理）。
-   * 探测成功 → addBook 关联 + onUpdate(url, count, last) 随到随刷。
+   * 后台全量刷新（白名单制）：只有"确认不合格"才移除，失败/超时/不确定一律保留原状。
+   * - 搜索超时/抛异常 → 保留源原状（不onMiss、不改状态）
+   * - 搜索成功但严格匹配失败（真搜到了别的书）→ onMiss 移除（这是真不合格）
+   * - 搜索严格命中 → 探测（8并发，15秒超时）；探测成功 → addBook + onUpdate；
+   *   探测失败/超时 → 保留原状不移除
    */
   async refreshAllSources(item: BookshelfItem,
     onUpdate: (url: string, chapterCount: number, lastChapter: string) => void,
@@ -180,7 +217,7 @@ export class SwitchSourceManager {
     const total = sources.length;
     if (total === 0) return;
 
-    // 阶段1：搜索，50并发worker池（数组+游标），单源5秒超时，严格书名匹配
+    // 阶段1：搜索，8并发worker池（数组+游标），单源15秒超时，严格书名匹配
     const hits: RefreshHit[] = [];
     let nextIndex = 0;
     const searchWorker = async (): Promise<void> => {
@@ -188,24 +225,25 @@ export class SwitchSourceManager {
         if (nextIndex >= total) return;
         const source = sources[nextIndex];
         nextIndex++;
+        let hit = false;
         let hitBookUrl = '';
         try {
           const timed = Promise.race([
             this.engine.search(source.code, item.bookName, 1).catch((): BookItem[] => { return []; }),
-            new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), SEARCH_TIMEOUT_MS)),
+            new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), REFRESH_SEARCH_TIMEOUT_MS)),
           ]);
           const items: BookItem[] = await timed;
-          for (const b of items) {
-            if (isStrictNameMatch(b.name, item.bookName)) { hitBookUrl = b.bookUrl; break; }
-          }
+          const v = judgeRefreshSearch(items, item.bookName);
+          if (v.verdict === 'hit') { hit = true; hitBookUrl = v.bookUrl; }
+          else if (v.verdict === 'miss') { onMiss(source.url); continue; }
+          // v.verdict === 'keep'（超时/网络异常/无结果无法区分）：保留原状，不移除
         } catch (e) {
           hilog.error(DOMAIN, TAG, 'refresh search error %s: %s', source.url, String(e));
+          // 异常 → 保留原状，不移除
         }
-        if (hitBookUrl) {
-          const hit: RefreshHit = { url: source.url, bookUrl: hitBookUrl };
-          hits.push(hit);
-        } else {
-          onMiss(source.url);
+        if (hit) {
+          const hitRecord: RefreshHit = { url: source.url, bookUrl: hitBookUrl };
+          hits.push(hitRecord);
         }
       }
     };
@@ -214,7 +252,7 @@ export class SwitchSourceManager {
     for (let i = 0; i < workerCount; i++) { workers.push(searchWorker()); }
     await Promise.all(workers);
 
-    // 阶段2：探测章节数+末章名，30并发worker池，单源8秒超时
+    // 阶段2：探测章节数+末章名，8并发worker池，单源15秒超时；失败/超时保留原状
     let probeNext = 0;
     const probeWorker = async (): Promise<void> => {
       while (true) {
@@ -226,15 +264,15 @@ export class SwitchSourceManager {
         const bookUrl = stored || hit.bookUrl;
         const timed = Promise.race([
           this.probeSourceChapterInfo(srcMgr, hit.url, bookUrl),
-          new Promise<ProbeResult>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), PROBE_TIMEOUT_MS)),
+          new Promise<ProbeResult>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), REFRESH_PROBE_TIMEOUT_MS)),
         ]);
         const probed = await timed;
         if (probed.chapterCount < 0) {
-          onMiss(hit.url); // 探测失败/超时 → 移除
-        } else {
-          BookshelfManager.getInstance().addBook(item.bookName, item.author, hit.url, bookUrl, '');
-          onUpdate(hit.url, probed.chapterCount, probed.lastChapter);
+          // 探测失败/超时：这次拿不到章节数不代表源坏了 → 保留原状，不移除
+          continue;
         }
+        BookshelfManager.getInstance().addBook(item.bookName, item.author, hit.url, bookUrl, '');
+        onUpdate(hit.url, probed.chapterCount, probed.lastChapter);
       }
     };
     if (hits.length > 0) {
@@ -248,8 +286,9 @@ export class SwitchSourceManager {
   // ---------------- 移除与清扫（纯函数，UT可测） ----------------
 
   /**
-   * 从 options 移除一个源（失败/超时/未命中清扫）。isCurrent 的源永不移除。
-   * 原地修改 options（面板 @State 数组复用），返回 true 表示有移除发生。
+   * 从 options 移除一个源。白名单制下调用面已收窄：仅 refreshAllSources 的
+   * "搜索成功但严格匹配失败"（确认不合格）触发；失败/超时/探测失败一律不移除。
+   * isCurrent 的源永不移除。原地修改 options（面板 @State 数组复用），返回 true 表示有移除发生。
    */
   static removeSourceOption(options: SourceOption[], url: string): boolean {
     let removed = false;
@@ -322,7 +361,7 @@ export class SwitchSourceManager {
     }
   }
 
-  /** 探测已关联源（含当前源）的章节数/最新章；8秒探测超时；失败（chapterCount<0）返回 false 交由调用方移除 */
+  /** 探测已关联源（含当前源）的章节数/最新章；探测失败（chapterCount<0）返回 false——调用方保留原状（白名单制：不移除） */
   async probeAssociatedSource(item: BookshelfItem, url: string, options: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => void): Promise<boolean> {
     const srcMgr = BookSourceManager.getInstance();
     const bookUrl = BookshelfManager.getInstance().getBookUrl(item.bookKey, url);
@@ -335,7 +374,7 @@ export class SwitchSourceManager {
     const idx = options.findIndex((o: SourceOption) => o.url === url);
     if (idx < 0) return false;
     if (probed.chapterCount < 0) {
-      return false; // 探测失败：调用方负责移除（isCurrent 除外）
+      return false; // 探测失败：白名单制，调用方不移除，保留原状
     }
     onUpdate(idx, '', undefined, probed.chapterCount, probed.lastChapter);
     return true;

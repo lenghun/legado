@@ -46,7 +46,10 @@ import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
-import { SwitchSourceManager, SourceOption, sortSourceOptions, isStrictNameMatch, removeSourceOption, purgeStaleSearching } from '../../../main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions, isStrictNameMatch, removeSourceOption, purgeStaleSearching, judgeRefreshSearch, REFRESH_SEARCH_TIMEOUT_MS, REFRESH_PROBE_TIMEOUT_MS, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
+import { BookItem, BookInfo, ChapterItem, BookSource } from '../../../main/ets/common/BookSourceTypes';
+import { IBookSourceEngine } from '../../../main/ets/common/IBookSourceEngine';
+import { BookshelfManager, BookshelfItem } from '../../../main/ets/common/BookshelfManager';
 import { BookshelfNavHelper } from '../../../main/ets/common/BookshelfNavHelper';
 import { SleepTimerHelper } from '../../../main/ets/common/SleepTimerHelper';
 import { AudioInterruptHandler } from '../../../main/ets/common/AudioInterruptHandler';
@@ -7645,8 +7648,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_1_4', 0, () => {
-          expect('2.1.4').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_1_5', 0, () => {
+          expect('2.1.5').assertEqual(APP_VERSION);
     });
   });
 
@@ -8438,5 +8441,297 @@ export default function abilityTest() {
       expect(0).assertEqual(mgr.loadCachedOptions('').length);
       expect(0).assertEqual(mgr.loadCachedOptions('ut_never_saved_key_v214').length);
     });
+
+    // ================= v2.1.5: 白名单制 — 只有"确认不合格"才移除 =================
+
+    // 判定纯函数：结果为空（超时/异常/无结果不可区分）→ keep 保留
+    it('judgeRefreshSearch_emptyResults_keep', 0, () => {
+      const v = judgeRefreshSearch([], '剑徒之路');
+      expect('keep').assertEqual(v.verdict);
+      expect('').assertEqual(v.bookUrl);
+    });
+
+    // 判定纯函数：有结果且严格命中 → hit
+    it('judgeRefreshSearch_strictHit_returnsBookUrl', 0, () => {
+      const items: BookItem[] = [
+        { name: '灵徒之路', author: 'a', bookUrl: 'u1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+        { name: '剑徒之路', author: 'a', bookUrl: 'u2', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      ];
+      const v = judgeRefreshSearch(items, '剑徒之路');
+      expect('hit').assertEqual(v.verdict);
+      expect('u2').assertEqual(v.bookUrl);
+    });
+
+    // 判定纯函数：有结果但全部非严格匹配 → miss（确认不合格，才移除）
+    it('judgeRefreshSearch_allMismatch_miss', 0, () => {
+      const items: BookItem[] = [
+        { name: '灵徒之路', author: 'a', bookUrl: 'u1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+        { name: '剑境之路', author: 'a', bookUrl: 'u3', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      ];
+      const v = judgeRefreshSearch(items, '剑徒之路');
+      expect('miss').assertEqual(v.verdict);
+      expect('').assertEqual(v.bookUrl);
+    });
+
+    // 判定纯函数：trim 后相等仍算命中
+    it('judgeRefreshSearch_trimmedHit', 0, () => {
+      const items: BookItem[] = [
+        { name: ' 剑徒之路 ', author: 'a', bookUrl: 'u9', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      ];
+      const v = judgeRefreshSearch(items, '剑徒之路');
+      expect('hit').assertEqual(v.verdict);
+      expect('u9').assertEqual(v.bookUrl);
+    });
+
+    // refresh 超时 → 引擎挂起直到超时窗口，源不被移除
+    it('refreshAllSources_searchTimeout_sourceKept', 0, async () => {
+      seedRefreshTestSources();
+      const engine = new RefreshTestEngine(
+        () => new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), REFRESH_SEARCH_TIMEOUT_MS + 3000)),
+        () => Promise.resolve({ chapterCount: -1, lastChapter: '' }));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const removed: string[] = [];
+      const updated: string[] = [];
+      await mgr.refreshAllSources(makeRefreshTestItem(),
+        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
+        (url: string) => { removed.push(url); });
+      expect(0).assertEqual(removed.length);
+      expect(0).assertEqual(updated.length);
+    });
+
+    // refresh 搜索抛异常 → 源保留
+    it('refreshAllSources_searchThrows_sourceKept', 0, async () => {
+      seedRefreshTestSources();
+      const engine = new RefreshTestEngine(() => Promise.reject(new Error('bridge down')));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const removed: string[] = [];
+      const updated: string[] = [];
+      await mgr.refreshAllSources(makeRefreshTestItem(),
+        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
+        (url: string) => { removed.push(url); });
+      expect(0).assertEqual(removed.length);
+      expect(0).assertEqual(updated.length);
+    });
+
+    // refresh 严格匹配失败（真搜到了别的书）→ 移除
+    it('refreshAllSources_strictMismatch_removed', 0, async () => {
+      seedRefreshTestSources();
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(false)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const removed: string[] = [];
+      const updated: string[] = [];
+      await mgr.refreshAllSources(makeRefreshTestItem(),
+        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
+        (url: string) => { removed.push(url); });
+      expect(2).assertEqual(removed.length);
+      expect('https://srca.com').assertEqual(removed[0]);
+      expect('https://srcb.com').assertEqual(removed[1]);
+      expect(0).assertEqual(updated.length);
+    });
+
+    // refresh 命中 + 探测成功 → addBook 关联 + onUpdate 带章节数/末章
+    it('refreshAllSources_hitProbeSuccess_onUpdateWithChapters', 0, async () => {
+      seedRefreshTestSources();
+      registerRefreshTestBook();
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const removed: string[] = [];
+      const updated: string[] = [];
+      await mgr.refreshAllSources(makeRefreshTestItem(),
+        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
+        (url: string) => { removed.push(url); });
+      expect(0).assertEqual(removed.length);
+      expect(2).assertEqual(updated.length);
+      expect('https://srca.com|800|第800章').assertEqual(updated[0]);
+      expect('https://srcb.com|800|第800章').assertEqual(updated[1]);
+      // addBook 已把两个源关联进书架条目
+      const item = BookshelfManager.getInstance().getItem(makeRefreshTestItem().bookKey);
+      if (item) {
+        expect(true).assertEqual(item.sourceUrls.includes('https://srca.com'));
+        expect(true).assertEqual(item.sourceUrls.includes('https://srcb.com'));
+      }
+      cleanupRefreshTestBook();
+    });
+
+    // refresh 命中 + 探测失败/超时 → 保留原状不移除
+    it('refreshAllSources_hitProbeFail_sourceKept', 0, async () => {
+      seedRefreshTestSources();
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)),
+        () => new Promise<ProbeResultLike>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), REFRESH_PROBE_TIMEOUT_MS + 3000)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const removed: string[] = [];
+      const updated: string[] = [];
+      await mgr.refreshAllSources(makeRefreshTestItem(),
+        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
+        (url: string) => { removed.push(url); });
+      expect(0).assertEqual(removed.length);
+      expect(0).assertEqual(updated.length);
+    });
+
+    // probeAssociatedSource 失败 → 不移除（返回 false 仅为"这次拿不到章节数"）
+    it('probeAssociatedSource_fail_returnsFalseButCallerKeeps', 0, async () => {
+      seedRefreshTestSources();
+      registerRefreshTestBook();
+      const engine = new RefreshTestEngine(() => Promise.resolve([]),
+        () => Promise.resolve({ chapterCount: -1, lastChapter: '' }));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const item = BookshelfManager.getInstance().getItem(BookshelfManager.makeBookKey('剑徒之路', '情何以甚'));
+      if (!item) { expect(true).assertEqual(false); return; }
+      const opts: SourceOption[] = [
+        { url: 'https://srca.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
+      ];
+      const onUpdated: number[] = [];
+      const ok = await mgr.probeAssociatedSource(item, 'https://srca.com', opts,
+        (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => { onUpdated.push(idx); });
+      expect(false).assertEqual(ok);
+      expect(0).assertEqual(onUpdated.length);
+      expect(1).assertEqual(opts.length); // 调用方（白名单制）不移除
+      cleanupRefreshTestBook();
+    });
+
+    // probeAssociatedSource 成功 → onUpdate 带章节数，返回 true
+    it('probeAssociatedSource_success_returnsTrueWithChapters', 0, async () => {
+      seedRefreshTestSources();
+      registerRefreshTestBook();
+      const engine = new RefreshTestEngine(() => Promise.resolve([]));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const item = BookshelfManager.getInstance().getItem(BookshelfManager.makeBookKey('剑徒之路', '情何以甚'));
+      if (!item) { expect(true).assertEqual(false); return; }
+      const opts: SourceOption[] = [
+        { url: 'https://srca.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' },
+      ];
+      const got: number[] = [];
+      const ok = await mgr.probeAssociatedSource(item, 'https://srca.com', opts,
+        (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => { got.push(idx); });
+      expect(true).assertEqual(ok);
+      expect(1).assertEqual(got.length);
+      cleanupRefreshTestBook();
+    });
+
+    // 并发/超时参数降档回归：串行bridge下8并发+15秒窗口
+    it('refreshTuning_concurrency8_timeouts15s', 0, () => {
+      expect(8).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
+      expect(15000).assertEqual(REFRESH_SEARCH_TIMEOUT_MS);
+      expect(15000).assertEqual(REFRESH_PROBE_TIMEOUT_MS);
+    });
   });
+}
+
+/** 白名单UT：探测返回结构（与 ProbeResult 字段一致，避免为测试导出生产类型） */
+interface ProbeResultLike {
+  chapterCount: number;
+  lastChapter: string;
+}
+
+/**
+ * 白名单UT：可编程桩引擎（实现 IBookSourceEngine 接口，不触碰真 WebView bridge）。
+ * searchFn 控制搜索阶段行为；probeFn 控制探测阶段（缺省走默认800章正常路径）。
+ */
+class RefreshTestEngine implements IBookSourceEngine {
+  private searchFn: () => Promise<BookItem[]>;
+  private probeFn?: () => Promise<ProbeResultLike>;
+
+  constructor(searchFn: () => Promise<BookItem[]>, probeFn?: () => Promise<ProbeResultLike>) {
+    this.searchFn = searchFn;
+    this.probeFn = probeFn;
+  }
+
+  search(sourceCode: string, keyword: string, page: number): Promise<BookItem[]> {
+    return this.searchFn();
+  }
+
+  bookInfo(sourceCode: string, bookUrl: string): Promise<BookInfo> {
+    const info: BookInfo = {
+      name: '', author: '', bookUrl: bookUrl, coverUrl: '', intro: '',
+      lastChapter: '', kind: '', tocUrl: bookUrl + '#toc',
+    };
+    return Promise.resolve(info);
+  }
+
+  chapterList(sourceCode: string, tocUrl: string): Promise<ChapterItem[]> {
+    if (this.probeFn) {
+      return this.probeFn().then((pr: ProbeResultLike): ChapterItem[] => {
+        const arr: ChapterItem[] = [];
+        if (pr.chapterCount < 0) { return arr; }
+        for (let i = 1; i <= pr.chapterCount; i++) {
+          const name = (i === pr.chapterCount) ? pr.lastChapter : ('第' + i + '章');
+          const ch: ChapterItem = { name: name, url: tocUrl + '/c' + i };
+          arr.push(ch);
+        }
+        return arr;
+      });
+    }
+    const chapters: ChapterItem[] = [];
+    for (let i = 1; i <= 800; i++) {
+      const ch: ChapterItem = { name: '第' + i + '章', url: tocUrl + '/c' + i };
+      chapters.push(ch);
+    }
+    return Promise.resolve(chapters);
+  }
+
+  chapterContent(sourceCode: string, chapterUrl: string): Promise<string> {
+    return Promise.resolve('');
+  }
+}
+
+/** 白名单UT：构造独立书架条目（不落盘持久化，测试内直接传给 refreshAllSources） */
+function makeRefreshTestItem(): BookshelfItem {
+  const item: BookshelfItem = {
+    bookKey: 'ut_whitelist_item',
+    bookName: '剑徒之路',
+    author: '情何以甚',
+    coverUrl: '',
+    sourceUrls: [],
+    activeSourceUrl: '',
+    bookUrls: {},
+    lastChapterIndex: 0,
+    lastChapterName: '',
+    lastChunkIndex: 0,
+    lastPageIndex: 0,
+    updatedAt: 0,
+  };
+  return item;
+}
+
+/** 白名单UT：往 BookSourceManager 单例种入两个启用源（只入内存，不额外落盘） */
+function seedRefreshTestSources(): void {
+  const mgr = BookSourceManager.getInstance();
+  if (!mgr.getSource('https://srca.com')) {
+    const a: BookSource = { name: '源A', url: 'https://srca.com', code: '{"ut":"a"}', enabled: true, available: true, lastCheckTime: 0, respondTime: 0, weight: 0 };
+    mgr.addSourceNoSave(a);
+  }
+  if (!mgr.getSource('https://srcb.com')) {
+    const b: BookSource = { name: '源B', url: 'https://srcb.com', code: '{"ut":"b"}', enabled: true, available: true, lastCheckTime: 0, respondTime: 0, weight: 0 };
+    mgr.addSourceNoSave(b);
+  }
+}
+
+/** 白名单UT：把测试源注册进书架（probeAssociatedSource 需要 getBookUrl 命中） */
+function registerRefreshTestBook(): void {
+  BookshelfManager.getInstance().addBook('剑徒之路', '情何以甚', 'https://srca.com', 'https://book.example.com/jt', '');
+}
+
+/** 白名单UT：清理书架测试条目 */
+function cleanupRefreshTestBook(): void {
+  BookshelfManager.getInstance().removeBook(BookshelfManager.makeBookKey('剑徒之路', '情何以甚'));
+}
+
+/** 白名单UT：搜索结果工厂。hit=true 时含严格匹配"剑徒之路"，hit=false 时只有形近书名 */
+function makeRefreshSearchResults(hit: boolean): BookItem[] {
+  if (!hit) {
+    return [
+      { name: '灵徒之路', author: '情何以甚', bookUrl: 'https://src.com/mismatch1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      { name: '剑境之路', author: '情何以甚', bookUrl: 'https://src.com/mismatch2', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+    ];
+  }
+  return [
+    { name: '剑徒之路', author: '情何以甚', bookUrl: 'https://book.example.com/jt', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+  ];
 }
