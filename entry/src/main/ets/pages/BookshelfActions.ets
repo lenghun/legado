@@ -5,7 +5,7 @@ import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngi
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { extractBookNameFromUri } from '../common/LocalBookImport';
-import { sortResults, SearchResult, makeSearchKey } from '../common/SearchSort';
+import { sortResults, SearchResult, makeSearchKey, aggregateResults } from '../common/SearchSort';
 import { showAlert } from '../common/AlertDialogHelper';
 import { SourceInfo } from '../common/BookshelfNavHelper';
 import { hilog } from '@kit.PerformanceAnalysisKit';

@@ -301,7 +301,6 @@ struct ReaderPage {
     if (!this.isListening) {
       if (this.currentPage < this.totalPages - 1) { this.setPage(this.currentPage + 1); return; }
       if (this.currentIdx < this.params.totalChapters - 1) {
-        this.userNavPending = true;
         this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
         this.loadContent().then(() => { this.setPage(0); }).catch(() => {});
       }
@@ -314,7 +313,6 @@ struct ReaderPage {
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       const wasListening = this.isListening;
       this.tts.stopOnly();
-      this.userNavPending = true;
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(0);
