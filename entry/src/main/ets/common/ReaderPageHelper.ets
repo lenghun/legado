@@ -85,3 +85,12 @@ export function preloadNextPageText(tts: TTSManager, pageContent: string[],
     if (t) tts.preloadNextChunks(t);
   }
 }
+
+/**
+ * handlePageComplete 用户导航豁免判定（纯函数，可UT）。
+ * 用户手势跨章（flipLeft/flipRight 跨章分支）后，落在的"最后一页"读完时不自动跳章、
+ * 不自动翻页，停在本页。pending=true → 跳过自动推进（消费一次性豁免标记）。
+ */
+export function shouldSkipAutoAdvance(userNavPending: boolean): boolean {
+  return userNavPending;
+}

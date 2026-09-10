@@ -12,7 +12,7 @@ import { loadChapterListWithFallback } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
   preloadAdjacent as preloadAdjacentFn, speakChapterPage, preloadNextPageText,
-  PageState } from '../common/ReaderPageHelper';
+  PageState, shouldSkipAutoAdvance } from '../common/ReaderPageHelper';
 import { ProgressBar } from './components/ProgressBar';
 import { SwitchSourcePanel } from './components/SwitchSourcePanel';
 import { ReaderTopBar } from './components/ReaderTopBar';
@@ -61,6 +61,8 @@ struct ReaderPage {
   private readonly PAGE_INDICATOR_HEIGHT: number = 32;
   private charsPerLine: number = 38; private linesPerPage: number = 20;
   private isAlive: boolean = true; private preloadForward: boolean = true;
+  /** 用户手势跨章导航豁免标记：flipLeft/flipRight跨章时置位，handlePageComplete消费后清除（SSOT一次性） */
+  private userNavPending: boolean = false;
   private pageState: PageState = { paragraphs: [], pageContent: [], pageParaStart: [], totalPages: 0 };
 
   async aboutToAppear() {
@@ -185,6 +187,12 @@ struct ReaderPage {
   }
 
   private handlePageComplete(): void {
+    // 用户手势跨章后的"最后一页读完"豁免：不自动跳章、不自动翻页，停在本页（防上翻跨章被劫持回下一章循环）
+    if (shouldSkipAutoAdvance(this.userNavPending)) {
+      this.userNavPending = false;
+      FileLogger.getInstance().log(TAG, `[handlePageComplete] userNavPending consumed — stay on page ${this.currentPage}/${this.totalPages} ch=${this.currentIdx}`);
+      return;
+    }
     if (this.sleepMinutes === -1) {
       this.autoContinue = false; this.stopSleepTimer(); this.tts.pause(); this.tts.clear();
       this.isListening = false; this.statusMsg = '本节已播完，定时停止'; return;
@@ -265,7 +273,15 @@ struct ReaderPage {
   }
   private preloadAdjacent(): void { preloadAdjacentFn(this.engine, this.params.sourceCode, this.params.chapterList, this.currentIdx, this.params.totalChapters, this.preloadForward); }
   private flipLeft(): void {
-    if (!this.isListening) { this.setPage(Math.max(0, this.currentPage - 1)); return; }
+    if (!this.isListening) {
+      if (this.currentPage > 0) { this.setPage(this.currentPage - 1); return; }
+      if (this.currentIdx > 0) {
+        this.userNavPending = true;
+        this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
+        this.loadContent().then(() => { this.setPage(this.totalPages - 1); }).catch(() => {});
+      }
+      return;
+    }
     if (this.currentPage > 0) {
       this.setPage(this.currentPage - 1);
       this.tts.flipToPage(this.pageContent[this.currentPage] || '');
@@ -273,6 +289,7 @@ struct ReaderPage {
     } else if (this.currentIdx > 0) {
       const wasListening = this.isListening;
       this.tts.stopOnly();
+      this.userNavPending = true;
       this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(this.totalPages - 1);
@@ -281,7 +298,15 @@ struct ReaderPage {
     }
   }
   private flipRight(): void {
-    if (!this.isListening) { this.setPage(Math.min(this.totalPages - 1, this.currentPage + 1)); return; }
+    if (!this.isListening) {
+      if (this.currentPage < this.totalPages - 1) { this.setPage(this.currentPage + 1); return; }
+      if (this.currentIdx < this.params.totalChapters - 1) {
+        this.userNavPending = true;
+        this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
+        this.loadContent().then(() => { this.setPage(0); }).catch(() => {});
+      }
+      return;
+    }
     if (this.currentPage < this.totalPages - 1) {
       this.setPage(this.currentPage + 1);
       this.tts.flipToPage(this.pageContent[this.currentPage] || '');
@@ -289,6 +314,7 @@ struct ReaderPage {
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       const wasListening = this.isListening;
       this.tts.stopOnly();
+      this.userNavPending = true;
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(0);

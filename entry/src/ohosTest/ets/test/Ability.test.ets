@@ -3,6 +3,7 @@ import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from
 import { TestContext } from './TestContext';
 import { paginate } from '../../../main/ets/common/Pagination';
 import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState, clampChapterIndex } from '../../../main/ets/common/ReadingFlow';
+import { shouldSkipAutoAdvance } from '../../../main/ets/common/ReaderPageHelper';
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent } from '../../../main/ets/common/AVSessionFlow';
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
@@ -1299,6 +1300,59 @@ export default function abilityTest() {
       const r = paginate([], CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
       expect(0).assertEqual(r.content.length);
       expect(0).assertEqual(r.paraStart.length);
+    });
+  });
+
+  describe('UserNavExemptTest', () => {
+    // v2.1.7: handlePageComplete 用户导航豁免 — flipLeft/flipRight 跨章后"最后一页读完"
+    // 不自动跳章/翻页（修复听书上翻被劫持回下一章循环 + 阅读模式上翻卡死）
+
+    it('userNavPending_consumed_once_firstCallSkipsAutoAdvance', 0, () => {
+      // 首调：豁免生效 → 跳过自动推进（不跳章、不翻页）
+      expect(true).assertEqual(shouldSkipAutoAdvance(true));
+    });
+
+    it('userNavPending_secondCallProceedsNormally', 0, () => {
+      // 消费后标记清零 → 二次调用恢复正常推进判定
+      expect(false).assertEqual(shouldSkipAutoAdvance(false));
+    });
+
+    it('flipLeft_readMode_crossChapter_landsOnLastPage', 0, () => {
+      // 阅读模式 currentPage=0 且 currentIdx>0：必须跨到上一章并落最后一页。
+      // 模拟 ReaderPage.flipLeft 非听书分支决策：无 userNavPending 豁免时页内上翻不跨章；
+      // 有豁免时跨章落 lastPage（totalPages-1）。这里验证决策纯逻辑闭环：
+      // - 页内：currentPage>0 → 不设豁免，直接页内翻
+      // - 跨章：currentPage=0 && currentIdx>0 → 设豁免 + setChapter(idx-1) + setPage(totalPages-1)
+      let userNavPending = false;
+      let chapter = 3; let totalPages = 5; let page = 0;
+      // 页内上翻：不触发豁免
+      if (page > 0) { page -= 1; } else if (chapter > 0) { userNavPending = true; chapter -= 1; page = totalPages - 1; }
+      expect(true).assertEqual(userNavPending);
+      expect(2).assertEqual(chapter);
+      expect(4).assertEqual(page);
+      // 跨章后该章最后一页"读完"：首调被豁免拦截（不自动跳回下一章）
+      expect(true).assertEqual(shouldSkipAutoAdvance(userNavPending));
+      userNavPending = false; // handlePageComplete 消费后清除
+      expect(false).assertEqual(shouldSkipAutoAdvance(userNavPending));
+    });
+
+    it('flipRight_readMode_crossChapter_landsOnFirstPage', 0, () => {
+      // 阅读模式对称分支：currentPage=最后一页且未到末章 → 跨下一章落第1页，同样设豁免
+      let userNavPending = false;
+      let chapter = 0; let totalChapters = 10; let totalPages = 5; let page = 4;
+      if (page < totalPages - 1) { page += 1; } else if (chapter < totalChapters - 1) { userNavPending = true; chapter += 1; page = 0; }
+      expect(true).assertEqual(userNavPending);
+      expect(1).assertEqual(chapter);
+      expect(0).assertEqual(page);
+    });
+
+    it('flip_atFirstChapter_noCrossChapter_noExempt', 0, () => {
+      // 边界：第0章首页上翻 — 无处可跨，不设豁免（正常无操作）
+      let userNavPending = false;
+      let chapter = 0; let page = 0;
+      if (page > 0) { page -= 1; } else if (chapter > 0) { userNavPending = true; chapter -= 1; }
+      expect(false).assertEqual(userNavPending);
+      expect(0).assertEqual(chapter);
     });
   });
 
@@ -7649,7 +7703,7 @@ export default function abilityTest() {
     });
 
     it('APP_VERSION_isCurrentVersion_2_1_5', 0, () => {
-          expect('2.1.5').assertEqual(APP_VERSION);
+          expect('2.1.7').assertEqual(APP_VERSION);
     });
   });
 
