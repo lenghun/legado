@@ -15,7 +15,7 @@ import { FileLogger } from '../../../main/ets/common/FileLogger';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { extractBookNameFromUri } from '../../../main/ets/common/LocalBookImport';
 import { BookItem, ChapterItem, BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
-import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey } from '../../../main/ets/common/SearchSort';
+import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey, aggregateResults } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
 import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from '../../../main/ets/common/TTSChunker';
@@ -2606,6 +2606,44 @@ export default function abilityTest() {
       const sorted = sortResults(results, '斗破苍穹');
       expect('u2').assertEqual(sorted[0].bookUrl);
       expect('u1').assertEqual(sorted[1].bookUrl);
+    });
+
+    // 聚合：同书名一空作者一非空作者 → 合并为一条，sourceCount累加，保留非空作者
+    it('aggregate_empty_author_merges_into_named_author', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '天蚕土豆', bookUrl: 'u2', coverUrl: '', lastChapter: '第一章', sourceCount: 3, isLocal: false, chapterCount: 100 },
+      ];
+      const agg = aggregateResults(results);
+      expect(1).assertEqual(agg.length);
+      expect('天蚕土豆').assertEqual(agg[0].author);
+      expect(5).assertEqual(agg[0].sourceCount);
+    });
+
+    // 聚合：同书名两个不同非空作者 → 不合并（防误伤同名异书）
+    it('aggregate_two_distinct_authors_kept_separate', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '天蚕土豆', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '李四', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+      ];
+      const agg = aggregateResults(results);
+      expect(2).assertEqual(agg.length);
+      expect(2).assertEqual(agg[0].sourceCount);
+      expect(1).assertEqual(agg[1].sourceCount);
+    });
+
+    // 聚合：同书同作者多条 → 合并为一条，sourceCount累加，chapterCount取最大
+    it('aggregate_same_book_same_author_merges', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹全集', author: '天蚕土豆', bookUrl: 'u1', coverUrl: '', lastChapter: 'a', sourceCount: 1, isLocal: false, chapterCount: -1 },
+        { name: '斗破苍穹', author: '天蚕土豆', bookUrl: 'u2', coverUrl: '', lastChapter: 'b', sourceCount: 1, isLocal: false, chapterCount: 50 },
+        { name: '斗破苍穹完整版', author: '天蚕土豆', bookUrl: 'u3', coverUrl: '', lastChapter: 'c', sourceCount: 1, isLocal: false, chapterCount: 30 },
+      ];
+      const agg = aggregateResults(results);
+      expect(1).assertEqual(agg.length);
+      expect(3).assertEqual(agg[0].sourceCount);
+      expect(50).assertEqual(agg[0].chapterCount);
+      expect('u2').assertEqual(agg[0].bookUrl);
     });
   });
 

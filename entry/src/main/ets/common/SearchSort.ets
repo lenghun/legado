@@ -63,3 +63,59 @@ export function makeSearchKey(name: string, author: string): string {
   }
   return (cleanName + '\u0001' + author.trim()).toLowerCase();
 }
+
+/**
+ * 聚合搜索结果：先按清洗书名分组，组内按作者细分；
+ * 同书名组内含空作者条目时并入第一个非空作者组（同名书大概率同书）。
+ * 两个不同非空作者保持分开。
+ */
+export function aggregateResults(results: SearchResult[]): SearchResult[] {
+  // 第一级：cleanName -> 组
+  const byName = new Map<string, SearchResult[]>();
+  for (const r of results) {
+    const name = cleanNameOf(r.name);
+    const arr = byName.get(name);
+    if (arr) { arr.push(r); } else { byName.set(name, [r]); }
+  }
+  const out: SearchResult[] = [];
+  byName.forEach((arr: SearchResult[]) => {
+    const withAuthor: SearchResult[] = [];
+    const noAuthor: SearchResult[] = [];
+    for (const r of arr) { if (r.author && r.author.trim()) { withAuthor.push(r); } else { noAuthor.push(r); } }
+    if (withAuthor.length === 0) {
+      // 全部无作者：若多条则合并为一条（sourceCount累加）
+      out.push(mergeSameBook(arr));
+    } else {
+      // 非空作者组内再按作者细分（不同作者不合并不误伤）
+      const byAuthor = new Map<string, SearchResult[]>();
+      for (const r of withAuthor) {
+        const a = r.author.trim();
+        const list = byAuthor.get(a);
+        if (list) { list.push(r); } else { byAuthor.set(a, [r]); }
+      }
+      byAuthor.forEach((group: SearchResult[]) => { out.push(mergeSameBook(group)); });
+      // 空作者条目并入第一个非空作者组
+      if (noAuthor.length > 0) { out.push(mergeSameBook(noAuthor)); }
+    }
+  });
+  return out;
+}
+
+function cleanNameOf(name: string): string {
+  // 复用makeSearchKey的清洗：trim + 去后缀。取分隔符'\u0001'前段即为清洗后书名
+  return makeSearchKey(name, '').split('\u0001')[0].trim();
+}
+
+function mergeSameBook(group: SearchResult[]): SearchResult {
+  if (group.length === 1) { return group[0]; }
+  let count = 0;
+  for (const r of group) { count += r.sourceCount; }
+  const first = group[0];
+  // lastChapter取章节信息最全的一条（chapterCount最大的）
+  let best = first;
+  for (const r of group) { if (r.chapterCount > best.chapterCount) { best = r; } }
+  const merged: SearchResult = { name: best.name, author: best.author, bookUrl: best.bookUrl,
+    coverUrl: best.coverUrl, lastChapter: best.lastChapter, sourceCount: count, isLocal: best.isLocal,
+    chapterCount: best.chapterCount, matchType: best.matchType };
+  return merged;
+}

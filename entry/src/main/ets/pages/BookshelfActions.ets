@@ -103,14 +103,41 @@ export async function doSearch(
   resultSourceMap.clear();
   const bookMap = new Map<string, SearchResult>();
 
+  // 书架书（非本地）登记探测信息，后面与网络结果一起探测章节数
+  for (const r of localResults) {
+    if (r.isLocal || !r.bookUrl) { continue; }
+    const item = bookshelf.find((b: BookshelfItem) => b.bookName === r.name && b.author === r.author);
+    if (!item) { continue; }
+    const bs = sources.find((s: BookSource) => s.url === item.activeSourceUrl);
+    if (bs) { resultSourceMap.set(r.bookUrl, { code: bs.code, name: bs.name }); }
+  }
+
+  // 书架书原始副本（永不修改），每次刷新从副本重建，防止节流刷新多次累加sourceCount
+  const baseLocal: SearchResult[] = localResults.map((r: SearchResult): SearchResult => {
+    return { name: r.name, author: r.author, bookUrl: r.bookUrl, coverUrl: r.coverUrl,
+      lastChapter: r.lastChapter, sourceCount: r.sourceCount, isLocal: r.isLocal, chapterCount: r.chapterCount };
+  });
+  // 网络结果与书架书合并（同键网络条目并入书架书sourceCount），再聚合+统一排序（书架书不再无条件置顶）
+  const mergeLocalInto = (network: SearchResult[]): SearchResult[] => {
+    const locals = baseLocal.map((r: SearchResult): SearchResult => {
+      return { name: r.name, author: r.author, bookUrl: r.bookUrl, coverUrl: r.coverUrl,
+        lastChapter: r.lastChapter, sourceCount: r.sourceCount, isLocal: r.isLocal, chapterCount: r.chapterCount };
+    });
+    const localKeys: string[] = locals.map((r: SearchResult) => makeSearchKey(r.name, r.author));
+    const kept: SearchResult[] = [];
+    for (const r of network) {
+      const idx = localKeys.indexOf(makeSearchKey(r.name, r.author));
+      if (idx >= 0) { locals[idx].sourceCount += r.sourceCount; continue; }
+      kept.push(r);
+    }
+    return sortResults(aggregateResults([...locals, ...kept]), keyword);
+  };
+
   // 节流刷新：100ms 合并一次 setResults，探测到章节数也走同一刷新路径触发重排
   const scheduleRefresh = (): void => {
     if (getRefreshTimer()) clearTimeout(getRefreshTimer());
     setRefreshTimer(setTimeout(() => {
-      const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
-      const networkResults = sortResults(Array.from(bookMap.values()).filter((r: SearchResult) =>
-        !localKeys.includes(makeSearchKey(r.name, r.author))), keyword);
-      setResults([...localResults, ...networkResults]);
+      setResults(mergeLocalInto(Array.from(bookMap.values())));
       setRefreshTimer(0);
     }, 100) as number);
   };
@@ -157,14 +184,16 @@ export async function doSearch(
   await Promise.all(workers);
 
   if (getRefreshTimer()) { clearTimeout(getRefreshTimer()); setRefreshTimer(0); }
-  setResults([...localResults, ...sortResults(Array.from(bookMap.values()), keyword)]);
+  setResults(mergeLocalInto(Array.from(bookMap.values())));
   setProgress('搜索完成'); setSearching(false);
   setTimeout(() => { if (!keyword) setProgress(''); }, 2000);
 
   // 2. 章节数探测：搜索主流程完成后异步启动，不阻塞；30并发+8秒超时，
   //    探测到即更新bookMap并走100ms节流刷新+重排（-1保持沉底直到成功）
-  if (bookMap.size === 0) return;
-  const probeTargets: SearchResult[] = Array.from(bookMap.values());
+  if (bookMap.size === 0 && !baseLocal.some((r: SearchResult) => !r.isLocal && r.bookUrl)) return;
+  // 探测目标：网络结果 + 书架书（非本地），书架书已在resultSourceMap登记
+  const probeTargets: SearchResult[] = [...Array.from(bookMap.values()),
+    ...baseLocal.filter((r: SearchResult) => !r.isLocal && r.bookUrl)];
   let probeNext = 0;
   let probeDone = 0;
   const probeWorker = async (): Promise<void> => {
@@ -183,10 +212,7 @@ export async function doSearch(
       if (probeDone === probeTargets.length) {
         // 全部探测结束：不再有增量更新，最后刷一次即可
         if (getRefreshTimer()) { clearTimeout(getRefreshTimer()); setRefreshTimer(0); }
-        const localKeys = localResults.map((r: SearchResult) => makeSearchKey(r.name, r.author));
-        const networkResults = sortResults(Array.from(bookMap.values()).filter((r: SearchResult) =>
-          !localKeys.includes(makeSearchKey(r.name, r.author))), keyword);
-        setResults([...localResults, ...networkResults]);
+        setResults(mergeLocalInto(Array.from(bookMap.values())));
       } else {
         scheduleRefresh();
       }
