@@ -9,6 +9,7 @@ export interface SearchResult {
   isLocal: boolean;
   chapterCount: number; // -1 = 未探测/探测失败，探测成功后随节流刷新更新
   matchType?: number; // 由 sortResults 填充（0-3），仅供调试观察
+  probeStatus?: string; // '' | '探测失败'：仅 chapterCount<0 时由UI显示
 }
 
 export enum MatchType {
@@ -116,6 +117,6 @@ function mergeSameBook(group: SearchResult[]): SearchResult {
   for (const r of group) { if (r.chapterCount > best.chapterCount) { best = r; } }
   const merged: SearchResult = { name: best.name, author: best.author, bookUrl: best.bookUrl,
     coverUrl: best.coverUrl, lastChapter: best.lastChapter, sourceCount: count, isLocal: best.isLocal,
-    chapterCount: best.chapterCount, matchType: best.matchType };
+    chapterCount: best.chapterCount, matchType: best.matchType, probeStatus: best.probeStatus };
   return merged;
 }

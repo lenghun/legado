@@ -54,10 +54,12 @@ export struct SearchResultsList {
       }
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
 
-      // 右列：章节数（-1不显示）+最新章名，右对齐
+      // 右列：章节数（-1时显示探测失败状态）+最新章名，右对齐
       Column({ space: 4 }) {
         if (item.chapterCount >= 0) {
           Text(`${item.chapterCount}章`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+        } else if (item.probeStatus) {
+          Text(item.probeStatus).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
         }
         if (item.lastChapter) {
           Text(item.lastChapter).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(2)

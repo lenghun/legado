@@ -11,12 +11,11 @@ const DOMAIN = 0x9901;
 const CACHE_KEY_PREFIX = 'switch_source_cache_';
 export const SEARCH_TIMEOUT_MS = 5000; // 单源搜索超时（与BookshelfActions对齐）
 export const PROBE_TIMEOUT_MS = 8000; // 章节探测超时
-export const PANEL_SWEEP_TIMEOUT_MS = 10000; // 面板打开后兜底清扫超时
 const REFRESH_CONCURRENCY = 8; // 全量刷新搜索并发（worker池，串行WebView bridge下高并发只会排队超时）
 const PROBE_CONCURRENCY = 8; // 章节探测并发（worker池）
 export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发降档（生产代码不使用）
-export const REFRESH_SEARCH_TIMEOUT_MS = 15000; // 换源全量刷新的单源搜索超时（串行排队需要更长窗口）
-export const REFRESH_PROBE_TIMEOUT_MS = 15000; // 换源全量刷新的章节探测超时
+export const REFRESH_SEARCH_TIMEOUT_MS = 10000; // 换源全量刷新的单源搜索超时（与搜书侧对齐10秒）
+export const REFRESH_PROBE_TIMEOUT_MS = 10000; // 换源全量刷新的章节探测超时（与搜书侧对齐10秒）
 
 /** 全量刷新单源搜索判定结果 */
 export interface RefreshSearchVerdict {
@@ -204,20 +203,21 @@ export class SwitchSourceManager {
 
   /**
    * 后台全量刷新（白名单制）：只有"确认不合格"才移除，失败/超时/不确定一律保留原状。
-   * - 搜索超时/抛异常 → 保留源原状（不onMiss、不改状态）
+   * - 搜索超时/抛异常 → onTimeout（行内"搜索超时"状态），不移除
    * - 搜索成功但严格匹配失败（真搜到了别的书）→ onMiss 移除（这是真不合格）
-   * - 搜索严格命中 → 探测（8并发，15秒超时）；探测成功 → addBook + onUpdate；
+   * - 搜索严格命中 → 探测（8并发，10秒超时）；探测成功 → addBook + onUpdate；
    *   探测失败/超时 → 保留原状不移除
    */
   async refreshAllSources(item: BookshelfItem,
     onUpdate: (url: string, chapterCount: number, lastChapter: string) => void,
-    onMiss: (url: string) => void): Promise<void> {
+    onMiss: (url: string) => void,
+    onTimeout: (url: string) => void): Promise<void> {
     const srcMgr = BookSourceManager.getInstance();
     const sources = srcMgr.getSources();
     const total = sources.length;
     if (total === 0) return;
 
-    // 阶段1：搜索，8并发worker池（数组+游标），单源15秒超时，严格书名匹配
+    // 阶段1：搜索，8并发worker池（数组+游标），单源10秒超时，严格书名匹配
     const hits: RefreshHit[] = [];
     let nextIndex = 0;
     const searchWorker = async (): Promise<void> => {
@@ -227,19 +227,26 @@ export class SwitchSourceManager {
         nextIndex++;
         let hit = false;
         let hitBookUrl = '';
+        let timedOut = false;
         try {
           const timed = Promise.race([
             this.engine.search(source.code, item.bookName, 1).catch((): BookItem[] => { return []; }),
-            new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), REFRESH_SEARCH_TIMEOUT_MS)),
+            new Promise<BookItem[]>((resolve) => setTimeout(() => { timedOut = true; resolve([]); }, REFRESH_SEARCH_TIMEOUT_MS)),
           ]);
           const items: BookItem[] = await timed;
-          const v = judgeRefreshSearch(items, item.bookName);
-          if (v.verdict === 'hit') { hit = true; hitBookUrl = v.bookUrl; }
-          else if (v.verdict === 'miss') { onMiss(source.url); continue; }
-          // v.verdict === 'keep'（超时/网络异常/无结果无法区分）：保留原状，不移除
+          if (!timedOut) {
+            const v = judgeRefreshSearch(items, item.bookName);
+            if (v.verdict === 'hit') { hit = true; hitBookUrl = v.bookUrl; }
+            else if (v.verdict === 'miss') { onMiss(source.url); continue; }
+            // v.verdict === 'keep'（无结果但未超时）：保留原状，不移除
+          } else {
+            // 搜索超时：行内"搜索超时"状态，不移除
+            onTimeout(source.url);
+          }
         } catch (e) {
           hilog.error(DOMAIN, TAG, 'refresh search error %s: %s', source.url, String(e));
-          // 异常 → 保留原状，不移除
+          // 异常（网络失败等）：行内"搜索超时"状态，不移除
+          onTimeout(source.url);
         }
         if (hit) {
           const hitRecord: RefreshHit = { url: source.url, bookUrl: hitBookUrl };
@@ -283,7 +290,7 @@ export class SwitchSourceManager {
     }
   }
 
-  // ---------------- 移除与清扫（纯函数，UT可测） ----------------
+  // ---------------- 移除（纯函数，UT可测） ----------------
 
   /**
    * 从 options 移除一个源。白名单制下调用面已收窄：仅 refreshAllSources 的
@@ -305,19 +312,9 @@ export class SwitchSourceManager {
   }
 
   /**
-   * 兜底清扫：移除仍在'搜索中...'的源（面板打开超时后调用）。isCurrent 永不移除。
-   * 返回新数组；无清扫发生时原样返回。
+   * 兜底清扫已删除（2026-09 v2.1.9）：换源刷新超时源改为行内"搜索超时"状态（onTimeout），
+   * 不再需要10秒兜底清扫"搜索中..."。
    */
-  static purgeStaleSearching(options: SourceOption[]): SourceOption[] {
-    const stale = options.some((o: SourceOption) => o.status === '搜索中...' && !o.isCurrent);
-    if (!stale) return options;
-    const kept: SourceOption[] = [];
-    for (const o of options) {
-      if (o.status === '搜索中...' && !o.isCurrent) { continue; }
-      kept.push(o);
-    }
-    return kept;
-  }
 
   // ---------------- 自动搜索未关联源（保留API，严格匹配同步收紧） ----------------
 

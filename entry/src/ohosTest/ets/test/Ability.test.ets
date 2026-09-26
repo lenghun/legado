@@ -47,7 +47,8 @@ import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
-import { SwitchSourceManager, SourceOption, sortSourceOptions, isStrictNameMatch, removeSourceOption, purgeStaleSearching, judgeRefreshSearch, REFRESH_SEARCH_TIMEOUT_MS, REFRESH_PROBE_TIMEOUT_MS, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions, isStrictNameMatch, removeSourceOption, judgeRefreshSearch, REFRESH_SEARCH_TIMEOUT_MS, REFRESH_PROBE_TIMEOUT_MS, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
+import { probeOne } from '../../../main/ets/pages/BookshelfActions';
 import { BookItem, BookInfo, ChapterItem, BookSource } from '../../../main/ets/common/BookSourceTypes';
 import { IBookSourceEngine } from '../../../main/ets/common/IBookSourceEngine';
 import { BookshelfManager, BookshelfItem } from '../../../main/ets/common/BookshelfManager';
@@ -7741,7 +7742,7 @@ export default function abilityTest() {
     });
 
     it('APP_VERSION_isCurrentVersion_2_1_5', 0, () => {
-          expect('2.1.8').assertEqual(APP_VERSION);
+          expect('2.1.9').assertEqual(APP_VERSION);
     });
   });
 
@@ -8487,26 +8488,7 @@ export default function abilityTest() {
       expect('https://cur.com').assertEqual(opts[0].url);
     });
 
-    // 10秒兜底清扫：仍在'搜索中...'的源移除，isCurrent 的'搜索中...'保留
-    it('purgeStaleSearching_removesStaleKeepsCurrent', 0, () => {
-      const opts: SourceOption[] = [
-        { url: 'https://cur.com', name: '当前源', isCurrent: true, isAssociated: true, status: '搜索中...', chapterCount: -1, lastChapter: '' },
-        { url: 'https://stale.com', name: '卡死源', isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' },
-        { url: 'https://ok.com', name: '正常源', isCurrent: false, isAssociated: true, status: '', chapterCount: 50, lastChapter: '' },
-      ];
-      const swept = purgeStaleSearching(opts);
-      expect(2).assertEqual(swept.length);
-      expect('https://cur.com').assertEqual(swept[0].url);
-      expect('https://ok.com').assertEqual(swept[1].url);
-    });
-
-    it('purgeStaleSearching_noStale_returnsSameArray', 0, () => {
-      const opts: SourceOption[] = [
-        { url: 'https://ok.com', name: '正常源', isCurrent: false, isAssociated: true, status: '', chapterCount: 50, lastChapter: '' },
-      ];
-      expect(true).assertEqual(purgeStaleSearching(opts) === opts);
-    });
-
+    // 10秒兜底清扫已删除（v2.1.9）：搜索超时源改为行内"搜索超时"状态（onTimeout），不再清扫"搜索中..."
     // 缓存读写：存→读→还原一致（chapterCount/lastChapter/isAssociated/isCurrent推导）
     it('switchCache_roundtrip_saveLoadRestore', 0, () => {
       const mgr = new SwitchSourceManager();
@@ -8585,11 +8567,15 @@ export default function abilityTest() {
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
+      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        (url: string) => { timedOut.push(url); });
       expect(0).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
+      // v2.1.9：搜索超时不再静默，行内"搜索超时"回调两个源
+      expect(2).assertEqual(timedOut.length);
     });
 
     // refresh 搜索抛异常 → 源保留
@@ -8600,11 +8586,14 @@ export default function abilityTest() {
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
+      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        (url: string) => { timedOut.push(url); });
       expect(0).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
+      expect(2).assertEqual(timedOut.length);
     });
 
     // refresh 严格匹配失败（真搜到了别的书）→ 移除
@@ -8615,9 +8604,11 @@ export default function abilityTest() {
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
+      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        (url: string) => { timedOut.push(url); });
       expect(2).assertEqual(removed.length);
       expect('https://srca.com').assertEqual(removed[0]);
       expect('https://srcb.com').assertEqual(removed[1]);
@@ -8633,9 +8624,11 @@ export default function abilityTest() {
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
+      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        (url: string) => { timedOut.push(url); });
       expect(0).assertEqual(removed.length);
       expect(2).assertEqual(updated.length);
       expect('https://srca.com|800|第800章').assertEqual(updated[0]);
@@ -8658,9 +8651,11 @@ export default function abilityTest() {
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
+      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        (url: string) => { timedOut.push(url); });
       expect(0).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
     });
@@ -8707,13 +8702,57 @@ export default function abilityTest() {
       cleanupRefreshTestBook();
     });
 
-    // 并发/超时参数降档回归：串行bridge下8并发+15秒窗口
-    it('refreshTuning_concurrency8_timeouts15s', 0, () => {
+    // 并发/超时参数回归：串行bridge下8并发+10秒窗口（与搜书侧对齐）
+    it('refreshTuning_concurrency8_timeouts10s', 0, () => {
       expect(8).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
-      expect(15000).assertEqual(REFRESH_SEARCH_TIMEOUT_MS);
-      expect(15000).assertEqual(REFRESH_PROBE_TIMEOUT_MS);
+      expect(10000).assertEqual(REFRESH_SEARCH_TIMEOUT_MS);
+      expect(10000).assertEqual(REFRESH_PROBE_TIMEOUT_MS);
+    });
+
+    // v2.1.9 probeStatus：探测失败仅 chapterCount<0 时置"探测失败"，已有章节数的书保留数据不置状态
+    it('probeStatus_onlyWhenChapterCountNegative', 0, async () => {
+      seedRefreshTestSources();
+      // 未探测目标（无源code缓存）→ probeOne 早退返回false → chapterCount<0 → 置状态
+      const failItem: SearchResult = { name: '无源书', author: 'a', bookUrl: 'https://nosrc.com',
+        coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 };
+      const okFail = await probeOneStatusHarness(failItem);
+      expect(false).assertEqual(okFail);
+      expect('探测失败').assertEqual(failItem.probeStatus);
+      // 已有章节数的书探测失败：不改章节数，不置状态（有数据看数据）
+      const probedItem: SearchResult = { name: '有章书', author: 'a', bookUrl: 'https://nosrc2.com',
+        coverUrl: '', lastChapter: '旧章', sourceCount: 1, isLocal: false, chapterCount: 77 };
+      const okProbed = await probeOneStatusHarness(probedItem);
+      expect(false).assertEqual(okProbed);
+      expect(77).assertEqual(probedItem.chapterCount);
+      expect(undefined).assertEqual(probedItem.probeStatus);
+      // 探测成功 → 清空probeStatus + 更新章节数
+      const goodItem: SearchResult = { name: '成功书', author: 'a', bookUrl: 'https://hit.com',
+        coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 };
+      const okGood = await probeOneStatusHarness(goodItem);
+      expect(true).assertEqual(okGood);
+      expect(800).assertEqual(goodItem.chapterCount);
+      expect('第800章').assertEqual(goodItem.lastChapter);
+      expect('' ).assertEqual(goodItem.probeStatus);
     });
   });
+}
+
+/** v2.1.9 UT辅助：复刻 BookshelfActions.probeWorker 的 probeStatus 原地更新规则（依赖生产 probeOne） */
+async function probeOneStatusHarness(target: SearchResult): Promise<boolean> {
+  const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
+  const timed = Promise.race([
+    probeOne(engine as BookSourceEngine, '{"ut":"a"}', target).catch((): boolean => false),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
+  ]);
+  let ok = false;
+  try {
+    ok = await timed;
+    if (!ok && target.chapterCount < 0) { target.probeStatus = '探测失败'; }
+    if (ok) { target.probeStatus = ''; }
+  } catch (e) {
+    if (target.chapterCount < 0) { target.probeStatus = '探测失败'; }
+  }
+  return ok;
 }
 
 /** 白名单UT：探测返回结构（与 ProbeResult 字段一致，避免为测试导出生产类型） */

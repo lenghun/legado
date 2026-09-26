@@ -8,13 +8,17 @@ import { extractBookNameFromUri } from '../common/LocalBookImport';
 import { sortResults, SearchResult, makeSearchKey, aggregateResults } from '../common/SearchSort';
 import { showAlert } from '../common/AlertDialogHelper';
 import { SourceInfo } from '../common/BookshelfNavHelper';
+import { Storage } from '../common/Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfActions';
 const SEARCH_CONCURRENCY = 50; // 搜索worker池并发
-const SEARCH_TIMEOUT_MS = 5000; // 单源搜索超时
-const PROBE_CONCURRENCY = 30; // 章节数探测并发
-const PROBE_TIMEOUT_MS = 8000; // 单本探测超时
+const SEARCH_TIMEOUT_MS = 10000; // 单源搜索超时（与换源侧对齐10秒）
+const PROBE_CONCURRENCY = 50; // 章节数探测并发
+const PROBE_TIMEOUT_MS = 10000; // 单本探测超时（与换源侧对齐10秒）
+const SEARCH_CACHE_KEY_PREFIX = 'search_cache_'; // 搜索结果按关键词缓存
+const SEARCH_CACHE_INDEX_KEY = 'search_cache_index'; // 缓存关键词索引（LRU上限30用）
+const SEARCH_CACHE_MAX = 30; // 缓存关键词数量上限
 
 export async function pickLocalFile(refreshBookshelf: () => void): Promise<void> {
   try {
@@ -88,6 +92,17 @@ export async function doSearch(
   engine: BookSourceEngine,
 ): Promise<void> {
   if (!keyword) return;
+  // 关键词缓存秒开：命中即先铺旧结果，再走正常搜索流程随到随刷覆盖
+  const cacheKey = SEARCH_CACHE_KEY_PREFIX + keyword;
+  const cachedJson = Storage.getInstance().get(cacheKey, '');
+  if (cachedJson) {
+    try {
+      const cached = JSON.parse(cachedJson) as SearchResult[];
+      if (cached.length > 0) { setResults(cached); setOverlay(true); }
+    } catch (e) {
+      hilog.error(0x9901, TAG, 'search cache parse failed: %s', (e as Error).message);
+    }
+  }
   const localMatch = bookshelf.filter((b: BookshelfItem) =>
     b.bookName.includes(keyword) || b.author.includes(keyword) || keyword.includes(b.bookName)
   );
@@ -142,34 +157,39 @@ export async function doSearch(
     }, 100) as number);
   };
 
-  // 1. 搜索：50并发worker池（数组+游标+计数器），单源5秒超时，完成即补位
+  // 1. 搜索：50并发worker池（数组+游标+计数器），单源10秒超时，完成即补位
   const total = sources.length;
   let nextIndex = 0;
   let doneCount = 0;
+  let timeoutCount = 0; // 搜索阶段超时源计数（进度文案可见化）
   const searchWorker = async (): Promise<void> => {
     while (true) {
       if (nextIndex >= total) return;
       const source = sources[nextIndex];
       nextIndex++;
+      let timedOut = false;
       const timed = Promise.race([
         engine.search(source.code, keyword, 1).catch((e: Error): BookItem[] => {
           hilog.error(0x9901, TAG, 'searchOne fail %s: %s', source.code, e.message);
           return [];
         }),
-        new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), SEARCH_TIMEOUT_MS)),
+        new Promise<BookItem[]>((resolve) => setTimeout(() => { timedOut = true; resolve([]); }, SEARCH_TIMEOUT_MS)),
       ]);
       try {
         const items: BookItem[] = await timed;
-        for (const item of items) {
-          const info: SourceInfo = { code: source.code, name: source.name };
-          resultSourceMap.set(item.bookUrl, info);
-          const key = makeSearchKey(item.name, item.author);
-          const existing = bookMap.get(key);
-          if (existing) { existing.sourceCount++; }
-          else { bookMap.set(key, { name: item.name, author: item.author, bookUrl: item.bookUrl,
-            coverUrl: item.coverUrl, lastChapter: item.lastChapter, sourceCount: 1, isLocal: false,
-            chapterCount: -1 }); }
+        if (!timedOut) {
+          for (const item of items) {
+            const info: SourceInfo = { code: source.code, name: source.name };
+            resultSourceMap.set(item.bookUrl, info);
+            const key = makeSearchKey(item.name, item.author);
+            const existing = bookMap.get(key);
+            if (existing) { existing.sourceCount++; }
+            else { bookMap.set(key, { name: item.name, author: item.author, bookUrl: item.bookUrl,
+              coverUrl: item.coverUrl, lastChapter: item.lastChapter, sourceCount: 1, isLocal: false,
+              chapterCount: -1 }); }
+          }
         }
+        if (timedOut) { timeoutCount++; }
         scheduleRefresh();
       } catch (e) {
         hilog.error(0x9901, TAG, 'searchOne failed: %s', (e as Error).message);
@@ -184,12 +204,16 @@ export async function doSearch(
   await Promise.all(workers);
 
   if (getRefreshTimer()) { clearTimeout(getRefreshTimer()); setRefreshTimer(0); }
-  setResults(mergeLocalInto(Array.from(bookMap.values())));
-  setProgress('搜索完成'); setSearching(false);
+  const finalResults = mergeLocalInto(Array.from(bookMap.values()));
+  setResults(finalResults);
+  setProgress(`搜索完成${timeoutCount > 0 ? `，${timeoutCount}源超时` : ''}`);
+  setSearching(false);
   setTimeout(() => { if (!keyword) setProgress(''); }, 2000);
+  // 只在"搜索完成"点写缓存：最终结果数组序列化持久化+LRU上限维护
+  writeSearchCache(keyword, finalResults);
 
-  // 2. 章节数探测：搜索主流程完成后异步启动，不阻塞；30并发+8秒超时，
-  //    探测到即更新bookMap并走100ms节流刷新+重排（-1保持沉底直到成功）
+  // 2. 章节数探测：搜索主流程完成后异步启动，不阻塞；30并发+10秒超时，
+  //    探测到即更新bookMap并走100ms节流刷新+重排（-1保持沉底直到成功）；失败置probeStatus
   if (bookMap.size === 0 && !baseLocal.some((r: SearchResult) => !r.isLocal && r.bookUrl)) return;
   // 探测目标：网络结果 + 书架书（非本地），书架书已在resultSourceMap登记
   const probeTargets: SearchResult[] = [...Array.from(bookMap.values()),
@@ -207,7 +231,13 @@ export async function doSearch(
         probeOne(engine, cached.code, target).catch((): boolean => false),
         new Promise<boolean>((resolve) => setTimeout(() => resolve(false), PROBE_TIMEOUT_MS)),
       ]);
-      try { await timed; } catch (e) { /* 探测失败保持-1 */ }
+      try {
+        const ok: boolean = await timed;
+        if (!ok && target.chapterCount < 0) { target.probeStatus = '探测失败'; }
+        if (ok) { target.probeStatus = ''; }
+      } catch (e) {
+        if (target.chapterCount < 0) { target.probeStatus = '探测失败'; }
+      }
       probeDone++;
       if (probeDone === probeTargets.length) {
         // 全部探测结束：不再有增量更新，最后刷一次即可
@@ -236,4 +266,31 @@ async function probeOne(engine: BookSourceEngine, sourceCode: string, target: Se
   target.chapterCount = chapters.length;
   target.lastChapter = chapters[chapters.length - 1].name;
   return true;
+}
+
+/**
+ * 搜索结果按关键词缓存（秒开）：写最终结果快照 + 索引LRU（上限30，超出删最旧关键词）。
+ * Storage 不支持枚举 keys，用独立 index key 存关键词数组。
+ */
+function writeSearchCache(keyword: string, results: SearchResult[]): void {
+  try {
+    const storage = Storage.getInstance();
+    storage.put(SEARCH_CACHE_KEY_PREFIX + keyword, JSON.stringify(results));
+    const indexRaw = storage.get(SEARCH_CACHE_INDEX_KEY, '');
+    let keywords: string[] = [];
+    if (indexRaw) {
+      const parsed = JSON.parse(indexRaw) as string[];
+      if (Array.isArray(parsed)) { keywords = parsed; }
+    }
+    const existingIdx = keywords.indexOf(keyword);
+    if (existingIdx >= 0) { keywords.splice(existingIdx, 1); }
+    keywords.push(keyword);
+    while (keywords.length > SEARCH_CACHE_MAX) {
+      const oldest = keywords.shift();
+      if (oldest) { storage.delete(SEARCH_CACHE_KEY_PREFIX + oldest); }
+    }
+    storage.put(SEARCH_CACHE_INDEX_KEY, JSON.stringify(keywords));
+  } catch (e) {
+    hilog.error(0x9901, TAG, 'writeSearchCache failed: %s', (e as Error).message);
+  }
 }

@@ -7,7 +7,7 @@ import { SleepTimerHelper } from '../common/SleepTimerHelper';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
-import { SwitchSourceManager, SourceOption, sortSourceOptions, PANEL_SWEEP_TIMEOUT_MS } from '../common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions } from '../common/SwitchSourceManager';
 import { loadChapterListWithFallback } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
@@ -47,7 +47,6 @@ struct ReaderPage {
   @State currentPageParas: PagePara[] = []; @State readingParaIdx: number = -1;
   @State isSwipping: boolean = false; @State savedPage: number = 0;
   @State listLoading: boolean = false;
-  private switchSweepTimer: number = -1; // 换源面板10秒兜底清扫定时器
   private sleepTimerHelper: SleepTimerHelper | null = null;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
@@ -151,7 +150,6 @@ struct ReaderPage {
   }
   aboutToDisappear() {
     this.isAlive = false; this.stopSleepTimer();
-    if (this.switchSweepTimer >= 0) { clearTimeout(this.switchSweepTimer); this.switchSweepTimer = -1; }
     this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {}); this.tts.onNeedPrevChapter(() => {});
   }
 
@@ -417,13 +415,10 @@ struct ReaderPage {
     const applyProbe = (url: string, chapterCount: number, lastChapter: string) => {
       applyUpdate(url, '', undefined, chapterCount, lastChapter);
     };
-    // 10秒兜底清扫：仍在'搜索中...'的源一律移除（isCurrent 保留），防'搜索中...'卡死
-    if (this.switchSweepTimer >= 0) { clearTimeout(this.switchSweepTimer); }
-    this.switchSweepTimer = setTimeout(() => {
-      this.switchSweepTimer = -1;
-      const swept = SwitchSourceManager.purgeStaleSearching(this.sourceOptions);
-      if (swept !== this.sourceOptions) { this.sourceOptions = swept; persist(); }
-    }, PANEL_SWEEP_TIMEOUT_MS) as number;
+    // 搜索超时/异常：行内"搜索超时"状态（不移除，白名单制）
+    const applyTimeout = (url: string) => {
+      applyUpdate(url, '搜索超时');
+    };
     // 已关联源（含当前源）异步探测章节数/最新章；探测失败→保留原状（白名单制：不移除，只是这次拿不到章节数）
     for (const url of item.sourceUrls) {
       const onUpdateByIdx = (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => {
@@ -435,8 +430,8 @@ struct ReaderPage {
       this.controls.getSwitchSourceMgr().probeAssociatedSource(item, url, this.sourceOptions, onUpdateByIdx)
         .catch(() => { /* 探测异常：保留原状，不移除 */ });
     }
-    // 后台全量刷新：全部启用源重搜（8并发）→严格匹配失败才移除→探测（8并发，失败保留），随到随刷覆盖缓存旧数据
-    this.controls.refreshAllSources(bookKey, applyProbe, removeSource);
+    // 后台全量刷新：全部启用源重搜（8并发）→严格匹配失败才移除→探测（8并发，失败保留），随到随刷覆盖缓存旧数据；搜索超时/异常置行内"搜索超时"
+    this.controls.refreshAllSources(bookKey, applyProbe, removeSource, applyTimeout);
   }
   private async selectSource(opt: SourceOption, idx: number): Promise<void> {
     await this.controls.selectSource(opt, idx, this.params.bookKey, this.sourceOptions,

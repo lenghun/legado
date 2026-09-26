@@ -39,12 +39,13 @@ export class ReaderPageControls {
     this.switchSourceMgr.saveCachedOptions(bookKey, opts);
   }
 
-  /** 后台全量刷新：全部源重搜+严格匹配+探测，随到随刷（url寻址防漂移） */
+  /** 后台全量刷新：全部源重搜+严格匹配+探测，随到随刷（url寻址防漂移）；超时/异常走onTimeout */
   refreshAllSources(bookKey: string,
     onUpdate: (url: string, chapterCount: number, lastChapter: string) => void,
-    onMiss: (url: string) => void): void {
+    onMiss: (url: string) => void,
+    onTimeout: (url: string) => void): void {
     const item = BookshelfManager.getInstance().getItem(bookKey);
-    if (item) { this.switchSourceMgr.refreshAllSources(item, onUpdate, onMiss); }
+    if (item) { this.switchSourceMgr.refreshAllSources(item, onUpdate, onMiss, onTimeout); }
   }
 
   autoSearchUnassociated(bookKey: string, opts: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean) => void): void {

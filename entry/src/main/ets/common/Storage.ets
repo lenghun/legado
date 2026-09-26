@@ -52,6 +52,16 @@ export class Storage {
     }
   }
 
+  delete(key: string): void {
+    if (!this.prefs) return;
+    try {
+      this.prefs.deleteSync(key);
+      this.prefs.flush();
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'delete failed: %s', String(e));
+    }
+  }
+
   has(key: string): boolean {
     if (!this.prefs) return false;
     try {
