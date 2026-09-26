@@ -133,6 +133,7 @@ struct ReaderPage {
   }
   private setChapter(idx: number): void {
     const clamped = Math.max(0, Math.min(idx, Math.max(0, this.params.totalChapters - 1)));
+    FileLogger.getInstance().log(TAG, `[setChapter] ${this.currentIdx}→${clamped} (req=${idx})`);
     this.currentIdx = clamped; this.savedPage = 0;
     if (this.params.bookKey) {
       const chapterName = this.params.chapterList && clamped < this.params.chapterList.length
@@ -143,12 +144,14 @@ struct ReaderPage {
   private nextChapter(): void { if (this.currentIdx < this.params.totalChapters - 1) { this.setChapter(this.currentIdx + 1); this.loadContent(); } }
   private prevChapter(): void { if (this.currentIdx > 0) { this.setChapter(this.currentIdx - 1); this.loadContent(); } }
   onBackPress(): boolean {
+    FileLogger.getInstance().log(TAG, `[onBackPress] showSwitchPanel=${this.showSwitchPanel} showControls=${this.showControls} isListening=${this.isListening} ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages}`);
     if (this.showSwitchPanel) { this.showSwitchPanel = false; return true; }
     if (this.showControls) { this.showControls = false; return true; }
     if (this.isListening) { this.togglePlay(); return true; }
     return false;
   }
   aboutToDisappear() {
+    FileLogger.getInstance().log(TAG, `[aboutToDisappear] isAlive→false ch=${this.currentIdx} isListening=${this.isListening}`);
     this.isAlive = false; this.stopSleepTimer();
     this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {}); this.tts.onNeedPrevChapter(() => {});
   }
@@ -167,7 +170,8 @@ struct ReaderPage {
         const cache = ContentCache.getInstance(); text = cache.getChapterContent(url) || '';
         if (!text) { text = await this.engine.chapterContent(this.params.sourceCode, url) || ''; if (text) cache.putChapterContent(url, text); }
       }
-      if (!this.isAlive) return;
+      if (!this.isAlive) { FileLogger.getInstance().log(TAG, `[loadContent] abort isAlive=false ch=${this.currentIdx}`); return; }
+      FileLogger.getInstance().log(TAG, `[loadContent] ok ch=${this.currentIdx} len=${text.length} src=${this.params.sourceCode}`);
       text = sanitizeChapterHtml(text); this.content = text;
       this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
       const chName = this.params.chapterList[this.currentIdx].name;
@@ -180,7 +184,10 @@ struct ReaderPage {
       this.updateAVSession();
       if (this.autoContinue && this.content) { this.speakChapter(); this.isListening = true; }
       else if (this.autoContinue && !this.content) { setTimeout(() => { this.handlePageComplete(); }, 0); }
-    } catch (e) { this.errorMsg = ''; this.content = ''; this.paragraphs = []; this.autoContinue = false; }
+    } catch (e) {
+      FileLogger.getInstance().logCritical(TAG, `[loadContent] CATCH ch=${this.currentIdx} url=${this.params.chapterList[this.currentIdx]?.url || ''} err=${(e as Error).message}`);
+      this.errorMsg = ''; this.content = ''; this.paragraphs = []; this.autoContinue = false;
+    }
     finally { this.loading = false; }
   }
 
@@ -244,7 +251,7 @@ struct ReaderPage {
       FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] FAILED: ${(e as Error).message}`);
     }
   }
-  private speakChapter(): void { speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx); }
+  private speakChapter(): void { FileLogger.getInstance().log(TAG, `[speakChapter] ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages} paras=${this.pageContent?.length || 0}`); speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx); }
   private preloadNextPageText(): void { preloadNextPageText(this.tts, this.pageContent, this.currentPage, this.totalPages); }
   private calcPageLayout(): void {
     const result = calcPageLayout(this.statusBarInset, this.FONT_SIZE, this.LINE_HEIGHT,
