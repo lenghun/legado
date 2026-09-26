@@ -398,6 +398,7 @@ struct ReaderPage {
     }.width('100%').height('100%').expandSafeArea()
   }
   private openSwitchPanel(): void {
+    FileLogger.getInstance().log(TAG, `[openSwitchPanel] bookKey=${this.params.bookKey} ch=${this.currentIdx}`);
     if (!this.params.bookKey) { return; }
     const bookKey = this.params.bookKey;
     const item = BookshelfManager.getInstance().getItem(bookKey);
@@ -447,6 +448,7 @@ struct ReaderPage {
       () => { this.showSwitchPanel = false; });
   }
   private async switchSource(bookKey: string, newSourceUrl: string): Promise<void> {
+    FileLogger.getInstance().log(TAG, `[switchSource] begin bookKey=${bookKey} newUrl=${newSourceUrl} fromCh=${this.currentIdx} name=${this.params.chapterList?.[this.currentIdx]?.name || ''}`);
     const savedChapterName = this.params.chapterList?.[this.currentIdx]?.name || '';
     await this.controls.switchSource(bookKey, newSourceUrl, this.params.sourceCode, this.params.bookUrl,
       this.currentIdx, this.params.chapterList, savedChapterName, this.isAlive,

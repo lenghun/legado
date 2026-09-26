@@ -5,6 +5,7 @@ import { BookSourceEngine, BookItem } from './BookSourceEngine';
 import type { IBookSourceEngine } from './IBookSourceEngine';
 import { Storage } from './Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { FileLogger } from './FileLogger';
 
 const TAG = 'SwitchSourceManager';
 const DOMAIN = 0x9901;
@@ -126,6 +127,7 @@ export class SwitchSourceManager {
     const options: SourceOption[] = [];
     try {
       const json = Storage.getInstance().get(CACHE_KEY_PREFIX + bookKey, '');
+      FileLogger.getInstance().log(TAG, `[loadCached] bookKey=${bookKey} hasJson=${!!json}`);
       if (json) {
         const entries = JSON.parse(json) as CachedSourceEntry[];
         const currentUrl = BookshelfManager.getInstance().getActiveSourceUrl(bookKey);
@@ -143,6 +145,7 @@ export class SwitchSourceManager {
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'loadCachedOptions failed: %s', String(e));
     }
+    FileLogger.getInstance().log(TAG, `[loadCached] parsed ${options.length} options`);
     // 缓存之外新增的启用源（新导入的书源等）补一行'搜索中...'，等全量刷新覆盖
     if (options.length > 0) {
       const item = BookshelfManager.getInstance().getItem(bookKey);
@@ -164,6 +167,7 @@ export class SwitchSourceManager {
   /** 写缓存：按 bookKey 持久化当前列表快照 */
   saveCachedOptions(bookKey: string, options: SourceOption[]): void {
     if (!bookKey) return;
+    FileLogger.getInstance().log(TAG, `[saveCache] bookKey=${bookKey} count=${options.length}`);
     const entries: CachedSourceEntry[] = [];
     for (const o of options) {
       entries.push({ url: o.url, name: o.name, isAssociated: o.isAssociated, chapterCount: o.chapterCount, lastChapter: o.lastChapter });
@@ -231,11 +235,12 @@ export class SwitchSourceManager {
         try {
           const timed = Promise.race([
             this.engine.search(source.code, item.bookName, 1).catch((): BookItem[] => { return []; }),
-            new Promise<BookItem[]>((resolve) => setTimeout(() => { timedOut = true; resolve([]); }, REFRESH_SEARCH_TIMEOUT_MS)),
+            new Promise<BookItem[]>((resolve) => setTimeout(() => { timedOut = true; FileLogger.getInstance().log(TAG, `[refresh.search TIMEOUT] ${source.url} >${REFRESH_SEARCH_TIMEOUT_MS}ms`); resolve([]); }, REFRESH_SEARCH_TIMEOUT_MS)),
           ]);
           const items: BookItem[] = await timed;
           if (!timedOut) {
             const v = judgeRefreshSearch(items, item.bookName);
+            FileLogger.getInstance().log(TAG, `[refresh.search] ${source.name} verdict=${v.verdict} items=${items.length}`);
             if (v.verdict === 'hit') { hit = true; hitBookUrl = v.bookUrl; }
             else if (v.verdict === 'miss') { onMiss(source.url); continue; }
             // v.verdict === 'keep'（无结果但未超时）：保留原状，不移除
@@ -258,6 +263,7 @@ export class SwitchSourceManager {
     const workerCount = Math.min(Math.max(REFRESH_CONCURRENCY, 1), total);
     for (let i = 0; i < workerCount; i++) { workers.push(searchWorker()); }
     await Promise.all(workers);
+    FileLogger.getInstance().log(TAG, `[refresh.search done] hits=${hits.length}/${total}`);
 
     // 阶段2：探测章节数+末章名，8并发worker池，单源15秒超时；失败/超时保留原状
     let probeNext = 0;
@@ -271,14 +277,16 @@ export class SwitchSourceManager {
         const bookUrl = stored || hit.bookUrl;
         const timed = Promise.race([
           this.probeSourceChapterInfo(srcMgr, hit.url, bookUrl),
-          new Promise<ProbeResult>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), REFRESH_PROBE_TIMEOUT_MS)),
+          new Promise<ProbeResult>((resolve) => setTimeout(() => { FileLogger.getInstance().log(TAG, `[refresh.probe TIMEOUT] ${hit.url} >${REFRESH_PROBE_TIMEOUT_MS}ms`); resolve({ chapterCount: -1, lastChapter: '' }); }, REFRESH_PROBE_TIMEOUT_MS)),
         ]);
         const probed = await timed;
+        FileLogger.getInstance().log(TAG, `[refresh.probe] ${hit.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
         if (probed.chapterCount < 0) {
           // 探测失败/超时：这次拿不到章节数不代表源坏了 → 保留原状，不移除
           continue;
         }
         BookshelfManager.getInstance().addBook(item.bookName, item.author, hit.url, bookUrl, '');
+        FileLogger.getInstance().log(TAG, `[refresh.assoc] ${hit.url} bookUrl=${bookUrl}`);
         onUpdate(hit.url, probed.chapterCount, probed.lastChapter);
       }
     };
@@ -298,6 +306,8 @@ export class SwitchSourceManager {
    * isCurrent 的源永不移除。原地修改 options（面板 @State 数组复用），返回 true 表示有移除发生。
    */
   static removeSourceOption(options: SourceOption[], url: string): boolean {
+    // [diag] 移除是唯一"源消失"路径，必打日志
+    FileLogger.getInstance().log(TAG, `[removeSource] url=${url} count=${options.length}`);
     let removed = false;
     const kept: SourceOption[] = [];
     for (const o of options) {
@@ -360,19 +370,22 @@ export class SwitchSourceManager {
 
   /** 探测已关联源（含当前源）的章节数/最新章；探测失败（chapterCount<0）返回 false——调用方保留原状（白名单制：不移除） */
   async probeAssociatedSource(item: BookshelfItem, url: string, options: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => void): Promise<boolean> {
+    FileLogger.getInstance().log(TAG, `[probeAssoc] begin ${url}`);
     const srcMgr = BookSourceManager.getInstance();
     const bookUrl = BookshelfManager.getInstance().getBookUrl(item.bookKey, url);
-    if (!bookUrl) return false;
+    if (!bookUrl) { FileLogger.getInstance().log(TAG, `[probeAssoc] no bookUrl ${url}`); return false; }
     const timed = Promise.race([
       this.probeSourceChapterInfo(srcMgr, url, bookUrl),
-      new Promise<ProbeResult>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), PROBE_TIMEOUT_MS)),
+      new Promise<ProbeResult>((resolve) => setTimeout(() => { FileLogger.getInstance().log(TAG, `[probeAssoc TIMEOUT] ${url} >${PROBE_TIMEOUT_MS}ms`); resolve({ chapterCount: -1, lastChapter: '' }); }, PROBE_TIMEOUT_MS)),
     ]);
     const probed = await timed;
     const idx = options.findIndex((o: SourceOption) => o.url === url);
     if (idx < 0) return false;
     if (probed.chapterCount < 0) {
+      FileLogger.getInstance().log(TAG, `[probeAssoc FAIL] ${url} count=-1`);
       return false; // 探测失败：白名单制，调用方不移除，保留原状
     }
+    FileLogger.getInstance().log(TAG, `[probeAssoc ok] ${url} count=${probed.chapterCount} last=${probed.lastChapter}`);
     onUpdate(idx, '', undefined, probed.chapterCount, probed.lastChapter);
     return true;
   }
@@ -380,6 +393,7 @@ export class SwitchSourceManager {
   async selectSource(opt: SourceOption, idx: number, bookKey: string, onUpdate: (idx: number, status: string, isAssociated?: boolean) => void, onSwitch: (bookKey: string, url: string) => void, onClose: () => void): Promise<void> {
     const item = BookshelfManager.getInstance().getItem(bookKey);
     if (!item) return;
+    FileLogger.getInstance().log(TAG, `[selectSource] ${opt.name} url=${opt.url} isAssociated=${opt.isAssociated} status=${opt.status}`);
     if (opt.isAssociated) {
       onSwitch(bookKey, opt.url); onClose(); return;
     }
@@ -387,17 +401,20 @@ export class SwitchSourceManager {
     onUpdate(idx, '搜索中...');
     const srcMgr = BookSourceManager.getInstance();
     const sourceCode = srcMgr.getSourceCode(opt.url);
-    if (!sourceCode) { onUpdate(idx, '未找到'); return; }
+    if (!sourceCode) { FileLogger.getInstance().log(TAG, `[selectSource] no sourceCode ${opt.url}`); onUpdate(idx, '未找到'); return; }
     try {
       const results = await this.engine.search(sourceCode, item.bookName, 1);
+      FileLogger.getInstance().log(TAG, `[selectSource] search ${opt.name} results=${results.length}`);
       if (results.length === 0) { onUpdate(idx, '未找到'); return; }
       // 严格书名匹配：不一致直接丢弃
       const match = results.find((b: BookItem) => isStrictNameMatch(b.name, item.bookName));
-      if (!match) { onUpdate(idx, '未找到'); return; }
+      if (!match) { FileLogger.getInstance().log(TAG, `[selectSource] strict MISS ${opt.name} got=${results.map((b: BookItem): string => b.name).join('|')}`); onUpdate(idx, '未找到'); return; }
       BookshelfManager.getInstance().addBook(item.bookName, item.author, opt.url, match.bookUrl, match.coverUrl);
+      FileLogger.getInstance().log(TAG, `[selectSource] assoc ok ${opt.name} bookUrl=${match.bookUrl}`);
       onUpdate(idx, '已找到', true);
       setTimeout(() => { onSwitch(bookKey, opt.url); onClose(); }, 800);
     } catch (e) {
+      FileLogger.getInstance().log(TAG, `[selectSource] CATCH ${opt.name} err=${(e as Error).message}`);
       onUpdate(idx, '未找到');
     }
   }
