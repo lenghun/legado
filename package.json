@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "dependency-cruiser": "^18.4.0",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,0 +1,19 @@
+module.exports = {
+  forbidden: [
+    // INV-01: UI层不得直接依赖引擎实现
+    { name: "pages-not-import-engines", severity: "error",
+      from: { path: "^entry/src/main/ets/pages" },
+      to:   { path: "^entry/src/main/ets/common/(BookSourceEngine|HttpHelper|ContentCache|SourceParser)\\.ets$" } },
+    // INV-02: 依赖图无环
+    { name: "no-circular", severity: "warn",
+      from: {}, to: { circular: true } },
+  ],
+  options: {
+    doNotFollow: { path: "node_modules" },
+    includeOnly: { path: "^entry/src/main/ets" },
+    moduleSystems: ["es6"],
+    tsPreCompilationDeps: true,
+    enhancedResolveOptions: { extensions: [".ets", ".ts"] },
+    progress: { type: "none" }
+  }
+};
