@@ -1,0 +1,36 @@
+schema: spec-driven
+
+context: |
+  开源听书：HarmonyOS NEXT 6.1+ 小说听书App（ArkTS严格模式）
+  - Bundle: com.opensource.audiobook, API 24
+  - 语言: ArkTS（禁any/unknown/delete/Set；每文件<500行）
+  - 架构: 业务逻辑在common/，UI在pages/（薄层）；SSOT双统一入口setPage/setChapter
+  - 铁律: 修改代码前必读 AGENTS.md + docs/architecture/invariants.md（INV-01~07架构不变量）
+  - 门禁: 改码后必须跑 npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs（违例=红不许交付）
+  - 文档优先: 改功能先改文档（用例→分析→设计→编码→验证→同步）
+  - 匹配双规: 搜书模糊/换源严格(isStrictNameMatch trim全等)
+  - 换源白名单制: 超时/异常/探测失败保留原状,唯一移除路径=judgeRefreshSearch miss
+  - TTS状态机只许requestStopThen统一入口驱动,禁碰TTSManager/TTSStateMachineFlow内部
+  - 版本号三处同步(app.json5+StyleSpec.ets+Ability.test.ets)由父agent用Python改
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
