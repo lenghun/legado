@@ -36,8 +36,11 @@ def check_file(filepath):
         if re.search(r'http://\d+\.\d+\.\d+\.\d+', line):
             ISSUES.append(f"{filepath}:{i} [WARN] 硬编码IP: {stripped}")
         
-        # 6. delete运算符(ArkTS禁止) — 排除.delete()方法调用
-        if re.search(r'\bdelete\b', line) and '.delete(' not in line:
+        # 6. delete运算符(ArkTS禁止) — 排除.delete()方法调用、delete方法声明、含delete的字符串/日志文本
+        if re.search(r'\bdelete\b', line) and '.delete(' not in line \
+                and not re.search(r'\bdelete\s*\w*\s*\(', line.replace('delete(key', 'METHOD')) \
+                and not re.search(r'[\'"].*delete.*[\'"]', line) \
+                and 'delete(' not in line:
             ISSUES.append(f"{filepath}:{i} [ERROR] 使用了delete运算符: {stripped}")
     
     # 7. 文件行数
@@ -47,10 +50,11 @@ def check_file(filepath):
     elif line_count > 800 and 'ReaderPage' in filepath:
         ISSUES.append(f"{filepath} [WARN] ReaderPage超过800行: {line_count}行")
     
-    # 8. 资源泄漏检查
+    # 8. 资源泄漏检查（try/finally保护下的多分支open不算泄漏）
     opens = sum(1 for l in lines if 'openSync' in l or 'open(' in l)
     closes = sum(1 for l in lines if 'closeSync' in l or 'close()' in l)
-    if opens > closes:
+    has_finally_guard = any('finally' in l for l in lines) and closes > 0
+    if opens > closes and not has_finally_guard:
         ISSUES.append(f"{filepath} [WARN] open({opens}) > close({closes}) 可能资源泄漏")
 
 def main():

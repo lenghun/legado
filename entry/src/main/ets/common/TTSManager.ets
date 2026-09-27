@@ -61,8 +61,7 @@ export class TTSManager {
   private pendingStartChunk: number = 0;
   private nextChunks: string[] = [];
   private nextChunkParaMap: number[][] = [];
-  // ─── v2.0.5 三状态机 + 停稳协议 ───
-  private machineState: TtsState = TtsState.IDLE;
+    private machineState: TtsState = TtsState.IDLE;
   private pendingAction: (() => void) | null = null;
   private pendingActionName: string = '';
   private stopSettleTimerId: number = -1;
@@ -164,8 +163,7 @@ export class TTSManager {
     await this.init();
   }
 
-  // ─── 停稳协议核心 ───
-
+  
   /**
    * requestStopThen: 所有"停+（可选）读"场景的统一入口。
    * 1. SPEAKING/STOPPING（引擎在）→ state=STOPPING + pendingAction=action + engine.stop() + 起settleTimer
@@ -238,8 +236,7 @@ export class TTSManager {
     }
   }
 
-  // ─── 外部接口（签名不变，内部走停稳协议） ───
-
+  
   /**
    * speak: 用户想听 → 更新chunks + requestStopThen(读targetChunk)
    * 先停稳旧请求（吸收余波），再读新文本第startChunk段。
@@ -285,8 +282,7 @@ export class TTSManager {
 
   getCurrentParagraphIdx(): number { return getParagraphIdx(this.chunkParaMap, Math.max(0, this.targetChunk)); }
 
-  // ─── 状态机核心路径 ───
-
+  
   /**
    * speakTargetChunk: 读targetChunk指向的段落。
    * 只在非STOPPING时调（STOPPING期间的一切speak由pendingAction在停稳后执行）。
