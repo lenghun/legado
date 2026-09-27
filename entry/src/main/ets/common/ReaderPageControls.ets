@@ -48,11 +48,6 @@ export class ReaderPageControls {
     if (item) { this.switchSourceMgr.refreshAllSources(item, onUpdate, onMiss, onTimeout); }
   }
 
-  autoSearchUnassociated(bookKey: string, opts: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean) => void): void {
-    const item = BookshelfManager.getInstance().getItem(bookKey);
-    if (item) { this.switchSourceMgr.autoSearchUnassociated(item, opts, onUpdate); }
-  }
-
   async selectSource(opt: SourceOption, idx: number, bookKey: string, sourceOptions: SourceOption[],
     onUpdate: (opts: SourceOption[]) => void, onSwitch: (bookKey: string, url: string) => void, onClose: () => void): Promise<void> {
     await this.switchSourceMgr.selectSource(opt, idx, bookKey,

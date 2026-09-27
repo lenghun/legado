@@ -325,31 +325,6 @@ export class SwitchSourceManager {
    * 不再需要10秒兜底清扫"搜索中..."。
    */
 
-  // ---------------- 自动搜索未关联源（保留API，严格匹配同步收紧） ----------------
-
-  async autoSearchUnassociated(item: BookshelfItem, options: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => void): Promise<void> {
-    const srcMgr = BookSourceManager.getInstance();
-    const promises = options.map(async (opt: SourceOption, idx: number) => {
-      if (opt.isAssociated || opt.isCurrent) return;
-      const sourceCode = srcMgr.getSourceCode(opt.url);
-      if (!sourceCode) { onUpdate(idx, '未找到'); return; }
-      try {
-        const results = await this.engine.search(sourceCode, item.bookName, 1);
-        if (results.length === 0) { onUpdate(idx, '未找到'); return; }
-        // 严格书名匹配：不一致直接丢弃（不搞相似度、不取results[0]兜底）
-        const match = results.find((b: BookItem) => isStrictNameMatch(b.name, item.bookName));
-        if (!match) { onUpdate(idx, '未找到'); return; }
-        BookshelfManager.getInstance().addBook(item.bookName, item.author, opt.url, match.bookUrl, match.coverUrl);
-        // 命中后追加探测章节数/最新章（静默降级，不影响面板）
-        const probed = await this.probeSourceChapterInfo(srcMgr, opt.url, match.bookUrl);
-        onUpdate(idx, '已找到', true, probed.chapterCount, probed.lastChapter);
-      } catch (e) {
-        onUpdate(idx, '未找到');
-      }
-    });
-    await Promise.all(promises);
-  }
-
   /** 探测单源章节数和最新章名（bookInfo→chapterList），失败静默降级为 -1/空串 */
   async probeSourceChapterInfo(srcMgr: BookSourceManager, url: string, bookUrl: string): Promise<ProbeResult> {
     const fallback: ProbeResult = { chapterCount: -1, lastChapter: '' };
