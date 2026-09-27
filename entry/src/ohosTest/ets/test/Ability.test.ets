@@ -47,7 +47,7 @@ import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
-import { SwitchSourceManager, SourceOption, sortSourceOptions, isStrictNameMatch, removeSourceOption, judgeRefreshSearch, REFRESH_SEARCH_TIMEOUT_MS, REFRESH_PROBE_TIMEOUT_MS, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions, isStrictNameMatch, removeSourceOption, judgeRefreshSearch, isNoticeChapter, REFRESH_SEARCH_TIMEOUT_MS, REFRESH_PROBE_TIMEOUT_MS, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
 import { probeOne } from '../../../main/ets/pages/BookshelfActions';
 import { BookItem, BookInfo, ChapterItem, BookSource } from '../../../main/ets/common/BookSourceTypes';
 import { IBookSourceEngine } from '../../../main/ets/common/IBookSourceEngine';
@@ -7742,7 +7742,7 @@ export default function abilityTest() {
     });
 
     it('APP_VERSION_isCurrentVersion_2_1_5', 0, () => {
-          expect('2.1.9').assertEqual(APP_VERSION);
+          expect('2.2.0').assertEqual(APP_VERSION);
     });
   });
 
@@ -8660,53 +8660,22 @@ export default function abilityTest() {
       expect(0).assertEqual(updated.length);
     });
 
-    // probeAssociatedSource 失败 → 不移除（返回 false 仅为"这次拿不到章节数"）
-    it('probeAssociatedSource_fail_returnsFalseButCallerKeeps', 0, async () => {
-      seedRefreshTestSources();
-      registerRefreshTestBook();
-      const engine = new RefreshTestEngine(() => Promise.resolve([]),
-        () => Promise.resolve({ chapterCount: -1, lastChapter: '' }));
-      const mgr = new SwitchSourceManager();
-      mgr.setEngineForTest(engine);
-      const item = BookshelfManager.getInstance().getItem(BookshelfManager.makeBookKey('剑徒之路', '情何以甚'));
-      if (!item) { expect(true).assertEqual(false); return; }
-      const opts: SourceOption[] = [
-        { url: 'https://srca.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
-      ];
-      const onUpdated: number[] = [];
-      const ok = await mgr.probeAssociatedSource(item, 'https://srca.com', opts,
-        (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => { onUpdated.push(idx); });
-      expect(false).assertEqual(ok);
-      expect(0).assertEqual(onUpdated.length);
-      expect(1).assertEqual(opts.length); // 调用方（白名单制）不移除
-      cleanupRefreshTestBook();
-    });
-
-    // probeAssociatedSource 成功 → onUpdate 带章节数，返回 true
-    it('probeAssociatedSource_success_returnsTrueWithChapters', 0, async () => {
-      seedRefreshTestSources();
-      registerRefreshTestBook();
-      const engine = new RefreshTestEngine(() => Promise.resolve([]));
-      const mgr = new SwitchSourceManager();
-      mgr.setEngineForTest(engine);
-      const item = BookshelfManager.getInstance().getItem(BookshelfManager.makeBookKey('剑徒之路', '情何以甚'));
-      if (!item) { expect(true).assertEqual(false); return; }
-      const opts: SourceOption[] = [
-        { url: 'https://srca.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' },
-      ];
-      const got: number[] = [];
-      const ok = await mgr.probeAssociatedSource(item, 'https://srca.com', opts,
-        (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => { got.push(idx); });
-      expect(true).assertEqual(ok);
-      expect(1).assertEqual(got.length);
-      cleanupRefreshTestBook();
-    });
-
     // 并发/超时参数回归：串行bridge下8并发+10秒窗口（与搜书侧对齐）
     it('refreshTuning_concurrency8_timeouts10s', 0, () => {
       expect(8).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
       expect(10000).assertEqual(REFRESH_SEARCH_TIMEOUT_MS);
       expect(10000).assertEqual(REFRESH_PROBE_TIMEOUT_MS);
+    });
+
+    // 末章名公告过滤：镜像站把VIP上架公告挂在目录尾，显示层不展示（数据不动）
+    it('isNoticeChapter_filtersNoticeLastChapters', 0, () => {
+      expect(false).assertEqual(isNoticeChapter('第10章 xxx'));
+      expect(true).assertEqual(isNoticeChapter('《xx》正式上架vip'));
+      expect(true).assertEqual(isNoticeChapter('vip'));
+      expect(false).assertEqual(isNoticeChapter(''));
+      expect(true).assertEqual(isNoticeChapter('活动公告'));
+      // 空白/trim兜底
+      expect(false).assertEqual(isNoticeChapter('   '));
     });
 
     // v2.1.9 probeStatus：探测失败仅 chapterCount<0 时置"探测失败"，已有章节数的书保留数据不置状态
@@ -8844,7 +8813,7 @@ function seedRefreshTestSources(): void {
   }
 }
 
-/** 白名单UT：把测试源注册进书架（probeAssociatedSource 需要 getBookUrl 命中） */
+/** 白名单UT：把测试源注册进书架（refreshAllSources 命中测试用） */
 function registerRefreshTestBook(): void {
   BookshelfManager.getInstance().addBook('剑徒之路', '情何以甚', 'https://srca.com', 'https://book.example.com/jt', '');
 }

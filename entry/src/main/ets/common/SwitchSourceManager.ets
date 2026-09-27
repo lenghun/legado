@@ -10,8 +10,7 @@ import { FileLogger } from './FileLogger';
 const TAG = 'SwitchSourceManager';
 const DOMAIN = 0x9901;
 const CACHE_KEY_PREFIX = 'switch_source_cache_';
-export const SEARCH_TIMEOUT_MS = 5000; // 单源搜索超时（与BookshelfActions对齐）
-export const PROBE_TIMEOUT_MS = 8000; // 章节探测超时
+const SEARCH_TIMEOUT_MS = 5000; // 单源搜索超时（与BookshelfActions对齐）
 const REFRESH_CONCURRENCY = 8; // 全量刷新搜索并发（worker池，串行WebView bridge下高并发只会排队超时）
 const PROBE_CONCURRENCY = 8; // 章节探测并发（worker池）
 export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发降档（生产代码不使用）
@@ -368,28 +367,6 @@ export class SwitchSourceManager {
     }
   }
 
-  /** 探测已关联源（含当前源）的章节数/最新章；探测失败（chapterCount<0）返回 false——调用方保留原状（白名单制：不移除） */
-  async probeAssociatedSource(item: BookshelfItem, url: string, options: SourceOption[], onUpdate: (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => void): Promise<boolean> {
-    FileLogger.getInstance().log(TAG, `[probeAssoc] begin ${url}`);
-    const srcMgr = BookSourceManager.getInstance();
-    const bookUrl = BookshelfManager.getInstance().getBookUrl(item.bookKey, url);
-    if (!bookUrl) { FileLogger.getInstance().log(TAG, `[probeAssoc] no bookUrl ${url}`); return false; }
-    const timed = Promise.race([
-      this.probeSourceChapterInfo(srcMgr, url, bookUrl),
-      new Promise<ProbeResult>((resolve) => setTimeout(() => { FileLogger.getInstance().log(TAG, `[probeAssoc TIMEOUT] ${url} >${PROBE_TIMEOUT_MS}ms`); resolve({ chapterCount: -1, lastChapter: '' }); }, PROBE_TIMEOUT_MS)),
-    ]);
-    const probed = await timed;
-    const idx = options.findIndex((o: SourceOption) => o.url === url);
-    if (idx < 0) return false;
-    if (probed.chapterCount < 0) {
-      FileLogger.getInstance().log(TAG, `[probeAssoc FAIL] ${url} count=-1`);
-      return false; // 探测失败：白名单制，调用方不移除，保留原状
-    }
-    FileLogger.getInstance().log(TAG, `[probeAssoc ok] ${url} count=${probed.chapterCount} last=${probed.lastChapter}`);
-    onUpdate(idx, '', undefined, probed.chapterCount, probed.lastChapter);
-    return true;
-  }
-
   async selectSource(opt: SourceOption, idx: number, bookKey: string, onUpdate: (idx: number, status: string, isAssociated?: boolean) => void, onSwitch: (bookKey: string, url: string) => void, onClose: () => void): Promise<void> {
     const item = BookshelfManager.getInstance().getItem(bookKey);
     if (!item) return;
@@ -433,4 +410,14 @@ export class SwitchSourceManager {
       return s;
     });
   }
+}
+
+/**
+ * 公告类"末章"不展示：镜像站把VIP上架公告挂在目录尾当最新章节（纯显示层判断，数据不动）
+ */
+export function isNoticeChapter(name: string): boolean {
+  const n = name.trim();
+  if (!n) return false;
+  const KW = ['上架', '公告', '订阅', 'vip', 'VIP', '活动', '限免', '通知', '鸣谢'];
+  return KW.some((k: string): boolean => n.includes(k));
 }

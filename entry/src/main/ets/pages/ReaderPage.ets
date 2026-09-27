@@ -427,17 +427,6 @@ struct ReaderPage {
     const applyTimeout = (url: string) => {
       applyUpdate(url, '搜索超时');
     };
-    // 已关联源（含当前源）异步探测章节数/最新章；探测失败→保留原状（白名单制：不移除，只是这次拿不到章节数）
-    for (const url of item.sourceUrls) {
-      const onUpdateByIdx = (idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => {
-        // probeAssociatedSource 传入的是 options 当前快照下标，url 从快照取，防重排漂移
-        const probedOpts = this.sourceOptions;
-        if (idx < 0 || idx >= probedOpts.length) { return; }
-        applyUpdate(probedOpts[idx].url, status, isAssociated, chapterCount, lastChapter);
-      };
-      this.controls.getSwitchSourceMgr().probeAssociatedSource(item, url, this.sourceOptions, onUpdateByIdx)
-        .catch(() => { /* 探测异常：保留原状，不移除 */ });
-    }
     // 后台全量刷新：全部启用源重搜（8并发）→严格匹配失败才移除→探测（8并发，失败保留），随到随刷覆盖缓存旧数据；搜索超时/异常置行内"搜索超时"
     this.controls.refreshAllSources(bookKey, applyProbe, removeSource, applyTimeout);
   }

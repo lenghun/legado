@@ -1,4 +1,5 @@
 import { SearchResult, makeSearchKey } from '../../common/SearchSort';
+import { isNoticeChapter } from '../../common/SwitchSourceManager';
 import { BookshelfManager } from '../../common/BookshelfManager';
 import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TAG_FONT_SIZE, META_FONT_SIZE, AUTHOR_FONT_SIZE, HINT_SMALL_FONT_SIZE,
@@ -61,7 +62,7 @@ export struct SearchResultsList {
         } else if (item.probeStatus) {
           Text(item.probeStatus).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
         }
-        if (item.lastChapter) {
+        if (item.lastChapter && !isNoticeChapter(item.lastChapter)) {
           Text(item.lastChapter).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(2)
         }
       }

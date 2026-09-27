@@ -1,4 +1,4 @@
-import { SourceOption } from '../../common/SwitchSourceManager';
+import { SourceOption, isNoticeChapter } from '../../common/SwitchSourceManager';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   TOP_BAR_PADDING_H, LOADING_HINT_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
@@ -65,7 +65,7 @@ export struct SwitchSourcePanel {
                   if (opt.chapterCount >= 0) {
                     Text(opt.chapterCount + '章').fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
                   }
-                  if (opt.lastChapter) {
+                  if (opt.lastChapter && !isNoticeChapter(opt.lastChapter)) {
                     Text(opt.lastChapter).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(2)
                   }
                 }
