@@ -1,4 +1,4 @@
-﻿import { window } from '@kit.ArkUI';
+import { window } from '@kit.ArkUI';
 import { showAlert } from '../common/AlertDialogHelper';
 import { BookSourceManager, BookSource } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';

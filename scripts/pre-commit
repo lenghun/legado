@@ -10,6 +10,17 @@ export DEVECO_SDK_HOME="E:/soft/DevEco Studio/sdk"
 HVIGORW="E:/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat"
 TIMEOUT_SEC=120
 
+# INV guard: dependency-cruiser architecture invariants (blocks commit on error)
+echo "[pre-commit] architecture invariants (dependency-cruiser)..."
+if command -v npx >/dev/null 2>&1; then
+  npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
+  if [ $? -ne 0 ]; then
+    echo "[pre-commit] FAIL: architecture invariant violation (see docs/architecture/invariants.md)."
+    echo "[pre-commit] Commit blocked. Fix violations or update invariants with justification."
+    exit 1
+  fi
+fi
+
 echo "[pre-commit] compiling (timeout ${TIMEOUT_SEC}s)..."
 
 # Run build in background, timer kills it on timeout.
