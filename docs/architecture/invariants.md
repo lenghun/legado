@@ -10,7 +10,7 @@
 | INV-03 | BookSourceEngine是唯一探测/搜索管线入口，禁止为同一职责开第二条管线（历史教训：probeAssoc重复管线） | code review + grep | 人工+计划文件不可违反约束区 |
 | INV-04 | 换源白名单制：搜索超时/异常/探测失败一律保留源条目，唯一移除路径=judgeRefreshSearch 'miss' | UT | Ability.test.ets 换源白名单用例 |
 | INV-05 | TTS状态机(TTSManager/TTSStateMachineFlow)内部状态流转只许在requestStopThen统一入口驱动 | code review | 委托铁律禁碰区 |
-| INV-06 | 版本号三处同步：app.json5+StyleSpec.ets+Ability.test.ets断言 | 编译/UT失败 | rca-check.py |
+| INV-06 | 版本号三处同步：app.json5+StyleSpec.ets+Ability.test.ets断言 | 编译/UT失败 | lint-check.py check_version_consistency()（正则修复后） |
 | INV-07 | 匹配双规：搜书模糊/换源严格(isStrictNameMatch trim全等) | UT | judgeRefreshSearch用例 |
 
 ## 变更规则

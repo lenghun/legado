@@ -10,7 +10,6 @@ import { FileLogger } from './FileLogger';
 const TAG = 'SwitchSourceManager';
 const DOMAIN = 0x9901;
 const CACHE_KEY_PREFIX = 'switch_source_cache_';
-const SEARCH_TIMEOUT_MS = 5000; // 单源搜索超时（与BookshelfActions对齐）
 const REFRESH_CONCURRENCY = 8; // 全量刷新搜索并发（worker池，串行WebView bridge下高并发只会排队超时）
 const PROBE_CONCURRENCY = 8; // 章节探测并发（worker池）
 export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发降档（生产代码不使用）
@@ -264,7 +263,7 @@ export class SwitchSourceManager {
     await Promise.all(workers);
     FileLogger.getInstance().log(TAG, `[refresh.search done] hits=${hits.length}/${total}`);
 
-    // 阶段2：探测章节数+末章名，8并发worker池，单源15秒超时；失败/超时保留原状
+    // 阶段2：探测章节数+末章名，8并发worker池，单源10秒超时；失败/超时保留原状
     let probeNext = 0;
     const probeWorker = async (): Promise<void> => {
       while (true) {

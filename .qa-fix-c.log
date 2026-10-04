@@ -1,0 +1,18 @@
+DONE  docs/usecases/M01-导入搜索.md: 5/5
+DONE  docs/usecases/M09-异常边界.md: 2/2
+DONE  docs/design/02-数据流.md: 3/3
+DONE  docs/design/06-书架与搜索.md: 5/5
+DONE  docs/design/09-书源管理.md: 7/7
+DONE  docs/usecases/M01-导入搜索.md: 1/1
+MISS  docs/design/10-设置与自测.md :: > ## 7. 已知限制
+>
+> ### 7.1 版本号硬编码
+MISS  docs/design/10-设置与自测.md :: > ### 7.1 版本号硬编码
+DONE  docs/design/10-设置与自测.md: 5/7
+DONE  docs/design/01-架构设计.md: 1/1
+DONE  docs/design/06-书架与搜索.md: 1/1
+DONE  docs/README.md: 4/4
+DONE  docs/README.md: 4/4
+MISS  docs/design/README.md :: 渐进式，00-23连续编号
+DONE  docs/design/README.md: 2/3
+DONE  docs/README.md: 2/2

@@ -212,7 +212,7 @@ export async function doSearch(
   // 只在"搜索完成"点写缓存：最终结果数组序列化持久化+LRU上限维护
   writeSearchCache(keyword, finalResults);
 
-  // 2. 章节数探测：搜索主流程完成后异步启动，不阻塞；30并发+10秒超时，
+  // 2. 章节数探测：搜索主流程完成后异步启动，不阻塞；50并发+10秒超时，
   //    探测到即更新bookMap并走100ms节流刷新+重排（-1保持沉底直到成功）；失败置probeStatus
   if (bookMap.size === 0 && !baseLocal.some((r: SearchResult) => !r.isLocal && r.bookUrl)) return;
   // 探测目标：网络结果 + 书架书（非本地），书架书已在resultSourceMap登记

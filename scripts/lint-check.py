@@ -242,9 +242,9 @@ def check_version_consistency():
     
     with open(settings, encoding='utf-8') as fh:
         for line in fh:
-            m = re.search(r"SettingRow\('版本',\s*'([^']+)'", line)
+            m = re.search(r"SettingRow\('版本',\s*(?:APP_VERSION|'([^']+)')", line)
             if m:
-                version_settings = m.group(1)
+                version_settings = m.group(1) or 'APP_VERSION'
     
     if version_app and version_settings:
         if version_app != version_settings:

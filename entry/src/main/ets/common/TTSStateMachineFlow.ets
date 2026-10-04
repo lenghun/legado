@@ -24,36 +24,11 @@ export interface OnCompleteDecision {
   reason: string;
 }
 
-/**
- * 决定 SPEAKING 态收到 onComplete 后的动作。
- *
- * @param isListening 用户是否还想听
- * @returns OnCompleteDecision
- */
-export function onCompleteInSpeaking(isListening: boolean): OnCompleteDecision {
-  if (!isListening) {
-    return { ignore: true, reason: 'notListening' };
-  }
-  return { ignore: false, reason: '' };
-}
-
 export interface OnStopDecision {
   /** 是否重播当前 chunk */
   shouldReplay: boolean;
   /** 原因（用于日志） */
   reason: string;
-}
-
-/**
- * 决定 SPEAKING 态收到 onStop（系统中断：锁屏/音频抢占）后的动作。
- * - isListening=false → 不重播（用户已暂停）
- * - isListening=true → 重播targetChunk（用户还想听）
- */
-export function onStopInSpeaking(isListening: boolean): OnStopDecision {
-  if (!isListening) {
-    return { shouldReplay: false, reason: 'notListening' };
-  }
-  return { shouldReplay: true, reason: 'interrupted' };
 }
 
 export interface CallbackDispatch {

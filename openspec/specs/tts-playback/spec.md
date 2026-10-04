@@ -53,4 +53,4 @@ TTS三状态机朗读：停稳协议、翻页跨章续读、所见即所得高�
 
 #### Scenario: 长时任务
 - **WHEN** 后台播放
-- **THEN** AVSession保活（已知问题：bgRunning=false长时任务未生效，后台约3分钟被系统回收——见docs/analysis/09）
+- **THEN** 已注册startBackgroundRunning(AUDIO_PLAYBACK)（AVSessionBg.ets），真机保活效果待复测；历史现象bgRunning=false见真机日志
