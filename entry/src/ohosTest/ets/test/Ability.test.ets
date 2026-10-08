@@ -2670,6 +2670,32 @@ export default function abilityTest() {
       expect('u2').assertEqual(sorted[1].bookUrl);
     });
 
+    // 真实场景防护：无作者chapterCount=-1与有作者chapterCount=300混排（非同档位理想数据），
+    // 无作者仍须沉底——沉底键在章节数档位判断之前生效
+    it('sort_no_author_with_unchaptered_sinks_to_bottom', 0, () => {
+      const results: SearchResult[] = [
+        { name: '盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
+      ];
+      const sorted = sortResults(results, '盘龙');
+      expect('u2').assertEqual(sorted[0].bookUrl);
+      expect('u1').assertEqual(sorted[1].bookUrl);
+    });
+
+    // 真实场景防护：同书名下无作者条目并入第一个非空作者组（sourceCount累加），不再独立成组
+    it('aggregate_no_author_merges_into_first_authored_group', 0, () => {
+      const results: SearchResult[] = [
+        { name: '盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '盘龙', author: '', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
+      ];
+      const agg = aggregateResults(results);
+      expect(2).assertEqual(agg.length);
+      expect(3).assertEqual(agg[0].sourceCount);
+      expect(300).assertEqual(agg[0].chapterCount);
+      expect('u2').assertEqual(agg[0].bookUrl);
+    });
+
   });
 
   describe('TxtParserTest', () => {

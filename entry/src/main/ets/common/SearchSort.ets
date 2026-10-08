@@ -32,21 +32,21 @@ export function getMatchType(name: string, keyword: string): MatchType {
 
 export function sortResults(results: SearchResult[], keyword: string): SearchResult[] {
   const arr = [...results];
-  // 四级排序：matchType升序 → 章节数降序(-1沉底) → 无作者沉底(同级matchType+章节数档位内) → sourceCount降序兜底；
+  // 四级排序：matchType升序 → 无作者沉底(同级matchType内) → 章节数降序(-1沉底) → sourceCount降序兜底；
   // JS sort为稳定排序。无作者沉底只在同级matchType内生效，不跨级改变matchType优先序（spec"无作者条目沉底"场景）。
   arr.sort((a: SearchResult, b: SearchResult) => {
     const ta = getMatchType(a.name, keyword);
     const tb = getMatchType(b.name, keyword);
     if (ta !== tb) return ta - tb;
+    // 同级matchType内，有作者条目排在无作者条目之前（沉底键先于章节数档位，否则无作者chapterCount=-1档位不同被提前return）
+    const hasAuthorA = !!(a.author && a.author.trim());
+    const hasAuthorB = !!(b.author && b.author.trim());
+    if (hasAuthorA !== hasAuthorB) return hasAuthorA ? -1 : 1;
     const ca = a.chapterCount;
     const cb = b.chapterCount;
     if (ca >= 0 && cb >= 0 && ca !== cb) return cb - ca;
     if (ca >= 0 && cb < 0) return -1;
     if (ca < 0 && cb >= 0) return 1;
-    // 同级matchType且章节数档位相同时，有作者条目排在无作者条目之前
-    const hasAuthorA = !!(a.author && a.author.trim());
-    const hasAuthorB = !!(b.author && b.author.trim());
-    if (hasAuthorA !== hasAuthorB) return hasAuthorA ? -1 : 1;
     return b.sourceCount - a.sourceCount;
   });
   return arr;
@@ -99,9 +99,15 @@ export function aggregateResults(results: SearchResult[]): SearchResult[] {
         const list = byAuthor.get(a);
         if (list) { list.push(r); } else { byAuthor.set(a, [r]); }
       }
+      // 空作者条目并入第一个非空作者组（与该组一起mergeSameBook，sourceCount随之累加）
+      if (noAuthor.length > 0) {
+        const firstKey = withAuthor[0].author.trim();
+        const firstGroup = byAuthor.get(firstKey);
+        if (firstGroup) {
+          for (const r of noAuthor) { firstGroup.push(r); }
+        }
+      }
       byAuthor.forEach((group: SearchResult[]) => { out.push(mergeSameBook(group)); });
-      // 空作者条目并入第一个非空作者组
-      if (noAuthor.length > 0) { out.push(mergeSameBook(noAuthor)); }
     }
   });
   return out;
