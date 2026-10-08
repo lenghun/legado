@@ -50,7 +50,7 @@ def check_arkts_strict():
     patterns = [
         (r'\bany\b(?!.*兼容)', "禁止 any 类型"),
         (r'\bunknown\b(?!.*兼容)', "禁止 unknown 类型"),
-        (r'\bdelete\s+', "禁止 delete 操作符"),
+        (r"^\s*delete\s+\w", "禁止 delete 操作符"),  # 仅匹配语句级delete x;操作符。排除: deleteSync(API)、'delete failed'(字符串)、delete(key)(方法名)
         (r'@ts-ignore', "禁止 @ts-ignore"),
         (r'as\s+any', "禁止 as any"),
     ]
@@ -241,10 +241,18 @@ def check_version_consistency():
                 version_app = m.group(1)
     
     with open(settings, encoding='utf-8') as fh:
-        for line in fh:
-            m = re.search(r"SettingRow\('版本',\s*(?:APP_VERSION|'([^']+)')", line)
-            if m:
-                version_settings = m.group(1) or 'APP_VERSION'
+        settings_content = fh.read()
+
+    # SettingsView 引用 APP_VERSION 常量 → 实际值从 StyleSpec.ets 读取
+    m = re.search(r"SettingRow\('版本',\s*(?:APP_VERSION|'([^']+)')", settings_content)
+    if m:
+        if m.group(1):
+            version_settings = m.group(1)
+        else:
+            style_spec = ETS_DIR / "common/StyleSpec.ets"
+            with open(style_spec, encoding='utf-8') as sf:
+                ms = re.search(r"APP_VERSION(?::\s*string)?\s*=\s*'([^']+)'", sf.read())
+            version_settings = ms.group(1) if ms else 'APP_VERSION'
     
     if version_app and version_settings:
         if version_app != version_settings:

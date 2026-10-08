@@ -26,6 +26,10 @@
 - **WHEN** 结果列表渲染
 - **THEN** matchType升序 → chapterCount降序(-1沉底) → sourceCount降序，稳定排序
 
+#### Scenario: 无作者条目沉底
+- **WHEN** 同一matchType与章节数档位内有无作者（空/全空白author）条目与有作者条目竞争
+- **THEN** 有作者条目排在无作者条目之前（无作者沉底只在同级matchType内生效，不跨级改变matchType优先序）
+
 #### Scenario: 探测失败可见
 - **WHEN** 某结果探测章节数失败或超时
 - **THEN** 该行右侧章节数位置显示灰字"探测失败"，不置顶不沉底不消失；已有章节数的书保留旧数据照常排

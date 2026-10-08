@@ -58,12 +58,16 @@ export struct SearchResultsList {
       // 右列：章节数（-1时显示探测失败状态）+最新章名，右对齐
       Column({ space: 4 }) {
         if (item.chapterCount >= 0) {
-          Text(`${item.chapterCount}章`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          Row({ space: 4 }) {
+            Text(`${item.chapterCount}章`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+            Text(`${item.sourceCount}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          }
         } else if (item.probeStatus) {
           Text(item.probeStatus).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
         }
         if (item.lastChapter && !isNoticeChapter(item.lastChapter)) {
-          Text(item.lastChapter).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(2)
+          Text(item.lastChapter).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
       }
       .alignItems(HorizontalAlign.End).justifyContent(FlexAlign.Center)

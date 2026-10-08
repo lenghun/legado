@@ -32,7 +32,8 @@ export function getMatchType(name: string, keyword: string): MatchType {
 
 export function sortResults(results: SearchResult[], keyword: string): SearchResult[] {
   const arr = [...results];
-  // 三级排序：matchType升序 → 章节数降序(-1沉底) → sourceCount降序兜底；JS sort为稳定排序
+  // 四级排序：matchType升序 → 章节数降序(-1沉底) → 无作者沉底(同级matchType+章节数档位内) → sourceCount降序兜底；
+  // JS sort为稳定排序。无作者沉底只在同级matchType内生效，不跨级改变matchType优先序（spec"无作者条目沉底"场景）。
   arr.sort((a: SearchResult, b: SearchResult) => {
     const ta = getMatchType(a.name, keyword);
     const tb = getMatchType(b.name, keyword);
@@ -42,6 +43,10 @@ export function sortResults(results: SearchResult[], keyword: string): SearchRes
     if (ca >= 0 && cb >= 0 && ca !== cb) return cb - ca;
     if (ca >= 0 && cb < 0) return -1;
     if (ca < 0 && cb >= 0) return 1;
+    // 同级matchType且章节数档位相同时，有作者条目排在无作者条目之前
+    const hasAuthorA = !!(a.author && a.author.trim());
+    const hasAuthorB = !!(b.author && b.author.trim());
+    if (hasAuthorA !== hasAuthorB) return hasAuthorA ? -1 : 1;
     return b.sourceCount - a.sourceCount;
   });
   return arr;

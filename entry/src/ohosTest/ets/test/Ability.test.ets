@@ -2646,6 +2646,30 @@ export default function abilityTest() {
       expect(50).assertEqual(agg[0].chapterCount);
       expect('u2').assertEqual(agg[0].bookUrl);
     });
+    // 防护规则(2026-09-12用户拍板)：无作者条目沉底——有作者结果永远排在无作者前面
+    // 注：当前实现（HEAD f8f2cfc）未实现此规则，本组用例RED挂起，待实现后转GREEN
+    it('sort_authored_entry_before_no_author_entry', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: 100 },
+        { name: '斗破苍穹', author: '天蚕土豆', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 100 },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      expect('u2').assertEqual(sorted[0].bookUrl);
+      expect('u1').assertEqual(sorted[1].bookUrl);
+    });
+
+    // 无作者沉底不误伤其他规则：有作者匹配度低的，仍排在无作者匹配度高的后面
+    it('sort_no_author_sinks_only_within_same_matchType', 0, () => {
+      const results: SearchResult[] = [
+        { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 100 },
+        { name: '斗破苍穹外传', author: '天蚕土豆', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 100 },
+      ];
+      const sorted = sortResults(results, '斗破苍穹');
+      // equal(无作者)仍在 contains(有作者) 之前——沉底只在同级matchType内生效
+      expect('u1').assertEqual(sorted[0].bookUrl);
+      expect('u2').assertEqual(sorted[1].bookUrl);
+    });
+
   });
 
   describe('TxtParserTest', () => {
@@ -7742,7 +7766,7 @@ export default function abilityTest() {
     });
 
     it('APP_VERSION_isCurrentVersion_2_1_5', 0, () => {
-          expect('2.2.0').assertEqual(APP_VERSION);
+          expect('2.2.1').assertEqual(APP_VERSION);
     });
   });
 
