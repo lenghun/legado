@@ -15,7 +15,7 @@ import { FileLogger } from '../../../main/ets/common/FileLogger';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { extractBookNameFromUri } from '../../../main/ets/common/LocalBookImport';
 import { BookItem, ChapterItem, BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
-import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey, aggregateResults } from '../../../main/ets/common/SearchSort';
+import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey, aggregateResults, normalizeAuthor } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
 import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from '../../../main/ets/common/TTSChunker';
@@ -2694,6 +2694,42 @@ export default function abilityTest() {
       expect(3).assertEqual(agg[0].sourceCount);
       expect(300).assertEqual(agg[0].chapterCount);
       expect('u2').assertEqual(agg[0].bookUrl);
+    });
+
+    // author变体归一：前缀换行/原文/作者：前缀 三变体同书 → 聚合入口归一后合为1条
+    // （日志实锤：盘龙三变体"\n我吃西红柿"/"我吃西红柿"/"作者：我吃西红柿"按author原文分组裂成3条）
+    it('normalize_author_variants_merge', 0, () => {
+      const results: SearchResult[] = [
+        { name: '盘龙', author: '\n我吃西红柿', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '盘龙', author: '作者：我吃西红柿', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+      ];
+      const agg = aggregateResults(results);
+      expect(1).assertEqual(agg.length);
+      expect(3).assertEqual(agg[0].sourceCount);
+      expect('我吃西红柿').assertEqual(agg[0].author);
+    });
+
+    // 书源把分类拼进author："米高二\n奇幻" → 换行后分类段丢弃 → "米高二"
+    it('normalize_author_strips_category_suffix', 0, () => {
+      expect('米高二').assertEqual(normalizeAuthor('米高二\n奇幻'));
+      // 归一后的author参与聚合：同书名不再因分类后缀裂组
+      const results: SearchResult[] = [
+        { name: '测试书', author: '米高二', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '测试书', author: '米高二\n奇幻', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+      ];
+      const agg = aggregateResults(results);
+      expect(1).assertEqual(agg.length);
+      expect(2).assertEqual(agg[0].sourceCount);
+      expect('米高二').assertEqual(agg[0].author);
+    });
+
+    // 边界：空author/纯空白author归一为空字符串；全角冒号"作者:"前缀同样剥离
+    it('normalize_author_edge_cases', 0, () => {
+      expect('').assertEqual(normalizeAuthor(''));
+      expect('').assertEqual(normalizeAuthor(' \u00A0\uFEFF'));
+      expect('我吃西红柿').assertEqual(normalizeAuthor('作者:我吃西红柿'));
+      expect('我吃西红柿').assertEqual(normalizeAuthor('\u3000作者： 我吃西红柿'));
     });
 
   });

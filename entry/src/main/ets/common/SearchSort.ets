@@ -1,4 +1,19 @@
 
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { FileLogger } from './FileLogger';
+
+const TAG = 'SearchSort';
+const DIAG_DOMAIN = 0x9901;
+
+/**
+ * 搜书管线诊断日志双通道：hilog + FileLogger 一次调用同时写。
+ * FileLogger.log 为内存队列缓冲（1s去抖/5s周期批量flush），非逐条同步IO，热路径安全。
+ */
+export function logDiag(tag: string, msg: string): void {
+  hilog.info(DIAG_DOMAIN, tag, msg);
+  FileLogger.getInstance().log(tag, msg);
+}
+
 export interface SearchResult {
   name: string;
   author: string;
@@ -30,7 +45,45 @@ export function getMatchType(name: string, keyword: string): MatchType {
   return MatchType.OTHER;
 }
 
+// 书源把分类词拼进author（"米高二\n奇幻"）时，换行后的段若为已知分类词则丢弃
+const AUTHOR_CATEGORY_WORDS: string[] = ['玄幻', '奇幻', '都市', '同人', '历史', '军事', '游戏', '其他'];
+
+const AUTHOR_INVISIBLE_WS: RegExp = /[\u000B\f\u00A0\u2007\u202F\uFEFF\u3000]/g;
+
+/**
+ * author规范化清洗（聚合入口统一归一，修复同书author变体裂组）：
+ * 1. 去Unicode空白（\u000B\f\u00A0\u2007\u202F\uFEFF等）+首尾trim
+ * 2. 中间换行：换行后的段若整体为已知分类词则整段丢弃，否则压缩换行拼接
+ * 3. 去"作者：/作者:"前缀（全角/半角冒号）
+ * 返回空字符串表示无作者。
+ */
+export function normalizeAuthor(raw: string): string {
+  let s = raw.replace(AUTHOR_INVISIBLE_WS, '').trim();
+  if (s.length === 0) { return ''; }
+  // 按换行拆段：首段保留，后续段为分类词则丢弃，否则拼回（不再裂组但不完美）
+  const segments = s.split(/\u000D\u000A|\u000A|\u000D/);
+  let kept = segments[0];
+  for (let i = 1; i < segments.length; i++) {
+    const seg = segments[i].replace(AUTHOR_INVISIBLE_WS, '').trim();
+    if (seg.length === 0) { continue; }
+    let isCategory = false;
+    for (const w of AUTHOR_CATEGORY_WORDS) {
+      if (seg === w) { isCategory = true; break; }
+    }
+    if (!isCategory) { kept += seg; }
+  }
+  s = kept.trim();
+  // 去"作者：/作者:"前缀（两种冒号均3字符），去前缀后再trim（如"\u3000作者： 我吃西红柿"已被上方trim处理）
+  if (s.startsWith('作者：') || s.startsWith('作者:')) {
+    s = s.substring(3).trim();
+  }
+  return s;
+}
+
 export function sortResults(results: SearchResult[], keyword: string): SearchResult[] {
+  logDiag(TAG, `[sort] keyword=${JSON.stringify(keyword)} in=${results.length}`);
+  // 入口就地归一author：排序/展示全部受益（"无作者沉底"键在归一后判定才准确）
+  for (const r of results) { r.author = normalizeAuthor(r.author); }
   const arr = [...results];
   // 四级排序：matchType升序 → 无作者沉底(同级matchType内) → 章节数降序(-1沉底) → sourceCount降序兜底；
   // JS sort为稳定排序。无作者沉底只在同级matchType内生效，不跨级改变matchType优先序（spec"无作者条目沉底"场景）。
@@ -49,6 +102,12 @@ export function sortResults(results: SearchResult[], keyword: string): SearchRes
     if (ca < 0 && cb >= 0) return 1;
     return b.sourceCount - a.sourceCount;
   });
+  // 诊断日志：排序出口前3条快照（ArkTS禁无类型字面量，逐条拼接）
+  const top3: string = arr.slice(0, 3).map((r: SearchResult): string => {
+    const mt: MatchType = getMatchType(r.name, keyword);
+    return `{n:${JSON.stringify(r.name)},a:${JSON.stringify(r.author)},mt:${mt}}`;
+  }).join(',');
+  logDiag(TAG, `[sort.top] ${top3}`);
   return arr;
 }
 
@@ -67,7 +126,8 @@ export function makeSearchKey(name: string, author: string): string {
       }
     }
   }
-  return (cleanName + '\u0001' + author.trim()).toLowerCase();
+  // author段走normalizeAuthor归一：书架键与网络键对齐（空author归一后仍''，书架空author键不受影响）
+  return (cleanName + '\u0001' + normalizeAuthor(author)).toLowerCase();
 }
 
 /**
@@ -76,6 +136,16 @@ export function makeSearchKey(name: string, author: string): string {
  * 两个不同非空作者保持分开。
  */
 export function aggregateResults(results: SearchResult[]): SearchResult[] {
+  // 诊断日志：聚合入口条目数
+  logDiag(TAG, `[agg] in=${results.length}`);
+  // 入口就地归一author：去换行/作者:前缀/分类段，修复同书author变体裂组
+  let normalizedCount = 0;
+  for (const r of results) {
+    const na = normalizeAuthor(r.author);
+    if (na !== r.author) { normalizedCount++; }
+    r.author = na;
+  }
+  logDiag(TAG, `[agg] normalize changed=${normalizedCount}/${results.length}`);
   // 第一级：cleanName -> 组
   const byName = new Map<string, SearchResult[]>();
   for (const r of results) {
@@ -109,7 +179,14 @@ export function aggregateResults(results: SearchResult[]): SearchResult[] {
       }
       byAuthor.forEach((group: SearchResult[]) => { out.push(mergeSameBook(group)); });
     }
+    // 诊断日志：每组处理完的快照（JSON.stringify暴露不可见字符）
+    logDiag(TAG, `[agg.group] clean=${JSON.stringify(cleanNameOf(arr[0].name))} withAuthor=${withAuthor.length} noAuthor=${noAuthor.length} out=${out.length}`);
   });
+  // 诊断日志：聚合出口全量快照
+  logDiag(TAG, `[agg] in=${results.length} totalOut=${out.length}`);
+  for (const o of out) {
+    logDiag(TAG, `[agg.out] name=${JSON.stringify(o.name)} author=${JSON.stringify(o.author)} src=${o.sourceCount} chap=${o.chapterCount}`);
+  }
   return out;
 }
 

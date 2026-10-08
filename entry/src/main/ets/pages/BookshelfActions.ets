@@ -5,7 +5,7 @@ import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngi
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { extractBookNameFromUri } from '../common/LocalBookImport';
-import { sortResults, SearchResult, makeSearchKey, aggregateResults } from '../common/SearchSort';
+import { sortResults, SearchResult, makeSearchKey, aggregateResults, logDiag } from '../common/SearchSort';
 import { showAlert } from '../common/AlertDialogHelper';
 import { SourceInfo } from '../common/BookshelfNavHelper';
 import { Storage } from '../common/Storage';
@@ -139,11 +139,19 @@ export async function doSearch(
         lastChapter: r.lastChapter, sourceCount: r.sourceCount, isLocal: r.isLocal, chapterCount: r.chapterCount };
     });
     const localKeys: string[] = locals.map((r: SearchResult) => makeSearchKey(r.name, r.author));
+    // 诊断日志：合并层输入快照（JSON.stringify暴露不可见字符）
+    logDiag(TAG, `[mergeLocal] locals=${locals.length} network=${network.length}`);
+    for (const r of locals) {
+      logDiag(TAG, `[mergeLocal.local] name=${JSON.stringify(r.name)} author=${JSON.stringify(r.author)} src=${r.sourceCount} local=${r.isLocal}`);
+    }
     const kept: SearchResult[] = [];
     for (const r of network) {
       const idx = localKeys.indexOf(makeSearchKey(r.name, r.author));
       if (idx >= 0) { locals[idx].sourceCount += r.sourceCount; continue; }
       kept.push(r);
+    }
+    for (const r of kept) {
+      logDiag(TAG, `[mergeLocal.kept] name=${JSON.stringify(r.name)} author=${JSON.stringify(r.author)} src=${r.sourceCount}`);
     }
     return sortResults(aggregateResults([...locals, ...kept]), keyword);
   };
