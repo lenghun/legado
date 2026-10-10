@@ -48,11 +48,12 @@ export function getMatchType(name: string, keyword: string): MatchType {
 // 书源把分类词拼进author（"米高二\n奇幻"）时，换行后的段若为已知分类词则丢弃
 const AUTHOR_CATEGORY_WORDS: string[] = ['玄幻', '奇幻', '都市', '同人', '历史', '军事', '游戏', '其他'];
 
-const AUTHOR_INVISIBLE_WS: RegExp = /[\u000B\f\u00A0\u2007\u202F\uFEFF\u3000]/g;
+const AUTHOR_INVISIBLE_WS: RegExp = /[\u0000-\u0009\u000B\u000C\u000E-\u001F\u00A0\u2007\u202F\uFEFF\u3000\uE000-\uF8FF]/g;
 
 /**
  * author规范化清洗（聚合入口统一归一，修复同书author变体裂组）：
- * 1. 去Unicode空白（\u000B\f\u00A0\u2007\u202F\uFEFF等）+首尾trim
+ * 1. 去Unicode空白（\u000B\f\u00A0\u2007\u202F\uFEFF等）+控制字符（\t等，
+\n留给拆段）+私用区字符（\uE000-\uF8FF图标字体隐形前缀）+首尾trim
  * 2. 中间换行：换行后的段若整体为已知分类词则整段丢弃，否则压缩换行拼接
  * 3. 去"作者：/作者:"前缀（全角/半角冒号）
  * 返回空字符串表示无作者。

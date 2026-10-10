@@ -12,7 +12,7 @@
 - 版本号: v1.3.3 (app.json5) → ✅
 - Git状态: clean → ✅
 - RCA: 38/38 PASS → ✅
-- 测试: 933 UT in Ability.test.ets
+- 测试: 934 UT in Ability.test.ets
 
 **grill-me 追问检查:**
 - GBK/UTF-8: extractBookNameFromUri_chineseFilename_decoded ✅
@@ -25,7 +25,7 @@
 **TDD检查:**
 - 7个文件名UT: extractBookNameFromUri_* (7个) ✅
 - 书源解析UT: parseSourceCode_*系列, guard_parseSourceCode*, ADV_parseSourceCode_* ✅
-- 总计933个UT ✅
+- 总计934个UT ✅
 
 ## Session 1 续 — 全方位梳理+对抗式诊断+文档补全
 

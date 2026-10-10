@@ -2732,6 +2732,20 @@ export default function abilityTest() {
       expect('我吃西红柿').assertEqual(normalizeAuthor('\u3000作者： 我吃西红柿'));
     });
 
+    // 私用区字符剥离：书源图标字体隐形前缀U+E604（不可见、非空白、非换行）不再导致author裂组
+    // （日志实锤：盘龙author="\uE604我吃西红柿"与"我吃西红柿"裂成两条）
+    it('normalize_author_strips_pua_char', 0, () => {
+      expect('我吃西红柿').assertEqual(normalizeAuthor('\uE604我吃西红柿'));
+      const results: SearchResult[] = [
+        { name: '盘龙', author: '\uE604我吃西红柿', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+      ];
+      const agg = aggregateResults(results);
+      expect(1).assertEqual(agg.length);
+      expect(2).assertEqual(agg[0].sourceCount);
+      expect('我吃西红柿').assertEqual(agg[0].author);
+    });
+
   });
 
   describe('TxtParserTest', () => {
