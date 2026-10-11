@@ -7,7 +7,7 @@ import { SleepTimerHelper } from '../common/SleepTimerHelper';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
-import { SwitchSourceManager, SourceOption, sortSourceOptions } from '../common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptionsFlocked } from '../common/SwitchSourceManager';
 import { loadChapterListWithFallback } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
@@ -413,15 +413,16 @@ struct ReaderPage {
       const curIdx = this.sourceOptions.findIndex((o: SourceOption) => o.url === url);
       if (curIdx < 0) { return; }
       let updated = SwitchSourceManager.updateSourceStatus(this.sourceOptions, curIdx, status, isAssociated, chapterCount, lastChapter);
-      updated = sortSourceOptions(updated);
+      updated = sortSourceOptionsFlocked(updated);
       this.sourceOptions = updated;
       persist();
     };
     const removeSource = (url: string) => {
       if (SwitchSourceManager.removeSourceOption(this.sourceOptions, url)) { persist(); }
     };
-    const applyProbe = (url: string, chapterCount: number, lastChapter: string) => {
-      applyUpdate(url, '', undefined, chapterCount, lastChapter);
+    const applyProbe = (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => {
+      // v2.2.2 透传探测关联结果（isAssociated+status），数据层按固定分组重排（当前源置顶→已关联→未关联沉底）
+      applyUpdate(url, status, isAssociated, chapterCount, lastChapter);
     };
     // 搜索超时/异常：行内"搜索超时"状态（不移除，白名单制）
     const applyTimeout = (url: string) => {

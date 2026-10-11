@@ -81,6 +81,38 @@ interface SortWrap {
 }
 
 /**
+ * 固定三级分组排序（换源面板v2.2.2，数据层）：
+ * ①isCurrent源置顶（UI高亮）→ ②isAssociated=true组内按chapterCount降序、-1（未探测/未命中）沉底
+ * → ③isAssociated=false组沉底（组内保持原序，章节数不参与排序）。
+ * 稳定排序（携带原下标），同一份数据排序两次结果一致（幂等），数据更新不会闪跳重排。
+ */
+export function sortSourceOptionsFlocked(options: SourceOption[]): SourceOption[] {
+  const wraps: SortWrap[] = [];
+  for (let i = 0; i < options.length; i++) {
+    wraps.push({ opt: options[i], idx: i });
+  }
+  wraps.sort((a: SortWrap, b: SortWrap): number => {
+    // 组0：当前源置顶；组1：已关联；组2：未关联沉底
+    const ag = a.opt.isCurrent ? 0 : (a.opt.isAssociated ? 1 : 2);
+    const bg = b.opt.isCurrent ? 0 : (b.opt.isAssociated ? 1 : 2);
+    if (ag !== bg) { return ag - bg; }
+    if (ag === 1) {
+      // 已关联组内：章节数降序，-1（未探测/未命中）沉底
+      const ac = a.opt.chapterCount;
+      const bc = b.opt.chapterCount;
+      if (ac >= 0 && bc >= 0 && ac !== bc) { return bc - ac; }
+      if (ac >= 0 && bc < 0) { return -1; }
+      if (ac < 0 && bc >= 0) { return 1; }
+    }
+    // 同组同级保持原序（稳定）
+    return a.idx - b.idx;
+  });
+  const out: SourceOption[] = [];
+  for (const w of wraps) { out.push(w.opt); }
+  return out;
+}
+
+/**
  * 严格书名匹配（换源场景专用）：结果书名与目标书名 trim 后完全相等才算命中。
  * 搜书阶段（BookshelfActions.doSearch）的模糊匹配不经过此函数，保持不动。
  */
@@ -157,7 +189,7 @@ export class SwitchSourceManager {
           }
         }
       }
-      return sortSourceOptions(options);
+      return sortSourceOptionsFlocked(options);
     }
     return [];
   }
@@ -198,7 +230,7 @@ export class SwitchSourceManager {
         options.push({ url: s.url, name: s.name, isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' });
       }
     }
-    return sortSourceOptions(options);
+    return sortSourceOptionsFlocked(options);
   }
 
   // ---------------- 后台全量刷新 ----------------
@@ -207,11 +239,11 @@ export class SwitchSourceManager {
    * 后台全量刷新（白名单制）：只有"确认不合格"才移除，失败/超时/不确定一律保留原状。
    * - 搜索超时/抛异常 → onTimeout（行内"搜索超时"状态），不移除
    * - 搜索成功但严格匹配失败（真搜到了别的书）→ onMiss 移除（这是真不合格）
-   * - 搜索严格命中 → 探测（8并发，10秒超时）；探测成功 → addBook + onUpdate；
-   *   探测失败/超时 → 保留原状不移除
+   * - 搜索严格命中 → 探测（8并发，10秒超时）；探测成功 → addBook + onUpdate(已关联)；
+   *   探测失败/超时 → onUpdate(未关联+'未找到')行内标记，保留原状不移除
    */
   async refreshAllSources(item: BookshelfItem,
-    onUpdate: (url: string, chapterCount: number, lastChapter: string) => void,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
     onTimeout: (url: string) => void): Promise<void> {
     const srcMgr = BookSourceManager.getInstance();
@@ -280,12 +312,13 @@ export class SwitchSourceManager {
         const probed = await timed;
         FileLogger.getInstance().log(TAG, `[refresh.probe] ${hit.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
         if (probed.chapterCount < 0) {
-          // 探测失败/超时：这次拿不到章节数不代表源坏了 → 保留原状，不移除
+          // 探测失败/超时：行内"未找到"状态+未关联标记，白名单制不移除（数据层沉底，等下次刷新恢复）
+          onUpdate(hit.url, -1, '', false, '未找到');
           continue;
         }
         BookshelfManager.getInstance().addBook(item.bookName, item.author, hit.url, bookUrl, '');
         FileLogger.getInstance().log(TAG, `[refresh.assoc] ${hit.url} bookUrl=${bookUrl}`);
-        onUpdate(hit.url, probed.chapterCount, probed.lastChapter);
+        onUpdate(hit.url, probed.chapterCount, probed.lastChapter, true, '');
       }
     };
     if (hits.length > 0) {
@@ -385,6 +418,9 @@ export class SwitchSourceManager {
     });
   }
 }
+
+/** 具名重导出（UT按具名符号import；本体是SwitchSourceManager静态方法，语义不变） */
+export const removeSourceOption: (options: SourceOption[], url: string) => boolean = SwitchSourceManager.removeSourceOption;
 
 /**
  * 公告类"末章"不展示：镜像站把VIP上架公告挂在目录尾当最新章节（纯显示层判断，数据不动）

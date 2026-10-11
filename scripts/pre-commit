@@ -24,7 +24,8 @@ fi
 echo "[pre-commit] compiling (timeout ${TIMEOUT_SEC}s)..."
 
 # Run build in background, timer kills it on timeout.
-( "$HVIGORW" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon ) &
+# MSYS bash直接调hvigorw.bat签名会炸(parseAlgParameters),必须经PowerShell(AGENTS.md第7节)
+( powershell -NoProfile -Command "$env:JAVA_HOME='E:\\soft\\DevEco Studio\\jbr'; $env:DEVECO_SDK_HOME='E:\\soft\\DevEco Studio\\sdk'; $env:PATH='E:\\soft\\DevEco Studio\\jbr\\bin;'+$env:PATH; & 'E:\\soft\\DevEco Studio\\tools\\hvigor\\bin\\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=debug --no-daemon" ) &
 BUILD_PID=$!
 ( sleep "$TIMEOUT_SEC" && kill "$BUILD_PID" 2>/dev/null && echo "[pre-commit] TIMEOUT: build exceeded ${TIMEOUT_SEC}s" ) &
 TIMER_PID=$!

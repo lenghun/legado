@@ -14,7 +14,7 @@ import { AVSessionManager } from '../../../main/ets/common/AVSessionManager';
 import { FileLogger } from '../../../main/ets/common/FileLogger';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { extractBookNameFromUri } from '../../../main/ets/common/LocalBookImport';
-import { BookItem, ChapterItem, BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
+import { BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
 import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey, aggregateResults, normalizeAuthor } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
@@ -47,11 +47,11 @@ import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
-import { SwitchSourceManager, SourceOption, sortSourceOptions, isStrictNameMatch, removeSourceOption, judgeRefreshSearch, isNoticeChapter, REFRESH_SEARCH_TIMEOUT_MS, REFRESH_PROBE_TIMEOUT_MS, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, sortSourceOptions, sortSourceOptionsFlocked, isStrictNameMatch, removeSourceOption, judgeRefreshSearch, isNoticeChapter, REFRESH_SEARCH_TIMEOUT_MS, REFRESH_PROBE_TIMEOUT_MS, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
 import { probeOne } from '../../../main/ets/pages/BookshelfActions';
-import { BookItem, BookInfo, ChapterItem, BookSource } from '../../../main/ets/common/BookSourceTypes';
+import { BookItem, BookInfo, ChapterItem } from '../../../main/ets/common/BookSourceTypes';
 import { IBookSourceEngine } from '../../../main/ets/common/IBookSourceEngine';
-import { BookshelfManager, BookshelfItem } from '../../../main/ets/common/BookshelfManager';
+import { BookshelfItem } from '../../../main/ets/common/BookshelfManager';
 import { BookshelfNavHelper } from '../../../main/ets/common/BookshelfNavHelper';
 import { SleepTimerHelper } from '../../../main/ets/common/SleepTimerHelper';
 import { AudioInterruptHandler } from '../../../main/ets/common/AudioInterruptHandler';
@@ -8662,7 +8662,7 @@ export default function abilityTest() {
       seedRefreshTestSources();
       const engine = new RefreshTestEngine(
         () => new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), REFRESH_SEARCH_TIMEOUT_MS + 3000)),
-        () => Promise.resolve({ chapterCount: -1, lastChapter: '' }));
+        (): Promise<ProbeResultLike> => { const pr: ProbeResultLike = { chapterCount: -1, lastChapter: '' }; return Promise.resolve(pr); });
       const mgr = new SwitchSourceManager();
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
@@ -8803,6 +8803,130 @@ export default function abilityTest() {
       expect('第800章').assertEqual(goodItem.lastChapter);
       expect('' ).assertEqual(goodItem.probeStatus);
     });
+
+    // ================= v2.2.2: 换源面板改造 — 探测结果关联化+固定分组排序 =================
+
+    // 探测成功 → onUpdate 携带 isAssociated=true（探测成功=源可用，必须标已关联）
+    it('probe_success_marks_associated', 0, async () => {
+      seedRefreshTestSources();
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const updated: string[] = [];
+      const removed: string[] = [];
+      const timedOut: string[] = [];
+      await mgr.refreshAllSources(makeRefreshTestItem(),
+        (url: string, count: number, last: string, isAssociated: boolean) => { updated.push(url + '|' + count + '|' + last + '|' + isAssociated); },
+        (url: string) => { removed.push(url); },
+        (url: string) => { timedOut.push(url); });
+      expect(2).assertEqual(updated.length);
+      expect('https://srca.com|800|第800章|true').assertEqual(updated[0]);
+      expect('https://srcb.com|800|第800章|true').assertEqual(updated[1]);
+      expect(0).assertEqual(removed.length);
+      expect(0).assertEqual(timedOut.length);
+    });
+
+    // 探测失败 → onUpdate 携带 isAssociated=false 且 status='未找到'（不删源，白名单制沉底）
+    it('probe_fail_sinks_unassociated', 0, async () => {
+      seedRefreshTestSources();
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)),
+        () => new Promise<ProbeResultLike>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), REFRESH_PROBE_TIMEOUT_MS + 3000)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const updated: string[] = [];
+      const removed: string[] = [];
+      const timedOut: string[] = [];
+      await mgr.refreshAllSources(makeRefreshTestItem(),
+        (url: string, count: number, last: string, isAssociated: boolean) => { updated.push(url + '|' + count + '|' + last + '|' + isAssociated); },
+        (url: string) => { removed.push(url); },
+        (url: string) => { timedOut.push(url); });
+      expect(2).assertEqual(updated.length);
+      expect('https://srca.com|-1||false|未找到').assertEqual(updated[0]);
+      expect('https://srcb.com|-1||false|未找到').assertEqual(updated[1]);
+      // 白名单制：探测失败不移除
+      expect(0).assertEqual(removed.length);
+    });
+
+    // 固定分组排序：当前源(置顶高亮) → 已关联(章节数降序,-1沉底) → 未关联(沉底)
+    it('fixed_order_no_reshuffle', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'u-na2', name: '未关联2', isCurrent: false, isAssociated: false, status: '', chapterCount: 9000, lastChapter: '' },
+        { url: 'u-ass-mid', name: '已关联中', isCurrent: false, isAssociated: true, status: '', chapterCount: 500, lastChapter: '' },
+        { url: 'u-na1', name: '未关联1', isCurrent: false, isAssociated: false, status: '', chapterCount: -1, lastChapter: '' },
+        { url: 'u-ass-top', name: '已关联多', isCurrent: false, isAssociated: true, status: '', chapterCount: 2000, lastChapter: '' },
+        { url: 'u-ass-unk', name: '已关联未探测', isCurrent: false, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' },
+        { url: 'cur', name: '当前源', isCurrent: true, isAssociated: true, status: '', chapterCount: 10, lastChapter: '' },
+      ];
+      const sorted = sortSourceOptionsFlocked(opts);
+      // 当前源置顶高亮
+      expect('cur').assertEqual(sorted[0].url);
+      expect(true).assertEqual(sorted[0].isCurrent);
+      // 已关联：章节数降序，-1（未探测）沉底
+      expect('u-ass-top').assertEqual(sorted[1].url);
+      expect('u-ass-mid').assertEqual(sorted[2].url);
+      expect('u-ass-unk').assertEqual(sorted[3].url);
+      // 未关联沉底（章节数序保持原序：9000在前，-1在后）
+      expect('u-na2').assertEqual(sorted[4].url);
+      expect('u-na1').assertEqual(sorted[5].url);
+      // 分组结构稳定：同一份数据排序两次结果一致（数据更新不会闪跳重排）
+      const again = sortSourceOptionsFlocked(sorted.map((o: SourceOption): SourceOption => {
+        return { url: o.url, name: o.name, isCurrent: o.isCurrent, isAssociated: o.isAssociated, status: o.status, chapterCount: o.chapterCount, lastChapter: o.lastChapter };
+      }));
+      expect(sorted.length).assertEqual(again.length);
+      for (let i = 0; i < sorted.length; i++) {
+        expect(sorted[i].url).assertEqual(again[i].url);
+      }
+    });
+
+    // 回写书架：探测严格命中 → sourceUrls 包含新源且幂等；activeSourceUrl 保持不变
+    it('rewrite_bookshelf_keeps_active_source', 0, async () => {
+      seedRefreshTestSources();
+      // 先手动注册书架条目：当前源指向 srca.com，sourceUrls 里只含 srca.com
+      const key = BookshelfManager.makeBookKey('剑徒之路', '情何以甚');
+      BookshelfManager.getInstance().addBook('剑徒之路', '情何以甚', 'https://srca.com', 'https://book.example.com/jt', '');
+      const before = BookshelfManager.getInstance().getItem(key);
+      if (!before) { expect(true).assertEqual(false); return; }
+      before.activeSourceUrl = 'https://srca.com';
+      before.sourceUrls = ['https://srca.com'];
+      before.bookUrls = { 'https://srca.com': 'https://book.example.com/jt' };
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const updated: string[] = [];
+      await mgr.refreshAllSources(before,
+        (url: string, count: number, last: string, isAssociated: boolean) => { updated.push(url + '|' + count + '|' + isAssociated); },
+        (url: string) => {},
+        (url: string) => {});
+      expect(2).assertEqual(updated.length);
+      const item = BookshelfManager.getInstance().getItem(key);
+      if (!item) { expect(true).assertEqual(false); return; }
+      // 回写书架：两个源都进 sourceUrls（严格命中）
+      expect(true).assertEqual(item.sourceUrls.includes('https://srca.com'));
+      expect(true).assertEqual(item.sourceUrls.includes('https://srcb.com'));
+      expect(2).assertEqual(item.sourceUrls.length);
+      // activeSourceUrl 绝不被动
+      expect('https://srca.com').assertEqual(item.activeSourceUrl);
+      cleanupRefreshTestBook();
+      // 幂等：再跑一遍 refreshAllSources，sourceUrls 不重复
+      BookshelfManager.getInstance().addBook('剑徒之路', '情何以甚', 'https://srca.com', 'https://book.example.com/jt', '');
+      const item2 = BookshelfManager.getInstance().getItem(key);
+      if (!item2) { expect(true).assertEqual(false); return; }
+      item2.sourceUrls = ['https://srca.com', 'https://srcb.com'];
+      item2.bookUrls = { 'https://srca.com': 'https://book.example.com/jt', 'https://srcb.com': 'https://book.example.com/jt' };
+      item2.activeSourceUrl = 'https://srca.com';
+      const engine2 = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
+      const mgr2 = new SwitchSourceManager();
+      mgr2.setEngineForTest(engine2);
+      await mgr2.refreshAllSources(item2,
+        (url: string, count: number, last: string, isAssociated: boolean) => {},
+        (url: string) => {},
+        (url: string) => {});
+      const item3 = BookshelfManager.getInstance().getItem(key);
+      if (!item3) { expect(true).assertEqual(false); return; }
+      expect(2).assertEqual(item3.sourceUrls.length);
+      expect('https://srca.com').assertEqual(item3.activeSourceUrl);
+      cleanupRefreshTestBook();
+    });
   });
 }
 
@@ -8810,7 +8934,7 @@ export default function abilityTest() {
 async function probeOneStatusHarness(target: SearchResult): Promise<boolean> {
   const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
   const timed = Promise.race([
-    probeOne(engine as BookSourceEngine, '{"ut":"a"}', target).catch((): boolean => false),
+    probeOne(engine, '{"ut":"a"}', target).catch((_e: object): boolean => false),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
   ]);
   let ok = false;

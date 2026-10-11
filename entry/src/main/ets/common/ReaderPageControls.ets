@@ -41,7 +41,7 @@ export class ReaderPageControls {
 
   /** 后台全量刷新：全部源重搜+严格匹配+探测，随到随刷（url寻址防漂移）；超时/异常走onTimeout */
   refreshAllSources(bookKey: string,
-    onUpdate: (url: string, chapterCount: number, lastChapter: string) => void,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
     onTimeout: (url: string) => void): void {
     const item = BookshelfManager.getInstance().getItem(bookKey);

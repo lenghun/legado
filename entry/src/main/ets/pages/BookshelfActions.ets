@@ -1,4 +1,5 @@
 import { picker, fileIo } from '@kit.CoreFileKit';
+import type { IBookSourceEngine } from '../common/IBookSourceEngine';
 import { util } from '@kit.ArkTS';
 import { router } from '@kit.ArkUI';
 import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
@@ -265,7 +266,7 @@ export async function doSearch(
 }
 
 /** 探测单本章节数+最后一章名，成功则原地更新target并返回true，失败返回false */
-async function probeOne(engine: BookSourceEngine, sourceCode: string, target: SearchResult): Promise<boolean> {
+export async function probeOne(engine: IBookSourceEngine, sourceCode: string, target: SearchResult): Promise<boolean> {
   if (!sourceCode) return false;
   const info = await engine.bookInfo(sourceCode, target.bookUrl);
   const tocUrl = (info && info.tocUrl) ? info.tocUrl : target.bookUrl;
