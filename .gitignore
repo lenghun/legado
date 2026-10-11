@@ -38,3 +38,4 @@ debug-keystore.p12
 decrypt_pwd_debug.js
 _ut_run.log
 _rebuild_check.log
+_r*_*.log
