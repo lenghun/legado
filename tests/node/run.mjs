@@ -232,10 +232,12 @@ const realRequire = createRequire(__filename);
 globalThis.describe = describe;
 globalThis.it = it;
 globalThis.expect = expect;
+globalThis.beforeAll = beforeAll;
+globalThis.beforeEach = beforeEach;
 
 // 供测试文件从被测模块import：把常用common模块加载并挂到全局
 // （searchsort.test.mjs 通过 import { ... } from './load.mjs' 拿，这里先不管）
-export { describe, it, expect, loadEtsModule, PROJECT_ROOT };
+export { describe, it, expect, beforeAll, beforeEach, loadEtsModule, PROJECT_ROOT };
 
 // ---------------------------------------------------------------------------
 // 3. 收集 tests/node/*.test.mjs 并执行
