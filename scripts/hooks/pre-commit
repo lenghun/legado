@@ -10,10 +10,22 @@ export DEVECO_SDK_HOME="E:/soft/DevEco Studio/sdk"
 HVIGORW="E:/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat"
 TIMEOUT_SEC=120
 
+# INV guard: dependency-cruiser architecture invariants (blocks commit on error)
+echo "[pre-commit] architecture invariants (dependency-cruiser)..."
+if command -v npx >/dev/null 2>&1; then
+  npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
+  if [ $? -ne 0 ]; then
+    echo "[pre-commit] FAIL: architecture invariant violation (see docs/architecture/invariants.md)."
+    echo "[pre-commit] Commit blocked. Fix violations or update invariants with justification."
+    exit 1
+  fi
+fi
+
 echo "[pre-commit] compiling (timeout ${TIMEOUT_SEC}s)..."
 
 # Run build in background, timer kills it on timeout.
-( "$HVIGORW" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon ) &
+# MSYS bash直接调hvigorw.bat签名会炸(parseAlgParameters),必须经PowerShell(AGENTS.md第7节)
+( powershell -NoProfile -Command "$env:JAVA_HOME='E:\\soft\\DevEco Studio\\jbr'; $env:DEVECO_SDK_HOME='E:\\soft\\DevEco Studio\\sdk'; $env:PATH='E:\\soft\\DevEco Studio\\jbr\\bin;'+$env:PATH; & 'E:\\soft\\DevEco Studio\\tools\\hvigor\\bin\\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=debug --no-daemon" ) &
 BUILD_PID=$!
 ( sleep "$TIMEOUT_SEC" && kill "$BUILD_PID" 2>/dev/null && echo "[pre-commit] TIMEOUT: build exceeded ${TIMEOUT_SEC}s" ) &
 TIMER_PID=$!
@@ -30,6 +42,20 @@ if [ "$RESULT" -ne 0 ]; then
 fi
 
 echo "[pre-commit] OK: compilation passed."
+
+# --- Node UT layer (zero-device regression gate) ---
+if [ -f "package.json" ] && grep -q '"test:node"' package.json; then
+  echo "[pre-commit] running Node UT layer (npm run test:node)..."
+  if npm run --silent test:node > /tmp/_precommit_node_ut.log 2>&1; then
+    NODE_TOTAL=$(grep -oE 'PASS: [0-9]+' /tmp/_precommit_node_ut.log | tail -1)
+    echo "[pre-commit] OK: Node UT layer passed ($NODE_TOTAL)."
+  else
+    echo "[pre-commit] FAIL: Node UT layer failed. Commit blocked."
+    tail -30 /tmp/_precommit_node_ut.log
+    echo "[pre-commit] Fix failing tests (npm run test:node), then retry."
+    exit 1
+  fi
+fi
 
 # --- Slop scan ---
 SCRIPT_DIR="$(cd "$(dirname "$0")/../../" && pwd)/scripts"

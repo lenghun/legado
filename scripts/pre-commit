@@ -43,6 +43,20 @@ fi
 
 echo "[pre-commit] OK: compilation passed."
 
+# --- Node UT layer (zero-device regression gate) ---
+if [ -f "package.json" ] && grep -q '"test:node"' package.json; then
+  echo "[pre-commit] running Node UT layer (npm run test:node)..."
+  if npm run --silent test:node > /tmp/_precommit_node_ut.log 2>&1; then
+    NODE_TOTAL=$(grep -oE 'PASS: [0-9]+' /tmp/_precommit_node_ut.log | tail -1)
+    echo "[pre-commit] OK: Node UT layer passed ($NODE_TOTAL)."
+  else
+    echo "[pre-commit] FAIL: Node UT layer failed. Commit blocked."
+    tail -30 /tmp/_precommit_node_ut.log
+    echo "[pre-commit] Fix failing tests (npm run test:node), then retry."
+    exit 1
+  fi
+fi
+
 # --- Slop scan ---
 SCRIPT_DIR="$(cd "$(dirname "$0")/../../" && pwd)/scripts"
 SLOP_SCAN="$SCRIPT_DIR/slop-scan.sh"
