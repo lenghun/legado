@@ -36,3 +36,4 @@ sim_screen.jpeg
 # 调试签名残留(2026-09-27清理,无引用)
 debug-keystore.p12
 decrypt_pwd_debug.js
+_ut_run.log
