@@ -76,6 +76,19 @@ describe('MyTest', () => {
 结论：**约53%（506/938）的UT可解放到Node直跑**，其中48%零改动迁移；
 47%真依赖设备能力（Storage 57处引用、文件IO、context、E2E网络），留在第2层。
 
+## 2026-10-11 第2期迁移终态（归档）
+
+**第1层终态：463 it / 全PASS / exit 0**（`npm run test:node`，8批次blocks/*.ets + wrapper）。
+
+**第2层回填登记（7个真系统能力用例，迁移中发现stub无法保真，明确回填）**：
+- 真BookSourceEngine readyPromise卡Node（4个）：`RELAXED_loadFallback_allSourcesEmpty_noFatalError`、`ULTRA_loadFallback_allSourcesEmpty_noFatalError`、`REG_verifyAndLoadChapters_sourceThrows_okFalse_triggersFallback`、`REG_fetchChapterListForSource_switchFail_reportsError`
+- Storage文件持久化语义（1个）：`e2e_cachePersistenceFlow`（flush→load依赖真文件）
+- AVSession回调语义（2个）：`interruptHint_stop_resetsWasPlayingBeforeInterrupt`、`interruptFlow_pauseThenResume_restoresTts`
+
+**迁移中抓出的真BUG**：ContentValidator纯符号垃圾（中文率0%且字母率0%）score=60恰过off-by-one及格线→已加硬拦截+UT验证。
+
+**runner要点**：stub target须用普通function（箭头函数无[[Construct]]，`new stub.X()`会炸）；`core.hooksPath=scripts/hooks`是pre-commit真身（.git/hooks无效），Node UT门禁在两处均已同步。
+
 ### 纯逻辑可迁清单（42个describe，第2期候选）
 
 TTSStateMachineTest(28) TTSChunkerTest(22) BugFixRegressionTest(29) UiVisibilityTest(23)
