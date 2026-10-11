@@ -521,7 +521,7 @@ export default function abilityTest() {
       expect(0).assertEqual(result.length);
     });
 
-    it('ADV_removeBook_nonExistentKey_noCrash', 0, () => {
+    it('ADV_removeBook_nonExistentKey_localBookManager_noCrash', 0, () => {
       // M01: 删除不存在的 key 不崩溃（accessSync 返回 false → 跳过 unlinkSync）。
       LocalBookManager.getInstance().removeBook('nonexistent_adv_remove');
       expect(false).assertEqual(LocalBookManager.getInstance().hasBook('nonexistent_adv_remove'));
@@ -1082,7 +1082,7 @@ export default function abilityTest() {
     });
 
     // ADV: 对抗式测试 — 期望值来自 M03 C03/C04 用例文档
-    it('ADV_splitText_specialCharacters_noCrash', 0, () => {
+    it('ADV_splitText_specialCharacters_ttsState_noCrash', 0, () => {
       // M03: 段落含引号/反斜杠/制表符不应崩溃。
       const tts = TTSManager.getInstance();
       const chunks = tts.splitText('"引号"段落\n\\反斜杠\n\t制表符');
