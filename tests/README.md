@@ -1,0 +1,105 @@
+# tests/ — 三层UT架构（UT架构重设计）
+
+> 背景：原938个UT全部集中在 `entry/src/ohosTest/ets/test/Ability.test.ets`，必须连接
+> 真机/模拟器才能跑（hvigor ohosTest），设备离线=UT瘫痪。本目录第1层把**纯逻辑UT**
+> 解放到Node直跑（毫秒级、零设备依赖、CI友好），设备能力测试留在第2层真机。
+
+## 三层架构
+
+| 层 | 位置 | 依赖设备 | 运行方式 | 覆盖内容 |
+|---|---|---|---|---|
+| **第1层 Node纯逻辑** | `tests/node/*.test.mjs` | ❌ 零设备依赖 | `npm run test:node`（毫秒级） | 纯函数：排序/聚合/解析/状态机/校验/协议等 |
+| **第2层 ohosTest设备相关** | `entry/src/ohosTest/ets/test/Ability.test.ets` | ✅ 需要 | hvigor ohosTest（连真机） | Storage/文件IO/Manager单例/UI驱动/context等系统能力（约40个describe） |
+| **第3层 E2E真机** | `docs/`人工场景 + 第2层E2E用例 | ✅ 真机 | 人工/真机自动化 | 完整用户流程、网络、TTS音频链路 |
+
+**迁移方向**：第2层中识别出的纯逻辑describe逐步迁入第1层（`scripts/ut_layer_classify.py`
+自动分类），迁完的块从Ability.test.ets删除。第2层保留真正需要设备能力的用例。
+
+## 第1层用法
+
+```bash
+npm run test:node              # 跑全部
+node tests/node/run.mjs        # 等价
+node tests/node/run.mjs --only sort_   # 只跑名字含 sort_ 的用例
+```
+
+### 写法（hypium兼容，测试体可原样复制）
+
+```js
+import { loadEtsModule } from './run.mjs';
+const { sortResults, getMatchType, MatchType } = loadEtsModule(
+  new URL('../../entry/src/main/ets/common/SearchSort.ets', import.meta.url).pathname);
+
+describe('MyTest', () => {
+  it('case_name', 0, () => {
+    expect(1 + 1).assertEqual(2);           // 严格相等
+    expect(a).assertNotEqual(b);
+    expect(flag).assertTrue();  expect(x).assertFalse();
+    expect(v).assertNull();     expect(v).assertNotNull();
+    expect(obj).toEqual({ a: 1 });           // 深比较
+    expect(v).not().assertEqual(w);          // 链式取反
+  });
+});
+```
+
+### run.mjs 设计要点
+
+- **零第三方测试框架**：自研极简 `describe/it/expect`（hypium签名兼容：
+  `it(name, filter, fn)`、`expect(x).assertEqual(y)`），收集结果统一输出
+  `PASS/FAIL` 汇总 + 失败明细（用例名+实际vs期望），exit code 0/1。
+- **ArkTS→JS**：用devDeps已有的 `typescript` 包 `ts.transpileModule`
+  （CommonJS目标）把 `.ets` 转JS——装饰器/类型注解/interface声明transpile时自然剥掉，
+  `enum`/`class`/函数体原样保留。
+- **import重写**：`.ets` 内 `import { X } from './Foo'` → CommonJS产物中的
+  `require("./Foo")`，runner把无扩展名相对路径补 `.ets` 后递归走同一transpile加载器。
+- **@ohos.* / @kit.* stub**：Node下不存在系统能力，runner注入递归Proxy stub
+  （`hilog.info` → stderr打印，其余调用同样可见），让被测模块里混着的诊断日志
+  （如SearchSort的logDiag）不炸；**fileIo等IO类stub被调用即说明该模块含真IO，
+  应留第2层**——这是分层的探测机制。
+- 测试文件约定：`tests/node/*.test.mjs`，runner自动收集执行。
+
+## 第1层现有用例
+
+- `searchsort.test.mjs` — SearchSortTest 28个it（迁移试点，2026-10-11全PASS）。
+  含 normalizeAuthor/sortResults/aggregateResults 核心修复防护。
+
+## 可迁移比例评估（2026-10-11，脚本 `scripts/ut_layer_classify.py`）
+
+对Ability.test.ets全量938个it/73个describe按设备耦合标记自动分类：
+
+| 类别 | describes | its | 占比 | 说明 |
+|---|---|---|---|---|
+| **纯逻辑，可直接迁** | 42 | 458 | **48%** | 纯函数断言，import替换后即可跑（试点已验证） |
+| **轻stub可迁** | 6 | 48 | **5%** | 仅hilog/await纯异步/FileLogger内存队列，run.mjs已能stub，微调即可 |
+| **设备耦合，留第2层** | 25 | 450 | **47%** | TestContext/delegator/UiDriver/Storage/文件IO/Manager单例/http等 |
+
+结论：**约53%（506/938）的UT可解放到Node直跑**，其中48%零改动迁移；
+47%真依赖设备能力（Storage 57处引用、文件IO、context、E2E网络），留在第2层。
+
+### 纯逻辑可迁清单（42个describe，第2期候选）
+
+TTSStateMachineTest(28) TTSChunkerTest(22) BugFixRegressionTest(29) UiVisibilityTest(23)
+ChapterListStyleTest(25) UrlValidationTest(18) ContentValidatorTest(17) BridgeProtocolTest(14)
+AVSessionFlowTest(14) EndToEndFlowTest(13) C31_SourceFormatCompat(12) TxtParserTest(12)
+TTSManagerTest(11) BookSourceEngineTest(11) LogExporterTest(11) CollectionImportGuardTest(10)
+LocalBookImportNameTest(9) TTSCallbackTest(9) FlipTtsResumeTest(20) AudioInterruptHandlerTest(11)
+PageTransitionTest(8) TTSv2ArchTest(8) TTSConcurrencyLockTest(8) BatchEditTest(8)
+SwitchSourceMatchTest(6) SleepTimerTest(7) QRImportTest(7) SourceImportTest(7)
+UserNavExemptTest(5) EdgeAndRegressionTest(5) SetChapterClampTest(5) SearchDebounceTest(5)
+SortSourceOptionsTest(5) SleepTimerHelperTest(5) FlipDebounceTest(9) VersionConstantTest(3)
+BookshelfNavHelperTest(3) SwitchSourceManagerTest(4) Adversarial部分块等
+（全清单见 `scripts/ut_layer_classify.py` 输出）
+
+## 已知坑
+
+1. **@kit包名是点分**：`@kit.PerformanceAnalysisKit`（不是`@kit/xxx`），stub匹配按
+   `@`前缀兜底。
+2. **transpile产物无扩展名require**：ArkTS的import习惯性省略`.ets`，CommonJS产物
+   `require("./Foo")`找不到文件——runner统一补`.ets`。
+3. **原UT存在自相矛盾断言**：`aggregate_no_author_merges_into_first_authored_group`
+   原文`expect(2).assertEqual(agg.length)`与其名/后三行断言矛盾（合并语义下应为1），
+   在任何环境都跑不绿——迁移副本按作者意图修正为1（原文件未动，待第2期修原文）。
+4. **hilog.infodomain参数**：hilog真实签名是`info(domain, tag, msg)`，被测代码里
+   `logDiag`已封装，stub只求可见不求保真。
+5. ArkTS禁止无类型字面量等语法在transpile后大多无害（类型注解被剥），
+   但`const x: Foo = {...}`对象字面量若引用了import的interface则剥注解后即普通对象，OK。

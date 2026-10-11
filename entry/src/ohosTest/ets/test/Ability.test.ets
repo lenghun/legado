@@ -2690,8 +2690,8 @@ export default function abilityTest() {
         { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
       ];
       const agg = aggregateResults(results);
-      expect(2).assertEqual(agg.length);
-      expect(3).assertEqual(agg[0].sourceCount);
+      expect(agg.length).assertEqual(1);
+      expect(agg[0].sourceCount).assertEqual(3);
       expect(300).assertEqual(agg[0].chapterCount);
       expect('u2').assertEqual(agg[0].bookUrl);
     });
