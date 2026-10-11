@@ -1,0 +1,520 @@
+[
+ {
+  "name": "StorageTest",
+  "start_line": 63,
+  "open_line": 63,
+  "depth": 2,
+  "close_line": 116
+ },
+ {
+  "name": "ContentCacheTest",
+  "start_line": 118,
+  "open_line": 118,
+  "depth": 2,
+  "close_line": 237
+ },
+ {
+  "name": "BookshelfManagerTest",
+  "start_line": 239,
+  "open_line": 239,
+  "depth": 2,
+  "close_line": 356
+ },
+ {
+  "name": "TTSManagerTest",
+  "start_line": 358,
+  "open_line": 358,
+  "depth": 2,
+  "close_line": 451
+ },
+ {
+  "name": "LocalBookManagerTest",
+  "start_line": 453,
+  "open_line": 453,
+  "depth": 2,
+  "close_line": 537
+ },
+ {
+  "name": "LocalBookChapterStorageTest",
+  "start_line": 540,
+  "open_line": 540,
+  "depth": 2,
+  "close_line": 661
+ },
+ {
+  "name": "LocalBookImportNameTest",
+  "start_line": 664,
+  "open_line": 664,
+  "depth": 2,
+  "close_line": 727
+ },
+ {
+  "name": "BookSourceManagerTest",
+  "start_line": 729,
+  "open_line": 729,
+  "depth": 2,
+  "close_line": 964
+ },
+ {
+  "name": "TTSStateMachineTest",
+  "start_line": 965,
+  "open_line": 965,
+  "depth": 2,
+  "close_line": 1212
+ },
+ {
+  "name": "ReaderPageLogicTest",
+  "start_line": 1214,
+  "open_line": 1214,
+  "depth": 2,
+  "close_line": 1305
+ },
+ {
+  "name": "UserNavExemptTest",
+  "start_line": 1307,
+  "open_line": 1307,
+  "depth": 2,
+  "close_line": 1358
+ },
+ {
+  "name": "ReadingFlowTest",
+  "start_line": 1360,
+  "open_line": 1360,
+  "depth": 2,
+  "close_line": 1488
+ },
+ {
+  "name": "EndToEndFlowTest",
+  "start_line": 1490,
+  "open_line": 1490,
+  "depth": 2,
+  "close_line": 1729
+ },
+ {
+  "name": "IOFlowTest",
+  "start_line": 1731,
+  "open_line": 1731,
+  "depth": 2,
+  "close_line": 1883
+ },
+ {
+  "name": "TTSCallbackTest",
+  "start_line": 1885,
+  "open_line": 1885,
+  "depth": 2,
+  "close_line": 1949
+ },
+ {
+  "name": "PageTransitionTest",
+  "start_line": 1951,
+  "open_line": 1951,
+  "depth": 2,
+  "close_line": 2002
+ },
+ {
+  "name": "AVSessionFlowTest",
+  "start_line": 2004,
+  "open_line": 2004,
+  "depth": 2,
+  "close_line": 2093
+ },
+ {
+  "name": "BookSourceEngineTest",
+  "start_line": 2095,
+  "open_line": 2095,
+  "depth": 2,
+  "close_line": 2172
+ },
+ {
+  "name": "SourceImportTest",
+  "start_line": 2174,
+  "open_line": 2174,
+  "depth": 2,
+  "close_line": 2259
+ },
+ {
+  "name": "LocalBookImportTest",
+  "start_line": 2261,
+  "open_line": 2261,
+  "depth": 2,
+  "close_line": 2342
+ },
+ {
+  "name": "CollectionImportGuardTest",
+  "start_line": 2344,
+  "open_line": 2344,
+  "depth": 2,
+  "close_line": 2437
+ },
+ {
+  "name": "AVSessionStopSyncTest",
+  "start_line": 2439,
+  "open_line": 2439,
+  "depth": 2,
+  "close_line": 2478
+ },
+ {
+  "name": "SearchSortTest",
+  "start_line": 2480,
+  "open_line": 2480,
+  "depth": 2,
+  "close_line": 2786
+ },
+ {
+  "name": "TxtParserTest",
+  "start_line": 2788,
+  "open_line": 2788,
+  "depth": 2,
+  "close_line": 2882
+ },
+ {
+  "name": "SleepTimerTest",
+  "start_line": 2884,
+  "open_line": 2884,
+  "depth": 2,
+  "close_line": 2927
+ },
+ {
+  "name": "EdgeAndRegressionTest",
+  "start_line": 2977,
+  "open_line": 2977,
+  "depth": 3,
+  "close_line": 3014
+ },
+ {
+  "name": "SwitchSourceMatchTest",
+  "start_line": 2929,
+  "open_line": 2929,
+  "depth": 2,
+  "close_line": 3015
+ },
+ {
+  "name": "TTSChunkerTest",
+  "start_line": 3017,
+  "open_line": 3017,
+  "depth": 2,
+  "close_line": 3139
+ },
+ {
+  "name": "BridgeProtocolTest",
+  "start_line": 3141,
+  "open_line": 3141,
+  "depth": 2,
+  "close_line": 3208
+ },
+ {
+  "name": "SourceParserTest",
+  "start_line": 3210,
+  "open_line": 3210,
+  "depth": 2,
+  "close_line": 3260
+ },
+ {
+  "name": "AdversarialTest",
+  "start_line": 3267,
+  "open_line": 3267,
+  "depth": 2,
+  "close_line": 3546
+ },
+ {
+  "name": "Adversarial2Test",
+  "start_line": 3553,
+  "open_line": 3553,
+  "depth": 2,
+  "close_line": 3785
+ },
+ {
+  "name": "MutationTest",
+  "start_line": 3792,
+  "open_line": 3792,
+  "depth": 2,
+  "close_line": 3922
+ },
+ {
+  "name": "SearchCacheTest",
+  "start_line": 3930,
+  "open_line": 3930,
+  "depth": 2,
+  "close_line": 4004
+ },
+ {
+  "name": "Adversarial3Test",
+  "start_line": 4011,
+  "open_line": 4011,
+  "depth": 2,
+  "close_line": 4168
+ },
+ {
+  "name": "ChapterLoaderTest",
+  "start_line": 4174,
+  "open_line": 4174,
+  "depth": 2,
+  "close_line": 4220
+ },
+ {
+  "name": "RelaxedChapterValidationTest",
+  "start_line": 4228,
+  "open_line": 4228,
+  "depth": 2,
+  "close_line": 4283
+ },
+ {
+  "name": "UltraRelaxedChapterValidationTest",
+  "start_line": 4291,
+  "open_line": 4291,
+  "depth": 2,
+  "close_line": 4340
+ },
+ {
+  "name": "ContentValidatorTest",
+  "start_line": 4346,
+  "open_line": 4346,
+  "depth": 2,
+  "close_line": 4447
+ },
+ {
+  "name": "ChapterLoaderValidationTest",
+  "start_line": 4453,
+  "open_line": 4453,
+  "depth": 2,
+  "close_line": 4484
+ },
+ {
+  "name": "RegressionChapterLoaderTest",
+  "start_line": 4497,
+  "open_line": 4497,
+  "depth": 2,
+  "close_line": 4544
+ },
+ {
+  "name": "TTSAudioHelperTest",
+  "start_line": 4550,
+  "open_line": 4550,
+  "depth": 2,
+  "close_line": 4580
+ },
+ {
+  "name": "Adversarial4Test",
+  "start_line": 4587,
+  "open_line": 4587,
+  "depth": 2,
+  "close_line": 4634
+ },
+ {
+  "name": "IndustryAdversarialTest",
+  "start_line": 4642,
+  "open_line": 4642,
+  "depth": 2,
+  "close_line": 5479
+ },
+ {
+  "name": "AdversarialFillTest",
+  "start_line": 5489,
+  "open_line": 5489,
+  "depth": 2,
+  "close_line": 5831
+ },
+ {
+  "name": "AdversarialR8Test",
+  "start_line": 5839,
+  "open_line": 5839,
+  "depth": 2,
+  "close_line": 6057
+ },
+ {
+  "name": "AdversarialR9Test",
+  "start_line": 6063,
+  "open_line": 6063,
+  "depth": 2,
+  "close_line": 6264
+ },
+ {
+  "name": "TTSv2ArchTest",
+  "start_line": 6267,
+  "open_line": 6267,
+  "depth": 2,
+  "close_line": 6339
+ },
+ {
+  "name": "SetChapterClampTest",
+  "start_line": 6347,
+  "open_line": 6347,
+  "depth": 2,
+  "close_line": 6381
+ },
+ {
+  "name": "C31_SourceFormatCompat",
+  "start_line": 6384,
+  "open_line": 6384,
+  "depth": 2,
+  "close_line": 6498
+ },
+ {
+  "name": "BugFixRegressionTest",
+  "start_line": 6506,
+  "open_line": 6506,
+  "depth": 2,
+  "close_line": 6763
+ },
+ {
+  "name": "UrlValidationTest",
+  "start_line": 6766,
+  "open_line": 6766,
+  "depth": 2,
+  "close_line": 6898
+ },
+ {
+  "name": "HtmlSanitizerTest",
+  "start_line": 6901,
+  "open_line": 6901,
+  "depth": 2,
+  "close_line": 7014
+ },
+ {
+  "name": "SelfTestLogicTest",
+  "start_line": 7017,
+  "open_line": 7017,
+  "depth": 2,
+  "close_line": 7066
+ },
+ {
+  "name": "UiVisibilityTest",
+  "start_line": 7068,
+  "open_line": 7068,
+  "depth": 2,
+  "close_line": 7196
+ },
+ {
+  "name": "BookSourceE2ETest",
+  "start_line": 7207,
+  "open_line": 7207,
+  "depth": 2,
+  "close_line": 7590
+ },
+ {
+  "name": "ChapterListStyleTest",
+  "start_line": 7592,
+  "open_line": 7592,
+  "depth": 2,
+  "close_line": 7706
+ },
+ {
+  "name": "LogExporterTest",
+  "start_line": 7708,
+  "open_line": 7708,
+  "depth": 2,
+  "close_line": 7772
+ },
+ {
+  "name": "BatchEditTest",
+  "start_line": 7775,
+  "open_line": 7775,
+  "depth": 2,
+  "close_line": 7820
+ },
+ {
+  "name": "SearchDebounceTest",
+  "start_line": 7823,
+  "open_line": 7823,
+  "depth": 2,
+  "close_line": 7852
+ },
+ {
+  "name": "FlipDebounceTest",
+  "start_line": 7855,
+  "open_line": 7855,
+  "depth": 2,
+  "close_line": 7901
+ },
+ {
+  "name": "QRImportTest",
+  "start_line": 7904,
+  "open_line": 7904,
+  "depth": 2,
+  "close_line": 7935
+ },
+ {
+  "name": "VersionConstantTest",
+  "start_line": 7938,
+  "open_line": 7938,
+  "depth": 2,
+  "close_line": 7951
+ },
+ {
+  "name": "ClearBookCacheTest",
+  "start_line": 7954,
+  "open_line": 7954,
+  "depth": 2,
+  "close_line": 8015
+ },
+ {
+  "name": "TTSConcurrencyLockTest",
+  "start_line": 8020,
+  "open_line": 8020,
+  "depth": 2,
+  "close_line": 8077
+ },
+ {
+  "name": "AVSessionSilenceBufferTest",
+  "start_line": 8080,
+  "open_line": 8080,
+  "depth": 2,
+  "close_line": 8106
+ },
+ {
+  "name": "FileLoggerCriticalFlushTest",
+  "start_line": 8109,
+  "open_line": 8109,
+  "depth": 2,
+  "close_line": 8129
+ },
+ {
+  "name": "SwitchSourceManagerTest",
+  "start_line": 8131,
+  "open_line": 8131,
+  "depth": 2,
+  "close_line": 8168
+ },
+ {
+  "name": "SortSourceOptionsTest",
+  "start_line": 8170,
+  "open_line": 8170,
+  "depth": 2,
+  "close_line": 8226
+ },
+ {
+  "name": "BookshelfNavHelperTest",
+  "start_line": 8228,
+  "open_line": 8228,
+  "depth": 2,
+  "close_line": 8254
+ },
+ {
+  "name": "SleepTimerHelperTest",
+  "start_line": 8256,
+  "open_line": 8256,
+  "depth": 2,
+  "close_line": 8310
+ },
+ {
+  "name": "AudioInterruptHandlerTest",
+  "start_line": 8312,
+  "open_line": 8312,
+  "depth": 2,
+  "close_line": 8498
+ },
+ {
+  "name": "FlipTtsResumeTest",
+  "start_line": 8501,
+  "open_line": 8501,
+  "depth": 2,
+  "close_line": 8634
+ },
+ {
+  "name": "SwitchSourceQualityTest",
+  "start_line": 8637,
+  "open_line": 8637,
+  "depth": 2,
+  "close_line": 9034
+ }
+]

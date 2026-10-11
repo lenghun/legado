@@ -189,6 +189,10 @@ function loadEtsModule(absEtsPath) {
       if (fs.existsSync(resolved)) return loadEtsModule(resolved);
       throw new Error(`[run.mjs] cannot resolve .ets import "${spec}" from ${key}`);
     }
+    if (spec === 'hypium') {
+      // 测试框架本体→globalThis上的兼容实现
+      return { describe, it, expect, beforeAll, beforeEach };
+    }
     if (spec.startsWith('@')) {
       // @ohos.* / @kit.* / @kit.*.*（点分或斜分）等OpenHarmony系统能力 → stub
       return getOhosStub(spec);
@@ -204,7 +208,7 @@ function loadEtsModule(absEtsPath) {
 
 /** @ohos.* / @kit.* 系统能力stub：第1层测试不该依赖真实设备能力。 */
 const ohosStubCache = new Map();
-const stubLog = (spec) => (...a) => process.stderr.write(`[hilog.stub ${spec}] ${a.join(' ')}\n`);
+const stubLog = (spec) => function (...a) { process.stderr.write(`[hilog.stub ${spec}] ${a.join(' ')}\n`); };
 function getOhosStub(spec) {
   if (ohosStubCache.has(spec)) return ohosStubCache.get(spec);
   // 递归Proxy：任意属性访问都返回"可调用+可再取属性"的对象，
@@ -216,6 +220,13 @@ function getOhosStub(spec) {
         if (prop === Symbol.toPrimitive) return () => `[stub ${spec}]`;
         if (prop in target) return target[prop];
         return depth < 4 ? makeStub(depth + 1) : stubLog(`${spec}.${String(prop)}`);
+      },
+      construct() {
+        // new stub.Xxx() — 测试里只构造不调真实方法,返回可再取属性的空实例
+        return makeStub(depth + 1);
+      },
+      apply() {
+        return makeStub(depth + 1);
       },
     });
   };

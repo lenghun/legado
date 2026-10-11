@@ -107,6 +107,11 @@ export function validateChapterText(text: string): ContentValidationResult {
   if (cjkRatio < CHINESE_RATIO_MIN && letterRatio < LETTER_RATIO_MIN) {
     reasons.push('中文率' + Math.round(cjkRatio * 100) + '%且字母率' + Math.round(letterRatio * 100) + '%过低');
     score -= 40;
+    // 纯符号/数字垃圾(中文0%且字母0%)直接拦截——评分过线(60)也不该放行
+    if (cjk === 0 && letters === 0) {
+      const fail: ContentValidationResult = { ok: false, score: score, reason: '纯符号/数字垃圾内容(无任何中英文)' };
+      return fail;
+    }
   }
 
   // 4. HTML 残留：清洗后仍残留大量标签（原始文本标签占比高）

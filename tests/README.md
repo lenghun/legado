@@ -1,7 +1,7 @@
 # tests/ — 三层UT架构（UT架构重设计）
 
 > 背景：原938个UT全部集中在 `entry/src/ohosTest/ets/test/Ability.test.ets`，必须连接
-> 真机/模拟器才能跑（hvigor ohosTest），设备离线=UT瘫痪。本目录第1层把**纯逻辑UT**
+> 真机/模拟器才能跑（hvigor ohosTest），设备离线=UT瘫痪。本目录第1层(终态463 PASS/0 FAIL/exit 0)把**纯逻辑UT**
 > 解放到Node直跑（毫秒级、零设备依赖、CI友好），设备能力测试留在第2层真机。
 
 ## 三层架构
