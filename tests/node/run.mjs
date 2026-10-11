@@ -51,7 +51,7 @@ function beforeEach(fn) {
   currentSuite.beforeEach.push(fn);
 }
 
-function beforeAllSuite(suite) {
+async function beforeAllSuite(suite) {
   for (const fn of suite.beforeAll) await fn();
 }
 
@@ -262,11 +262,16 @@ async function main() {
   const failures = [];
   for (const suite of suites) {
     console.log(`\n=== ${suite.name} ===`);
+    let beforeAllRan = false;
     for (const t of suite.tests) {
       if (t.skipped) { skipped++; console.log(`  SKIP  ${t.name}`); continue; }
       if (onlyArg && !t.name.includes(onlyArg)) { skipped++; continue; }
       try {
-        await t.fn();
+        if (!beforeAllRan) {
+          await beforeAllSuite(suite);
+          beforeAllRan = true;
+        }
+        await runTest(t, suite);
         passed++;
         console.log(`  PASS  ${t.name}`);
       } catch (e) {
