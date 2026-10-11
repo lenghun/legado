@@ -22,6 +22,10 @@
 - **WHEN** 多个源返回同一本书（清洗书名后同名，空作者并入同组）
 - **THEN** 合并为一条结果并标注 sourceCount；章节数取已探测的最大值
 
+#### Scenario: 作者字段规范化聚合
+- **WHEN** 书源返回的author含不可见字符/换行/作者:前缀/私用区字符（如U+E604图标）
+- **THEN** 聚合前normalizeAuthor归一（Unicode空白/控制字符/私用区U+E000-F8FF清理+换行拆段丢弃分类词段+"作者:"前缀剥离），同书名同规范作者合并为一条，sourceCount累加
+
 #### Scenario: 排序规则
 - **WHEN** 结果列表渲染
 - **THEN** matchType升序 → chapterCount降序(-1沉底) → sourceCount降序，稳定排序
