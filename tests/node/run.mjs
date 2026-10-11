@@ -34,11 +34,30 @@ let currentSuite = null;
 const onlyQueue = [];
 
 function describe(name, fn) {
-  const suite = { name, tests: [] };
+  const suite = { name, tests: [], beforeAll: [], beforeEach: [] };
   suites.push(suite);
   const prev = currentSuite;
   currentSuite = suite;
   try { fn(); } finally { currentSuite = prev; }
+}
+
+function beforeAll(fn) {
+  if (!currentSuite) throw new Error('beforeAll() outside describe');
+  currentSuite.beforeAll.push(fn);
+}
+
+function beforeEach(fn) {
+  if (!currentSuite) throw new Error('beforeEach() outside describe');
+  currentSuite.beforeEach.push(fn);
+}
+
+function beforeAllSuite(suite) {
+  for (const fn of suite.beforeAll) await fn();
+}
+
+async function runTest(t, suite) {
+  for (const fn of suite.beforeEach) await fn();
+  await t.fn();
 }
 
 function it(name, filterOrFn, maybeFn) {

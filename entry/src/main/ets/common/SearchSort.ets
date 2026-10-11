@@ -145,9 +145,11 @@ export function aggregateResults(results: SearchResult[]): SearchResult[] {
     const na = normalizeAuthor(r.author);
     if (na !== r.author) { normalizedCount++; }
     r.author = na;
+    // 入口就地归一name（与normalizeAuthor同位置）：书单坨取首段/[object Object]置空
+    r.name = normalizeName(r.name);
   }
   logDiag(TAG, `[agg] normalize changed=${normalizedCount}/${results.length}`);
-  // 第一级：cleanName -> 组
+  // 第一级：cleanName -> 组（name已入口归一，书单坨/[object Object]在归一后分组）
   const byName = new Map<string, SearchResult[]>();
   for (const r of results) {
     const name = cleanNameOf(r.name);
@@ -194,6 +196,37 @@ export function aggregateResults(results: SearchResult[]): SearchResult[] {
 function cleanNameOf(name: string): string {
   // 复用makeSearchKey的清洗：trim + 去后缀。取分隔符'\u0001'前段即为清洗后书名
   return makeSearchKey(name, '').split('\u0001')[0].trim();
+}
+
+/**
+ * name规范化清洗（聚合入口统一归一，与normalizeAuthor同模式，修复日志实锤两类脏name）：
+ * 1. 去Unicode空白（\u00A0\u2007\u202F\uFEFF\u3000等，\n留给拆段）+控制字符+私用区字符
+ * 2. 含'[object Object]'子串（JS对象数组直接toString的序列化事故）→ 真实书名不可恢复 → 返回''
+ * 3. 内部换行≥2段（书单坨：源站搜索结果页解析错误把整个列表页文本塞进name）→ 取第一个非空段；
+ *    该段为纯符号/空 → 返回''让聚合降级。仅1个换行不判书单坨（author曾有"米高二\n奇幻"类
+ *    单换行变体，name单换行可能只是软换行，不动）。
+ * 返回空字符串表示无有效书名（分组键降级，不与正常书名误合并）。
+ */
+const NAME_INVISIBLE_WS: RegExp = /[\u0000-\u0009\u000B\u000C\u000E-\u001F\u00A0\u2007\u202F\uFEFF\u3000\uE000-\uF8FF]/g;
+// 纯符号判定（替代\p{P}/\p{S} unicode属性类，规避ArkTS正则兼容性）：ASCII标点/符号 + CJK标点
+const NAME_SYMBOL_CHARS: string = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~·、，。：；！？…—~“”‘’（）《》〈〉【】〔〕';
+const NAME_PURE_SYMBOL: RegExp = new RegExp('^[' + NAME_SYMBOL_CHARS.replace(/[\\\]\^\-]/g, '\\$&') + '\\s\\uE000-\\uF8FF]*$');
+
+export function normalizeName(raw: string): string {
+  let s = raw.replace(NAME_INVISIBLE_WS, '');
+  if (s.length === 0) { return ''; }
+  if (s.includes('[object Object]')) { return ''; }
+  const segments = s.split(/\u000D\u000A|\u000A|\u000D/);
+  // 单段（无内部换行）：trim后原样保留（已有makeSearchKey链负责去后缀，这里不重复）
+  if (segments.length < 2) { return segments[0].trim(); }
+  // 书单坨（≥2段）：取第一个非空段；该段纯符号 → 整体置空
+  for (const seg0 of segments) {
+    const seg = seg0.replace(NAME_INVISIBLE_WS, '').trim();
+    if (seg.length === 0) { continue; }
+    if (NAME_PURE_SYMBOL.test(seg)) { return ''; }
+    return seg;
+  }
+  return '';
 }
 
 function mergeSameBook(group: SearchResult[]): SearchResult {

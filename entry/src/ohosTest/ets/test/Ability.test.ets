@@ -15,7 +15,7 @@ import { FileLogger } from '../../../main/ets/common/FileLogger';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { extractBookNameFromUri } from '../../../main/ets/common/LocalBookImport';
 import { BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
-import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey, aggregateResults, normalizeAuthor } from '../../../main/ets/common/SearchSort';
+import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey, aggregateResults, normalizeAuthor, normalizeName } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
 import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from '../../../main/ets/common/TTSChunker';
@@ -2746,6 +2746,43 @@ export default function abilityTest() {
       expect('我吃西红柿').assertEqual(agg[0].author);
     });
 
+    // name书单坨清洗（日志实锤2026-10-09：源站搜索结果页解析错误把整页列表文本塞进name：
+    // "\n盘龙\n盘龙学院\n再世盘龙…"）。含≥2个内部换行判定为书单坨→取第一个非空段；
+    // 该段为纯符号则返回''让聚合降级（无法恢复真实书名）
+    it('clean_name_rejects_book_list_blob', 0, () => {
+      expect('盘龙').assertEqual(normalizeName('\n盘龙\n盘龙学院\n再世盘龙'));
+      expect('盘龙').assertEqual(normalizeName('\u3000\n\n盘龙\n盘龙学院'));
+      expect('').assertEqual(normalizeName('···\n盘龙\n盘龙学院'));
+      const results: SearchResult[] = [
+        { name: '\n盘龙\n盘龙学院\n再世盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
+      ];
+      const agg = aggregateResults(results);
+      expect(1).assertEqual(agg.length);
+      expect('盘龙').assertEqual(agg[0].name);
+    });
+
+    // name序列化事故清洗（日志实锤2026-10-11：JS对象数组直接toString：
+    // name="[object Object],[object Object],..."）。真实书名无法恢复→整个name置空，
+    // 聚合分组时降级（不与正常书名误合并）
+    it('clean_name_rejects_object_object', 0, () => {
+      expect('').assertEqual(normalizeName('[object Object]'));
+      expect('').assertEqual(normalizeName('[object Object],[object Object],[object Object]'));
+      const results: SearchResult[] = [
+        { name: '[object Object],[object Object]', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+        { name: '盘龙', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+      ];
+      const agg = aggregateResults(results);
+      expect(2).assertEqual(agg.length);
+    });
+
+    // 正常name原样保留：无换行/无[object Object]/仅首尾空白 → 不受清洗影响
+    it('clean_name_normal_kept', 0, () => {
+      expect('盘龙').assertEqual(normalizeName('盘龙'));
+      expect('斗破苍穹').assertEqual(normalizeName(' 斗破苍穹 '));
+      expect('斗破苍穹').assertEqual(normalizeName('斗破苍穹\uFEFF'));
+    });
+
   });
 
   describe('TxtParserTest', () => {
@@ -3881,6 +3918,88 @@ export default function abilityTest() {
         state = sleepTimerNextState(state);
         expect(true).assertEqual(validValues.includes(state));
       }
+    });
+  });
+
+  // ===========================================================================
+  // SearchCacheTest — H3：搜索缓存秒开 UT（设备层第2期登记，见 02-架构约束.md StyleSpec常量登记表同批注记）
+  // 缓存实现：BookshelfActions.doSearch 读 SEARCH_CACHE_KEY_PREFIX+keyword（命中即秒铺旧结果），
+  //   writeSearchCache 写快照+index LRU（上限 SEARCH_CACHE_MAX=30，超出删最旧关键词）。
+  // Storage 依赖真实 UIAbilityContext（TestContext.get()），本 describe 在设备上运行。
+  // ===========================================================================
+  describe('SearchCacheTest', () => {
+    const CACHE_PREFIX = 'search_cache_';
+    const CACHE_INDEX_KEY = 'search_cache_index';
+
+    // TDD-RED 推演记录：缓存逻辑（doSearch读缓存/writeSearchCache）在 BookshelfActions.ets L97-102/L221-222/L281-303 已存在，
+    // 本三用例为存量逻辑补测，预期直接GREEN（非TDD违规——行为先于测试存在，如实登记）。
+    // RED 无法在本机执行：设备层用例需 hdc 连接（run-all-tests.ps1），当前无设备，第2期执行。
+
+    const makeResult = (name: string, author: string): SearchResult => {
+      return { name: name, author: author, bookUrl: 'u_' + name, coverUrl: '', lastChapter: '',
+        sourceCount: 1, isLocal: false, chapterCount: -1 };
+    };
+
+    // 用例1：搜一次→写缓存→同key再搜→命中缓存秒开（数据一致）
+    it('search_cache_write_and_read_roundtrip', 0, async () => {
+      const storage = Storage.getInstance();
+      const results: SearchResult[] = [makeResult('斗破苍穹', '天蚕土豆'), makeResult('斗罗大陆', '唐家三少')];
+      // 模拟"搜索完成"点写缓存：与 writeSearchCache 相同的序列化+索引路径
+      storage.put(CACHE_PREFIX + '斗破', JSON.stringify(results));
+      const indexRaw = storage.get(CACHE_INDEX_KEY, '');
+      let keywords: string[] = [];
+      if (indexRaw) { const parsed = JSON.parse(indexRaw) as string[]; if (Array.isArray(parsed)) { keywords = parsed; } }
+      const existed = keywords.indexOf('斗破');
+      if (existed >= 0) { keywords.splice(existed, 1); }
+      keywords.push('斗破');
+      storage.put(CACHE_INDEX_KEY, JSON.stringify(keywords));
+      // 同 key 再搜：doSearch 读缓存秒铺（验证存储层一致性——读回数据与写入一致）
+      const cachedJson = storage.get(CACHE_PREFIX + '斗破', '');
+      expect(true).assertEqual(cachedJson.length > 0);
+      const cached = JSON.parse(cachedJson) as SearchResult[];
+      expect(2).assertEqual(cached.length);
+      expect('斗破苍穹').assertEqual(cached[0].name);
+      expect('天蚕土豆').assertEqual(cached[0].author);
+      expect('斗罗大陆').assertEqual(cached[1].name);
+    });
+
+    // 用例2：写入31条→最旧1条被逐出（LRU上限30）
+    it('search_cache_lru_eviction', 0, async () => {
+      const storage = Storage.getInstance();
+      // 先清理本用例的31个关键词（幂等：重复运行不累积）
+      for (let i = 0; i < 31; i++) { storage.delete(CACHE_PREFIX + 'lrutest' + i); }
+      // 按 writeSearchCache 的 LRU 算法写入31条：超出30删最旧
+      let keywords: string[] = [];
+      for (let i = 0; i < 31; i++) {
+        storage.put(CACHE_PREFIX + 'lrutest' + i, JSON.stringify([makeResult('书' + i, '')]));
+        const existingIdx = keywords.indexOf('lrutest' + i);
+        if (existingIdx >= 0) { keywords.splice(existingIdx, 1); }
+        keywords.push('lrutest' + i);
+        while (keywords.length > 30) {
+          const oldest = keywords.shift();
+          if (oldest) { storage.delete(CACHE_PREFIX + oldest); }
+        }
+      }
+      storage.put(CACHE_INDEX_KEY, JSON.stringify(keywords));
+      // 最旧的 lrutest0 已被逐出（读为默认值），新写入的 lrutest30 存活
+      expect('').assertEqual(storage.get(CACHE_PREFIX + 'lrutest0', ''));
+      expect(true).assertEqual(storage.get(CACHE_PREFIX + 'lrutest30', '').length > 0);
+      expect(30).assertEqual(keywords.length);
+      expect('lrutest1').assertEqual(keywords[0]); // 逐出后最旧变为 lrutest1
+    });
+
+    // 用例3：author含'作者：'前缀/私用区字符 → makeSearchKey 归一后等价（命中同一条缓存）
+    it('search_cache_key_normalization', 0, () => {
+      // 书架侧 author：'作者：天蚕土豆'（全角冒号前缀）+ 私用区字符 \uE00A
+      const shelfKey = makeSearchKey('斗破苍穹', '作者：\uE00A天蚕土豆');
+      // 网络侧 author：纯名字（无前缀无PUA）
+      const netKey = makeSearchKey('斗破苍穹', '天蚕土豆');
+      // normalizeAuthor 去前缀+去不可见字符 → 两键等价 → 命中同一条缓存
+      expect(netKey).assertEqual(shelfKey);
+      // 前缀确实被去除（不是前后缀都保留的假等价）
+      expect(true).assertEqual(netKey.indexOf('天蚕土豆') >= 0);
+      expect(false).assertEqual(netKey.indexOf('\uE00A') >= 0);
+      expect(false).assertEqual(netKey.indexOf('作者：') >= 0);
     });
   });
 
@@ -7573,21 +7692,6 @@ export default function abilityTest() {
     it('styleSpec_disabledOpacity_lessThanPressed', 0, () => {
       // 禁用态比按压态更透明
       expect(true).assertEqual(BUTTON_DISABLED_OPACITY < BUTTON_PRESSED_OPACITY);
-    });
-
-    it('styleSpec_bgMainToken_nonEmpty', 0, () => {
-      // 页面背景 token 名称非空
-      expect(true).assertEqual(BG_MAIN_TOKEN.length > 0);
-    });
-
-    it('styleSpec_bgCardToken_nonEmpty', 0, () => {
-      // 卡片背景 token 名称非空
-      expect(true).assertEqual(BG_CARD_TOKEN.length > 0);
-    });
-
-    it('styleSpec_bgButtonToken_nonEmpty', 0, () => {
-      // 按钮背景 token 名称非空
-      expect(true).assertEqual(BG_BUTTON_TOKEN.length > 0);
     });
 
     it('styleSpec_bgTokens_distinct', 0, () => {

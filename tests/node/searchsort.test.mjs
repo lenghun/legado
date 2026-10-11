@@ -9,7 +9,7 @@
 import { loadEtsModule } from './run.mjs';
 
 const m = loadEtsModule(new URL('../../entry/src/main/ets/common/SearchSort.ets', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
-const { sortResults, getMatchType, MatchType, aggregateResults, normalizeAuthor } = m;
+const { sortResults, getMatchType, MatchType, aggregateResults, normalizeAuthor, normalizeName } = m;
 
 describe('SearchSortTest', () => {
   // 匹配等级判定
@@ -282,6 +282,46 @@ describe('SearchSortTest', () => {
     expect(1).assertEqual(agg.length);
     expect(2).assertEqual(agg[0].sourceCount);
     expect('我吃西红柿').assertEqual(agg[0].author);
+  });
+
+  // name书单坨清洗（日志实锤2026-10-09：源站搜索结果页解析错误把整页列表文本塞进name：
+  // "\n盘龙\n盘龙学院\n再世盘龙…"）。父裁决：含≥2个内部换行判定为书单坨→取第一个非空段；
+  // 该段为纯符号则返回''让聚合降级（无法恢复真实书名）
+  it('clean_name_rejects_book_list_blob', 0, () => {
+    expect('盘龙').assertEqual(normalizeName('\n盘龙\n盘龙学院\n再世盘龙'));
+    expect('盘龙').assertEqual(normalizeName('\u3000\n\n盘龙\n盘龙学院'));
+    // 第一段纯符号 → 返回''
+    expect('').assertEqual(normalizeName('···\n盘龙\n盘龙学院'));
+    // 聚合入口接入：书单坨name取首段后与正常'盘龙'归为同组
+    const results = [
+      { name: '\n盘龙\n盘龙学院\n再世盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+      { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
+    ];
+    const agg = aggregateResults(results);
+    expect(1).assertEqual(agg.length);
+    expect('盘龙').assertEqual(agg[0].name);
+  });
+
+  // name序列化事故清洗（日志实锤2026-10-11：JS对象数组直接toString：
+  // name="[object Object],[object Object],..."）。真实书名无法恢复→整个name置空，
+  // 聚合分组时降级（不与正常书名误合并）
+  it('clean_name_rejects_object_object', 0, () => {
+    expect('').assertEqual(normalizeName('[object Object]'));
+    expect('').assertEqual(normalizeName('[object Object],[object Object],[object Object]'));
+    // 聚合入口接入：置空name独立成组，不与'盘龙'合并
+    const results = [
+      { name: '[object Object],[object Object]', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+      { name: '盘龙', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
+    ];
+    const agg = aggregateResults(results);
+    expect(2).assertEqual(agg.length);
+  });
+
+  // 正常name原样保留：无换行/无[object Object]/仅首尾空白 → 不受清洗影响
+  it('clean_name_normal_kept', 0, () => {
+    expect('盘龙').assertEqual(normalizeName('盘龙'));
+    expect('斗破苍穹').assertEqual(normalizeName(' 斗破苍穹 '));
+    expect('斗破苍穹').assertEqual(normalizeName('斗破苍穹\uFEFF'));
   });
 
 });
