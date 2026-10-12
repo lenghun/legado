@@ -20,7 +20,7 @@ import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { FileLogger } from '../common/FileLogger';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { PAGE_INDICATOR_FONT_SIZE, STATUS_MSG_FONT_SIZE,
+import { PAGE_INDICATOR_FONT_SIZE,
   BTN_UNIFORM_RADIUS, PAGE_PADDING } from '../common/StyleSpec';
 
 const TAG = 'ReaderPage';
@@ -390,11 +390,6 @@ struct ReaderPage {
         onTogglePlay: () => { this.togglePlay(); },
         onToggleSleepTimer: () => { this.toggleSleepTimer(); }
       })
-      if (this.statusMsg) {
-        Text(this.statusMsg).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_button'))
-          .padding({ left: 16, right: 16, top: 6, bottom: 6 }).borderRadius(BTN_UNIFORM_RADIUS)
-          .position({ x: '50%', y: '100%' }).markAnchor({ x: '50%', y: '100%' }).offset({ y: -70 })
-      }
     }.width('100%').height('100%').expandSafeArea()
   }
   private openSwitchPanel(): void {

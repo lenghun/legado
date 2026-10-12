@@ -7946,7 +7946,7 @@ export default function abilityTest() {
     });
 
     it('APP_VERSION_isCurrentVersion_2_1_5', 0, () => {
-          expect('2.2.1').assertEqual(APP_VERSION);
+          expect('2.2.2').assertEqual(APP_VERSION);
     });
   });
 
