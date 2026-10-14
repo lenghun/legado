@@ -30,6 +30,7 @@ export async function startBackground(holder: BgStateHolder): Promise<boolean> {
   } catch (e) {
     const err = e as BusinessError;
     hilog.error(DOMAIN, TAG, 'startBackground failed: code=%d msg=%s', err.code, err.message);
+    FileLogger.getInstance().logCritical(TAG, `startBackground failed: code=${err.code} msg=${err.message}`);
     holder.isBgRunning = false;
     return false;
   }
@@ -42,7 +43,7 @@ export async function stopBackground(holder: BgStateHolder): Promise<void> {
     holder.isBgRunning = false;
   } catch (e) {
     hilog.error(DOMAIN, TAG, 'stopBackground failed: %s', String(e));
-    FileLogger.getInstance().log(TAG, `stopBackground failed: ${String(e)}`);
+    FileLogger.getInstance().logCritical(TAG, `stopBackground failed: ${String(e)}`);
   }
   FileLogger.getInstance().log(TAG, `stopBackground isBgRunning=${holder.isBgRunning}`);
 }

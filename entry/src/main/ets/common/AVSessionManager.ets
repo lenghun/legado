@@ -219,7 +219,7 @@ export class AVSessionManager {
         this.isBgRunning = await startBg(bgHolder);
         if (!this.isBgRunning) {
           hilog.error(DOMAIN, TAG, 'startBackground failed — rolling back to PAUSE');
-          FileLogger.getInstance().logCritical(TAG, 'startBackground failed — rolling back to PAUSE');
+          FileLogger.getInstance().logCritical(TAG, `setPlaying: startBackground failed — PAUSE rollback (see AVSessionBg for err.code)`);
           const rollback: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE, position: { elapsedTime: 0, updateTime: now }, speed: this.tts.getSpeed(), bufferedTime: 0 };
           await this.session.setAVPlaybackState(rollback);
         }
@@ -298,7 +298,11 @@ export class AVSessionManager {
       // 重新确认长时任务——idempotent，如果已活着系统返回success
       const holder: BgStateHolder = { isBgRunning: false, context: this.context };
       const ok = await startBg(holder);
-      FileLogger.getInstance().log(TAG, `checkSessionAlive: alive, bgRunning=${ok}`);
+      if (ok) {
+        FileLogger.getInstance().log(TAG, `checkSessionAlive: alive, bgRunning=true`);
+      } else {
+        FileLogger.getInstance().logCritical(TAG, 'checkSessionAlive: alive but background task FAILED — app unprotected, may be killed anytime');
+      }
     } catch (e) {
       FileLogger.getInstance().logCritical(TAG, `checkSessionAlive: DEAD → reconnect: ${String(e)}`);
       this.session = null;
