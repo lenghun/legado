@@ -29,6 +29,12 @@ export async function startBackground(holder: BgStateHolder): Promise<boolean> {
     return true;
   } catch (e) {
     const err = e as BusinessError;
+    if (err.code === 9800005) {
+      // 9800005 = 长时任务已申请过(重复申请被拒)——视为已在保护中,非失败
+      FileLogger.getInstance().log(TAG, 'startBackground: 9800005 already applied — treat as held');
+      holder.isBgRunning = true;
+      return true;
+    }
     hilog.error(DOMAIN, TAG, 'startBackground failed: code=%d msg=%s', err.code, err.message);
     FileLogger.getInstance().logCritical(TAG, `startBackground failed: code=${err.code} msg=${err.message}`);
     holder.isBgRunning = false;

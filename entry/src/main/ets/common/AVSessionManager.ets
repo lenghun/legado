@@ -295,13 +295,19 @@ export class AVSessionManager {
     try {
       const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, position: { elapsedTime: 0, updateTime: new Date().getTime() }, speed: this.tts.getSpeed(), bufferedTime: 0 };
       await this.session.setAVPlaybackState(state);
-      // 重新确认长时任务——idempotent，如果已活着系统返回success
-      const holder: BgStateHolder = { isBgRunning: false, context: this.context };
-      const ok = await startBg(holder);
-      if (ok) {
-        FileLogger.getInstance().log(TAG, `checkSessionAlive: alive, bgRunning=true`);
+      // 心跳重申长时任务: 用真实状态this.isBgRunning(9800005=已申请过≠失败)
+      // 只有真实状态为false时才需要重新申请
+      if (!this.isBgRunning) {
+        const holder: BgStateHolder = { isBgRunning: false, context: this.context };
+        const ok = await startBg(holder);
+        if (ok) {
+          this.isBgRunning = true;
+          FileLogger.getInstance().log(TAG, 'checkSessionAlive: background task restored');
+        } else {
+          FileLogger.getInstance().logCritical(TAG, 'checkSessionAlive: background task FAILED — app unprotected');
+        }
       } else {
-        FileLogger.getInstance().logCritical(TAG, 'checkSessionAlive: alive but background task FAILED — app unprotected, may be killed anytime');
+        FileLogger.getInstance().log(TAG, 'checkSessionAlive: alive, bgRunning=true (already held)');
       }
     } catch (e) {
       FileLogger.getInstance().logCritical(TAG, `checkSessionAlive: DEAD → reconnect: ${String(e)}`);
