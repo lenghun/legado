@@ -53,3 +53,25 @@ export async function stopBackground(holder: BgStateHolder): Promise<void> {
   }
   FileLogger.getInstance().log(TAG, `stopBackground isBgRunning=${holder.isBgRunning}`);
 }
+
+// ===== 挂起监听(官方缓冲通道, API 20+) =====
+// 官方文档: 注册continuousTaskSuspend后,系统检测到"无有效音频播放"时不会直接取消长时任务,
+// 而是标记暂停态并回调通知app——app可立即恢复播放状态触发系统复检,阻断"挂起→取消→杀进程"链路
+let suspendListenerRegistered = false;
+
+export function registerSuspendListener(onSuspend: (uid: number) => void): void {
+  if (suspendListenerRegistered) return;
+  try {
+    backgroundTaskManager.on('continuousTaskSuspend', (data: backgroundTaskManager.ContinuousTaskSuspendInfo) => {
+      FileLogger.getInstance().logCritical(TAG, `continuousTaskSuspend: taskId=${data.continuousTaskId} suspendState=${data.suspendState} reason=${data.suspendReason}`);
+      onSuspend(data.continuousTaskId);
+    });
+    suspendListenerRegistered = true;
+    FileLogger.getInstance().log(TAG, 'continuousTaskSuspend listener registered OK');
+  } catch (e) {
+    const err = e as BusinessError;
+    // 801=设备不支持该API, 202=非系统应用被拒——都只记日志不崩
+    hilog.error(DOMAIN, TAG, 'registerSuspendListener failed: code=%d msg=%s', err.code, err.message);
+    FileLogger.getInstance().logCritical(TAG, `registerSuspendListener failed: code=${err.code} msg=${err.message}`);
+  }
+}

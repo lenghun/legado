@@ -5,7 +5,7 @@ import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { audio } from '@kit.AudioKit';
 import { FileLogger } from './FileLogger';
-import { startBackground as startBg, stopBackground, BgStateHolder } from './AVSessionBg';
+import { startBackground as startBg, stopBackground, BgStateHolder, registerSuspendListener } from './AVSessionBg';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
 import { AudioInterruptHandler } from './AudioInterruptHandler';
 import { window } from '@kit.ArkUI';
@@ -122,6 +122,12 @@ export class AVSessionManager {
         hilog.error(DOMAIN, TAG, 'setBackgroundPlayMode failed: %s', String(e));
         FileLogger.getInstance().logCritical(TAG, `setBackgroundPlayMode failed: ${String(e)}`);
       }
+
+      // 注册长时任务挂起监听: 系统判"无有效播放"时先挂起(不取消),回调里立即恢复触发复检
+      registerSuspendListener((taskId: number) => {
+        FileLogger.getInstance().logCritical(TAG, `suspend received: task ${taskId} — refreshing PLAY state to recover`);
+        this.recoverFromSuspend();
+      });
     } catch (e) {
       const err = e as BusinessError;
       hilog.error(DOMAIN, TAG, 'AVSession init failed: code=%d msg=%s', err.code, err.message);
@@ -149,17 +155,23 @@ export class AVSessionManager {
           const r = await audio.createAudioRenderer({ streamInfo: { samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_44100, channels: audio.AudioChannel.CHANNEL_1, sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE, encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW }, rendererInfo: { usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK, rendererFlags: 0 } });
           this.focusRenderer = r;
         }
-        // setSilentModeAndMixWithOthers: 静音混音，不影响其他音频播放
+        // 低音量真实播放(替代静音混音): 静音混音会被系统判为"非活跃播放"导致长时任务挂起,
+        // 0.001音量人耳不可闻但系统认定为有效播放——保活核心
         try {
-          await this.focusRenderer.setSilentModeAndMixWithOthers(true);
-          FileLogger.getInstance().log(TAG, 'setSilentModeAndMixWithOthers(true) OK');
+          this.focusRenderer.setSilentModeAndMixWithOthers(false);
+          await this.focusRenderer.setVolume(0.001);
+          FileLogger.getInstance().log(TAG, 'focusRenderer low-volume(0.001) audible mode OK');
         } catch (e) {
-          hilog.error(DOMAIN, TAG, 'setSilentModeAndMixWithOthers failed: %s', String(e));
-          FileLogger.getInstance().logCritical(TAG, `setSilentModeAndMixWithOthers failed: ${String(e)}`);
+          hilog.error(DOMAIN, TAG, 'focusRenderer audible setup failed: %s', String(e));
+          FileLogger.getInstance().logCritical(TAG, `focusRenderer audible setup failed: ${String(e)}`);
         }
+        // 低音量真实播放的波形: 写极小幅值的正弦样本(不可闻但系统认定活跃播放)
+        // 全零数据可能被音频服务判定为"无有效播放"——必须写非零样本
         const writer = (data: ArrayBuffer) => {
-          const view = new Uint8Array(data);
-          view.fill(0);
+          const view = new Int16Array(data);
+          for (let i = 0; i < view.length; i++) {
+            view[i] = (i % 8 < 4) ? 3 : -3;  // 幅值3/32767 ≈ -80dB,完全不可闻
+          }
         };
         this.silenceWriter = writer;
         this.focusRenderer.on('writeData', writer);
@@ -282,6 +294,36 @@ export class AVSessionManager {
       FileLogger.getInstance().log(TAG, `[mem] rss=${memInfo.rss}KB pss=${memInfo.pss}KB vss=${memInfo.vss}KB`);
     } catch (e) {
       FileLogger.getInstance().log(TAG, `[mem] getAppNativeMemInfo failed: ${String(e)}`);
+    }
+  }
+
+  private recoverFromSuspend(): void {
+    // 系统挂起长时任务后的恢复动作:
+    // ① AVSession刷PLAYING(告知系统媒体会话活跃)
+    // ② focusRenderer从静音改为极低音量真实播放(让系统检测到本进程有活跃renderer)
+    if (!this.session) return;
+    try {
+      const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, position: { elapsedTime: 0, updateTime: new Date().getTime() }, speed: this.tts.getSpeed(), bufferedTime: 0 };
+      this.session.setAVPlaybackState(state).catch((e: Error) => {
+        FileLogger.getInstance().logCritical(TAG, `recover: setAVPlaybackState failed: ${e.message}`);
+      });
+    } catch (e) {
+      FileLogger.getInstance().logCritical(TAG, `recover: session state error: ${String(e)}`);
+    }
+    this.activateFocusRendererAudible();
+  }
+
+  private activateFocusRendererAudible(): void {
+    // 把静音假播放改为极低音量真实播放:
+    // - setSilentModeAndMixWithOthers(true) 会让系统把本renderer视为"非活跃播放"
+    // - 改为volume=0.001的真实播放,人耳不可闻,但系统判定为有效播放
+    if (!this.focusRenderer) return;
+    try {
+      this.focusRenderer.setSilentModeAndMixWithOthers(false);
+      this.focusRenderer.setVolume(0.001);
+      FileLogger.getInstance().log(TAG, 'focusRenderer → audible(0.001) mode');
+    } catch (e) {
+      FileLogger.getInstance().logCritical(TAG, `activateFocusRendererAudible failed: ${String(e)}`);
     }
   }
 

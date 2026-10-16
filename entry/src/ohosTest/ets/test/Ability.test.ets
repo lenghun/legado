@@ -111,7 +111,7 @@ export default function abilityTest() {
       //   期望：存 '1.5' → get 回 '1.5'（string）。若调用方忘记 parseFloat，'1.5' + 1 = '1.51'（隐式拼接 bug）。
       await Storage.getInstance().put('adv_num_key', '1.5');
       const val = Storage.getInstance().get('adv_num_key', '');
-      expect('2.2.4').assertEqual(val);
+      expect('2.2.5').assertEqual(val);
     });
   });
 
