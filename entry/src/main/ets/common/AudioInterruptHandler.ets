@@ -88,6 +88,22 @@ export class AudioInterruptHandler {
         FileLogger.getInstance().logCritical(TAG, 'audioInterrupt STOP → tts.pause');
         break;
 
+      case audio.InterruptHint.INTERRUPT_HINT_DUCK:
+        // 系统压低音量(锁屏省电策略主嫌疑)——取证日志Critical级,带激活session状态
+        FileLogger.getInstance().logCritical(TAG,
+          `audioInterrupt DUCK received (wasListening=${this.tts.isCurrentlyListening()}) — system ducking our stream`);
+        break;
+
+      case audio.InterruptHint.INTERRUPT_HINT_UNDUCK:
+        // 系统恢复音量——刷播放状态触发系统重新评估
+        FileLogger.getInstance().logCritical(TAG, `audioInterrupt UNDUCK received — refreshing PLAY state`);
+        try {
+          this.tts.resume();
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'interrupt UNDUCK tts.resume failed: %s', String(e));
+        }
+        break;
+
       default:
         FileLogger.getInstance().log(TAG, `audioInterrupt hintType=${info.hintType} (unhandled)`);
         break;
