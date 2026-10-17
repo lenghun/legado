@@ -165,12 +165,12 @@ export class AVSessionManager {
           hilog.error(DOMAIN, TAG, 'focusRenderer audible setup failed: %s', String(e));
           FileLogger.getInstance().logCritical(TAG, `focusRenderer audible setup failed: ${String(e)}`);
         }
-        // 低音量真实播放的波形: 写极小幅值的正弦样本(不可闻但系统认定活跃播放)
+        // 低音量真实播放波形: 40Hz正负1样本远低于可闻域修复沙沙杂音
         // 全零数据可能被音频服务判定为"无有效播放"——必须写非零样本
         const writer = (data: ArrayBuffer) => {
           const view = new Int16Array(data);
           for (let i = 0; i < view.length; i++) {
-            view[i] = (i % 8 < 4) ? 3 : -3;  // 幅值3/32767 ≈ -80dB,完全不可闻
+            view[i] = (i % 400) < 200 ? 1 : -1;  // 幅值±1/32767 ≈ -90dB,40Hz以下物理不可闻
           }
         };
         this.silenceWriter = writer;
