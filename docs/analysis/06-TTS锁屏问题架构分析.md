@@ -88,3 +88,25 @@ onComplete(type=1) → 不立即推进，延迟 200ms
 |------|------|------|
 | 2026-08-12 | v1 | 初版分析（5个失败方案） |
 | 2026-08-12 | v2 | 最终方案：pendingComplete 延迟推进 + onStop 取消 |
+
+
+## 7. v2.2.7→v2.2.8: DUCK事件处理引入跨段间隔问题与回退（2026-10-18）
+
+### 7.1 架构变化
+
+**改动前（≤v2.2.4）**：AudioInterruptHandler 对 DUCK(4)/UNDUCK(5) 走 default 分支静默忽略。事件一直高频存在（v2.2.4 日志已有 `hintType=4/5 (unhandled)`），只是不响应。
+
+**v2.2.7（取证版引入缺陷）**：为锁屏音质取证把 DUCK/UNDUCK 从 default 拆出记 Critical 日志，并在 UNDUCK 分支加了 `tts.resume()`（误把"音量恢复"当"播放恢复"）。
+
+### 7.2 缺陷实锤（app_20261018.log）
+
+- 系统在正常播音时高频交替发 DUCK/UNDUCK：6 秒内 DUCK×57、UNDUCK×28，间隔最短 10ms（均值 81ms）
+- 每条 UNDUCK → tts.resume() → 当前 chunk 打断 → REPLAY 链（STOPPING→settle 300ms→doSpeak）→ 未完成又被下一条 UNDUCK 打断 → chunk 反复重启 → 跨段间隔拉爆
+
+### 7.3 修复（v2.2.8, commit 3190dd0）
+
+UNDUCK 分支只记取证日志、不做任何动作（duck 只压音量不停播，TTS 流在系统侧无需恢复）。RESUME（音频焦点真恢复，如电话结束后）分支的恢复逻辑保留——两者语义不同：UNDUCK=音量事件，RESUME=焦点事件。
+
+### 7.4 沉淀规则
+
+对不理解的系统事件先纯取证观察（只记日志），摸清事件频率与语义后再决定是否加动作；副作用动作（resume/重播/切页）严禁挂在未知频率的事件上。

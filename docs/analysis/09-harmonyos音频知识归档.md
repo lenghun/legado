@@ -25,6 +25,11 @@
 - NAVIGATION对MUSIC触发**DUCK**→结束后**UNDUCK**
 - **INTERRUPT_HINT_RESUME的forceType一定是SHARE** — 系统不强制恢复，应用必须主动调play()/start()
 
+
+### 实测补充（2026-10-18, v2.2.8装机日志）
+
+DUCK/UNDUCK 不只来自导航类应用抢焦点——正常播音时系统自身也会高频交替发出（实测6秒DUCK×57/UNDUCK×28，最短10ms）。推测来源：系统对TTS流（16kHz合成流）周期性省电评估或与focusRenderer低音量保活流的焦点互动（[推断]，待进一步取证）。**结论：DUCK/UNDUCK事件频率不可假设为低频，handler必须幂等无副作用。**
+
 ### 我们应该用STREAM_USAGE_AUDIOBOOK
 - 自动启用低功耗模式
 - 配合`setAudioEffectMode(EFFECT_NONE)`进一步降功耗
