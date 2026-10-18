@@ -68,9 +68,11 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── design/           ← 设计文档（架构/接口契约/数据流/算法）
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
 │   ├── reports/          ← 验证报告（覆盖率/验证结果）
-│   └── _legacy/          ← 旧文档归档（迁移参考）
+│   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
+├── tests/                ← Node UT（三层架构，465用例全绿：npm run test:node）
+│   └── node/blocks/      ← 测试块（stateful/ttsmanager/protocol/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
-├── PROGRESS.md           ← 进度跟踪（已知限制 + 模拟器验证状态）
+├── PROGRESS.md           ← v1.3.x进度日志（已冻结2026-09-27，当前进度看git log + openspec/changes/）
 └── README.md             ← 本文件
 ```
 
