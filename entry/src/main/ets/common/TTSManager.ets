@@ -346,7 +346,12 @@ export class TTSManager {
         FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} state=${this.machineState} targetChunk=${this.targetChunk} isListening=${this.isListening}`);
         const d = dispatchCallback(this.machineState, 'onComplete', this.isListening);
         FileLogger.getInstance().logCritical(TAG, `onComplete → ${d.action} (${d.reason})`);
-        if (d.action === 'advance') { this.onChunkComplete(); }
+        if (d.action === 'advance') {
+          // 事件溯源: 段落真读完推进（EV行，非状态变迁）
+          FileLogger.getInstance().logEvent('EV', 'advance', '', 'SYSTEM', 'advance',
+            `chunk=${this.targetChunk}/${this.chunks.length} reqId=${reqId}`);
+          this.onChunkComplete();
+        }
         // ignore / settle(onComplete不触停稳——只有onStop或超时停稳)
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
@@ -463,6 +468,7 @@ export class TTSManager {
 
   getSpeed(): number { return this.speed; }
   getCurrentChunk(): number { return Math.max(0, this.targetChunk); }
+  getTotalChunks(): number { return this.chunks.length; }
   isEngineReady(): boolean { return this.engine !== null; }
   hasContent(): boolean { return this.chunks.length > 0; }
   isCurrentlyListening(): boolean { return this.isListening; }

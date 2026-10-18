@@ -65,6 +65,12 @@ export default class EntryAbility extends UIAbility {
   onForeground(): void {
     hilog.info(DOMAIN, TAG, 'onForeground: app brought to foreground');
     FileLogger.getInstance().log(TAG, 'onForeground');
+    // 事件溯源: 回前台生命周期标记（EV留痕）。
+    // 注意: 当前无"回前台自动恢复播放"逻辑（不改播放流程），实际恢复路径是焦点RESUME→interrupt_Resume(ST已接线)；
+    // 故此处只记EV不记PAUSED_*→PLAYING，防止时间线出现无真实迁移的ST行。fg维度由本EV推算。
+    const fgTts = TTSManager.getInstance();
+    FileLogger.getInstance().logEvent('EV', 'onForeground', '', 'LIFECYCLE', 'onForeground',
+      `isListening=${fgTts.isCurrentlyListening()} chunk=${fgTts.getCurrentChunk()}/${fgTts.getTotalChunks()}`);
   }
 
   onBackground(): void {
@@ -75,6 +81,9 @@ export default class EntryAbility extends UIAbility {
     if (tts.isCurrentlyListening()) {
       tts.stepBack();
       FileLogger.getInstance().logCritical(TAG, `onBackground: stepBack done, targetChunk=${tts.getCurrentChunk()}`);
+      // 事件溯源: 后台快照EV（不变迁仅快照,设计§5最后一行 onBackground_snapshot）
+      FileLogger.getInstance().logEvent('EV', 'onBackground_snapshot', '', 'LIFECYCLE', 'onBackground',
+        `isListening=true chunk=${tts.getCurrentChunk()}/${tts.getTotalChunks()}`);
     } else {
       FileLogger.getInstance().logCritical(TAG, 'onBackground: not listening — no stepBack needed');
     }

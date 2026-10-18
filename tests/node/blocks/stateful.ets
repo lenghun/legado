@@ -628,3 +628,83 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         shelf.removeBook(key);
       });
     });
+
+import { formatStLine, formatEvLine, snapshotCtx, FileLogger } from '../../../entry/src/main/ets/common/FileLogger';
+import { TtsState, dispatchCallback } from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
+import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
+  describe('PlayerStateEventLogTest', () => {
+    // v2.2.9 播放状态机事件溯源日志（设计: docs/design/播放状态机与事件溯源日志设计.md §4/§7）
+
+    it('logEvent_st_format_containsMarkers', 0, () => {
+      // ST行固定格式: [ST] <time> | FROM→TO | src=SRC cause=CAUSE | ctx
+      const line = formatStLine('00:33:25.123', 'PLAYING', 'PAUSED_SYSTEM', 'SYSTEM', 'interrupt_Pause',
+        'chunk=12/40 fg=0 bgTask=OK focus=loss rss=304');
+      expect(true).assertEqual(line.includes('[ST]'));
+      expect(true).assertEqual(line.includes('PLAYING→PAUSED_SYSTEM'));
+      expect(true).assertEqual(line.includes('src=SYSTEM'));
+      expect(true).assertEqual(line.includes('cause=interrupt_Pause'));
+      expect(true).assertEqual(line.includes('chunk=12/40'));
+    });
+
+    it('logEvent_st_line_shape', 0, () => {
+      // 完整行结构（管道分隔固定4段）
+      const line = formatStLine('00:33:44.456', 'PAUSED_SYSTEM', 'PLAYING', 'LIFECYCLE', 'onForeground_resume',
+        'chunk=12/40 fg=1 bgTask=OK focus=none rss=258');
+      expect('[ST] 00:33:44.456 | PAUSED_SYSTEM→PLAYING | src=LIFECYCLE cause=onForeground_resume | chunk=12/40 fg=1 bgTask=OK focus=none rss=258')
+        .assertEqual(line);
+    });
+
+    it('logEvent_ev_format_containsEventName', 0, () => {
+      // EV行固定格式: [EV] <time> | <事件名> | <一句话上下文>（from/to/src/cause忽略）
+      const line = formatEvLine('00:33:25.100', 'interruptHint_DUCK', 'wasPlaying=true 保持播放只压音量');
+      expect(true).assertEqual(line.includes('[EV]'));
+      expect(true).assertEqual(line.includes('interruptHint_DUCK'));
+      expect('[EV] 00:33:25.100 | interruptHint_DUCK | wasPlaying=true 保持播放只压音量').assertEqual(line);
+    });
+
+    it('logEvent_noThrow_withoutFilesDir', 0, () => {
+      // node环境无filesDir: logEvent只走hilog stub,不落盘不抛错（ST+EV双路径冒烟）
+      FileLogger.getInstance().logEvent('ST', 'SUSPENDED', 'PLAYING', 'SYSTEM', 'taskSuspend_recover', 'chunk=3/10');
+      FileLogger.getInstance().logEvent('EV', 'advance', '', '', '', 'chunk=3/10');
+      expect(1).assertEqual(1);
+    });
+
+    it('logEvent_st_emptySrc_forcedUnknown_notThrow', 0, () => {
+      // 来源强制(设计§3): ST行空src → 强制UNKNOWN兜底,不抛错不崩溃
+      FileLogger.getInstance().logEvent('ST', 'PLAYING', 'PAUSED_USER', '', 'user_toggle', 'chunk=0/1');
+      expect(1).assertEqual(1);
+    });
+
+    it('snapshotCtx_fullFormat', 0, () => {
+      // 上下文快照固定字段: chunk=n/total fg=0|1 bgTask=xxx focus=xxx rss=n
+      expect('chunk=3/10 fg=0 bgTask=OK focus=duck rss=300').assertEqual(snapshotCtx(3, 10, false, 'OK', 'duck', 300));
+      expect('chunk=12/40 fg=1 bgTask=NONE focus=none rss=258').assertEqual(snapshotCtx(12, 40, true, 'NONE', 'none', 258));
+    });
+
+    it('dispatchCallback_idleIgnore_regression', 0, () => {
+      // 回归防护: TtsState三态行为不变 — IDLE任何回调忽略（免疫余波）
+      const d1 = dispatchCallback(TtsState.IDLE, 'onComplete', true);
+      expect('ignore').assertEqual(d1.action);
+      expect('IGNORED_IDLE').assertEqual(d1.reason);
+      const d2 = dispatchCallback(TtsState.IDLE, 'onStop', true);
+      expect('ignore').assertEqual(d2.action);
+    });
+
+    it('dispatchCallback_stoppingSettle_regression', 0, () => {
+      // 回归防护: STOPPING余波窗口 — onComplete忽略, onStop触停稳
+      const d1 = dispatchCallback(TtsState.STOPPING, 'onComplete', true);
+      expect('ignore').assertEqual(d1.action);
+      expect('IGNORED_STOPPING_AFTERMATH').assertEqual(d1.reason);
+      const d2 = dispatchCallback(TtsState.STOPPING, 'onStop', true);
+      expect('settle').assertEqual(d2.action);
+      expect('SETTLE_onStop').assertEqual(d2.reason);
+    });
+
+    it('dispatchCallback_speakingAdvance_regression', 0, () => {
+      // 回归防护: SPEAKING+onComplete+isListening → advance（事件日志EV advance行的行为前提）
+      const d = dispatchCallback(TtsState.SPEAKING, 'onComplete', true);
+      expect('advance').assertEqual(d.action);
+      const d2 = dispatchCallback(TtsState.SPEAKING, 'onComplete', false);
+      expect('ignore').assertEqual(d2.action);
+    });
+  });

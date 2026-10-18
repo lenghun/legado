@@ -65,11 +65,15 @@ export class AudioInterruptHandler {
         }
         FileLogger.getInstance().logCritical(TAG,
           `audioInterrupt PAUSE (wasListening=${this.wasPlayingBeforeInterrupt})`);
+        FileLogger.getInstance().logEvent('ST', 'PLAYING', 'PAUSED_SYSTEM', 'SYSTEM', 'interrupt_Pause',
+          `wasListening=${this.wasPlayingBeforeInterrupt}`);
         break;
 
       case audio.InterruptHint.INTERRUPT_HINT_RESUME:
         // 焦点恢复 → 从暂停位置继续播放（走resume）
         if (this.wasPlayingBeforeInterrupt) {
+          FileLogger.getInstance().logEvent('ST', 'PAUSED_SYSTEM', 'PLAYING', 'SYSTEM', 'interrupt_Resume',
+            'wasPlaying=true');
           try { this.tts.resume(); } catch (e) {
             hilog.error(DOMAIN, TAG, 'interrupt RESUME tts.resume failed: %s', String(e));
           }
@@ -88,17 +92,34 @@ export class AudioInterruptHandler {
         FileLogger.getInstance().logCritical(TAG, 'audioInterrupt STOP → tts.pause');
         break;
 
-      case audio.InterruptHint.INTERRUPT_HINT_DUCK:
+      case audio.InterruptHint.INTERRUPT_HINT_DUCK: {
         // 系统压低音量(锁屏省电策略主嫌疑)——取证日志Critical级,带激活session状态
+        const duckWasPlaying = this.tts.isCurrentlyListening();
         FileLogger.getInstance().logCritical(TAG,
-          `audioInterrupt DUCK received (wasListening=${this.tts.isCurrentlyListening()}) — system ducking our stream`);
+          `audioInterrupt DUCK received (wasListening=${duckWasPlaying}) — system ducking our stream`);
+        // 事件溯源: DUCK只压音量不播停（EV留痕 + wasPlaying时ST记DUCKED，不误报暂停）
+        FileLogger.getInstance().logEvent('EV', 'interruptHint_DUCK', '', 'SYSTEM', 'interrupt_Duck',
+          `wasPlaying=${duckWasPlaying} 保持播放只压音量`);
+        if (duckWasPlaying) {
+          FileLogger.getInstance().logEvent('ST', 'PLAYING', 'DUCKED', 'SYSTEM', 'interrupt_Duck',
+            `wasPlaying=${duckWasPlaying}`);
+        }
         break;
+      }
 
-      case audio.InterruptHint.INTERRUPT_HINT_UNDUCK:
+      case audio.InterruptHint.INTERRUPT_HINT_UNDUCK: {
         // 系统恢复音量——只记录不恢复播放（duck只影响音量）
+        const unduckWasPlaying = this.tts.isCurrentlyListening();
         FileLogger.getInstance().logCritical(TAG,
           `audioInterrupt UNDUCK received — count-only (no resume: duck only affects volume)`);
+        FileLogger.getInstance().logEvent('EV', 'interruptHint_UNDUCK', '', 'SYSTEM', 'interrupt_UnDuck',
+          `wasPlaying=${unduckWasPlaying} 音量恢复仅取证`);
+        if (unduckWasPlaying) {
+          FileLogger.getInstance().logEvent('ST', 'DUCKED', 'PLAYING', 'SYSTEM', 'interrupt_UnDuck',
+            `wasPlaying=${unduckWasPlaying}`);
+        }
         break;
+      }
 
       default:
         FileLogger.getInstance().log(TAG, `audioInterrupt hintType=${info.hintType} (unhandled)`);

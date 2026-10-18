@@ -64,6 +64,8 @@ export class AVSessionManager {
 
       this.session.on('play', () => {
         try {
+          // 事件溯源: 播控中心play命令（USER来源）
+          FileLogger.getInstance().logEvent('ST', 'PAUSED_USER', 'PLAYING', 'USER', 'avcmd_play', this.buildEventCtx());
           this.tts.resume();
           this.setPlaying(true);
           FileLogger.getInstance().log(TAG, 'AVSession play callback');
@@ -73,7 +75,11 @@ export class AVSessionManager {
         }
       });
       this.session.on('pause', () => {
-        try { this.tts.pause(); this.setPlaying(false); } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession pause callback: %s', String(e)); }
+        try {
+          // 事件溯源: 播控中心pause命令（USER来源）
+          FileLogger.getInstance().logEvent('ST', 'PLAYING', 'PAUSED_USER', 'USER', 'avcmd_pause', this.buildEventCtx());
+          this.tts.pause(); this.setPlaying(false);
+        } catch (e) { hilog.error(DOMAIN, TAG, 'AVSession pause callback: %s', String(e)); }
         FileLogger.getInstance().logCritical(TAG, 'AVSession pause callback');
       });
       this.session.on('playNext', () => {
@@ -302,6 +308,8 @@ export class AVSessionManager {
     // ① AVSession刷PLAYING(告知系统媒体会话活跃)
     // ② focusRenderer从静音改为极低音量真实播放(让系统检测到本进程有活跃renderer)
     if (!this.session) return;
+    // 事件溯源: 挂起恢复（设计§5 AVSessionBg行——recover逻辑在此,ST只记这一次不重复）
+    FileLogger.getInstance().logEvent('ST', 'SUSPENDED', 'PLAYING', 'SYSTEM', 'taskSuspend_recover', this.buildEventCtx());
     try {
       const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, position: { elapsedTime: 0, updateTime: new Date().getTime() }, speed: this.tts.getSpeed(), bufferedTime: 0 };
       this.session.setAVPlaybackState(state).catch((e: Error) => {
@@ -325,6 +333,21 @@ export class AVSessionManager {
     } catch (e) {
       FileLogger.getInstance().logCritical(TAG, `activateFocusRendererAudible failed: ${String(e)}`);
     }
+  }
+
+  /**
+   * 事件溯源ST/EV行上下文快照（AVSessionManager侧可得维度; fg/focus暂无权威来源,
+   * 由EntryAbility的onForeground/onBackground EV标记供PC侧脚本推算,见设计§4.1/§5）。
+   */
+  private buildEventCtx(): string {
+    let rssMB = -1;
+    try {
+      const mem = hidebug.getAppNativeMemInfo();
+      rssMB = Math.round(Number(mem.rss) / 1024);  // rss为bigint(KB) → MB
+    } catch (e) {
+      FileLogger.getInstance().log(TAG, `[buildEventCtx] getAppNativeMemInfo failed: ${String(e)}`);
+    }
+    return `chunk=${this.tts.getCurrentChunk()}/${this.tts.getTotalChunks()} bgTask=${this.isBgRunning ? 'OK' : 'NONE'} rss=${rssMB}`;
   }
 
   private async checkSessionAlive(): Promise<void> {

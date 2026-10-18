@@ -10,6 +10,7 @@ import { findChapterByName } from './ChapterMatch';
 import { fetchChapterListForSource } from './ChapterListLoader';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { getTogglePlayAction } from './FlipTtsAction';
+import { FileLogger } from './FileLogger';
 
 const TAG = 'ReaderPageControls';
 
@@ -89,12 +90,16 @@ export class ReaderPageControls {
   togglePlay(currentPage: number, pageContent: string[], isListening: boolean,
     onSetListening: (listening: boolean) => void, onSpeakChapter: () => void): void {
     const action = getTogglePlayAction(isListening);
+    // 事件溯源: 用户toggle是唯一用户播放/暂停入口（tts.pause()另有系统/播控调用方，不可在其内部归因USER）
+    const evtCtx = `chunk=${this.tts.getCurrentChunk()}/${this.tts.getTotalChunks()} page=${currentPage}/${pageContent.length}`;
     if (action === 'pause') {
+      FileLogger.getInstance().logEvent('ST', 'PLAYING', 'PAUSED_USER', 'USER', 'user_toggle', evtCtx);
       onSetListening(false);
       this.tts.pause();
       AVSessionManager.getInstance().setPlaying(false);
     } else {
       // 恢复时从当前页第一段重新读（speakChapter），不走 resume
+      FileLogger.getInstance().logEvent('ST', 'PAUSED_USER', 'PLAYING', 'USER', 'user_toggle', evtCtx);
       onSetListening(true);
       onSpeakChapter();
     }

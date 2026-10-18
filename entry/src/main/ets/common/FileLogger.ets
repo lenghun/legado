@@ -3,6 +3,31 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'FileLogger';
 const DOMAIN = 0x9905;
+const EVT_TAG = 'EVT';
+
+/**
+ * [ST] 状态变迁行拼接（纯函数，供UT直接测试）。设计: docs/design/播放状态机与事件溯源日志设计.md §4.1
+ * 格式: [ST] <HH:MM:SS.mmm> | <FROM>→<TO> | src=<USER|SYSTEM|LIFECYCLE> cause=<原因码> | <上下文快照>
+ */
+export function formatStLine(time: string, from: string, to: string, src: string, cause: string, ctx: string): string {
+  return `[ST] ${time} | ${from}→${to} | src=${src} cause=${cause} | ${ctx}`;
+}
+
+/**
+ * [EV] 非变迁事件行拼接（纯函数，供UT直接测试）。设计 §4.2
+ * 格式: [EV] <HH:MM:SS.mmm> | <事件名> | <一句话上下文>
+ */
+export function formatEvLine(time: string, eventName: string, ctx: string): string {
+  return `[EV] ${time} | ${eventName} | ${ctx}`;
+}
+
+/**
+ * 上下文快照拼接（纯函数，供UT直接测试）。设计 §4.1
+ * 固定字段: chunk=<n>/<total> fg=<0|1> bgTask=<OK|NONE|PENDING> focus=<none|duck|loss> rss=<MB>
+ */
+export function snapshotCtx(chunk: number, total: number, fg: boolean, bgTask: string, focus: string, rssMB: number): string {
+  return `chunk=${chunk}/${total} fg=${fg ? 1 : 0} bgTask=${bgTask} focus=${focus} rss=${rssMB}`;
+}
 
 export class FileLogger {
   private static instance: FileLogger | null = null;
@@ -62,6 +87,28 @@ export class FileLogger {
     if (dateStr !== this.currentDate) { this.currentDate = dateStr; }
     this.logQueue.push(line);
     this.flush();  // 立即flush，不等待1秒延迟
+  }
+
+  /**
+   * 结构化事件日志（v2.2.9 播放状态机事件溯源，设计 §4.3）。
+   * - type='ST': 状态变迁行。from=旧态 to=新态，src/cause 必填（src为空强制UNKNOWN——设计§3来源强制）。
+   * - type='EV': 事件行。事件名放 from 参数位（设计示例 logEvent('EV','interruptHint_DUCK','',...)），to/src/cause忽略。
+   * 双通道落盘: FileLogger.logCritical（文件）+ hilog（沿用现有纪律）。字段拼接走纯函数，格式变更只改一处。
+   */
+  logEvent(type: string, from: string, to: string, src: string, cause: string, ctx: string): void {
+    const timeStr = this.formatTime(new Date());
+    let line = '';
+    if (type === 'ST') {
+      const safeSrc = src === '' ? 'UNKNOWN' : src;
+      if (src === '') {
+        hilog.error(DOMAIN, TAG, 'logEvent ST with empty src — forced UNKNOWN (cause=%s)', cause);
+      }
+      line = formatStLine(timeStr, from, to, safeSrc, cause, ctx);
+    } else {
+      line = formatEvLine(timeStr, from, ctx);
+    }
+    this.logCritical(EVT_TAG, line);
+    hilog.info(DOMAIN, TAG, '%s', line);
   }
 
   private scheduleFlush(): void {

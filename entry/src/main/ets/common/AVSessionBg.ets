@@ -64,6 +64,11 @@ export function registerSuspendListener(onSuspend: (uid: number) => void): void 
   try {
     backgroundTaskManager.on('continuousTaskSuspend', (data: backgroundTaskManager.ContinuousTaskSuspendInfo) => {
       FileLogger.getInstance().logCritical(TAG, `continuousTaskSuspend: taskId=${data.continuousTaskId} suspendState=${data.suspendState} reason=${data.suspendReason}`);
+      // 事件溯源: 长时任务被挂起记ST（suspendState=false是恢复通知,不记SUSPENDED防时间线倒挂）
+      if (data.suspendState === true) {
+        FileLogger.getInstance().logEvent('ST', 'ANY', 'SUSPENDED', 'SYSTEM',
+          `taskSuspend_reason${data.suspendReason}`, `taskId=${data.continuousTaskId}`);
+      }
       onSuspend(data.continuousTaskId);
     });
     suspendListenerRegistered = true;
