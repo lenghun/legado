@@ -95,13 +95,9 @@ export class AudioInterruptHandler {
         break;
 
       case audio.InterruptHint.INTERRUPT_HINT_UNDUCK:
-        // 系统恢复音量——刷播放状态触发系统重新评估
-        FileLogger.getInstance().logCritical(TAG, `audioInterrupt UNDUCK received — refreshing PLAY state`);
-        try {
-          this.tts.resume();
-        } catch (e) {
-          hilog.error(DOMAIN, TAG, 'interrupt UNDUCK tts.resume failed: %s', String(e));
-        }
+        // 系统恢复音量——只记录不恢复播放（duck只影响音量）
+        FileLogger.getInstance().logCritical(TAG,
+          `audioInterrupt UNDUCK received — count-only (no resume: duck only affects volume)`);
         break;
 
       default:
