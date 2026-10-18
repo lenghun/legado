@@ -1,3 +1,52 @@
+import { audio } from '@kit.AudioKit';
+import { AudioInterruptHandler } from '../../../entry/src/main/ets/common/AudioInterruptHandler';
+import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
+  describe('AudioInterruptHandlerUnduckTest', () => {
+    it('interruptHint_unduck_doesNotTouchTts', 0, () => {
+      // UNDUCK 只取证不动作：不得改变 wasPlayingBeforeInterrupt 状态（重置后为 false，UNDUCK 后仍 false）
+      const handler = AudioInterruptHandler.getInstance();
+      handler.resetInterruptState();
+
+      const unduckEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_UNDUCK,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(unduckEvent);
+
+      expect(false).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+
+    it('interruptHint_duck_preservesWasPlaying', 0, () => {
+      // DUCK 不重置恢复状态：先发 PAUSE 记录状态，再发 DUCK，状态应保持不变
+      const handler = AudioInterruptHandler.getInstance();
+      handler.resetInterruptState();
+
+      const pauseEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_PAUSE,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(pauseEvent);
+      const afterPause = handler.wasPlayingBeforeInterruptEvent();
+
+      const duckEvent: audio.InterruptEvent = {
+        hintType: audio.InterruptHint.INTERRUPT_HINT_DUCK,
+        interruptType: 0,
+        hintTypeValue: 0,
+        eventType: audio.InterruptType.INTERRUPT_TYPE_BEGIN,
+        forceType: audio.InterruptForceType.INTERRUPT_FORCE,
+      } as audio.InterruptEvent;
+      handler.handleInterruptForTest(duckEvent);
+
+      expect(afterPause).assertEqual(handler.wasPlayingBeforeInterruptEvent());
+    });
+  });
+
 import { SwitchSourceManager, SourceOption } from '../../../entry/src/main/ets/common/SwitchSourceManager';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SwitchSourceManagerTest', () => {

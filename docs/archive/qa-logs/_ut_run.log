@@ -1,0 +1,27 @@
+
+================================================================
+  run-all-tests.ps1 - Full Pipeline Automated Test
+  Time: 2026-10-11 11:23:15
+================================================================
+
+[Step 0] Setting up environment...
+  JAVA_HOME = E:\soft\DevEco Studio\jbr
+  DEVECO_SDK_HOME = E:\soft\DevEco Studio\sdk
+  HVIGORW = E:\soft\DevEco Studio\tools\hvigor\bin\hvigorw.bat
+  HDC = E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe
+  BUNDLE = com.opensource.audiobook
+  DEVICE = 127.0.0.1:5555
+  LOG_DIR = E:\workspace\read-listen\test-reports
+
+[Step 1] Build main module (assembleHap)...
+  Build duration: 3.6s
+  [OK] Main module built successfully (1122KB)
+
+[Step 2] Build test module (ohosTest assembleHap)...
+  Build duration: 3.7s
+  [OK] Test module built successfully (2870.8KB)
+
+[Step 3] Check device connection...
+  Available devices: [Empty] 
+  [FAIL] No device connected
+EXIT=1

@@ -10,6 +10,14 @@
 - **语言**: ArkTS（严格模式）
 - **工程目录**: `.`（根目录即 DevEco 工程）
 
+
+## 当前版本状态（v2.2.8, 2026-10-18）
+
+- **HEAD**: 3190dd0 v2.2.8 + 00a9adf docs（远端已同步）
+- **UT**: 463/463 全绿（tests/node/，三层架构）
+- **音频架构核心**: TTS流在系统TTS服务进程；保活=AVSession+长时任务+心跳15s+focusRenderer 0.001音量真实播放；DUCK/UNDUCK只取证不动作（高频事件，handler必须幂等）
+- **研发工具链**: codegraph CLI（快查+sync）+ codebase-memory-mcp（深度分析+ADR知识服务，opencode已接入）；改码必委托opencode后grep验证
+- **文档同步纪律**: 版本迭代必须同步 docs/analysis/02-架构约束.md（行数表）+ 04-错题记录 + 06-锁屏分析
 ## 目录结构
 
 ```
