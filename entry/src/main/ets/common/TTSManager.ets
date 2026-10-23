@@ -466,6 +466,16 @@ export class TTSManager {
     this.requestStopThen((): void => { this.speakTargetChunk(); }, `stopAndSpeak@${this.targetChunk}`);
   }
 
+  /**
+   * forceRefresh: 回前台健康检查兜底(2026-10-23)。
+   * 后台音频回调被系统冻结时SPEAKING是假活; 回前台3秒无推进时强制停稳重读当前段。
+   * onBackground已stepBack, 重读落点=用户听到的位置。
+   */
+  forceRefresh(): void {
+    FileLogger.getInstance().logCritical(TAG, `[forceRefresh] state=${this.machineState} targetChunk=${this.targetChunk}`);
+    this.requestStopThen((): void => { this.speakTargetChunk(); }, `forceRefresh@${this.targetChunk}`);
+  }
+
   getSpeed(): number { return this.speed; }
   getCurrentChunk(): number { return Math.max(0, this.targetChunk); }
   getTotalChunks(): number { return this.chunks.length; }

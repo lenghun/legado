@@ -161,15 +161,15 @@ export class AVSessionManager {
           const r = await audio.createAudioRenderer({ streamInfo: { samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_44100, channels: audio.AudioChannel.CHANNEL_1, sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE, encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW }, rendererInfo: { usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK, rendererFlags: 0 } });
           this.focusRenderer = r;
         }
-        // 低音量真实播放(替代静音混音): 静音混音会被系统判为"非活跃播放"导致长时任务挂起,
-        // 0.001音量人耳不可闻但系统认定为有效播放——保活核心
+        // 真静音混音: 不参与焦点仲裁消除DUCK锯齿; 活跃播放判定靠挂起监听恢复兜底
+        // (2026-10-23 DUCK风暴32次实锤: 与TTS真流抢焦点,每段开头DUCK致音量锯齿断续)
         try {
-          this.focusRenderer.setSilentModeAndMixWithOthers(false);
+          this.focusRenderer.setSilentModeAndMixWithOthers(true);
           await this.focusRenderer.setVolume(0.001);
-          FileLogger.getInstance().log(TAG, 'focusRenderer low-volume(0.001) audible mode OK');
+          FileLogger.getInstance().log(TAG, 'focusRenderer silent-mix(0.001) mode OK');
         } catch (e) {
-          hilog.error(DOMAIN, TAG, 'focusRenderer audible setup failed: %s', String(e));
-          FileLogger.getInstance().logCritical(TAG, `focusRenderer audible setup failed: ${String(e)}`);
+          hilog.error(DOMAIN, TAG, 'focusRenderer silent-mix setup failed: %s', String(e));
+          FileLogger.getInstance().logCritical(TAG, `focusRenderer silent-mix setup failed: ${String(e)}`);
         }
         // 低音量真实播放波形: 40Hz正负1样本远低于可闻域修复沙沙杂音
         // 全零数据可能被音频服务判定为"无有效播放"——必须写非零样本
@@ -306,7 +306,7 @@ export class AVSessionManager {
   private recoverFromSuspend(): void {
     // 系统挂起长时任务后的恢复动作:
     // ① AVSession刷PLAYING(告知系统媒体会话活跃)
-    // ② focusRenderer从静音改为极低音量真实播放(让系统检测到本进程有活跃renderer)
+    // ② focusRenderer重申真静音混音+0.001音量(不参与焦点仲裁,再次挂起仍由监听兜底)
     if (!this.session) return;
     // 事件溯源: 挂起恢复（设计§5 AVSessionBg行——recover逻辑在此,ST只记这一次不重复）
     FileLogger.getInstance().logEvent('ST', 'SUSPENDED', 'PLAYING', 'SYSTEM', 'taskSuspend_recover', this.buildEventCtx());
@@ -322,14 +322,13 @@ export class AVSessionManager {
   }
 
   private activateFocusRendererAudible(): void {
-    // 把静音假播放改为极低音量真实播放:
-    // - setSilentModeAndMixWithOthers(true) 会让系统把本renderer视为"非活跃播放"
-    // - 改为volume=0.001的真实播放,人耳不可闻,但系统判定为有效播放
+    // 真静音混音: 不参与焦点仲裁消除DUCK锯齿; 活跃播放判定靠挂起监听恢复兜底
+    // (2026-10-23 DUCK风暴32次实锤; 方法名保留不改,调用方不动)
     if (!this.focusRenderer) return;
     try {
-      this.focusRenderer.setSilentModeAndMixWithOthers(false);
+      this.focusRenderer.setSilentModeAndMixWithOthers(true);
       this.focusRenderer.setVolume(0.001);
-      FileLogger.getInstance().log(TAG, 'focusRenderer → audible(0.001) mode');
+      FileLogger.getInstance().log(TAG, 'focusRenderer → silent-mix(0.001) mode');
     } catch (e) {
       FileLogger.getInstance().logCritical(TAG, `activateFocusRendererAudible failed: ${String(e)}`);
     }
@@ -358,7 +357,9 @@ export class AVSessionManager {
       return;
     }
     try {
-      const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, position: { elapsedTime: 0, updateTime: new Date().getTime() }, speed: this.tts.getSpeed(), bufferedTime: 0 };
+      // 心跳瘦身: 只发state不发position, 避免position:0把进度条拉回起点(跳动); 其他字段保留
+      // (2026-10-23 DUCK风暴32次实锤排查发现)
+      const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, speed: this.tts.getSpeed(), bufferedTime: 0 };
       await this.session.setAVPlaybackState(state);
       // 心跳重申长时任务: 用真实状态this.isBgRunning(9800005=已申请过≠失败)
       // 只有真实状态为false时才需要重新申请

@@ -3,7 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
 import { FileLogger } from '../common/FileLogger';
-import { TTSManager } from '../common/TTSManager';
+import { TTSManager, TtsMachineState } from '../common/TTSManager';
 
 const DOMAIN = 0x9900;
 const TAG = 'EntryAbility';
@@ -71,6 +71,24 @@ export default class EntryAbility extends UIAbility {
     const fgTts = TTSManager.getInstance();
     FileLogger.getInstance().logEvent('EV', 'onForeground', '', 'LIFECYCLE', 'onForeground',
       `isListening=${fgTts.isCurrentlyListening()} chunk=${fgTts.getCurrentChunk()}/${fgTts.getTotalChunks()}`);
+    // 2026-10-23兜底: 后台音频回调被系统冻结时, TTS表面SPEAKING实际已死。
+    // 回前台后若isListening=true, 用短延时检查引擎活性——3秒内无新回调则强制重读当前段。
+    // onBackground已stepBack后退一段, 重读正好落在用户听到的位置, 不跳段不重读整页。
+    if (fgTts.isCurrentlyListening()) {
+      setTimeout(() => {
+        try {
+          if (fgTts.isCurrentlyListening()) {
+            const st = fgTts.getMachineState();
+            FileLogger.getInstance().logCritical(TAG, `[fgHealthCheck] state=${st} — force re-speak current chunk if stuck`);
+            if (st === TtsMachineState.SPEAKING) { // SPEAKING且3秒无onComplete推进 → 视为冻结, 停稳后重读当前段
+              fgTts.forceRefresh();
+            }
+          }
+        } catch (e) {
+          FileLogger.getInstance().logCritical(TAG, `[fgHealthCheck] failed: ${String(e)}`);
+        }
+      }, 3000) as number;
+    }
   }
 
   onBackground(): void {

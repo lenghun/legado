@@ -3,8 +3,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ContentCache';
 const DOMAIN = 0x9901;
-const MAX_CHAPTERS = 10000;
-const MAX_TOCS = 50;
+const MAX_CHAPTERS = 30;
+const MAX_TOCS = 10;
 const EVICT_RATIO = 0.5; // 超过上限时淘汰最旧的 50%
 
 interface CacheEntry {
@@ -39,7 +39,11 @@ export class ContentCache {
       this.chapters = JSON.parse(chJson) as CacheEntry[];
       const tocJson = Storage.getInstance().getFile('cache_tocs.json', '[]');
       this.tocs = JSON.parse(tocJson) as CacheEntry[];
-      hilog.info(DOMAIN, TAG, 'Loaded: %d chapters, %d tocs', this.chapters.length, this.tocs.length);
+      const chBefore = this.chapters.length;
+      const tocBefore = this.tocs.length;
+      if (chBefore > MAX_CHAPTERS) { this.chapters.sort((a, b) => a.timestamp - b.timestamp); this.chapters = this.chapters.slice(-MAX_CHAPTERS); }
+      if (tocBefore > MAX_TOCS) { this.tocs.sort((a, b) => a.timestamp - b.timestamp); this.tocs = this.tocs.slice(-MAX_TOCS); }
+      hilog.info(DOMAIN, TAG, 'Loaded: chapters %d -> %d, tocs %d -> %d', chBefore, this.chapters.length, tocBefore, this.tocs.length);
     } catch (e) { hilog.error(DOMAIN, TAG, 'Cache load failed: %s', String(e)); this.chapters = []; this.tocs = []; }
   }
 

@@ -31,7 +31,7 @@
     "products": [
       {
         "name": "default",
-        "signingConfig": "zidong",
+        "signingConfig": "default",
         "targetSdkVersion": "5.1.0(18)",
         "compatibleSdkVersion": "5.1.0(18)",
         "runtimeOS": "HarmonyOS",
