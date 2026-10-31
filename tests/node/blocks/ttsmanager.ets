@@ -1247,6 +1247,19 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(false).assertEqual(src.includes('stepBack'));
     });
 
+    it('fgUnload_entryAbility_onForeground_fgHealthCheck_deleted', 0, () => {
+      // UT(_briefs/20_fgunload.md, 2026-10-30用户拍板): 回前台3秒健康检查已删——
+      // 长段朗读6~18s常见, 3秒窗口撑不过必然误杀重读(用户听到的"回App又重读");
+      // 退后台已销毁重建引擎(17号根治), 引擎真哑由startWatchdog(14号)兜底。
+      // 源码级断言: EntryAbility.ets全文不得含fgHealthCheck字样(连根删除, 防复发)
+      const fs = require('node:fs');
+      const p = require('node:path');
+      const runDir = p.dirname(p.resolve(process.argv[1])); // run.mjs所在 = <repo>/tests/node
+      const repoRoot = p.dirname(p.dirname(runDir));        // 再上两级 = <repo>
+      const src = fs.readFileSync(p.join(repoRoot, 'entry', 'src', 'main', 'ets', 'entryability', 'EntryAbility.ets'), 'utf8');
+      expect(false).assertEqual(src.includes('fgHealthCheck'));
+    });
+
     it('bgRebuild_rebuildFails_idles_noPhantomSpeaking_noZombieTimers', 0, async () => {
       // UT#5: 重建失败(shutdown抛错+createSystemEngine抛错) → IDLE+isListening=false, 无幻影SPEAKING无残留定时器
       const tts = TTSManager.getInstance();
