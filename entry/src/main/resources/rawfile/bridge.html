@@ -77,8 +77,27 @@ window.legado = (function() {
   };
 })();
 
-window._executeSource = function(sourceCode, functionName, argsJson) {
+// Timeout guard: 30s counted from the moment the script actually starts
+// executing here (queued-but-not-yet-run requests don't consume the budget).
+// ES5 style; setTimeout is created only when the wrapped function is invoked.
+var EXEC_TIMEOUT_MS = 30000;
+function _withExecTimeout(promise, functionName) {
   return new Promise(function(resolve, reject) {
+    var timer = setTimeout(function() {
+      reject(new Error('Timeout: ' + functionName));
+    }, EXEC_TIMEOUT_MS);
+    promise.then(function(r) {
+      clearTimeout(timer);
+      resolve(r);
+    }).catch(function(e) {
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+}
+
+window._executeSource = function(sourceCode, functionName, argsJson) {
+  return _withExecTimeout(new Promise(function(resolve, reject) {
     try {
       (0, eval)(sourceCode);
       var args = JSON.parse(argsJson);
@@ -91,7 +110,7 @@ window._executeSource = function(sourceCode, functionName, argsJson) {
         resolve(JSON.stringify(result));
       }
     } catch (e) { reject(e); }
-  });
+  }), functionName);
 };
 
 // Signal ready via URL interception
@@ -529,7 +548,7 @@ window._legadoEngine = (function() {
 
 // Execute Legado standard source (JSON format)
 window._executeLegadoSource = function(sourceJson, functionName, argsJson) {
-  return new Promise(function(resolve, reject) {
+  return _withExecTimeout(new Promise(function(resolve, reject) {
     try {
       var source = (typeof sourceJson === 'string') ? JSON.parse(sourceJson) : sourceJson;
       var args = JSON.parse(argsJson);
@@ -537,7 +556,7 @@ window._executeLegadoSource = function(sourceJson, functionName, argsJson) {
         .then(function(r) { resolve(JSON.stringify(r)); })
         .catch(function(e) { reject(e); });
     } catch (e) { reject(e); }
-  });
+  }), functionName);
 };
 </script>
 </body>

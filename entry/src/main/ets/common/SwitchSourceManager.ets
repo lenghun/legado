@@ -3,38 +3,35 @@ import { BookSourceManager } from './BookSourceManager';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
 import type { IBookSourceEngine } from './IBookSourceEngine';
-import { Storage } from './Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from './FileLogger';
+import { SwitchTaskStore, SwitchTaskRecord, SwitchTaskSourceEntry } from './SwitchTaskStore';
 
 const TAG = 'SwitchSourceManager';
 const DOMAIN = 0x9901;
-const CACHE_KEY_PREFIX = 'switch_source_cache_';
-const REFRESH_CONCURRENCY = 8; // 全量刷新搜索并发（worker池，串行WebView bridge下高并发只会排队超时）
-const PROBE_CONCURRENCY = 8; // 章节探测并发（worker池）
-export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发降档（生产代码不使用）
-export const REFRESH_SEARCH_TIMEOUT_MS = 10000; // 换源全量刷新的单源搜索超时（与搜书侧对齐10秒）
-export const REFRESH_PROBE_TIMEOUT_MS = 10000; // 换源全量刷新的章节探测超时（与搜书侧对齐10秒）
+const REFRESH_CONCURRENCY = 20; // 阶段1搜索并发（worker池上限=在途engine调用≤20，分发≈webview实际执行起算）
+const PROBE_CONCURRENCY = 20; // 阶段2探测并发（worker池）
+export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发档位（生产代码不使用）
+// 超时兜底已移至 webview 内（bridge.html _withExecTimeout，30s 从实际执行起算，排队不计时），
+// app 侧不再有 Promise.race+setTimeout 超时。
 
-/** 全量刷新单源搜索判定结果 */
+/** 全量刷新单源搜索判定结果（二值：hit/miss） */
 export interface RefreshSearchVerdict {
-  verdict: string; // 'hit' | 'miss' | 'keep'
+  verdict: string; // 'hit' | 'miss'
   bookUrl: string; // verdict==='hit' 时的命中bookUrl，否则空串
 }
 
 /**
- * 全量刷新单源搜索判定（纯函数，UT可测，白名单制核心逻辑）：
- * - 命中严格匹配 → hit（bookUrl=命中条目的bookUrl）
- * - 搜索有结果但无严格匹配 → miss（站点上真没有这本书，确认不合格）
- * - 搜索结果为空（超时/网络异常/无结果无法区分）→ keep（保留原状，不移除）
+ * 全量刷新单源搜索判定（纯函数，UT可测，全或无制核心逻辑）：
+ * - 命中=书名【和】作者都严格一致（trim全等）→ hit（bookUrl=命中条目的bookUrl）
+ * - 其余一律 miss：空结果/全部不匹配/条目无作者
+ * - 结果条目无作者=异常数据，与请求失败同处理：跳过不进统计
  */
-export function judgeRefreshSearch(items: BookItem[], targetName: string): RefreshSearchVerdict {
-  if (items.length === 0) {
-    const keep: RefreshSearchVerdict = { verdict: 'keep', bookUrl: '' };
-    return keep;
-  }
+export function judgeRefreshSearch(items: BookItem[], targetName: string, targetAuthor: string): RefreshSearchVerdict {
   for (const b of items) {
-    if (isStrictNameMatch(b.name, targetName)) {
+    const author = (b.author || '').trim();
+    if (!author) { continue; } // 无作者=异常数据：丢弃，不进统计
+    if (isStrictNameMatch(b.name, targetName) && author === targetAuthor.trim()) {
       const hitV: RefreshSearchVerdict = { verdict: 'hit', bookUrl: b.bookUrl };
       return hitV;
     }
@@ -59,15 +56,6 @@ export interface ProbeResult {
   lastChapter: string;
 }
 
-/** 缓存条目：单源在换源面板中的持久化快照 */
-export interface CachedSourceEntry {
-  url: string;
-  name: string;
-  isAssociated: boolean;
-  chapterCount: number;
-  lastChapter: string;
-}
-
 /** 全量刷新阶段2的探测目标（搜索严格命中后的中间产物） */
 interface RefreshHit {
   url: string;
@@ -80,10 +68,26 @@ interface SortWrap {
   idx: number;
 }
 
+/** 任务的面板监听者（attach：面板重开挂到进行中任务上等广播，不重跑） */
+interface SwitchTaskListener {
+  onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void;
+  onMiss: (url: string) => void;
+  onProgress: ((done: number, removed: number, total: number) => void) | null;
+}
+
+/** 进行中的任务（内存态）：跑完为止，退出面板不清除；isRefresh=手动刷新影子任务（旧文件不动，跑完原子替换） */
+interface SwitchTaskLive {
+  record: SwitchTaskRecord;
+  listeners: SwitchTaskListener[];
+  isRefresh: boolean;
+  total: number; // 起跑时启用源总数（attach 面板回放当前进度用）
+}
+
 /**
- * 固定三级分组排序（换源面板v2.2.2，数据层）：
- * ①isCurrent源置顶（UI高亮）→ ②isAssociated=true组内按chapterCount降序、-1（未探测/未命中）沉底
- * → ③isAssociated=false组沉底（组内保持原序，章节数不参与排序）。
+ * 固定三级分组排序（换源面板全或无制，数据层）：
+ * ①isCurrent源置顶（UI高亮）→ ②isAssociated=true组内按chapterCount降序、-1（未探测）沉底
+ * → ③isAssociated=false组沉底（组内同样按chapterCount降序——未关联源已通过搜索+探测过滤，
+ * 章节数是可比的可靠性信号），-1沉底。
  * 稳定排序（携带原下标），同一份数据排序两次结果一致（幂等），数据更新不会闪跳重排。
  */
 export function sortSourceOptionsFlocked(options: SourceOption[]): SourceOption[] {
@@ -96,8 +100,8 @@ export function sortSourceOptionsFlocked(options: SourceOption[]): SourceOption[
     const ag = a.opt.isCurrent ? 0 : (a.opt.isAssociated ? 1 : 2);
     const bg = b.opt.isCurrent ? 0 : (b.opt.isAssociated ? 1 : 2);
     if (ag !== bg) { return ag - bg; }
-    if (ag === 1) {
-      // 已关联组内：章节数降序，-1（未探测/未命中）沉底
+    if (ag >= 1) {
+      // 已关联/未关联组内统一：章节数降序，-1（未探测）沉底
       const ac = a.opt.chapterCount;
       const bc = b.opt.chapterCount;
       if (ac >= 0 && bc >= 0 && ac !== bc) { return bc - ac; }
@@ -120,92 +124,26 @@ export function isStrictNameMatch(resultName: string, targetName: string): boole
   return resultName.trim() === targetName.trim();
 }
 
-/** 纯函数：章节数降序固定排序；-1（未探测/未命中）沉底；当前源不置顶，完全参与排序；稳定排序 */
-export function sortSourceOptions(options: SourceOption[]): SourceOption[] {
-  const wraps: SortWrap[] = [];
-  for (let i = 0; i < options.length; i++) {
-    wraps.push({ opt: options[i], idx: i });
-  }
-  wraps.sort((a: SortWrap, b: SortWrap) => {
-    const ac = a.opt.chapterCount;
-    const bc = b.opt.chapterCount;
-    // -1 沉底；其余章节数降序
-    if (ac >= 0 && bc >= 0 && ac !== bc) return bc - ac;
-    if (ac >= 0 && bc < 0) return -1;
-    if (ac < 0 && bc >= 0) return 1;
-    // 同级保持原序（稳定）
-    return a.idx - b.idx;
-  });
-  const out: SourceOption[] = [];
-  for (const w of wraps) { out.push(w.opt); }
-  return out;
-}
-
 export class SwitchSourceManager {
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
+  /** 刷新命中bookUrl暂存（bookKey|url → bookUrl）：点选未关联源时免现场搜直接关联+切换 */
+  private refreshBookUrls: Map<string, string> = new Map();
+  /** 换源任务缓存存储（文件持久化，永不过期复用，首跑边算边存） */
+  private taskStore: SwitchTaskStore = SwitchTaskStore.createDefault();
+  /** 进行中的任务表（bookKey → live任务）：跑完为止，退出面板不清除 */
+  private liveTasks: Map<string, SwitchTaskLive> = new Map();
 
   /** 测试注入：替换底层引擎（仅UT使用，生产走单例） */
   setEngineForTest(engine: IBookSourceEngine): void {
     this.engine = engine as BookSourceEngine;
   }
 
-  // ---------------- 缓存秒开 ----------------
-
-  /** 读缓存：还原上次面板快照（含chapterCount/lastChapter/排序）；缓存中缺失的启用源补'搜索中...'行 */
-  loadCachedOptions(bookKey: string): SourceOption[] {
-    if (!bookKey) return [];
-    const options: SourceOption[] = [];
-    try {
-      const json = Storage.getInstance().get(CACHE_KEY_PREFIX + bookKey, '');
-      FileLogger.getInstance().log(TAG, `[loadCached] bookKey=${bookKey} hasJson=${!!json}`);
-      if (json) {
-        const entries = JSON.parse(json) as CachedSourceEntry[];
-        const currentUrl = BookshelfManager.getInstance().getActiveSourceUrl(bookKey);
-        for (const e of entries) {
-          const isCurrent = e.url === currentUrl;
-          const opt: SourceOption = {
-            url: e.url, name: e.name, isCurrent: isCurrent,
-            isAssociated: e.isAssociated || isCurrent,
-            status: '',
-            chapterCount: e.chapterCount, lastChapter: e.lastChapter,
-          };
-          options.push(opt);
-        }
-      }
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, 'loadCachedOptions failed: %s', String(e));
-    }
-    FileLogger.getInstance().log(TAG, `[loadCached] parsed ${options.length} options`);
-    // 缓存之外新增的启用源（新导入的书源等）补一行'搜索中...'，等全量刷新覆盖
-    if (options.length > 0) {
-      const item = BookshelfManager.getInstance().getItem(bookKey);
-      const srcMgr = BookSourceManager.getInstance();
-      if (item) {
-        for (const s of srcMgr.getSources()) {
-          const exists = options.some((o: SourceOption) => o.url === s.url);
-          if (!exists) {
-            const opt: SourceOption = { url: s.url, name: s.name, isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' };
-            options.push(opt);
-          }
-        }
-      }
-      return sortSourceOptionsFlocked(options);
-    }
-    return [];
+  /** 测试注入：替换任务存储（仅UT使用，生产走默认文件存储） */
+  setTaskStoreForTest(store: SwitchTaskStore): void {
+    this.taskStore = store;
   }
 
-  /** 写缓存：按 bookKey 持久化当前列表快照 */
-  saveCachedOptions(bookKey: string, options: SourceOption[]): void {
-    if (!bookKey) return;
-    FileLogger.getInstance().log(TAG, `[saveCache] bookKey=${bookKey} count=${options.length}`);
-    const entries: CachedSourceEntry[] = [];
-    for (const o of options) {
-      entries.push({ url: o.url, name: o.name, isAssociated: o.isAssociated, chapterCount: o.chapterCount, lastChapter: o.lastChapter });
-    }
-    Storage.getInstance().put(CACHE_KEY_PREFIX + bookKey, JSON.stringify(entries));
-  }
-
-  // ---------------- 面板构建（无缓存时的全量列表） ----------------
+  // ---------------- 面板构建（每次打开现构建，无缓存） ----------------
 
   buildOptions(bookKey: string): SourceOption[] {
     const item = BookshelfManager.getInstance().getItem(bookKey);
@@ -226,32 +164,204 @@ export class SwitchSourceManager {
       }
     }
     for (const s of allSources) {
-      if (!item.sourceUrls.includes(s.url)) {
-        options.push({ url: s.url, name: s.name, isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' });
+      if (!item.sourceUrls.includes(s.url) && s.url !== item.activeSourceUrl) {
+        // 其余启用源：刷新中（UI在刷新完成前不显示，探测成功后逐个出现）
+        options.push({ url: s.url, name: s.name, isCurrent: false, isAssociated: false, status: '刷新中', chapterCount: -1, lastChapter: '' });
       }
     }
     return sortSourceOptionsFlocked(options);
   }
 
-  // ---------------- 后台全量刷新 ----------------
+  // ---------------- 后台全量刷新（全或无） ----------------
 
   /**
-   * 后台全量刷新（白名单制）：只有"确认不合格"才移除，失败/超时/不确定一律保留原状。
-   * - 搜索超时/抛异常 → onTimeout（行内"搜索超时"状态），不移除
-   * - 搜索成功但严格匹配失败（真搜到了别的书）→ onMiss 移除（这是真不合格）
-   * - 搜索严格命中 → 探测（8并发，10秒超时）；探测成功 → addBook + onUpdate(已关联)；
-   *   探测失败/超时 → onUpdate(未关联+'未找到')行内标记，保留原状不移除
+   * 后台全量刷新（全或无制 + 任务缓存，设计: docs/design/换源当日任务缓存机制-2026-10-24.md，9号简报修正）：
+   * 入口三分支（缓存永不过期，手动"缓存刷新"才重算）：
+   * ① 内存有进行中任务（非手动刷新）→ 面板重开 attach：replay 已算部分 + 挂监听等广播，不重跑网络
+   *    （手动刷新任务进行中 → 不 attach：界面继续显示旧文件结果，刷新跑完由 refreshTaskCache 回调整表重铺）
+   * ② 任务文件完整且 done → 直接铺缓存结果，零网络检索（无论多旧，永不过期）
+   * ③ 无有效任务（无文件/不完整/重启残留running）→ 起新任务跑完为止，边算边存
+   * 原全或无制逻辑（搜索命中 AND 探测成功→onUpdate；任一步失败→onMiss）原样在 runRefreshWorker。
+   * 任务生命周期与面板无关：退出面板任务继续跑，跑完标 done 落盘。
+   * onProgress(done, removed, total)：每源判定完成回调（探测进度显示；null=不关心，attach 时先回放当前进度）。
    */
   async refreshAllSources(item: BookshelfItem,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
-    onTimeout: (url: string) => void): Promise<void> {
+    onProgress: ((done: number, removed: number, total: number) => void) | null): Promise<void> {
+    // ① 进行中任务 attach（不重跑；手动刷新影子任务除外——面板重开显示旧文件结果）
+    const live = this.liveTasks.get(item.bookKey);
+    if (live && live.record.status === 'running' && !live.isRefresh) {
+      FileLogger.getInstance().log(TAG, `[task.attach] ${item.bookKey} sources=${live.record.sources.length}`);
+      this.replayTaskRecord(item, live.record, onUpdate, onMiss);
+      const listener: SwitchTaskListener = { onUpdate: onUpdate, onMiss: onMiss, onProgress: onProgress };
+      live.listeners.push(listener);
+      // 回放当前进度（已判定/已移除/起跑总数），后续由 worker 逐源广播
+      if (onProgress) {
+        onProgress(live.record.sources.length + live.record.missedUrls.length, live.record.missedUrls.length, live.total);
+      }
+      return;
+    }
+    // ② done 任务文件复用（零网络，无论多旧——永不过期）
+    const cached = this.taskStore.load(item.bookKey);
+    if (cached && cached.status === 'done') {
+      FileLogger.getInstance().log(TAG, `[task.reuse-done] ${item.bookKey} sources=${cached.sources.length} missed=${cached.missedUrls.length}`);
+      this.replayTaskRecord(item, cached, onUpdate, onMiss);
+      return;
+    }
+    // ③ 起新任务（含重启残留running文件：无内存任务在跑，无旧结果可保，行为同无文件）
+    const listener: SwitchTaskListener = { onUpdate: onUpdate, onMiss: onMiss, onProgress: onProgress };
+    await this.startTaskAndPersist(item, listener);
+  }
+
+  /** 起新任务并全程落盘：初始running文件→每源结果即写→跑完（含异常）标done+清内存任务 */
+  private async startTaskAndPersist(item: BookshelfItem, listener: SwitchTaskListener): Promise<void> {
+    const record = new SwitchTaskRecord();
+    record.status = 'running';
+    record.sources = [];
+    record.missedUrls = [];
+    const live: SwitchTaskLive = { record: record, listeners: [listener], isRefresh: false,
+      total: BookSourceManager.getInstance().getSources().length };
+    this.liveTasks.set(item.bookKey, live);
+    this.taskStore.save(item.bookKey, record);
+    FileLogger.getInstance().log(TAG, `[task.start] ${item.bookKey}`);
+    // 边算边存：worker 回调内即写盘（UI退出不影响任务与落盘），再广播给所有面板监听者
+    const wrappedUpdate = (url: string, chapterCount: number, lastChapter: string,
+      isAssociated: boolean, status: string): void => {
+      const entry = new SwitchTaskSourceEntry();
+      entry.url = url;
+      const src = BookSourceManager.getInstance().getSource(url);
+      entry.name = src ? src.name : '';
+      entry.bookUrl = this.getRefreshBookUrl(item.bookKey, url);
+      entry.chapterCount = chapterCount;
+      entry.lastChapter = lastChapter;
+      const kept: SwitchTaskSourceEntry[] = record.sources.filter((s: SwitchTaskSourceEntry): boolean => s.url !== url);
+      kept.push(entry);
+      record.sources = kept;
+      this.taskStore.save(item.bookKey, record);
+      for (const l of live.listeners) { l.onUpdate(url, chapterCount, lastChapter, isAssociated, status); }
+    };
+    const wrappedMiss = (url: string): void => {
+      if (!record.missedUrls.includes(url)) { record.missedUrls.push(url); }
+      this.taskStore.save(item.bookKey, record);
+      for (const l of live.listeners) { l.onMiss(url); }
+    };
+    // 进度广播给所有面板监听者（attach 的面板同样收到）
+    const wrappedProgress = (done: number, removed: number, total: number): void => {
+      for (const l of live.listeners) { if (l.onProgress) { l.onProgress(done, removed, total); } }
+    };
+    try {
+      await this.runRefreshWorker(item, wrappedUpdate, wrappedMiss, wrappedProgress);
+    } finally {
+      // finally：异常也标 done 落盘+清内存任务（防下次attach挂死在running）
+      record.status = 'done';
+      this.taskStore.save(item.bookKey, record);
+      this.liveTasks.delete(item.bookKey);
+      FileLogger.getInstance().log(TAG, `[task.done] ${item.bookKey} sources=${record.sources.length} missed=${record.missedUrls.length}`);
+    }
+  }
+
+  /**
+   * 面板"缓存刷新"（手动重算，区别于首开自动任务）：
+   * - 已有任务/刷新在跑 → 忽略返回 false（同书单任务实例；按钮置灰之外的双保险）
+   * - 旧文件保持不动：影子任务纯内存累积（不落盘不广播），刷新期间界面继续显示旧结果
+   * - 全部源跑完才一次落盘 = 原子替换旧文件 → onRebuilt（UI整表重置）→ replay 逐源重铺新结果
+   * - 退出面板任务继续跑完（任务生命周期与面板无关，沿用首跑任务拍板）
+   */
+  async refreshTaskCache(item: BookshelfItem, onRebuilt: () => void,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
+    onMiss: (url: string) => void,
+    onProgress: ((done: number, removed: number, total: number) => void) | null): Promise<boolean> {
+    const live = this.liveTasks.get(item.bookKey);
+    if (live && live.record.status === 'running') {
+      FileLogger.getInstance().log(TAG, `[refresh.ignore] ${item.bookKey} task in flight`);
+      return false;
+    }
+    const record = new SwitchTaskRecord();
+    record.status = 'running';
+    record.sources = [];
+    record.missedUrls = [];
+    const liveEntry: SwitchTaskLive = { record: record, listeners: [], isRefresh: true,
+      total: BookSourceManager.getInstance().getSources().length };
+    this.liveTasks.set(item.bookKey, liveEntry);
+    FileLogger.getInstance().log(TAG, `[refresh.start] ${item.bookKey}`);
+    // 影子累积：不落盘（旧文件不动）、不广播（界面保持旧结果），只进内存 record
+    const shadowUpdate = (url: string, chapterCount: number, lastChapter: string,
+      isAssociated: boolean, status: string): void => {
+      const entry = new SwitchTaskSourceEntry();
+      entry.url = url;
+      const src = BookSourceManager.getInstance().getSource(url);
+      entry.name = src ? src.name : '';
+      entry.bookUrl = this.getRefreshBookUrl(item.bookKey, url);
+      entry.chapterCount = chapterCount;
+      entry.lastChapter = lastChapter;
+      const kept: SwitchTaskSourceEntry[] = record.sources.filter((s: SwitchTaskSourceEntry): boolean => s.url !== url);
+      kept.push(entry);
+      record.sources = kept;
+    };
+    const shadowMiss = (url: string): void => {
+      if (!record.missedUrls.includes(url)) { record.missedUrls.push(url); }
+    };
+    try {
+      await this.runRefreshWorker(item, shadowUpdate, shadowMiss, onProgress);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'refresh worker error %s: %s', item.bookKey, String(e));
+    } finally {
+      // 全部跑完（含异常路径）：唯一一次落盘=原子替换旧文件，清内存任务
+      record.status = 'done';
+      this.taskStore.save(item.bookKey, record);
+      this.liveTasks.delete(item.bookKey);
+      FileLogger.getInstance().log(TAG, `[refresh.done] ${item.bookKey} sources=${record.sources.length} missed=${record.missedUrls.length}`);
+    }
+    // 文件已替换：UI 整表重置（onRebuilt）+ 逐源重铺新结果
+    onRebuilt();
+    this.replayTaskRecord(item, record, onUpdate, onMiss);
+    return true;
+  }
+
+  /** 铺任务结果到面板（复用/attach共用）：entry→onUpdate（关联态现场重算），miss 按终态/进行中分别处理 */
+  private replayTaskRecord(item: BookshelfItem, record: SwitchTaskRecord,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
+    onMiss: (url: string) => void): void {
+    const hitUrls: string[] = [];
+    for (const e of record.sources) {
+      hitUrls.push(e.url);
+      // 恢复 selectSource fast-path 映射（重启/复用后点选未关联源仍免现场搜）
+      this.refreshBookUrls.set(item.bookKey + '|' + e.url, e.bookUrl);
+      const associated = item.sourceUrls.includes(e.url) || item.activeSourceUrl === e.url;
+      onUpdate(e.url, e.chapterCount, e.lastChapter, associated, '');
+    }
+    if (record.status === 'done') {
+      // 终态：所有启用源不在结果里=miss（含任务跑完后才启用的源，缓存固定结果）
+      const allSources = BookSourceManager.getInstance().getSources();
+      for (const s of allSources) {
+        if (!hitUrls.includes(s.url)) { onMiss(s.url); }
+      }
+    } else {
+      // 进行中：只补已确认miss的源，pending源留"刷新中"等 listener 广播
+      for (const url of record.missedUrls) { onMiss(url); }
+    }
+  }
+
+  /**
+   * 全或无制刷新主体（自 refreshAllSources 原样搬移，逻辑不变）：
+   * - 阶段1：搜索（书名+作者双trim全等），20并发worker池
+   * - 阶段2：探测章节数+末章名，20并发worker池
+   * 超时兜底在 webview 内（bridge.html _withExecTimeout 30s 从实际执行起算，排队不计时）。
+   * onProgress(done, removed, total)：每源判定完成（搜索miss或探测出结果）回调一次，末次必为 done===total。
+   */
+  private async runRefreshWorker(item: BookshelfItem,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
+    onMiss: (url: string) => void,
+    onProgress: ((done: number, removed: number, total: number) => void) | null): Promise<void> {
     const srcMgr = BookSourceManager.getInstance();
     const sources = srcMgr.getSources();
     const total = sources.length;
     if (total === 0) return;
+    let judged = 0; // 已判定源数（搜索miss即时判，搜索hit等探测出结果判）
+    let removedCnt = 0; // 已移除源数
 
-    // 阶段1：搜索，8并发worker池（数组+游标），单源10秒超时，严格书名匹配
+    // 阶段1：搜索命中判定（全或无：超时/异常/空结果/不匹配/无作者异常条目→一律onMiss移除）
     const hits: RefreshHit[] = [];
     let nextIndex = 0;
     const searchWorker = async (): Promise<void> => {
@@ -261,27 +371,24 @@ export class SwitchSourceManager {
         nextIndex++;
         let hit = false;
         let hitBookUrl = '';
-        let timedOut = false;
         try {
-          const timed = Promise.race([
-            this.engine.search(source.code, item.bookName, 1).catch((): BookItem[] => { return []; }),
-            new Promise<BookItem[]>((resolve) => setTimeout(() => { timedOut = true; FileLogger.getInstance().log(TAG, `[refresh.search TIMEOUT] ${source.url} >${REFRESH_SEARCH_TIMEOUT_MS}ms`); resolve([]); }, REFRESH_SEARCH_TIMEOUT_MS)),
-          ]);
-          const items: BookItem[] = await timed;
-          if (!timedOut) {
-            const v = judgeRefreshSearch(items, item.bookName);
-            FileLogger.getInstance().log(TAG, `[refresh.search] ${source.name} verdict=${v.verdict} items=${items.length}`);
-            if (v.verdict === 'hit') { hit = true; hitBookUrl = v.bookUrl; }
-            else if (v.verdict === 'miss') { onMiss(source.url); continue; }
-            // v.verdict === 'keep'（无结果但未超时）：保留原状，不移除
-          } else {
-            // 搜索超时：行内"搜索超时"状态，不移除
-            onTimeout(source.url);
+          // 超时兜底在 webview 内（30s 实际执行起算）：超时 reject → 外层 catch → onMiss
+          const items: BookItem[] = await this.engine.search(source.code, item.bookName, 1);
+          const v = judgeRefreshSearch(items, item.bookName, item.author);
+          FileLogger.getInstance().log(TAG, `[refresh.search] ${source.name} verdict=${v.verdict} items=${items.length}`);
+          if (v.verdict === 'hit') { hit = true; hitBookUrl = v.bookUrl; }
+          else {
+            judged++; removedCnt++;
+            onMiss(source.url);
+            if (onProgress) { onProgress(judged, removedCnt, total); }
+            continue;
           }
         } catch (e) {
           hilog.error(DOMAIN, TAG, 'refresh search error %s: %s', source.url, String(e));
-          // 异常（网络失败等）：行内"搜索超时"状态，不移除
-          onTimeout(source.url);
+          judged++; removedCnt++;
+          onMiss(source.url);
+          if (onProgress) { onProgress(judged, removedCnt, total); }
+          continue;
         }
         if (hit) {
           const hitRecord: RefreshHit = { url: source.url, bookUrl: hitBookUrl };
@@ -295,7 +402,7 @@ export class SwitchSourceManager {
     await Promise.all(workers);
     FileLogger.getInstance().log(TAG, `[refresh.search done] hits=${hits.length}/${total}`);
 
-    // 阶段2：探测章节数+末章名，8并发worker池，单源10秒超时；失败/超时保留原状
+    // 阶段2：探测章节数+末章名（成功才进面板，失败/超时移除）
     let probeNext = 0;
     const probeWorker = async (): Promise<void> => {
       while (true) {
@@ -305,20 +412,21 @@ export class SwitchSourceManager {
         // 已关联源沿用书架存储的 bookUrl（避免与旧映射错位），未关联用搜索命中的
         const stored = BookshelfManager.getInstance().getBookUrl(item.bookKey, hit.url);
         const bookUrl = stored || hit.bookUrl;
-        const timed = Promise.race([
-          this.probeSourceChapterInfo(srcMgr, hit.url, bookUrl),
-          new Promise<ProbeResult>((resolve) => setTimeout(() => { FileLogger.getInstance().log(TAG, `[refresh.probe TIMEOUT] ${hit.url} >${REFRESH_PROBE_TIMEOUT_MS}ms`); resolve({ chapterCount: -1, lastChapter: '' }); }, REFRESH_PROBE_TIMEOUT_MS)),
-        ]);
-        const probed = await timed;
+        // probeSourceChapterInfo 内部 try/catch 永不 reject：失败/超时（webview 内 30s）返回 fallback
+        const probed = await this.probeSourceChapterInfo(srcMgr, hit.url, bookUrl);
         FileLogger.getInstance().log(TAG, `[refresh.probe] ${hit.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
-        if (probed.chapterCount < 0) {
-          // 探测失败/超时：行内"未找到"状态+未关联标记，白名单制不移除（数据层沉底，等下次刷新恢复）
-          onUpdate(hit.url, -1, '', false, '未找到');
-          continue;
+        if (probed.chapterCount >= 0 && probed.lastChapter.trim() !== '') {
+          // 全或无成功：面板行显示章节数+末章；不自动关联书架——点选时才addBook
+          this.refreshBookUrls.set(item.bookKey + '|' + hit.url, bookUrl);
+          const associated = item.sourceUrls.includes(hit.url) || item.activeSourceUrl === hit.url;
+          judged++;
+          onUpdate(hit.url, probed.chapterCount, probed.lastChapter, associated, '');
+          if (onProgress) { onProgress(judged, removedCnt, total); }
+        } else {
+          judged++; removedCnt++;
+          onMiss(hit.url);
+          if (onProgress) { onProgress(judged, removedCnt, total); }
         }
-        BookshelfManager.getInstance().addBook(item.bookName, item.author, hit.url, bookUrl, '');
-        FileLogger.getInstance().log(TAG, `[refresh.assoc] ${hit.url} bookUrl=${bookUrl}`);
-        onUpdate(hit.url, probed.chapterCount, probed.lastChapter, true, '');
       }
     };
     if (hits.length > 0) {
@@ -332,30 +440,20 @@ export class SwitchSourceManager {
   // ---------------- 移除（纯函数，UT可测） ----------------
 
   /**
-   * 从 options 移除一个源。白名单制下调用面已收窄：仅 refreshAllSources 的
-   * "搜索成功但严格匹配失败"（确认不合格）触发；失败/超时/探测失败一律不移除。
-   * isCurrent 的源永不移除。原地修改 options（面板 @State 数组复用），返回 true 表示有移除发生。
+   * 从 options 过滤掉一个源（全或无制：搜索miss/探测失败/超时/异常的统一出口）。
+   * isCurrent 的源永不移除。纯函数：不改入参，返回过滤后的新数组——
+   * 调用方必须用返回值重新赋值面板 @State 数组，否则 UI 不重渲染（哑弹根因，简报10-A）。
    */
-  static removeSourceOption(options: SourceOption[], url: string): boolean {
+  static removeSourceOption(options: SourceOption[], url: string): SourceOption[] {
     // [diag] 移除是唯一"源消失"路径，必打日志
     FileLogger.getInstance().log(TAG, `[removeSource] url=${url} count=${options.length}`);
-    let removed = false;
     const kept: SourceOption[] = [];
     for (const o of options) {
-      if (o.url === url && !o.isCurrent) { removed = true; continue; }
+      if (o.url === url && !o.isCurrent) { continue; }
       kept.push(o);
     }
-    if (removed) {
-      options.length = 0;
-      for (const k of kept) { options.push(k); }
-    }
-    return removed;
+    return kept;
   }
-
-  /**
-   * 兜底清扫已删除（2026-09 v2.1.9）：换源刷新超时源改为行内"搜索超时"状态（onTimeout），
-   * 不再需要10秒兜底清扫"搜索中..."。
-   */
 
   /** 探测单源章节数和最新章名（bookInfo→chapterList），失败静默降级为 -1/空串 */
   async probeSourceChapterInfo(srcMgr: BookSourceManager, url: string, bookUrl: string): Promise<ProbeResult> {
@@ -374,33 +472,51 @@ export class SwitchSourceManager {
     }
   }
 
-  async selectSource(opt: SourceOption, idx: number, bookKey: string, onUpdate: (idx: number, status: string, isAssociated?: boolean) => void, onSwitch: (bookKey: string, url: string) => void, onClose: () => void): Promise<void> {
+  /** 取刷新命中暂存的bookUrl（探测成功时写入），未命中返回空串 */
+  private getRefreshBookUrl(bookKey: string, url: string): string {
+    const v = this.refreshBookUrls.get(bookKey + '|' + url);
+    return v || '';
+  }
+
+  /**
+   * 点源切换（直接切换不检验——保存该源为当前源，后续初始化与默认打开书流程完全一致）：
+   * - 已关联：直接 onSwitch；
+   * - 未关联（面板可见=已通过搜索+探测过滤）：点击=关联+切换一气呵成——此刻才addBook。
+   *   该源有刷新命中的bookUrl→直接addBook+onSwitch；无bookUrl例外：现场搜一次只为拿bookUrl
+   *   （不校验书名作者），拿到即addBook+onSwitch，拿不到提示"未找到"不切换。
+   */
+  async selectSource(opt: SourceOption, bookKey: string,
+    onUpdate: (url: string, status: string, isAssociated?: boolean) => void,
+    onSwitch: (bookKey: string, url: string) => void, onClose: () => void): Promise<void> {
     const item = BookshelfManager.getInstance().getItem(bookKey);
     if (!item) return;
     FileLogger.getInstance().log(TAG, `[selectSource] ${opt.name} url=${opt.url} isAssociated=${opt.isAssociated} status=${opt.status}`);
+    if (opt.isCurrent) return;
     if (opt.isAssociated) {
       onSwitch(bookKey, opt.url); onClose(); return;
     }
-    if (opt.status === '搜索中...' || opt.status === '未找到') return;
-    onUpdate(idx, '搜索中...');
-    const srcMgr = BookSourceManager.getInstance();
-    const sourceCode = srcMgr.getSourceCode(opt.url);
-    if (!sourceCode) { FileLogger.getInstance().log(TAG, `[selectSource] no sourceCode ${opt.url}`); onUpdate(idx, '未找到'); return; }
-    try {
-      const results = await this.engine.search(sourceCode, item.bookName, 1);
-      FileLogger.getInstance().log(TAG, `[selectSource] search ${opt.name} results=${results.length}`);
-      if (results.length === 0) { onUpdate(idx, '未找到'); return; }
-      // 严格书名匹配：不一致直接丢弃
-      const match = results.find((b: BookItem) => isStrictNameMatch(b.name, item.bookName));
-      if (!match) { FileLogger.getInstance().log(TAG, `[selectSource] strict MISS ${opt.name} got=${results.map((b: BookItem): string => b.name).join('|')}`); onUpdate(idx, '未找到'); return; }
-      BookshelfManager.getInstance().addBook(item.bookName, item.author, opt.url, match.bookUrl, match.coverUrl);
-      FileLogger.getInstance().log(TAG, `[selectSource] assoc ok ${opt.name} bookUrl=${match.bookUrl}`);
-      onUpdate(idx, '已找到', true);
-      setTimeout(() => { onSwitch(bookKey, opt.url); onClose(); }, 800);
-    } catch (e) {
-      FileLogger.getInstance().log(TAG, `[selectSource] CATCH ${opt.name} err=${(e as Error).message}`);
-      onUpdate(idx, '未找到');
+    let bookUrl = this.getRefreshBookUrl(bookKey, opt.url);
+    if (!bookUrl) {
+      // 例外：该源无bookUrl（还没刷新完/未命中）→ 现场搜一次只为拿bookUrl
+      onUpdate(opt.url, '切换中...');
+      const srcMgr = BookSourceManager.getInstance();
+      const sourceCode = srcMgr.getSourceCode(opt.url);
+      if (!sourceCode) { FileLogger.getInstance().log(TAG, `[selectSource] no sourceCode ${opt.url}`); onUpdate(opt.url, '未找到'); return; }
+      try {
+        const results = await this.engine.search(sourceCode, item.bookName, 1);
+        FileLogger.getInstance().log(TAG, `[selectSource] on-demand ${opt.name} results=${results.length}`);
+        if (results.length === 0) { onUpdate(opt.url, '未找到'); return; }
+        bookUrl = results[0].bookUrl;
+      } catch (e) {
+        FileLogger.getInstance().log(TAG, `[selectSource] on-demand CATCH ${opt.name} err=${(e as Error).message}`);
+        onUpdate(opt.url, '未找到');
+        return;
+      }
     }
+    BookshelfManager.getInstance().addBook(item.bookName, item.author, opt.url, bookUrl, '');
+    FileLogger.getInstance().log(TAG, `[selectSource] assoc ok ${opt.name} bookUrl=${bookUrl}`);
+    onSwitch(bookKey, opt.url);
+    onClose();
   }
 
   static updateSourceStatus(options: SourceOption[], idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string): SourceOption[] {
@@ -420,7 +536,7 @@ export class SwitchSourceManager {
 }
 
 /** 具名重导出（UT按具名符号import；本体是SwitchSourceManager静态方法，语义不变） */
-export const removeSourceOption: (options: SourceOption[], url: string) => boolean = SwitchSourceManager.removeSourceOption;
+export const removeSourceOption: (options: SourceOption[], url: string) => SourceOption[] = SwitchSourceManager.removeSourceOption;
 
 /**
  * 公告类"末章"不展示：镜像站把VIP上架公告挂在目录尾当最新章节（纯显示层判断，数据不动）

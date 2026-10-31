@@ -270,6 +270,13 @@ export class AVSessionManager {
       } catch (e) {
         hilog.error(DOMAIN, TAG, 'deactivate: %s', String(e));
       }
+      // 补 destroy：deactivate 后销毁会话资源，彻底释放（重连路径 init() 会重建）
+      try {
+        await this.session.destroy();
+      } catch (e) {
+        hilog.warn(DOMAIN, TAG, 'session.destroy failed: %s', String(e));
+      }
+      this.session = null;
     }
   }
 
@@ -377,6 +384,15 @@ export class AVSessionManager {
       }
     } catch (e) {
       FileLogger.getInstance().logCritical(TAG, `checkSessionAlive: DEAD → reconnect: ${String(e)}`);
+      // 死会话先 destroy 再丢弃，释放系统侧资源（destroy 抛错吞掉，不阻塞重连）
+      const deadSession = this.session;
+      if (deadSession) {
+        try {
+          await deadSession.destroy();
+        } catch (e2) {
+          hilog.warn(DOMAIN, TAG, 'dead session destroy failed: %s', String(e2));
+        }
+      }
       this.session = null;
       if (this.context) { try { await this.init(this.context); } catch (e2) { hilog.error(DOMAIN, TAG, 'reconnect failed: %s', String(e2)); } }
     }

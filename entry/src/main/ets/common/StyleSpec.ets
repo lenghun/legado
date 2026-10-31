@@ -51,7 +51,7 @@ export const SEARCH_BUTTON_WIDTH: number = 64;
 
 export const EMPTY_STATE_FONT_SIZE: number = 15;
 
-export const APP_VERSION: string = '2.3.0';
+export const APP_VERSION: string = '2.3.9';
 
 export const EMPTY_STATE_SUB_FONT_SIZE: number = 13;
 
@@ -103,6 +103,12 @@ export const BODY_FONT_WEIGHT: number = 400;
 export const TITLE_LINE_HEIGHT: number = 20; // 16 * 1.25
 export const BODY_LINE_HEIGHT: number = 20; // 14 * 1.43 ≈ 20
 export const READER_LINE_HEIGHT: number = 80; // 50 * 1.6
+
+// === v2.3 阅读页字号调节（设计27） ===
+export const READER_FONT_MIN: number = 16;
+export const READER_FONT_MAX: number = 32;
+export const READER_FONT_STEP: number = 2;
+export const READER_FONT_DEFAULT: number = 24;
 
 export const BUTTON_PRESSED_OPACITY: number = 0.7;
 

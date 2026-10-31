@@ -73,7 +73,11 @@ export default class EntryAbility extends UIAbility {
       `isListening=${fgTts.isCurrentlyListening()} chunk=${fgTts.getCurrentChunk()}/${fgTts.getTotalChunks()}`);
     // 2026-10-23兜底: 后台音频回调被系统冻结时, TTS表面SPEAKING实际已死。
     // 回前台后若isListening=true, 用短延时检查引擎活性——3秒内无新回调则强制重读当前段。
-    // onBackground已stepBack后退一段, 重读正好落在用户听到的位置, 不跳段不重读整页。
+    // 退后台时已销毁重建引擎并重读当前段(2026-10-28, _briefs/17_bgrebuild.md), 此处健康检查重读
+    // 也落在用户听到的位置, 不跳段不重读整页。
+    // 2026-10-26接力(_briefs/14_tts_rebuild.md): forceRefresh只负责"触发重读"; 若引擎对象
+    // 本身已哑(重读后连onStart都没有), TTSManager的startWatchdog(doSpeak后4秒无onStart)
+    // 会自动recreateEngine销毁重建引擎并重读——引擎级恢复由watchdog接力, 此处无需再管。
     if (fgTts.isCurrentlyListening()) {
       setTimeout(() => {
         try {
@@ -93,18 +97,13 @@ export default class EntryAbility extends UIAbility {
 
   onBackground(): void {
     hilog.info(DOMAIN, TAG, 'onBackground: app moved to background');
-    FileLogger.getInstance().logCritical(TAG, 'onBackground: app entering background — stepBack to prevent lock-screen skip');
-    // v2.0.2: onBackground时后退targetChunk一格，防止锁屏onComplete/onStop乱序导致跳段
-    const tts = TTSManager.getInstance();
-    if (tts.isCurrentlyListening()) {
-      tts.stepBack();
-      FileLogger.getInstance().logCritical(TAG, `onBackground: stepBack done, targetChunk=${tts.getCurrentChunk()}`);
-      // 事件溯源: 后台快照EV（不变迁仅快照,设计§5最后一行 onBackground_snapshot）
-      FileLogger.getInstance().logEvent('EV', 'onBackground_snapshot', '', 'LIFECYCLE', 'onBackground',
-        `isListening=true chunk=${tts.getCurrentChunk()}/${tts.getTotalChunks()}`);
-    } else {
-      FileLogger.getInstance().logCritical(TAG, 'onBackground: not listening — no stepBack needed');
-    }
+    FileLogger.getInstance().logCritical(TAG, 'onBackground: app entering background — rebuild TTS engine & re-read current chunk');
+    // 2026-10-28(_briefs/17_bgrebuild.md): 退后台销毁重建TTS引擎并重读当前段(锚点targetChunk不动),
+    // 连根替代旧v2.0.2"后退一格减1"补丁(已删除)。重建与EV快照逻辑统一在TTSManager.onAppBackground单一入口;
+    // fire-and-forget: 生命周期回调不await阻塞, 失败兜底只log。
+    TTSManager.getInstance().onAppBackground().catch((e: Error) => {
+      FileLogger.getInstance().logCritical(TAG, `onBackground: rebuild FAILED: ${e.message}`);
+    });
     FileLogger.getInstance().flushNow();
   }
 }

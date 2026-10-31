@@ -27,9 +27,11 @@ export async function doNetworkImport(
       srcMgr.checkAllSources().then(() => {
         refreshSources();
         setImportStatus('');
+        // result.sources 与管理器内 sources 同对象引用，checkSourceNoSave 原地改
+        // available；无效源已由 worker 检测时即时删除（removeSource 落盘）。
         const availableCount = result.sources.filter((s: BookSource) => s.available).length;
-        const unavailableCount = result.sources.length - availableCount;
-        showAlert('导入成功', `已导入 ${result.sources.length} 个书源\n可用: ${availableCount} 个\n不可用: ${unavailableCount} 个`, '知道了', () => {});
+        const removedCount = result.sources.length - availableCount;
+        showAlert('导入成功', `已导入 ${result.sources.length} 个\n自动清除无效 ${removedCount} 个\n剩余 ${availableCount} 个`, '知道了', () => {});
       }).catch((e: Error) => {
         setImportStatus('');
         showAlert('导入失败', '部分书源检测出错: ' + e.message, '知道了', () => {});

@@ -241,6 +241,44 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
+import { LocalBookManager } from '../../../entry/src/main/ets/common/LocalBookManager';
+import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
+  describe('LocalBookCacheEvictionTest', () => {
+    // Node-only套件：transpile后private可直达（同TTSStartWatchdogTest先例）
+    // 简报15-A(P1内存审计): 导入不灌全文缓存 + 换书清他书缓存
+    it('importBook_noChapterCacheFill', 0, async () => {
+      const lbm = LocalBookManager.getInstance();
+      lbm.chapterCache.clear();
+      const r = await lbm.importBook('缓存审计测试书', '第一章 起\n正文甲\n第二章 承\n正文乙');
+      // 前置自检：确实解析出了章节（保证断言有效性）
+      expect(true).assertEqual(r.chapters.length > 0);
+      // 导入切章后已写盘持久化——内存Map不应含全文
+      expect(0).assertEqual(lbm.chapterCache.size);
+    });
+
+    it('getChapterContent_miss_evictsOtherBooks', 0, () => {
+      const lbm = LocalBookManager.getInstance();
+      lbm.chapterCache.clear();
+      lbm.chapterCache.set('bookA/0', '旧书章0');
+      lbm.chapterCache.set('bookA/1', '旧书章1');
+      lbm.getChapterContent('bookB', 0);
+      // 换书阅读：miss路径应清掉非当前书的缓存键（fileIo stub返回Proxy非字符串→断言键不断言值）
+      expect(false).assertEqual(lbm.chapterCache.has('bookA/0'));
+      expect(false).assertEqual(lbm.chapterCache.has('bookA/1'));
+    });
+
+    it('getChapterContentAsync_miss_evictsOtherBooks', 0, () => {
+      const lbm = LocalBookManager.getInstance();
+      lbm.chapterCache.clear();
+      lbm.chapterCache.set('bookA/0', '旧书章0');
+      // 注意：不能 await —— readTextSync stub 返回 Proxy（thenable），
+      // async方法 return Proxy 会导致 promise 永不 settle（Node harness 已知陷阱）。
+      // 驱逐逻辑在 miss 路径同步执行，无需等待；断言键而非值。
+      lbm.getChapterContentAsync('bookC', 0);
+      expect(false).assertEqual(lbm.chapterCache.has('bookA/0'));
+    });
+  });
+
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../entry/src/main/ets/common/QRImport';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('QRImportTest', () => {

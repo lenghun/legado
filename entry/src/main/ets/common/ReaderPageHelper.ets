@@ -5,6 +5,7 @@ import { AVSessionManager } from '../common/AVSessionManager';
 import { preloadAdjacentChapters } from '../common/ChapterListLoader';
 import { BookSourceEngine, ChapterItem } from '../common/BookSourceEngine';
 import { ReaderPageControls } from '../common/ReaderPageControls';
+import { READER_FONT_MIN, READER_FONT_MAX, READER_FONT_DEFAULT } from '../common/StyleSpec';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ReaderPageHelper';
@@ -15,16 +16,15 @@ export interface PageLayoutResult { charsPerLine: number; linesPerPage: number; 
 
 export function calcPageLayout(statusBarInset: number, fontSize: number, lineHeight: number,
   paddingH: number, paddingTop: number, paddingBottom: number, pageIndicatorHeight: number): PageLayoutResult {
-  let cpl = 38;
-  let lpp = 20;
+  let result: PageLayoutResult = { charsPerLine: 38, linesPerPage: 20 };
   try {
     const disp = display.getDefaultDisplaySync();
     const sw = disp.width / disp.densityPixels;
     const sh = disp.height / disp.densityPixels;
-    cpl = Math.floor((sw - paddingH * 2) / fontSize);
-    lpp = Math.floor((sh - statusBarInset - paddingTop - paddingBottom - pageIndicatorHeight) / lineHeight) - 1;
+    result = calcLayoutForScreen(sw, sh, statusBarInset, fontSize, lineHeight,
+      paddingH, paddingTop, paddingBottom, pageIndicatorHeight);
   } catch (e) { hilog.error(0x9901, TAG, 'calcPageLayout failed: %s', (e as Error).message); }
-  return { charsPerLine: cpl, linesPerPage: lpp };
+  return result;
 }
 
 export interface PageState {
@@ -86,11 +86,60 @@ export function preloadNextPageText(tts: TTSManager, pageContent: string[],
   }
 }
 
-/**
- * handlePageComplete 用户导航豁免判定（纯函数，可UT）。
- * 用户手势跨章（flipLeft/flipRight 跨章分支）后，落在的"最后一页"读完时不自动跳章、
- * 不自动翻页，停在本页。pending=true → 跳过自动推进（消费一次性豁免标记）。
- */
-export function shouldSkipAutoAdvance(userNavPending: boolean): boolean {
-  return userNavPending;
+// === v2.3 字号调节（设计27，简报16） ===
+export const READER_FONT_SIZE_KEY: string = 'reader_font_size';
+
+/** 行距随字号等比缩放（1.75 倍）：24 号 → 42，与旧硬编码 LINE_HEIGHT=42 完全一致 */
+export function lineHeightForFontSize(fontSize: number): number {
+  return Math.round(fontSize * 1.75);
+}
+
+/** 字号夹取 [16,32]；NaN 回落默认 24 */
+export function clampFontSize(size: number): number {
+  if (isNaN(size)) { return READER_FONT_DEFAULT; }
+  const rounded = Math.round(size);
+  return Math.max(READER_FONT_MIN, Math.min(READER_FONT_MAX, rounded));
+}
+
+/** A−/A+ 步进（先夹取再步进，越界自然停住） */
+export function stepFontSize(size: number, delta: number): number {
+  return clampFontSize(clampFontSize(size) + delta);
+}
+
+/** 提交门（简报19 B4）：拖动预览值与已提交值 clamp 后相等 → 松手不落盘不重排 */
+export function shouldCommitFontSize(previewed: number, committed: number): boolean {
+  return clampFontSize(previewed) !== clampFontSize(committed);
+}
+
+/** 存储值解析：非数字/越界回落默认 24 */
+export function parseStoredFontSize(raw: string): number {
+  const parsed = parseInt(raw, 10);
+  if (isNaN(parsed)) { return READER_FONT_DEFAULT; }
+  if (parsed < READER_FONT_MIN || parsed > READER_FONT_MAX) { return READER_FONT_DEFAULT; }
+  return parsed;
+}
+
+/** 段落锚点反查页码：paraStart 单调不减，取最后一个起始段 ≤ paraIdx 的页（空/越界 → 0） */
+export function locatePageByParagraph(pageParaStart: number[], paraIdx: number): number {
+  let page = 0;
+  for (let i = 0; i < pageParaStart.length; i++) {
+    if (pageParaStart[i] <= paraIdx) { page = i; } else { break; }
+  }
+  return page;
+}
+
+/** 朗读/阅读锚点捕获：当前页 + 页内段下标 → 全局段下标（暂停态 readingParaIdx=-1 → 页首段；空内容 → 0） */
+export function captureReadingAnchor(pageParaStart: number[], currentPage: number, readingParaIdx: number): number {
+  if (pageParaStart.length === 0) { return 0; }
+  const base = pageParaStart[currentPage] || 0;
+  return readingParaIdx >= 0 ? base + readingParaIdx : base;
+}
+
+/** calcPageLayout 纯核心：固定屏幕尺寸直测（node 下无 display，走此入口） */
+export function calcLayoutForScreen(screenW: number, screenH: number, statusBarInset: number,
+  fontSize: number, lineHeight: number, paddingH: number, paddingTop: number,
+  paddingBottom: number, pageIndicatorHeight: number): PageLayoutResult {
+  const cpl = Math.floor((screenW - paddingH * 2) / fontSize);
+  const lpp = Math.floor((screenH - statusBarInset - paddingTop - paddingBottom - pageIndicatorHeight) / lineHeight) - 1;
+  return { charsPerLine: cpl, linesPerPage: lpp };
 }

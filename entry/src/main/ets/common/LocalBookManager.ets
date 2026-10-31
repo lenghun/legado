@@ -96,6 +96,7 @@ export class LocalBookManager {
     const cacheKey = `${bookKey}/${chapterIndex}`;
     const cached = this.chapterCache.get(cacheKey);
     if (cached) return cached;
+    this.clearOtherBooks(bookKey);
     try {
       this.migrateIfNeeded(bookKey);
       const filePath = this.chapterFilePath(bookKey, chapterIndex);
@@ -115,6 +116,7 @@ export class LocalBookManager {
     const cacheKey = `${bookKey}/${chapterIndex}`;
     const cached = this.chapterCache.get(cacheKey);
     if (cached) return cached;
+    this.clearOtherBooks(bookKey);
     try {
       this.migrateIfNeeded(bookKey);
       const filePath = this.chapterFilePath(bookKey, chapterIndex);
@@ -130,6 +132,23 @@ export class LocalBookManager {
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'getChapterContentAsync failed: %s', (e as Error).message);
       return '';
+    }
+  }
+
+  /** 换书阅读时释放非当前书的章节缓存（仅当前书保留） */
+  private clearOtherBooks(bookKey: string): void {
+    const prefix = `${bookKey}/`;
+    const staleKeys: string[] = [];
+    this.chapterCache.forEach((value: string, key: string) => {
+      if (!key.startsWith(prefix)) {
+        staleKeys.push(key);
+      }
+    });
+    for (const key of staleKeys) {
+      this.chapterCache.delete(key);
+    }
+    if (staleKeys.length > 0) {
+      hilog.info(DOMAIN, TAG, 'clearOtherBooks: evicted %d stale keys for %s', staleKeys.length, bookKey);
     }
   }
 
@@ -178,11 +197,9 @@ export class LocalBookManager {
       if (indexFile) { try { fileIo.closeSync(indexFile); } catch (e) { hilog.error(DOMAIN, TAG, 'closeSync failed: %s', (e as Error).message); } }
     }
 
-    // 每章内容单独写文件
+    // 每章内容单独写文件（写盘即持久化，不灌内存缓存）
     for (let i = 0; i < chapters.length; i++) {
       this.writeChapterContent(bookKey, i, chapters[i].content);
-      // 缓存刚写入的内容
-      this.chapterCache.set(`${bookKey}/${i}`, chapters[i].content);
     }
 
     // 缓存索引

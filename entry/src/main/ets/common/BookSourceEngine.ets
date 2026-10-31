@@ -23,6 +23,10 @@ export class BookSourceEngine implements IBookSourceEngine {
 
   private constructor() {
     this.readyPromise = this.init();
+    // 10s超时reject仅作健康信号：无消费者时标记为已处理，避免进程级unhandled rejection；
+    // 真实消费方（await this.readyPromise）仍会正常捕获超时错误
+    this.readyPromise.catch(() => {
+    });
   }
 
   static getInstance(): BookSourceEngine {
@@ -182,16 +186,11 @@ export class BookSourceEngine implements IBookSourceEngine {
 
     return new Promise<Object>((resolve, reject) => {
       const id = ++this.requestId;
-      const timeout = setTimeout(() => {
-        this.pendingRequests.delete(id);
-        hilog.error(DOMAIN, TAG, 'execute TIMEOUT: %s (30s)', functionName);
-        try { this.controller.runJavaScript('document.querySelectorAll("iframe").forEach(function(e){if(e.parentNode)e.parentNode.removeChild(e);})'); } catch (e) { hilog.error(DOMAIN, TAG, 'iframe cleanup failed: %s', (e as Error).message); }
-        reject(new Error('Timeout: ' + functionName));
-      }, 30000);
-
+      // 超时兜底在 webview 内（bridge.html _withExecTimeout，30s 从实际执行起算，
+      // 排队未执行不计时）。app 侧不再有 setTimeout：pendingRequests 仅由
+      // bridge://result / bridge://error 回调清理，webview 超时会走 error 通道 reject。
       this.pendingRequests.set(id, {
         resolve: (result: string) => {
-          clearTimeout(timeout);
           hilog.info(DOMAIN, TAG, 'execute OK: %s, resultLen=%d', functionName, result.length);
           try {
             resolve(JSON.parse(result));
@@ -200,7 +199,6 @@ export class BookSourceEngine implements IBookSourceEngine {
           }
         },
         reject: (error: Error) => {
-          clearTimeout(timeout);
           hilog.error(DOMAIN, TAG, 'execute ERR: %s', error.message);
           reject(error);
         },
@@ -212,7 +210,6 @@ export class BookSourceEngine implements IBookSourceEngine {
       ].join('');
 
       this.controller.runJavaScript(js).catch((e: Error) => {
-        clearTimeout(timeout);
         this.pendingRequests.delete(id);
         reject(e);
       });

@@ -12,19 +12,22 @@ import { loadChapterListWithFallback } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
   preloadAdjacent as preloadAdjacentFn, speakChapterPage, preloadNextPageText,
-  PageState, shouldSkipAutoAdvance } from '../common/ReaderPageHelper';
+  PageState, lineHeightForFontSize, clampFontSize, parseStoredFontSize,
+  locatePageByParagraph, captureReadingAnchor, shouldCommitFontSize, READER_FONT_SIZE_KEY } from '../common/ReaderPageHelper';
 import { ProgressBar } from './components/ProgressBar';
 import { SwitchSourcePanel } from './components/SwitchSourcePanel';
 import { ReaderTopBar } from './components/ReaderTopBar';
 import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { FileLogger } from '../common/FileLogger';
+import { Storage } from '../common/Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { PAGE_INDICATOR_FONT_SIZE,
-  BTN_UNIFORM_RADIUS, PAGE_PADDING } from '../common/StyleSpec';
+  BTN_UNIFORM_RADIUS, PAGE_PADDING, READER_FONT_DEFAULT } from '../common/StyleSpec';
 
 const TAG = 'ReaderPage';
 const SPEEDS: number[] = [1.0, 1.5, 2.0];
+const FONT_COMMIT_DEBOUNCE_MS: number = 200; // 松手静默期：拖动中只预览，静默后一次落盘+重排（简报19 B4）
 
 interface ReaderParams {
   chapterIndex: number; chapterName: string; chapterUrl: string;
@@ -40,8 +43,11 @@ struct ReaderPage {
   @State statusMsg: string = ''; @State isListening: boolean = false;
   @State speedIdx: number = 0; @State sleepMinutes: number = 0;
   @State sleepRemaining: number = 0; @State showControls: boolean = false;
-  @State showSwitchPanel: boolean = false; @State sourceOptions: SourceOption[] = [];
-  @State switchLoading: boolean = false; @State currentIdx: number = 0;
+  @State showSwitchPanel: boolean = false;
+  @State sourceOptions: SourceOption[] = [];
+  @State switchRefreshing: boolean = false;
+  @State switchProbeDone: number = 0; @State switchProbeTotal: number = 0;
+  @State currentIdx: number = 0;
   @State isToggling: boolean = false; @State currentPage: number = 0;
   @State totalPages: number = 1; @State statusBarInset: number = 36;
   @State currentPageParas: PagePara[] = []; @State readingParaIdx: number = -1;
@@ -54,17 +60,22 @@ struct ReaderPage {
   private params: ReaderParams = {} as ReaderParams;
   private autoContinue: boolean = false;
   private pageContent: string[] = [];
-  private readonly FONT_SIZE: number = 24; private readonly LINE_HEIGHT: number = 42;
+  @State fontSize: number = READER_FONT_DEFAULT; // 设计27：字号可调（Storage 持久化，16~32 步长2）
+  private committedFont: number = READER_FONT_DEFAULT; // 已落盘字号（提交门基线，区别于实时预览的 fontSize）
+  private fontCommitTimer: number = -1; // 落盘防抖句柄（-1=无待提交）
+  private ttsPageStartPara: number = 0; // 当前朗读页的全局起始段（字号重排后高亮换算基准）
   private readonly PADDING_H: number = 12; private readonly INDENT_CHARS: number = 2;
   private readonly PADDING_TOP: number = 14; private readonly PADDING_BOTTOM: number = 8;
   private readonly PAGE_INDICATOR_HEIGHT: number = 32;
   private charsPerLine: number = 38; private linesPerPage: number = 20;
   private isAlive: boolean = true; private preloadForward: boolean = true;
-  /** 用户手势跨章导航豁免标记：flipLeft/flipRight跨章时置位，handlePageComplete消费后清除（SSOT一次性） */
-  private userNavPending: boolean = false;
   private pageState: PageState = { paragraphs: [], pageContent: [], pageParaStart: [], totalPages: 0 };
 
   async aboutToAppear() {
+    // 设计27：字号从 Storage 读（非法/越界回落默认 24；prefs 未就绪 → 默认）
+    this.fontSize = parseStoredFontSize(
+      Storage.getInstance().get(READER_FONT_SIZE_KEY, String(READER_FONT_DEFAULT)));
+    this.committedFont = this.fontSize; // 预览基线 = 启动落盘值
     this.sleepTimerHelper = new SleepTimerHelper({
       onTick: (remaining: number): void => { this.sleepRemaining = remaining; },
       onExpire: (): void => {
@@ -90,7 +101,11 @@ struct ReaderPage {
       FileLogger.getInstance().log(TAG, `[onStateChange] isListening=${state.isListening} chunk=${state.currentChunk}/${state.totalChunks}`);
       this.isListening = state.isListening;
       if (state.isListening) {
-        this.readingParaIdx = this.tts.getCurrentParagraphIdx(); this.applyHighlight();
+        // 朗读中的 chunks 是字号变化前"旧页"的段落：全局段 = 朗读页起始段 + 页内段下标，
+        // 再换算到当前（可能已重排）页的局部下标 → 字号变了正在读的段仍保持高亮（设计27）
+        this.readingParaIdx = this.ttsPageStartPara + this.tts.getCurrentParagraphIdx()
+          - (this.pageState.pageParaStart[this.currentPage] || 0);
+        this.applyHighlight();
         if (state.totalChunks > 1 && state.currentChunk >= state.totalChunks - 2) { this.preloadNextPageText(); }
       } else { this.readingParaIdx = -1; this.applyHighlight(); }
     });
@@ -153,6 +168,7 @@ struct ReaderPage {
   aboutToDisappear() {
     FileLogger.getInstance().log(TAG, `[aboutToDisappear] isAlive→false ch=${this.currentIdx} isListening=${this.isListening}`);
     this.isAlive = false; this.stopSleepTimer();
+    if (this.fontCommitTimer >= 0) { clearTimeout(this.fontCommitTimer); this.fontCommitTimer = -1; }
     this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {}); this.tts.onNeedPrevChapter(() => {});
   }
 
@@ -192,69 +208,94 @@ struct ReaderPage {
   }
 
   private handlePageComplete(): void {
-    // 用户手势跨章后的"最后一页读完"豁免：不自动跳章、不自动翻页，停在本页（防上翻跨章被劫持回下一章循环）
-    if (shouldSkipAutoAdvance(this.userNavPending)) {
-      this.userNavPending = false;
-      FileLogger.getInstance().log(TAG, `[handlePageComplete] userNavPending consumed — stay on page ${this.currentPage}/${this.totalPages} ch=${this.currentIdx}`);
-      return;
-    }
     if (this.sleepMinutes === -1) {
       this.autoContinue = false; this.stopSleepTimer(); this.tts.pause(); this.tts.clear();
       this.isListening = false; this.statusMsg = '本节已播完，定时停止'; return;
     }
     if (this.currentPage < this.totalPages - 1) {
-      this.isListening = true; if (!this.tts.speakPreloaded()) { this.speakChapter(); } this.setPage(this.currentPage + 1);
+      this.isListening = true;
+      if (!this.tts.speakPreloaded()) { this.speakChapter(); }
+      else { this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage + 1] || 0; } // 预读文本=下一页
+      this.setPage(this.currentPage + 1);
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.autoContinue = true; this.setChapter(this.currentIdx + 1); this.loadContent();
     } else { this.autoContinue = false; this.isListening = false; this.statusMsg = '本书已读完'; }
   }
 
   /**
-   * handleNeedPrevChapter: stepBack到targetChunk==0时，加载上一章最后一段。
-   * 获取上一章最后一页文本 → splitText → stepBackToPrevChapter设targetChunk为最后一段。
-   * 不主动speak，等onStop回调读。
+   * handleNeedPrevChapter: stepBack到targetChunk==0时，跨章回退到上一章末页。
+   * 与手动翻页（flipLeft听书跨章分支）走同一条 flipToPage 明路：
+   * 清空当前朗读 → 加载上一章 → 定位末页 → wasListening时flipToPage(末页文本)从头读，
+   * 读完自然走 onChunkComplete → chapterComplete → handlePageComplete 翻章/翻页续读。
+   * 未在听（暂停态）→ 只更新页内容不播（与手动翻页暂停态一致）。
    */
-  private async handleNeedPrevChapter(): Promise<void> {
-    FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] currentIdx=${this.currentIdx} → loading prev chapter`);
+  private handleNeedPrevChapter(): void {
+    FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] currentIdx=${this.currentIdx} → prev chapter last page (unified flipToPage path)`);
     if (this.currentIdx <= 0) {
       FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] already at chapter 0 — cannot go back further`);
       return;
     }
-    const prevIdx: number = this.currentIdx - 1;
-    try {
-      const url: string = this.params.chapterList[prevIdx].url;
-      let text: string = '';
-      if (this.params.sourceCode === 'local') {
-        text = await LocalBookManager.getInstance().getChapterContentAsync(this.params.bookUrl || this.params.bookKey, prevIdx);
-      } else {
-        const cache = ContentCache.getInstance(); text = cache.getChapterContent(url) || '';
-        if (!text) { text = await this.engine.chapterContent(this.params.sourceCode, url) || ''; if (text) cache.putChapterContent(url, text); }
-      }
-      if (!this.isAlive) return;
-      text = sanitizeChapterHtml(text);
-      const prevParagraphs: string[] = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
-      const chName: string = this.params.chapterList[prevIdx].name;
-      prevParagraphs.unshift((this.params.sourceCode === 'local' || chName.startsWith('第')) ? chName : `第${prevIdx + 1}章 ${chName}`);
-      const prevState: PageState = { paragraphs: [], pageContent: [], pageParaStart: [], totalPages: 0 };
-      prevState.paragraphs = prevParagraphs;
-      buildPagesFn(prevState, prevParagraphs, this.charsPerLine, this.linesPerPage, this.INDENT_CHARS);
-      if (prevState.pageContent.length === 0) {
-        FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] prev chapter has no content`);
-        return;
-      }
-      const lastPageText: string = prevState.pageContent[prevState.pageContent.length - 1] || '';
-      if (!lastPageText) return;
-      const chunks: string[] = this.tts.splitText(lastPageText);
-      this.tts.stepBackToPrevChapter(chunks.length);
-      FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] prev chapter last page → ${chunks.length} chunks, targetChunk=${chunks.length - 1}`);
-    } catch (e) {
-      FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] FAILED: ${(e as Error).message}`);
-    }
+    const wasListening = this.isListening;
+    if (wasListening) { this.tts.stopOnly(); }
+    this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
+    this.loadContent().then(() => {
+      this.setPage(this.totalPages - 1);
+      if (wasListening) { this.flipTtsToPage(); }
+    }).catch(() => {});
   }
-  private speakChapter(): void { FileLogger.getInstance().log(TAG, `[speakChapter] ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages} paras=${this.pageContent?.length || 0}`); speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx); }
+  private speakChapter(): void {
+    this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage] || 0; // 朗读文本=当前页（onStateChange 同步触发前先记基准）
+    FileLogger.getInstance().log(TAG, `[speakChapter] ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages} paras=${this.pageContent?.length || 0}`); speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx); }
   private preloadNextPageText(): void { preloadNextPageText(this.tts, this.pageContent, this.currentPage, this.totalPages); }
+  /** 翻页朗读明路统一封装：先记朗读页全局起始段再 flipToPage（设计27：重排后高亮换算基准） */
+  private flipTtsToPage(): void {
+    this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage] || 0;
+    this.tts.flipToPage(this.pageContent[this.currentPage] || '');
+  }
+  /**
+   * 设计27/简报19 B4：字号提交拆两步 — 拖动中轻量预览，松手后重提交。
+   * setFontSizePreview（轻）：仅更新 @State fontSize，正文按新字号即时渲染（UI 系统自动），
+   * 不落盘不重排不打日志（拖动中 FileLogger 写文件会卡）。
+   * commitFontSize（重）：整章重排 + 段落锚点定位回当前阅读段 + 落盘。
+   * 朗读不中断：TTS chunks 是按段落切的文本，与渲染字号无关；当前页文本不动，
+   * 只刷新预读队列（旧布局 nextChunks 已过时）。
+   */
+  private handleFontSizeChange(size: number): void {
+    this.setFontSizePreview(size);
+    this.scheduleFontCommit(size);
+  }
+  private setFontSizePreview(size: number): void {
+    const next = clampFontSize(size);
+    if (next === this.fontSize) { return; }
+    this.fontSize = next;
+  }
+  private scheduleFontCommit(size: number): void {
+    if (this.fontCommitTimer >= 0) { clearTimeout(this.fontCommitTimer); }
+    this.fontCommitTimer = setTimeout(() => {
+      this.fontCommitTimer = -1;
+      if (!this.isAlive) { return; }
+      this.commitFontSize(size);
+    }, FONT_COMMIT_DEBOUNCE_MS);
+  }
+  private commitFontSize(size: number): void {
+    const next = clampFontSize(size);
+    if (!shouldCommitFontSize(next, this.committedFont)) { return; } // 提交门：预览值即已提交值 → 不落盘不重排
+    FileLogger.getInstance().log(TAG, `[commitFontSize] ${this.fontSize}→${next} page=${this.currentPage}/${this.totalPages} readingPara=${this.readingParaIdx} anchorBase=${this.pageState.pageParaStart[this.currentPage] || 0}`);
+    const anchor = captureReadingAnchor(this.pageState.pageParaStart, this.currentPage, this.readingParaIdx);
+    this.fontSize = next;
+    this.calcPageLayout();
+    this.buildPages();
+    const newPage = locatePageByParagraph(this.pageState.pageParaStart, anchor);
+    // 高亮段锚定到新页局部下标（暂停态保持无高亮）
+    this.readingParaIdx = this.readingParaIdx >= 0
+      ? anchor - (this.pageState.pageParaStart[newPage] || 0) : -1;
+    this.setPage(newPage);
+    this.preloadNextPageText();
+    this.committedFont = next;
+    Storage.getInstance().put(READER_FONT_SIZE_KEY, String(next)); // 松手防抖到期落盘（杀App重开保持）
+  }
   private calcPageLayout(): void {
-    const result = calcPageLayout(this.statusBarInset, this.FONT_SIZE, this.LINE_HEIGHT,
+    const result = calcPageLayout(this.statusBarInset, this.fontSize, lineHeightForFontSize(this.fontSize),
       this.PADDING_H, this.PADDING_TOP, this.PADDING_BOTTOM, this.PAGE_INDICATOR_HEIGHT);
     this.charsPerLine = result.charsPerLine;
     this.linesPerPage = result.linesPerPage;
@@ -281,7 +322,6 @@ struct ReaderPage {
     if (!this.isListening) {
       if (this.currentPage > 0) { this.setPage(this.currentPage - 1); return; }
       if (this.currentIdx > 0) {
-        this.userNavPending = true;
         this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
         this.loadContent().then(() => { this.setPage(this.totalPages - 1); }).catch(() => {});
       }
@@ -289,16 +329,15 @@ struct ReaderPage {
     }
     if (this.currentPage > 0) {
       this.setPage(this.currentPage - 1);
-      this.tts.flipToPage(this.pageContent[this.currentPage] || '');
+      this.flipTtsToPage();
       this.updateAVSession();
     } else if (this.currentIdx > 0) {
       const wasListening = this.isListening;
       this.tts.stopOnly();
-      this.userNavPending = true;
       this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(this.totalPages - 1);
-        if (wasListening) { this.tts.flipToPage(this.pageContent[this.currentPage] || ''); }
+        if (wasListening) { this.flipTtsToPage(); }
       }).catch(() => {});
     }
   }
@@ -313,7 +352,7 @@ struct ReaderPage {
     }
     if (this.currentPage < this.totalPages - 1) {
       this.setPage(this.currentPage + 1);
-      this.tts.flipToPage(this.pageContent[this.currentPage] || '');
+      this.flipTtsToPage();
       this.updateAVSession();
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       const wasListening = this.isListening;
@@ -321,7 +360,7 @@ struct ReaderPage {
       this.setChapter(this.currentIdx + 1); this.preloadForward = true; this.autoContinue = false;
       this.loadContent().then(() => {
         this.setPage(0);
-        if (wasListening) { this.tts.flipToPage(this.pageContent[this.currentPage] || ''); }
+        if (wasListening) { this.flipTtsToPage(); }
       }).catch(() => {});
     }
   }
@@ -330,10 +369,13 @@ struct ReaderPage {
     Column() {
       if (this.showSwitchPanel) {
         SwitchSourcePanel({
-          bookName: this.params.bookName || '', switchLoading: this.switchLoading,
+          bookName: this.params.bookName || '',
           sourceOptions: this.sourceOptions, statusBarInset: this.statusBarInset,
+          refreshing: this.switchRefreshing,
+          probeDone: this.switchProbeDone, probeTotal: this.switchProbeTotal,
           onClose: () => { this.showSwitchPanel = false; },
-          onSelect: (opt: SourceOption, idx: number) => { this.selectSource(opt, idx); }
+          onSelect: (opt: SourceOption) => { this.selectSource(opt); },
+          onRefreshCache: () => { this.refreshSwitchCache(); }
         })
       } else { this.ReaderContent() }
     }.width('100%').height('100%').backgroundColor($r('app.color.bg_main')).expandSafeArea()
@@ -355,7 +397,7 @@ struct ReaderPage {
         Column() {
           Column() {
             ForEach(this.currentPageParas, (item: PagePara) => {
-              Text(item.text).fontSize(this.FONT_SIZE).lineHeight(this.LINE_HEIGHT)
+              Text(item.text).fontSize(this.fontSize).lineHeight(lineHeightForFontSize(this.fontSize))
                 .fontColor(item.isReading ? $r('app.color.accent_blue') : $r('app.color.text_primary'))
                 .textAlign(TextAlign.Start).width('100%')
             })
@@ -388,7 +430,9 @@ struct ReaderPage {
         sleepMinutes: this.sleepMinutes, sleepRemaining: this.sleepRemaining,
         onCycleSpeed: () => { this.cycleSpeed(); },
         onTogglePlay: () => { this.togglePlay(); },
-        onToggleSleepTimer: () => { this.toggleSleepTimer(); }
+        onToggleSleepTimer: () => { this.toggleSleepTimer(); },
+        fontSize: this.fontSize,
+        onFontSizeChange: (v: number) => { this.handleFontSizeChange(v); }
       })
     }.width('100%').height('100%').expandSafeArea()
   }
@@ -397,37 +441,65 @@ struct ReaderPage {
     if (!this.params.bookKey) { return; }
     const bookKey = this.params.bookKey;
     const item = BookshelfManager.getInstance().getItem(bookKey);
-    // 缓存秒开：先读上次快照立即显示；无缓存才走全量构建
-    const cached = this.controls.loadCachedOptions(bookKey);
-    this.sourceOptions = cached.length > 0 ? cached : this.controls.buildOptions(bookKey);
+    // 每次打开现构建（无缓存）：当前源+已关联源立即显示，其余源刷新完成（搜索命中+探测成功）后逐个出现
+    this.sourceOptions = this.controls.buildOptions(bookKey);
+    this.switchProbeDone = 0; this.switchProbeTotal = 0; // 进度行每次打开重置（完成即隐藏）
     if (!item) { return; }
     this.showSwitchPanel = true;
-    // 全部回调按 url 映射回当前数组下标，避免重排漂移；每笔变更写回缓存
-    const persist = (): void => { this.controls.saveCachedOptions(bookKey, this.sourceOptions); };
-    const applyUpdate = (url: string, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string) => {
-      const curIdx = this.sourceOptions.findIndex((o: SourceOption) => o.url === url);
-      if (curIdx < 0) { return; }
-      let updated = SwitchSourceManager.updateSourceStatus(this.sourceOptions, curIdx, status, isAssociated, chapterCount, lastChapter);
-      updated = sortSourceOptionsFlocked(updated);
-      this.sourceOptions = updated;
-      persist();
-    };
-    const removeSource = (url: string) => {
-      if (SwitchSourceManager.removeSourceOption(this.sourceOptions, url)) { persist(); }
-    };
-    const applyProbe = (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => {
-      // v2.2.2 透传探测关联结果（isAssociated+status），数据层按固定分组重排（当前源置顶→已关联→未关联沉底）
-      applyUpdate(url, status, isAssociated, chapterCount, lastChapter);
-    };
-    // 搜索超时/异常：行内"搜索超时"状态（不移除，白名单制）
-    const applyTimeout = (url: string) => {
-      applyUpdate(url, '搜索超时');
-    };
-    // 后台全量刷新：全部启用源重搜（8并发）→严格匹配失败才移除→探测（8并发，失败保留），随到随刷覆盖缓存旧数据；搜索超时/异常置行内"搜索超时"
-    this.controls.refreshAllSources(bookKey, applyProbe, removeSource, applyTimeout);
+    // 后台全量刷新（全或无，20并发）：搜索命中+探测成功才显示，任一步失败/超时即移除
+    // （有缓存文件时零检索直接复用；进行中任务 attach——详见 SwitchSourceManager.refreshAllSources）
+    this.controls.refreshAllSources(bookKey,
+      (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
+        this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+      },
+      (url: string): void => { this.removeSwitchSource(url); },
+      (done: number, removed: number, total: number): void => {
+        this.switchProbeDone = done; this.switchProbeTotal = total;
+      });
   }
-  private async selectSource(opt: SourceOption, idx: number): Promise<void> {
-    await this.controls.selectSource(opt, idx, this.params.bookKey, this.sourceOptions,
+
+  /** 面板"缓存刷新"：旧结果保持显示，新任务全部跑完才原子替换缓存文件，随后整表重置+逐源重铺 */
+  private async refreshSwitchCache(): Promise<void> {
+    const bookKey = this.params.bookKey;
+    if (!bookKey || this.switchRefreshing) { return; } // 刷新中重复点击：忽略（同书单任务实例）
+    FileLogger.getInstance().log(TAG, `[refreshSwitchCache] bookKey=${bookKey}`);
+    this.switchRefreshing = true;
+    try {
+      const started = await this.controls.refreshTaskCache(bookKey,
+        (): void => {
+          // 缓存文件已原子替换：整表重置（当前源+已关联源+其余"刷新中"），随后 manager replay 逐源重铺
+          this.switchRefreshing = false;
+          this.sourceOptions = this.controls.buildOptions(bookKey);
+        },
+        (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
+          this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+        },
+        (url: string): void => { this.removeSwitchSource(url); },
+        (done: number, removed: number, total: number): void => {
+          this.switchProbeDone = done; this.switchProbeTotal = total;
+        });
+      if (!started) { this.switchRefreshing = false; } // 有任务/刷新在跑被忽略
+    } catch (e) {
+      this.switchRefreshing = false;
+      hilog.error(0x9901, TAG, 'refreshSwitchCache failed: %s', String(e));
+    }
+  }
+
+  /** 换源面板源行更新（回调按 url 映射回当前数组下标，避免重排漂移；更新后重排序）——首开刷新/缓存重铺共用 */
+  private applySwitchUpdate(url: string, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string): void {
+    const curIdx = this.sourceOptions.findIndex((o: SourceOption) => o.url === url);
+    if (curIdx < 0) { return; }
+    let updated = SwitchSourceManager.updateSourceStatus(this.sourceOptions, curIdx, status, isAssociated, chapterCount, lastChapter);
+    updated = sortSourceOptionsFlocked(updated);
+    this.sourceOptions = updated;
+  }
+
+  private removeSwitchSource(url: string): void {
+    // 纯函数返回新数组，必须重新赋值 @State 才触发 UI 重渲染（哑弹修复，简报10-A）
+    this.sourceOptions = SwitchSourceManager.removeSourceOption(this.sourceOptions, url);
+  }
+  private async selectSource(opt: SourceOption): Promise<void> {
+    await this.controls.selectSource(opt, this.params.bookKey, () => this.sourceOptions,
       (opts: SourceOption[]) => { this.sourceOptions = opts; },
       (bookKey: string, url: string) => { this.switchSource(bookKey, url); },
       () => { this.showSwitchPanel = false; });

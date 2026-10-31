@@ -99,7 +99,7 @@ LocalBookManager.importBook(bookName, content)
 | 路径 | 入口 | 缓存命中 | 说明 |
 |---|---|---|---|
 | 导入 | `importBook` | 写入后不主动入缓存（下次读取时加载） | 解析 + 持久化，返回章节列表 |
-| 读取 | `getChapterList` / `getChapterContent` | 内存缓存优先，未命中读文件并回填缓存 | 翻页/目录高频调用，缓存避免重复 IO |
+| 读取 | `getChapterList` / `getChapterContent` | 内存缓存优先，未命中先驱逐其他书缓存（`clearOtherBooks`），再读文件并回填缓存 | 翻页/目录高频调用，缓存避免重复 IO；换书时旧书缓存即读即弃 |
 
 ### 2.4 与书源书籍的统一
 
@@ -331,6 +331,8 @@ for (i = 0; i < content.length; i += chunkSize)
 | `bookCache` | `Map<string, LocalBookData>` | `new Map()` | 内存缓存，读取时回填 |
 
 ### 5.2 缓存状态机
+
+> **换书驱逐（2026-10-27 内存审计 P1）**：`getChapterContent` / `getChapterContentAsync` 缓存未命中时先执行 `clearOtherBooks(bookKey)`——删除所有非 `${bookKey}/` 前缀的章节缓存键，仅保留当前书。导入路径不灌缓存（切章已写盘持久化），整本全文不再常驻内存。
 
 ```
 [未加载] ──getChapterList/getChapterContent──▶ [查找缓存]

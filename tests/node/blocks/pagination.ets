@@ -94,61 +94,6 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { shouldSkipAutoAdvance } from '../../../entry/src/main/ets/common/ReaderPageHelper';
-import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
-  describe('UserNavExemptTest', () => {
-    // v2.1.7: handlePageComplete 用户导航豁免 — flipLeft/flipRight 跨章后"最后一页读完"
-    // 不自动跳章/翻页（修复听书上翻被劫持回下一章循环 + 阅读模式上翻卡死）
-
-    it('userNavPending_consumed_once_firstCallSkipsAutoAdvance', 0, () => {
-      // 首调：豁免生效 → 跳过自动推进（不跳章、不翻页）
-      expect(true).assertEqual(shouldSkipAutoAdvance(true));
-    });
-
-    it('userNavPending_secondCallProceedsNormally', 0, () => {
-      // 消费后标记清零 → 二次调用恢复正常推进判定
-      expect(false).assertEqual(shouldSkipAutoAdvance(false));
-    });
-
-    it('flipLeft_readMode_crossChapter_landsOnLastPage', 0, () => {
-      // 阅读模式 currentPage=0 且 currentIdx>0：必须跨到上一章并落最后一页。
-      // 模拟 ReaderPage.flipLeft 非听书分支决策：无 userNavPending 豁免时页内上翻不跨章；
-      // 有豁免时跨章落 lastPage（totalPages-1）。这里验证决策纯逻辑闭环：
-      // - 页内：currentPage>0 → 不设豁免，直接页内翻
-      // - 跨章：currentPage=0 && currentIdx>0 → 设豁免 + setChapter(idx-1) + setPage(totalPages-1)
-      let userNavPending = false;
-      let chapter = 3; let totalPages = 5; let page = 0;
-      // 页内上翻：不触发豁免
-      if (page > 0) { page -= 1; } else if (chapter > 0) { userNavPending = true; chapter -= 1; page = totalPages - 1; }
-      expect(true).assertEqual(userNavPending);
-      expect(2).assertEqual(chapter);
-      expect(4).assertEqual(page);
-      // 跨章后该章最后一页"读完"：首调被豁免拦截（不自动跳回下一章）
-      expect(true).assertEqual(shouldSkipAutoAdvance(userNavPending));
-      userNavPending = false; // handlePageComplete 消费后清除
-      expect(false).assertEqual(shouldSkipAutoAdvance(userNavPending));
-    });
-
-    it('flipRight_readMode_crossChapter_landsOnFirstPage', 0, () => {
-      // 阅读模式对称分支：currentPage=最后一页且未到末章 → 跨下一章落第1页，同样设豁免
-      let userNavPending = false;
-      let chapter = 0; let totalChapters = 10; let totalPages = 5; let page = 4;
-      if (page < totalPages - 1) { page += 1; } else if (chapter < totalChapters - 1) { userNavPending = true; chapter += 1; page = 0; }
-      expect(true).assertEqual(userNavPending);
-      expect(1).assertEqual(chapter);
-      expect(0).assertEqual(page);
-    });
-
-    it('flip_atFirstChapter_noCrossChapter_noExempt', 0, () => {
-      // 边界：第0章首页上翻 — 无处可跨，不设豁免（正常无操作）
-      let userNavPending = false;
-      let chapter = 0; let page = 0;
-      if (page > 0) { page -= 1; } else if (chapter > 0) { userNavPending = true; chapter -= 1; }
-      expect(false).assertEqual(userNavPending);
-      expect(0).assertEqual(chapter);
-    });
-  });
-
 import { getNextReadingTarget } from '../../../entry/src/main/ets/common/ReadingFlow';
 import { getFlipTtsAction } from '../../../entry/src/main/ets/common/FlipTtsAction';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
@@ -323,5 +268,164 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(false).assertEqual(shouldAllowSearch(false, 0, 200, 300));
       // t=300 达到防抖窗口 → 允许
       expect(true).assertEqual(shouldAllowSearch(false, 0, 300, 300));
+    });
+  });
+
+// === v2.3 字号调节（设计27，简报16）— TDD RED 先行 ===
+import { lineHeightForFontSize, clampFontSize, stepFontSize, parseStoredFontSize,
+  locatePageByParagraph, captureReadingAnchor, calcLayoutForScreen, READER_FONT_SIZE_KEY,
+  buildPages, PageState, shouldCommitFontSize } from '../../../entry/src/main/ets/common/ReaderPageHelper';
+import { READER_FONT_MIN, READER_FONT_MAX, READER_FONT_STEP, READER_FONT_DEFAULT }
+  from '../../../entry/src/main/ets/common/StyleSpec';
+import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
+  describe('FontSizeTest', () => {
+    // 361x804vp 真机屏幕（ReaderPageLogicTest 已验证的运行时常量）
+    const SW = 361;
+    const SH = 804;
+    const INSET = 36;
+    const PAD_H = 12;
+    const PAD_TOP = 14;
+    const PAD_BOTTOM = 8;
+    const INDICATOR = 32;
+    const INDENT = 2;
+
+    it('constants_design27_values', 0, () => {
+      expect(16).assertEqual(READER_FONT_MIN);
+      expect(32).assertEqual(READER_FONT_MAX);
+      expect(2).assertEqual(READER_FONT_STEP);
+      expect(24).assertEqual(READER_FONT_DEFAULT);
+      expect('reader_font_size').assertEqual(READER_FONT_SIZE_KEY);
+    });
+
+    it('UT1_layout_charsPerLine_shrinks_whenFontGrows', 0, () => {
+      const small = calcLayoutForScreen(SW, SH, INSET, 16, lineHeightForFontSize(16), PAD_H, PAD_TOP, PAD_BOTTOM, INDICATOR);
+      const large = calcLayoutForScreen(SW, SH, INSET, 32, lineHeightForFontSize(32), PAD_H, PAD_TOP, PAD_BOTTOM, INDICATOR);
+      expect(true).assertEqual(small.charsPerLine > large.charsPerLine);
+    });
+
+    it('UT1_layout_linesPerPage_shrinks_whenFontGrows', 0, () => {
+      const small = calcLayoutForScreen(SW, SH, INSET, 16, lineHeightForFontSize(16), PAD_H, PAD_TOP, PAD_BOTTOM, INDICATOR);
+      const large = calcLayoutForScreen(SW, SH, INSET, 32, lineHeightForFontSize(32), PAD_H, PAD_TOP, PAD_BOTTOM, INDICATOR);
+      expect(true).assertEqual(small.linesPerPage > large.linesPerPage);
+    });
+
+    it('lineHeight_24_matchesLegacyConstant42', 0, () => {
+      // 24 号字行距必须与旧硬编码 LINE_HEIGHT=42 完全一致（向后兼容锚点）
+      expect(42).assertEqual(lineHeightForFontSize(24));
+      expect(28).assertEqual(lineHeightForFontSize(16));
+      expect(56).assertEqual(lineHeightForFontSize(32));
+    });
+
+    it('UT3_stepFontSize_bounds_16NoDown_32NoUp', 0, () => {
+      expect(16).assertEqual(stepFontSize(16, -READER_FONT_STEP));
+      expect(32).assertEqual(stepFontSize(32, READER_FONT_STEP));
+      expect(26).assertEqual(stepFontSize(24, READER_FONT_STEP));
+      expect(22).assertEqual(stepFontSize(24, -READER_FONT_STEP));
+    });
+
+    it('clampFontSize_outOfRangeClamped', 0, () => {
+      expect(16).assertEqual(clampFontSize(14));
+      expect(32).assertEqual(clampFontSize(34));
+      expect(24).assertEqual(clampFontSize(24));
+      expect(24).assertEqual(clampFontSize(NaN));
+    });
+
+    it('UT5_parseStoredFontSize_invalidFallsBack24', 0, () => {
+      expect(24).assertEqual(parseStoredFontSize('abc'));
+      expect(24).assertEqual(parseStoredFontSize(''));
+      expect(24).assertEqual(parseStoredFontSize('99'));
+      expect(24).assertEqual(parseStoredFontSize('8'));
+    });
+
+    it('UT5_parseStoredFontSize_validInRange', 0, () => {
+      expect(16).assertEqual(parseStoredFontSize('16'));
+      expect(24).assertEqual(parseStoredFontSize('24'));
+      expect(28).assertEqual(parseStoredFontSize('28'));
+      expect(32).assertEqual(parseStoredFontSize('32'));
+    });
+
+    it('UT4_persistRoundtrip_set28_reload_readBack28', 0, () => {
+      // 写入路径（commitFontSize 松手防抖到期后落盘）: Storage.put(READER_FONT_SIZE_KEY, String(fontSize))
+      const written: string = String(stepFontSize(24, 4)); // 24 →+2→ 26 →+2→ 28
+      expect('28').assertEqual(written);
+      // 模拟重启：新会话 init → Storage.get(READER_FONT_SIZE_KEY, '24') → parseStoredFontSize
+      expect(28).assertEqual(parseStoredFontSize(written));
+    });
+
+    it('UT_slider_spec_matches_clamp_domain', 0, () => {
+      // 常驻字号行 Slider 规格 min16/max32/step2 必须与 clampFontSize 值域一致（简报19）
+      expect(16).assertEqual(READER_FONT_MIN);
+      expect(32).assertEqual(READER_FONT_MAX);
+      expect(2).assertEqual(READER_FONT_STEP);
+      // 值域宽度能被步长整除 → 滑杆停点全部落在合法域内
+      expect(0).assertEqual((READER_FONT_MAX - READER_FONT_MIN) % READER_FONT_STEP);
+      // 每个步进停点 clamp 后不变（Slider 停点 = 合法字号，不需要二次取整）
+      for (let v = READER_FONT_MIN; v <= READER_FONT_MAX; v += READER_FONT_STEP) {
+        expect(v).assertEqual(clampFontSize(v));
+      }
+    });
+
+    it('shouldCommitFontSize_false_whenPreviewClampsToCommitted', 0, () => {
+      // 提交门：拖动中(Moving)预览值 clamp 后 == 已提交值 → 松手不落盘不重排
+      expect(false).assertEqual(shouldCommitFontSize(24, 24));
+      expect(false).assertEqual(shouldCommitFontSize(16, 16));
+      expect(false).assertEqual(shouldCommitFontSize(32, 32));
+      // Slider step=2 停点外不会出现，但半点值也按 clamp 语义守卫
+      expect(false).assertEqual(shouldCommitFontSize(15, 16)); // clamp(15)=16
+      // NaN 预览 → clamp=24（默认字号）→ 与已提交 24 相同 → 不提交
+      expect(false).assertEqual(shouldCommitFontSize(NaN, 24));
+    });
+
+    it('shouldCommitFontSize_true_whenPreviewDiffersFromCommitted', 0, () => {
+      // 预览值 clamp 后 ≠ 已提交值 → 松手提交（落盘+整章重排+朗读锚点保持）
+      expect(true).assertEqual(shouldCommitFontSize(26, 24));
+      expect(true).assertEqual(shouldCommitFontSize(22, 24));
+      expect(true).assertEqual(shouldCommitFontSize(14, 24)); // clamp(14)=16 ≠ 24
+      expect(true).assertEqual(shouldCommitFontSize(34, 24)); // clamp(34)=32 ≠ 24
+    });
+
+    it('locatePageByParagraph_mapsGlobalParaToPage', 0, () => {
+      expect(0).assertEqual(locatePageByParagraph([], 5));
+      expect(0).assertEqual(locatePageByParagraph([0, 3, 6], 0));
+      expect(0).assertEqual(locatePageByParagraph([0, 3, 6], 2));
+      expect(1).assertEqual(locatePageByParagraph([0, 3, 6], 3));
+      expect(1).assertEqual(locatePageByParagraph([0, 3, 6], 5));
+      expect(2).assertEqual(locatePageByParagraph([0, 3, 6], 6));
+      expect(2).assertEqual(locatePageByParagraph([0, 3, 6], 100));
+    });
+
+    it('captureReadingAnchor_localToGlobal', 0, () => {
+      const starts: number[] = [0, 3, 6];
+      expect(3).assertEqual(captureReadingAnchor(starts, 1, 0));
+      expect(5).assertEqual(captureReadingAnchor(starts, 1, 2));
+      expect(3).assertEqual(captureReadingAnchor(starts, 1, -1)); // 暂停态 → 页首段
+      expect(0).assertEqual(captureReadingAnchor([], 0, 2)); // 空内容 → 0
+    });
+
+    it('UT2_relayout_anchorParagraphTextPreserved', 0, () => {
+      // 场景：字号变大 → 每页行数变少 → 重排后"正在读的段"必须还在当前页可见且文本不变
+      const paras: string[] = [];
+      for (let i = 0; i < 12; i++) { paras.push(`第${i}段` + '文'.repeat(88)); }
+      // 旧布局（字号16，每页行多段多）
+      const la = calcLayoutForScreen(SW, SH, INSET, 16, lineHeightForFontSize(16), PAD_H, PAD_TOP, PAD_BOTTOM, INDICATOR);
+      const stateA: PageState = { paragraphs: paras, pageContent: [], pageParaStart: [], totalPages: 0 };
+      buildPages(stateA, paras, la.charsPerLine, la.linesPerPage, INDENT);
+      expect(true).assertEqual(stateA.totalPages >= 3);
+      // 用户正在读：第1页第2段 → 全局段落锚点
+      const anchor = captureReadingAnchor(stateA.pageParaStart, 1, 2);
+      // 新布局（字号32，每页行少）
+      const lb = calcLayoutForScreen(SW, SH, INSET, 32, lineHeightForFontSize(32), PAD_H, PAD_TOP, PAD_BOTTOM, INDICATOR);
+      expect(true).assertEqual(lb.linesPerPage < la.linesPerPage);
+      const stateB: PageState = { paragraphs: paras, pageContent: [], pageParaStart: [], totalPages: 0 };
+      buildPages(stateB, paras, lb.charsPerLine, lb.linesPerPage, INDENT);
+      // 段落锚点反查新页码 + 新页内局部段下标
+      const newPage = locatePageByParagraph(stateB.pageParaStart, anchor);
+      const newLocal = anchor - stateB.pageParaStart[newPage];
+      const entries = stateB.pageContent[newPage].split('\n').filter((s: string) => s.length > 0);
+      expect(true).assertEqual(newLocal >= 0 && newLocal < entries.length);
+      const frag = entries[newLocal];
+      const stripped = frag.startsWith('\u3000\u3000') ? frag.slice(2) : frag;
+      // 重排后 readingParaIdx 对应文本仍是同一段（段首片段=前缀；跨页续段=中段片段）
+      expect(true).assertEqual(paras[anchor].startsWith(stripped) || paras[anchor].includes(stripped));
     });
   });

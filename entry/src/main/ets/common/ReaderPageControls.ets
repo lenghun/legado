@@ -30,30 +30,34 @@ export class ReaderPageControls {
     return this.switchSourceMgr.buildOptions(bookKey);
   }
 
-  /** 缓存秒开：读上次面板快照 */
-  loadCachedOptions(bookKey: string): SourceOption[] {
-    return this.switchSourceMgr.loadCachedOptions(bookKey);
-  }
-
-  /** 写缓存：持久化面板快照 */
-  saveCachedOptions(bookKey: string, opts: SourceOption[]): void {
-    this.switchSourceMgr.saveCachedOptions(bookKey, opts);
-  }
-
-  /** 后台全量刷新：全部源重搜+严格匹配+探测，随到随刷（url寻址防漂移）；超时/异常走onTimeout */
+  /** 后台全量刷新（全或无）：搜索命中+探测成功→onUpdate进面板，失败/超时/异常→onMiss移除（url寻址防漂移）；
+   *  onProgress(done,removed,total) 每源判定完成回调（探测进度显示，null=不关心） */
   refreshAllSources(bookKey: string,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
-    onTimeout: (url: string) => void): void {
+    onProgress: ((done: number, removed: number, total: number) => void) | null): void {
     const item = BookshelfManager.getInstance().getItem(bookKey);
-    if (item) { this.switchSourceMgr.refreshAllSources(item, onUpdate, onMiss, onTimeout); }
+    if (item) { this.switchSourceMgr.refreshAllSources(item, onUpdate, onMiss, onProgress); }
   }
 
-  async selectSource(opt: SourceOption, idx: number, bookKey: string, sourceOptions: SourceOption[],
+  /** 面板"缓存刷新"：手动重算换源缓存（旧文件跑完才一次落盘=原子替换，随后onRebuilt+逐源重铺）；true=已启动，false=有任务在跑被忽略 */
+  async refreshTaskCache(bookKey: string, onRebuilt: () => void,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
+    onMiss: (url: string) => void,
+    onProgress: ((done: number, removed: number, total: number) => void) | null): Promise<boolean> {
+    const item = BookshelfManager.getInstance().getItem(bookKey);
+    if (!item) { return false; }
+    return this.switchSourceMgr.refreshTaskCache(item, onRebuilt, onUpdate, onMiss, onProgress);
+  }
+
+  async selectSource(opt: SourceOption, bookKey: string, getSourceOptions: () => SourceOption[],
     onUpdate: (opts: SourceOption[]) => void, onSwitch: (bookKey: string, url: string) => void, onClose: () => void): Promise<void> {
-    await this.switchSourceMgr.selectSource(opt, idx, bookKey,
-      (i: number, status: string, isAssociated?: boolean) => {
-        onUpdate(SwitchSourceManager.updateSourceStatus(sourceOptions, i, status, isAssociated));
+    await this.switchSourceMgr.selectSource(opt, bookKey,
+      (url: string, status: string, isAssociated?: boolean) => {
+        const current = getSourceOptions();
+        const i = current.findIndex((o: SourceOption) => o.url === url);
+        if (i < 0) { return; }
+        onUpdate(SwitchSourceManager.updateSourceStatus(current, i, status, isAssociated));
       },
       onSwitch, onClose);
   }

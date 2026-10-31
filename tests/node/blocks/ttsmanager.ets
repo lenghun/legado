@@ -636,18 +636,6 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(false).assertEqual(tts.isCurrentlyListening());
     });
 
-    it('recoveryTimer_clearedAfterClear', 0, () => {
-      const tts = TTSManager.getInstance();
-      tts.clear();
-      expect(-1).assertEqual(tts.getRecoveryTimerId());
-    });
-
-    it('recoveryTimer_clearedAfterPause', 0, () => {
-      const tts = TTSManager.getInstance();
-      tts.clear();
-      expect(-1).assertEqual(tts.getRecoveryTimerId());
-    });
-
     it('pause_setsIsListeningFalse', 0, () => {
       const tts = TTSManager.getInstance();
       tts.clear();
@@ -671,7 +659,42 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       // shutdown应重置isListening
       tts.shutdown();
       expect(false).assertEqual(tts.isCurrentlyListening());
-      expect(-1).assertEqual(tts.getRecoveryTimerId());
+    });
+
+    it('shutdown_resetsTargetChunkAndChunkParaMap', 0, () => {
+      // v2.3.1简报13-A: shutdown与clear对齐，补清理targetChunk/chunkParaMap
+      // transpile后private可直达（同UnifiedCrossChapterFlowTest注释）
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const chunks: string[] = tts.splitText('段A\n段B\n段C');
+      expect(3).assertEqual(chunks.length);
+      tts.onChunkComplete();
+      tts.onChunkComplete();
+      // isListening=false时onChunkComplete只推进targetChunk不触发speak: 0→1→2
+      expect(2).assertEqual(tts.targetChunk);
+      tts.shutdown();
+      expect(0).assertEqual(tts.targetChunk);
+      expect(0).assertEqual(tts.chunkParaMap.length);
+      // 公有API佐证：map空 → getCurrentParagraphIdx返回-1
+      expect(-1).assertEqual(tts.getCurrentParagraphIdx());
+    });
+
+    it('shutdown_clearsNextChunksAndRequestId', 0, () => {
+      // 简报15-C(P2内存审计): shutdown与clear对齐，补清理nextChunks/nextChunkParaMap/requestId
+      // transpile后private可直达（同shutdown_resetsTargetChunkAndChunkParaMap先例）
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      tts.preloadNextChunks('段A\n段B\n段C');
+      expect(3).assertEqual(tts.nextChunks.length);
+      tts.requestId = 'req-shutdown-15';
+      tts.engine = null;
+      tts.shutdown();
+      expect(0).assertEqual(tts.nextChunks.length);
+      expect(0).assertEqual(tts.nextChunkParaMap.length);
+      expect('').assertEqual(tts.requestId);
+      // 公有API佐证：nextChunks空 → speakPreloaded返回false
+      expect(false).assertEqual(tts.speakPreloaded());
+      tts.clear();
     });
 
     it('ADV_stateMachine_isListeningFalse_noEngine', 0, () => {
@@ -679,5 +702,581 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       const tts = TTSManager.getInstance();
       tts.clear();
       expect(false).assertEqual(tts.isCurrentlyListening());
+    });
+  });
+
+import { TTSManager } from '../../../entry/src/main/ets/common/TTSManager';
+import { TtsState } from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
+import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
+  describe('UnifiedCrossChapterFlowTest', () => {
+    // 2026-10-25 统一跨章通道（_briefs/12_stepback2.md）行为级UT — 仅Node层。
+    // 用户拍板语义：跨章（手动翻页或stepBack）= 清空当前朗读 → 新位置从头读 → 读完自然翻章/翻页续读。
+    // 手动翻页与stepBack跨章统一走 flipToPage 明路；旧的用户导航豁免机制与
+    // 跨章重定位暗门（只设targetChunk指针）已整体删除。
+    // transpile后private可直达：注入fake engine，断言engine.speak调用 = "从头读被触发"。
+    // 设备层（Ability.test.ets）ArkTS禁止外部访问private无法注入引擎，故仅Node层覆盖。
+
+    const sleep = (ms: number): Promise<void> => {
+      return new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    };
+
+    it('stepBack_crossChapter_unifiedFlipToPage_resumesPrevLastPage_thenChapterAdvance', 0, async () => {
+      // 验收#3：退后台/锁屏（在听）→ stepBack chunk0 → handleNeedPrevChapter走统一flipToPage明路
+      // → 上一章末页从头读 → 读完 chapterComplete 翻章信号必达（豁免机制已删，不再被吞）
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const speaks: string[] = [];
+      const stops: number[] = [];
+      let chapterCompletes: number = 0;
+      tts.engine = { // fake engine注入（Node层专用，验证speak/stop被调）
+        speak: (t: string): void => { speaks.push(t); },
+        stop: (): void => { stops.push(1); },
+        shutdown: (): void => {},
+        setListener: (): void => {},
+      };
+      tts.onChapterComplete((): void => { chapterCompletes++; });
+      tts.onNeedPrevChapter((): void => {
+        // ReaderPage.handleNeedPrevChapter新语义（与flipLeft听书跨章分支同构）：
+        // stopOnly → setChapter(-1) → loadContent（首行pause+clear）→ .then(setPage末页+flipToPage从头读)
+        tts.stopOnly();
+        tts.pause(); tts.clear(); // loadContent首行
+        Promise.resolve().then((): void => {
+          tts.flipToPage('上一章末页段一\n上一章末页段二');
+        });
+      });
+      tts.speak('本章段一\n本章段二'); // 后台前正常朗读chunk0
+      expect(1).assertEqual(speaks.length);
+      expect('本章段一').assertEqual(speaks[0]);
+      tts.stepBack(); // onBackground：chunk0 → 跨章回退，回调异步走flipToPage明路
+      await sleep(400); // loadContent异步完成时序（flipToPage自带settle协议）
+      expect(true).assertEqual(stops.length >= 1); // 旧请求被engine.stop()停稳
+      expect(2).assertEqual(speaks.length); // 上一章末页从头读：恰好多一次speak
+      expect('上一章末页段一').assertEqual(speaks[1]); // 读的是新位置第0段（非续播中间段）
+      expect(0).assertEqual(tts.getCurrentChunk());
+      expect(2).assertEqual(tts.getTotalChunks());
+      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
+      expect(true).assertEqual(tts.isCurrentlyListening());
+      tts.onChunkComplete(); // 末页段一读完 → 段二
+      expect('上一章末页段二').assertEqual(speaks[2]);
+      tts.onChunkComplete(); // 末页读完 → chapterComplete翻章信号（handlePageComplete正常推进，无豁免）
+      expect(1).assertEqual(chapterCompletes);
+      expect(false).assertEqual(tts.isCurrentlyListening());
+      expect(TtsState.IDLE).assertEqual(tts.getMachineState());
+      tts.onNeedPrevChapter((): void => {}); // 复位回调，避免污染单例后续用例
+      tts.onChapterComplete((): void => {});
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('manualFlipLeft_crossChapter_prevLastPage_readsFromStart_completesToChapterAdvance', 0, async () => {
+      // 验收#1：手动翻上一章（在听）= 清空当前朗读 → 上章末页从头读 → 读完自动翻章续读
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const speaks: string[] = [];
+      const stops: number[] = [];
+      let chapterCompletes: number = 0;
+      tts.engine = {
+        speak: (t: string): void => { speaks.push(t); },
+        stop: (): void => { stops.push(1); },
+        shutdown: (): void => {},
+        setListener: (): void => {},
+      };
+      tts.onChapterComplete((): void => { chapterCompletes++; });
+      tts.speak('本章段一\n本章段二'); // 在听
+      expect('本章段一').assertEqual(speaks[0]);
+      // flipLeft听书跨章分支：stopOnly → setChapter(-1) → loadContent（pause+clear）
+      // → .then(setPage(末页) + flipToPage(末页文本))
+      const wasListening = tts.isCurrentlyListening();
+      expect(true).assertEqual(wasListening);
+      tts.stopOnly();
+      tts.pause(); tts.clear(); // loadContent首行
+      Promise.resolve().then((): void => {
+        if (wasListening) { tts.flipToPage('上一章末页段一\n上一章末页段二'); }
+      });
+      await sleep(400); // flipToPage自带settle协议
+      expect(true).assertEqual(stops.length >= 1);
+      expect(2).assertEqual(speaks.length);
+      expect('上一章末页段一').assertEqual(speaks[1]); // 从头读（targetChunk=0）
+      expect(0).assertEqual(tts.getCurrentChunk());
+      expect(2).assertEqual(tts.getTotalChunks());
+      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
+      tts.onChunkComplete(); // 末页段一读完 → 段二
+      expect('上一章末页段二').assertEqual(speaks[2]);
+      tts.onChunkComplete(); // 末页读完 → 翻章续读信号必达
+      expect(1).assertEqual(chapterCompletes);
+      expect(false).assertEqual(tts.isCurrentlyListening());
+      expect(TtsState.IDLE).assertEqual(tts.getMachineState());
+      tts.onChapterComplete((): void => {});
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('manualFlipLeft_crossChapter_paused_noTtsStart_staySilent', 0, async () => {
+      // 验收#2：手动翻上一章（暂停态）= 清空当前朗读 → 只更新页内容不播（保持沉默）
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const speaks: string[] = [];
+      tts.engine = {
+        speak: (t: string): void => { speaks.push(t); },
+        stop: (): void => {},
+        shutdown: (): void => {},
+        setListener: (): void => {},
+      };
+      tts.speak('本章段一\n本章段二'); // 在听
+      tts.pause(); // 用户暂停 → isListening=false
+      await sleep(400); // 停稳 → IDLE
+      expect(TtsState.IDLE).assertEqual(tts.getMachineState());
+      expect(false).assertEqual(tts.isCurrentlyListening());
+      // flipLeft非听书跨章分支：无stopOnly无flipToPage，仅setChapter+loadContent（首行pause+clear）
+      tts.pause(); tts.clear();
+      await sleep(400);
+      expect(1).assertEqual(speaks.length); // 无任何新speak，保持沉默
+      expect(0).assertEqual(tts.getTotalChunks()); // 当前朗读已清空
+      expect(false).assertEqual(tts.isCurrentlyListening());
+      expect(TtsState.IDLE).assertEqual(tts.getMachineState());
+      tts.shutdown();
+      tts.clear();
+    });
+  });
+
+import { TTSManager } from '../../../entry/src/main/ets/common/TTSManager';
+import { TtsState } from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
+import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
+  describe('TTSStartWatchdogTest', () => {
+    // 2026-10-26事故(_briefs/14_tts_rebuild.md): 引擎哑死自动重建 — 行为级UT。
+    // 事故: 系统TTS引擎长时间后台播放后回调链冻结(连onStart都不来), doSpeak重试无效,
+    // 唯一恢复=销毁重建引擎。watchdog: doSpeak后N秒无onStart → recreateEngine → 重读targetChunk,
+    // 每段只重建1次。transpile后private可直达(同UnifiedCrossChapterFlowTest注释):
+    // 覆写startWatchdogMs缩短定时器, 覆写recreateEngine注入可控新引擎(设备层无法注入, 仅Node层覆盖)。
+
+    const sleep = (ms: number): Promise<void> => {
+      return new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    };
+
+    // 哑引擎: 只记录speak/shutdown, 永不回调onStart（模拟回调链冻结的哑死引擎）
+    const makeMuteEngine = (speaks: string[], shutdowns: number[]): object => {
+      return {
+        speak: (t: string): void => { speaks.push(t); },
+        stop: (): void => {},
+        shutdown: (): void => { shutdowns.push(1); },
+        setListener: (_l: object): void => {},
+      };
+    };
+
+    // 健康引擎: speak后5ms回调onStart（模拟真活引擎）
+    const makeHealthyEngine = (speaks: string[], fireOnStart: () => void): object => {
+      return {
+        speak: (t: string): void => { speaks.push(t); setTimeout((): void => { fireOnStart(); }, 5); },
+        stop: (): void => {},
+        shutdown: (): void => {},
+        setListener: (_l: object): void => {},
+      };
+    };
+
+    it('watchdog_noOnStart_triggersRecreateEngine_andRereads', 0, async () => {
+      // UT#1: doSpeak后watchdog窗口内无onStart → recreateEngine被调(旧引擎shutdown) → 新引擎重读targetChunk
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realRecreate = tts.recreateEngine.bind(tts);
+      tts.startWatchdogMs = 40; // 生产4000ms，缩短加速UT
+      const speaks1: string[] = [];
+      const speaks2: string[] = [];
+      const shutdowns: number[] = [];
+      let rebuilds: number = 0;
+      const realListener = tts.createListener();
+      tts.engine = makeMuteEngine(speaks1, shutdowns);
+      tts.recreateEngine = async (): Promise<void> => {
+        rebuilds++;
+        tts.engine.shutdown(); // 真实recreateEngine第一阶段：shutdown旧引擎
+        tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart('r2', { sampleRate: 16000 }); });
+      };
+      tts.speak('段一\n段二'); // doSpeak段一 → arm watchdog(40ms)
+      expect(1).assertEqual(speaks1.length);
+      expect('段一').assertEqual(speaks1[0]);
+      await sleep(250); // 无onStart → watchdog fire → 重建 → 新引擎重读 → +5ms onStart → 撤防
+      expect(1).assertEqual(rebuilds);          // recreateEngine被调用
+      expect(1).assertEqual(shutdowns.length);  // 旧引擎被shutdown
+      expect(1).assertEqual(speaks2.length);    // 新引擎重读当前段
+      expect('段一').assertEqual(speaks2[0]);   // 重读落点=targetChunk（不跳段）
+      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
+      expect(true).assertEqual(tts.isCurrentlyListening());
+      expect(-1).assertEqual(tts.startWatchdogTimerId); // onStart已撤防
+      tts.startWatchdogMs = 4000;
+      tts.recreateEngine = realRecreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('watchdog_onStartArrives_disarm_noRebuild', 0, async () => {
+      // UT#2: onStart到达 → watchdog撤除，不触发重建
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realRecreate = tts.recreateEngine.bind(tts);
+      tts.startWatchdogMs = 40;
+      const speaks: string[] = [];
+      const shutdowns: number[] = [];
+      let rebuilds: number = 0;
+      const realListener = tts.createListener();
+      tts.engine = makeMuteEngine(speaks, shutdowns); // 哑引擎，但测试手动补发onStart
+      tts.recreateEngine = async (): Promise<void> => { rebuilds++; };
+      tts.speak('段一\n段二'); // doSpeak → arm(40ms)
+      realListener.onStart('r1', { sampleRate: 16000 }); // 引擎真活信号到达 → disarm
+      await sleep(150); // watchdog窗口早已过
+      expect(0).assertEqual(rebuilds);         // 未触发重建
+      expect(0).assertEqual(shutdowns.length); // 引擎未被销毁
+      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
+      expect(true).assertEqual(tts.isCurrentlyListening());
+      expect(-1).assertEqual(tts.startWatchdogTimerId); // 已撤除
+      tts.startWatchdogMs = 4000;
+      tts.recreateEngine = realRecreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('watchdog_rebuildRereadStillMute_givesUp_onlyOnce_isListeningFalse', 0, async () => {
+      // UT#3: 重建后重读又无onStart → 只重建1次(防死循环)，放弃自动恢复 isListening=false
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realRecreate = tts.recreateEngine.bind(tts);
+      tts.startWatchdogMs = 40;
+      const speaks1: string[] = [];
+      const speaks2: string[] = [];
+      const shutdowns: number[] = [];
+      let rebuilds: number = 0;
+      tts.engine = makeMuteEngine(speaks1, shutdowns);
+      tts.recreateEngine = async (): Promise<void> => {
+        rebuilds++;
+        tts.engine.shutdown();
+        tts.engine = makeMuteEngine(speaks2, shutdowns); // 新引擎仍然哑
+      };
+      tts.speak('段一\n段二'); // arm#1
+      await sleep(400); // fire#1 → 重建 → 重读(arm#2) → fire#2 → 放弃
+      expect(1).assertEqual(rebuilds);        // 只重建1次
+      expect(1).assertEqual(speaks2.length);  // 重读发生过
+      expect(1).assertEqual(shutdowns.length); // 放弃时不销毁引擎(用户手动再试仍可用)
+      expect(false).assertEqual(tts.isCurrentlyListening()); // 放弃自动恢复
+      expect(TtsState.IDLE).assertEqual(tts.getMachineState());
+      expect(-1).assertEqual(tts.startWatchdogTimerId);
+      tts.startWatchdogMs = 4000;
+      tts.recreateEngine = realRecreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('watchdog_pauseDuringRebuild_stopsAtIdle_noZombieTimer', 0, async () => {
+      // UT#4: 重建期间用户暂停 → 正常停在IDLE，无崩溃无僵尸定时器，不重读
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realRecreate = tts.recreateEngine.bind(tts);
+      tts.startWatchdogMs = 40;
+      const speaks1: string[] = [];
+      const speaks2: string[] = [];
+      let releaseRebuild: () => void = null;
+      const realListener = tts.createListener();
+      tts.engine = makeMuteEngine(speaks1, []);
+      tts.recreateEngine = (): Promise<void> => {
+        tts.engine.shutdown();
+        tts.engine = null; // 真实recreateEngine中间态：旧引擎已销毁、新引擎未就绪
+        return new Promise<void>((resolve) => {
+          releaseRebuild = (): void => {
+            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart('r4', { sampleRate: 16000 }); });
+            resolve();
+          };
+        });
+      };
+      tts.speak('段一\n段二'); // arm
+      await sleep(100); // fire → rebuilding=true，等待重建完成
+      expect(0).assertEqual(speaks2.length); // 尚未重读
+      tts.pause(); // 重建期间用户暂停
+      expect(false).assertEqual(tts.isCurrentlyListening());
+      releaseRebuild(); // 重建完成
+      await sleep(150);
+      expect(TtsState.IDLE).assertEqual(tts.getMachineState());  // 正常停在IDLE（无幻影SPEAKING）
+      expect(false).assertEqual(tts.isCurrentlyListening());
+      expect(0).assertEqual(speaks2.length);      // 不重读
+      expect(-1).assertEqual(tts.startWatchdogTimerId); // 无僵尸watchdog定时器
+      expect(-1).assertEqual(tts.stopSettleTimerId);    // 无僵尸settle定时器
+      tts.startWatchdogMs = 4000;
+      tts.recreateEngine = realRecreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('watchdog_flipDuringRebuild_deferred_newPageReadOnceAfterRebuild', 0, async () => {
+      // 重建期间翻页：引擎暂缺不误杀isListening（defer暂存）→ 重建完成后读新页第0段，恰一次
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realRecreate = tts.recreateEngine.bind(tts);
+      tts.startWatchdogMs = 40;
+      const speaks1: string[] = [];
+      const speaks2: string[] = [];
+      let releaseRebuild: () => void = null;
+      const realListener = tts.createListener();
+      tts.engine = makeMuteEngine(speaks1, []);
+      tts.recreateEngine = (): Promise<void> => {
+        tts.engine.shutdown();
+        tts.engine = null;
+        return new Promise<void>((resolve) => {
+          releaseRebuild = (): void => {
+            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart('r5', { sampleRate: 16000 }); });
+            resolve();
+          };
+        });
+      };
+      tts.speak('本章段一\n本章段二'); // arm
+      await sleep(100); // fire → rebuilding
+      tts.flipToPage('新页段一\n新页段二'); // 重建期间翻页：engine=null → defer暂存
+      releaseRebuild(); // 重建完成
+      await sleep(150);
+      expect(1).assertEqual(speaks2.length);
+      expect('新页段一').assertEqual(speaks2[0]); // 读的是新页第0段（翻页请求被尊重）
+      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
+      expect(true).assertEqual(tts.isCurrentlyListening());
+      expect(-1).assertEqual(tts.startWatchdogTimerId);
+      tts.startWatchdogMs = 4000;
+      tts.recreateEngine = realRecreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('watchdog_speakDuringRebuild_pendingTextChannel_noDoubleRead', 0, async () => {
+      // 重建窗口期间到达的新speak(engine=null → pendingText暂存)：引擎就绪后由该请求开读，
+      // watchdog不得再重读（reqId护栏，防读两遍）。本用例让settle先行开读再放行handler。
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realRecreate = tts.recreateEngine.bind(tts);
+      tts.startWatchdogMs = 40;
+      const speaks1: string[] = [];
+      const speaks2: string[] = [];
+      let releaseSpeak: () => void = null;
+      let releaseResolve: () => void = null;
+      const realListener = tts.createListener();
+      tts.engine = makeMuteEngine(speaks1, []);
+      tts.recreateEngine = (): Promise<void> => {
+        tts.engine.shutdown();
+        tts.engine = null;
+        return new Promise<void>((resolve) => {
+          releaseSpeak = (): void => {
+            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart('r6', { sampleRate: 16000 }); });
+            // 模拟init()的pendingText通道：重建窗口期间的speak请求在引擎就绪后开读
+            if (tts.pendingText !== '') {
+              const t: string = tts.pendingText;
+              const c: number = tts.pendingStartChunk;
+              tts.pendingText = '';
+              tts.pendingStartChunk = 0;
+              tts.speak(t, c);
+            }
+          };
+          releaseResolve = (): void => { resolve(); };
+        });
+      };
+      tts.speak('本章段一\n本章段二'); // arm
+      await sleep(100); // fire → rebuilding
+      tts.speak('新请求段一\n新请求段二'); // engine=null → pendingText暂存
+      releaseSpeak(); // 引擎就绪 + pendingText开读（走STOPPING→settle→doSpeak）
+      await sleep(400); // settle(300ms)先跑：doSpeak('新请求段一')，reqId已变
+      expect(1).assertEqual(speaks2.length);
+      expect('新请求段一').assertEqual(speaks2[0]);
+      releaseResolve(); // watchdog handler此刻才续行 → reqId已变 → 跳过重读
+      await sleep(150);
+      expect(1).assertEqual(speaks2.length); // 仍只读一次（无读两遍）
+      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
+      expect(true).assertEqual(tts.isCurrentlyListening());
+      tts.startWatchdogMs = 4000;
+      tts.recreateEngine = realRecreate;
+      tts.shutdown();
+      tts.clear();
+    });
+  });
+
+import { TTSManager } from '../../../entry/src/main/ets/common/TTSManager';
+import { TtsState } from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
+import EntryAbility from '../../../entry/src/main/ets/entryability/EntryAbility';
+import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
+  describe('AppBackgroundRebuildTest', () => {
+    // 2026-10-28(_briefs/17_bgrebuild.md): 退后台销毁重建TTS引擎+重读当前段 — 行为级UT。
+    // 用户拍板: 退出后台 → 旧引擎销毁重建 → 重读targetChunk(锚点不动,不跳段);
+    // 旧v2.0.2"onBackground后退一格"补丁删除(EntryAbility不再回退)。
+    // transpile后private可直达(同TTSStartWatchdogTest): 覆写createSystemEngine注入fake引擎
+    // (走真实recreateEngine+init路径); 覆写TTSManager.instance换fake以测EntryAbility.onBackground。
+
+    const sleep = (ms: number): Promise<void> => {
+      return new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    };
+
+    it('bgRebuild_listening_rebuildEngine_rereadsCurrentChunk_targetUnchanged', 0, async () => {
+      // UT#1: 听书中退后台 → 旧engine.shutdown被调 + 新engine创建 + 重读当前段(targetChunk值不变)
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realCreate = tts.createSystemEngine.bind(tts);
+      const speaks1: string[] = [];
+      const speaks2: string[] = [];
+      const shutdowns: number[] = [];
+      let creates: number = 0;
+      const realListener = tts.createListener();
+      tts.engine = {
+        speak: (t: string): void => { speaks1.push(t); setTimeout((): void => { realListener.onStart('e1', { sampleRate: 16000 }); }, 5); },
+        stop: (): void => {},
+        shutdown: (): void => { shutdowns.push(1); },
+        setListener: (_l: object): void => {},
+      };
+      tts.createSystemEngine = async (): Promise<object> => {
+        creates++;
+        return {
+          speak: (t: string): void => { speaks2.push(t); setTimeout((): void => { realListener.onStart('e2', { sampleRate: 16000 }); }, 5); },
+          stop: (): void => {},
+          shutdown: (): void => { shutdowns.push(2); },
+          setListener: (_l: object): void => {},
+        };
+      };
+      tts.speak('段一\n段二\n段三'); // IDLE → 同步doSpeak chunk0 on engine1
+      realListener.onComplete('c0', { type: 1 }); // 推进到chunk1, doSpeak '段二' on engine1
+      await sleep(20); // engine1 onStart到达 → watchdog撤防
+      expect(2).assertEqual(speaks1.length);   // sanity: chunk0+chunk1已在engine1读过
+      expect(1).assertEqual(tts.targetChunk);  // sanity: 当前chunk1
+      await tts.onAppBackground(); // 退后台: 销毁重建引擎 + 重读当前段
+      expect(1).assertEqual(shutdowns.length);  // 旧引擎被shutdown
+      expect(1).assertEqual(creates);          // 新引擎被createSystemEngine创建
+      expect(1).assertEqual(speaks2.length);    // 重读发生
+      expect('段二').assertEqual(speaks2[0]);   // 重读落点=当前段(锚点不动)
+      expect(1).assertEqual(tts.targetChunk);   // targetChunk值不变
+      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
+      expect(true).assertEqual(tts.isCurrentlyListening());
+      tts.createSystemEngine = realCreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('bgRebuild_notListening_noRebuild_noReread', 0, async () => {
+      // UT#2: 未在听 → 不重建不重读, 仅留EV快照
+      const tts = TTSManager.getInstance();
+      tts.clear(); // IDLE + not listening
+      const realCreate = tts.createSystemEngine.bind(tts);
+      let creates: number = 0;
+      const speaks: string[] = [];
+      tts.createSystemEngine = async (): Promise<object> => {
+        creates++;
+        return {
+          speak: (t: string): void => { speaks.push(t); },
+          stop: (): void => {},
+          shutdown: (): void => {},
+          setListener: (_l: object): void => {},
+        };
+      };
+      await tts.onAppBackground();
+      expect(0).assertEqual(creates);       // 未重建
+      expect(0).assertEqual(speaks.length); // 未重读
+      expect(TtsState.IDLE).assertEqual(tts.getMachineState());
+      expect(false).assertEqual(tts.isCurrentlyListening());
+      tts.createSystemEngine = realCreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('bgRebuild_lateOldEngineOnComplete_ignored_noAdvance', 0, async () => {
+      // UT#3: 重建窗口内旧引擎迟到onComplete(锁屏提前报完成现场) → rebuilding守卫忽略, 不advance
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realCreate = tts.createSystemEngine.bind(tts);
+      const speaks1: string[] = [];
+      const speaks2: string[] = [];
+      const shutdowns: number[] = [];
+      let creates: number = 0;
+      let releaseEngine2: () => void = null;
+      const realListener = tts.createListener();
+      tts.engine = {
+        speak: (t: string): void => { speaks1.push(t); }, // 哑引擎: 只记录, 不回调
+        stop: (): void => {},
+        shutdown: (): void => { shutdowns.push(1); },
+        setListener: (_l: object): void => {},
+      };
+      tts.createSystemEngine = (): Promise<object> => {
+        creates++;
+        return new Promise<object>((resolve) => {
+          releaseEngine2 = (): void => {
+            resolve({
+              speak: (t: string): void => { speaks2.push(t); setTimeout((): void => { realListener.onStart('e2', { sampleRate: 16000 }); }, 5); },
+              stop: (): void => {},
+              shutdown: (): void => { shutdowns.push(2); },
+              setListener: (_l: object): void => {},
+            });
+          };
+        });
+      };
+      tts.speak('段一\n段二'); // 同步doSpeak chunk0 on engine1
+      const p = tts.onAppBackground(); // 不await: 挂在createSystemEngine的pending promise上(rebuilding=true)
+      realListener.onComplete('stale-req', { type: 1 }); // 旧引擎迟到完成 → rebuilding窗口忽略
+      expect(0).assertEqual(tts.targetChunk); // 未被推进
+      releaseEngine2(); // 重建完成: 新引擎接管
+      await p;
+      expect(1).assertEqual(speaks2.length);
+      expect('段一').assertEqual(speaks2[0]); // 重读当前段chunk0
+      expect(0).assertEqual(tts.targetChunk); // 锚点不动
+      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
+      tts.createSystemEngine = realCreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('bgRebuild_entryAbility_onBackground_callsOnAppBackground_neverStepBack', 0, async () => {
+      // UT#4: EntryAbility.onBackground只调onAppBackground(fire-and-forget单一入口), 不再后退一格
+      const savedInstance = TTSManager.instance;
+      let onBgCalls: number = 0;
+      let stepBackCalls: number = 0;
+      TTSManager.instance = {
+        onAppBackground: (): Promise<void> => { onBgCalls++; return Promise.resolve(); },
+        stepBack: (): void => { stepBackCalls++; },
+        isCurrentlyListening: (): boolean => true,
+        getCurrentChunk: (): number => 1,
+        getTotalChunks: (): number => 3,
+      } as object as TTSManager;
+      try {
+        const ea = Object.create(EntryAbility.prototype) as EntryAbility;
+        ea.onBackground();
+      } finally {
+        TTSManager.instance = savedInstance;
+      }
+      expect(1).assertEqual(onBgCalls);      // onAppBackground被调(单一入口)
+      expect(0).assertEqual(stepBackCalls);  // 旧"后退一格"补丁已删
+      // 源码级断言: EntryAbility.ets全文不得含stepBack字样(连根删除, 防复发)
+      const fs = require('node:fs');
+      const p = require('node:path');
+      const runDir = p.dirname(p.resolve(process.argv[1])); // run.mjs所在 = <repo>/tests/node
+      const repoRoot = p.dirname(p.dirname(runDir));        // 再上两级 = <repo>
+      const src = fs.readFileSync(p.join(repoRoot, 'entry', 'src', 'main', 'ets', 'entryability', 'EntryAbility.ets'), 'utf8');
+      expect(false).assertEqual(src.includes('stepBack'));
+    });
+
+    it('bgRebuild_rebuildFails_idles_noPhantomSpeaking_noZombieTimers', 0, async () => {
+      // UT#5: 重建失败(shutdown抛错+createSystemEngine抛错) → IDLE+isListening=false, 无幻影SPEAKING无残留定时器
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realCreate = tts.createSystemEngine.bind(tts);
+      const speaks1: string[] = [];
+      const shutdowns: number[] = [];
+      let creates: number = 0;
+      tts.engine = {
+        speak: (t: string): void => { speaks1.push(t); },
+        stop: (): void => {},
+        shutdown: (): void => { shutdowns.push(1); throw new Error('shutdown boom'); },
+        setListener: (_l: object): void => {},
+      };
+      tts.createSystemEngine = async (): Promise<object> => {
+        creates++;
+        throw new Error('create engine boom');
+      };
+      tts.speak('段一\n段二'); // 同步doSpeak chunk0 on engine1
+      await tts.onAppBackground(); // 重建失败 → 放弃自动恢复
+      expect(1).assertEqual(creates);        // 尝试过重建
+      expect(false).assertEqual(tts.isCurrentlyListening()); // 放弃恢复
+      expect(TtsState.IDLE).assertEqual(tts.getMachineState()); // 无幻影SPEAKING
+      expect(false).assertEqual(tts.rebuilding); // 重建窗口已关
+      expect(-1).assertEqual(tts.startWatchdogTimerId); // 无残留watchdog
+      expect(-1).assertEqual(tts.stopSettleTimerId);    // 无残留settle
+      expect(0).assertEqual(tts.targetChunk); // 锚点不动
+      expect(1).assertEqual(speaks1.length); // 失败前仅读过chunk0
+      tts.createSystemEngine = realCreate;
+      tts.shutdown();
+      tts.clear();
     });
   });

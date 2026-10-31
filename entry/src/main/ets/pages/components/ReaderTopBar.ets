@@ -31,7 +31,7 @@ export struct ReaderTopBar {
           Button('目录', { type: ButtonType.Normal }).layoutWeight(1).height(BTN_UNIFORM_HEIGHT)
             .backgroundColor(Color.Transparent).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.onChapterList(); })
-          Button('换源', { type: ButtonType.Normal }).width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
+          Button('换源', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).padding({ left: 12, right: 12 })
             .backgroundColor(Color.Transparent).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.onSwitchSource(); })
         }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: this.statusBarInset, bottom: 8 })

@@ -98,7 +98,7 @@ TTSManagerTest(11) BookSourceEngineTest(11) LogExporterTest(11) CollectionImport
 LocalBookImportNameTest(9) TTSCallbackTest(9) FlipTtsResumeTest(20) AudioInterruptHandlerTest(11)
 PageTransitionTest(8) TTSv2ArchTest(8) TTSConcurrencyLockTest(8) BatchEditTest(8)
 SwitchSourceMatchTest(6) SleepTimerTest(7) QRImportTest(7) SourceImportTest(7)
-UserNavExemptTest(5) EdgeAndRegressionTest(5) SetChapterClampTest(5) SearchDebounceTest(5)
+EdgeAndRegressionTest(5) SetChapterClampTest(5) SearchDebounceTest(5) UnifiedCrossChapterFlowTest(3)
 SortSourceOptionsTest(5) SleepTimerHelperTest(5) FlipDebounceTest(9) VersionConstantTest(3)
 BookshelfNavHelperTest(3) SwitchSourceManagerTest(4) Adversarial部分块等
 （全清单见 `scripts/ut_layer_classify.py` 输出）

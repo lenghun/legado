@@ -75,7 +75,6 @@ export struct BookshelfView {
   private async doSearchAction(): Promise<void> {
     doSearch(
       this.keyword,
-      this.bookshelf,
       this.sources,
       this.resultSourceMap,
       (r: SearchResult[]): void => { this.searchResults = r; },

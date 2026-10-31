@@ -3,7 +3,6 @@ import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from
 import { TestContext } from './TestContext';
 import { paginate } from '../../../main/ets/common/Pagination';
 import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState, clampChapterIndex } from '../../../main/ets/common/ReadingFlow';
-import { shouldSkipAutoAdvance } from '../../../main/ets/common/ReaderPageHelper';
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent } from '../../../main/ets/common/AVSessionFlow';
 import { Storage } from '../../../main/ets/common/Storage';
 import { ContentCache } from '../../../main/ets/common/ContentCache';
@@ -15,7 +14,7 @@ import { FileLogger } from '../../../main/ets/common/FileLogger';
 import { LocalBookManager } from '../../../main/ets/common/LocalBookManager';
 import { extractBookNameFromUri } from '../../../main/ets/common/LocalBookImport';
 import { BookSourceEngine, extractArray, splitMergedChapters } from '../../../main/ets/common/BookSourceEngine';
-import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey, aggregateResults, normalizeAuthor, normalizeName } from '../../../main/ets/common/SearchSort';
+import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey } from '../../../main/ets/common/SearchSort';
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
 import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from '../../../main/ets/common/TTSChunker';
@@ -47,8 +46,7 @@ import { getFlipTtsAction, getTogglePlayAction } from '../../../main/ets/common/
 import { shouldAllowSearch } from '../../../main/ets/common/UiVisibility';
 import { handleQRScanResult, extractUrlFromScanResult } from '../../../main/ets/common/QRImport';
 import { audio } from '@kit.AudioKit';
-import { SwitchSourceManager, SourceOption, sortSourceOptions, sortSourceOptionsFlocked, isStrictNameMatch, removeSourceOption, judgeRefreshSearch, isNoticeChapter, REFRESH_SEARCH_TIMEOUT_MS, REFRESH_PROBE_TIMEOUT_MS, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
-import { probeOne } from '../../../main/ets/pages/BookshelfActions';
+import { SwitchSourceManager, SourceOption, sortSourceOptionsFlocked, isStrictNameMatch, removeSourceOption, judgeRefreshSearch, isNoticeChapter, REFRESH_CONCURRENCY_FOR_TEST } from '../../../main/ets/common/SwitchSourceManager';
 import { BookItem, BookInfo, ChapterItem } from '../../../main/ets/common/BookSourceTypes';
 import { IBookSourceEngine } from '../../../main/ets/common/IBookSourceEngine';
 import { BookshelfItem } from '../../../main/ets/common/BookshelfManager';
@@ -880,10 +878,10 @@ export default function abilityTest() {
       src.removeSource('https://legado-check.com');
     });
 
-    // ---- 检测清除并发池 (v2.1.2): 50 并发 + 5 秒超时 ----
+    // ---- 检测清除并发池: 20 并发，worker 检测完即时删除无效源（超时兜底在 webview 内 30s 实际执行起算）----
 
-    // 并发池语义 1: checkFn 全部失败 → 所有源标记 available=false（批量模式，无逐源 save）
-    it('ADV_checkPool_allFail_allMarkedUnavailable', 0, async () => {
+    // 并发池语义 1: checkFn 全部失败 → worker 内即时 removeSource（一边检测一边删除）
+    it('ADV_checkPool_allFail_removedImmediately', 0, async () => {
       const src = BookSourceManager.getInstance();
       const urls: string[] = [];
       for (let i = 0; i < 3; i++) {
@@ -893,40 +891,36 @@ export default function abilityTest() {
         src.addSource(s);
       }
       const failFn = (u: string): Promise<boolean> => new Promise<boolean>((resolve: (v: boolean) => void) => resolve(false));
-      await src.checkAllSourcesWithPool(urls, 50, 300, failFn, null);
+      await src.checkAllSourcesWithPool(urls, 20, failFn, null);
       for (const u of urls) {
-        const stored = src.getSource(u);
-        expect(true).assertEqual(stored !== null && !stored!.available);
-        expect(true).assertEqual(stored!.lastCheckTime > 0);
+        expect(true).assertEqual(src.getSource(u) === null); // 无效源被 worker 即时删除
       }
       for (const u of urls) { src.removeSource(u); }
     });
 
-    // 并发池语义 2: 部分挂死超时 → 超时的标记不可用，成功的保持可用（timeoutMs 兜底生效）
-    it('ADV_checkPool_partialTimeout_markedUnavailable', 0, async () => {
+    // 并发池语义 2: 部分失败 → 失败的即时删除，成功的保留（单源失败只影响自己那路）
+    it('ADV_checkPool_failRemoved_okKept', 0, async () => {
       const src = BookSourceManager.getInstance();
       const okUrl = 'https://pool-timeout-ok.com';
-      const hangUrl = 'https://pool-timeout-hang.com';
+      const failUrl = 'https://pool-timeout-hang.com';
       const okSrc: BookSource = { url: okUrl, name: '池测成功', code: 'c', available: false, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0 };
-      const hangSrc: BookSource = { url: hangUrl, name: '池测挂死', code: 'c', available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0 };
+      const failSrc: BookSource = { url: failUrl, name: '池测失败', code: 'c', available: true, enabled: true, lastCheckTime: 0, respondTime: 0, weight: 0 };
       src.addSource(okSrc);
-      src.addSource(hangSrc);
+      src.addSource(failSrc);
       const mixedFn = (u: string): Promise<boolean> => {
         if (u === okUrl) {
           return new Promise<boolean>((resolve: (v: boolean) => void) => { setTimeout(() => resolve(true), 20); });
         }
-        return new Promise<boolean>(() => {}); // never resolves → must hit pool timeout
+        return new Promise<boolean>((resolve: (v: boolean) => void) => { setTimeout(() => resolve(false), 20); });
       };
-      const start = Date.now();
-      await src.checkAllSourcesWithPool([okUrl, hangUrl], 50, 300, mixedFn, null);
-      expect(true).assertEqual(Date.now() - start < 5000); // 挂死被 300ms timeout 截断，未拖满
-      expect(true).assertEqual(src.getSource(okUrl)!.available); // 池本身不改成功源标记
-      expect(true).assertEqual(!src.getSource(hangUrl)!.available); // checkFn 挂死 → 超时按失败
+      await src.checkAllSourcesWithPool([okUrl, failUrl], 20, mixedFn, null);
+      expect(true).assertEqual(src.getSource(okUrl) !== null); // 成功源保留
+      expect(true).assertEqual(src.getSource(failUrl) === null); // 失败源即时删除
       src.removeSource(okUrl);
-      src.removeSource(hangUrl);
+      src.removeSource(failUrl);
     });
 
-    // 并发池语义 3: 分批调度正确性 — 150 任务 / 50 并发：每任务恰好执行一次，进度最终 (total,total)
+    // 并发池语义 3: 分批调度正确性 — 150 任务 / 20 并发：每任务恰好执行一次，进度最终 (total, 0, total)
     it('ADV_checkPool_scheduling_eachOnce_progressTotal', 0, async () => {
       const src = BookSourceManager.getInstance();
       const urls: string[] = [];
@@ -936,6 +930,7 @@ export default function abilityTest() {
       let inFlight = 0;
       let lastDone = -1;
       let lastTotal = -1;
+      let lastRemoved = -1;
       const schedFn = (u: string): Promise<boolean> => {
         inFlight++;
         if (inFlight > maxConcurrent) { maxConcurrent = inFlight; }
@@ -947,8 +942,8 @@ export default function abilityTest() {
           }, 5);
         });
       };
-      await src.checkAllSourcesWithPool(urls, 50, 3000, schedFn, (done: number, total: number) => {
-        lastDone = done; lastTotal = total;
+      await src.checkAllSourcesWithPool(urls, 20, schedFn, (done: number, removed: number, total: number) => {
+        lastDone = done; lastRemoved = removed; lastTotal = total;
       });
       expect(150).assertEqual(executed.length);
       // 每任务恰好执行一次（无重复无遗漏）
@@ -957,9 +952,10 @@ export default function abilityTest() {
         expect(false).assertEqual(seen.indexOf(u) >= 0);
         seen.push(u);
       }
-      expect(true).assertEqual(maxConcurrent <= 50); // 并发不超池上限
+      expect(true).assertEqual(maxConcurrent <= 20); // 并发不超池上限
       expect(150).assertEqual(lastDone); // 进度最终 done=total
       expect(150).assertEqual(lastTotal);
+      expect(0).assertEqual(lastRemoved); // 全部成功 → 无删除
     });
   });
   describe('TTSStateMachineTest', () => {
@@ -1301,59 +1297,6 @@ export default function abilityTest() {
       const r = paginate([], CHARS_PER_LINE, LINES_PER_PAGE, INDENT_CHARS);
       expect(0).assertEqual(r.content.length);
       expect(0).assertEqual(r.paraStart.length);
-    });
-  });
-
-  describe('UserNavExemptTest', () => {
-    // v2.1.7: handlePageComplete 用户导航豁免 — flipLeft/flipRight 跨章后"最后一页读完"
-    // 不自动跳章/翻页（修复听书上翻被劫持回下一章循环 + 阅读模式上翻卡死）
-
-    it('userNavPending_consumed_once_firstCallSkipsAutoAdvance', 0, () => {
-      // 首调：豁免生效 → 跳过自动推进（不跳章、不翻页）
-      expect(true).assertEqual(shouldSkipAutoAdvance(true));
-    });
-
-    it('userNavPending_secondCallProceedsNormally', 0, () => {
-      // 消费后标记清零 → 二次调用恢复正常推进判定
-      expect(false).assertEqual(shouldSkipAutoAdvance(false));
-    });
-
-    it('flipLeft_readMode_crossChapter_landsOnLastPage', 0, () => {
-      // 阅读模式 currentPage=0 且 currentIdx>0：必须跨到上一章并落最后一页。
-      // 模拟 ReaderPage.flipLeft 非听书分支决策：无 userNavPending 豁免时页内上翻不跨章；
-      // 有豁免时跨章落 lastPage（totalPages-1）。这里验证决策纯逻辑闭环：
-      // - 页内：currentPage>0 → 不设豁免，直接页内翻
-      // - 跨章：currentPage=0 && currentIdx>0 → 设豁免 + setChapter(idx-1) + setPage(totalPages-1)
-      let userNavPending = false;
-      let chapter = 3; let totalPages = 5; let page = 0;
-      // 页内上翻：不触发豁免
-      if (page > 0) { page -= 1; } else if (chapter > 0) { userNavPending = true; chapter -= 1; page = totalPages - 1; }
-      expect(true).assertEqual(userNavPending);
-      expect(2).assertEqual(chapter);
-      expect(4).assertEqual(page);
-      // 跨章后该章最后一页"读完"：首调被豁免拦截（不自动跳回下一章）
-      expect(true).assertEqual(shouldSkipAutoAdvance(userNavPending));
-      userNavPending = false; // handlePageComplete 消费后清除
-      expect(false).assertEqual(shouldSkipAutoAdvance(userNavPending));
-    });
-
-    it('flipRight_readMode_crossChapter_landsOnFirstPage', 0, () => {
-      // 阅读模式对称分支：currentPage=最后一页且未到末章 → 跨下一章落第1页，同样设豁免
-      let userNavPending = false;
-      let chapter = 0; let totalChapters = 10; let totalPages = 5; let page = 4;
-      if (page < totalPages - 1) { page += 1; } else if (chapter < totalChapters - 1) { userNavPending = true; chapter += 1; page = 0; }
-      expect(true).assertEqual(userNavPending);
-      expect(1).assertEqual(chapter);
-      expect(0).assertEqual(page);
-    });
-
-    it('flip_atFirstChapter_noCrossChapter_noExempt', 0, () => {
-      // 边界：第0章首页上翻 — 无处可跨，不设豁免（正常无操作）
-      let userNavPending = false;
-      let chapter = 0; let page = 0;
-      if (page > 0) { page -= 1; } else if (chapter > 0) { userNavPending = true; chapter -= 1; }
-      expect(false).assertEqual(userNavPending);
-      expect(0).assertEqual(chapter);
     });
   });
 
@@ -2552,28 +2495,28 @@ export default function abilityTest() {
       expect('A').assertEqual(sorted[0].name);
     });
 
-    // 章节数降序：同matchType，已探测章节多的在前
-    it('sort_same_matchType_by_chapterCount_desc', 0, () => {
+    // v2.3.1：chapterCount 不再参与排序（探测已删）——同matchType同sourceCount，章节数差异不影响顺序（稳定排序保持入参序）
+    it('sort_same_matchType_chapterCount_ignored', 0, () => {
       const results: SearchResult[] = [
         { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 500 },
         { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 2000 },
         { name: '斗破苍穹', author: '', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 1200 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
-      expect(2000).assertEqual(sorted[0].chapterCount);
-      expect(1200).assertEqual(sorted[1].chapterCount);
-      expect(500).assertEqual(sorted[2].chapterCount);
+      expect('u1').assertEqual(sorted[0].bookUrl);
+      expect('u2').assertEqual(sorted[1].bookUrl);
+      expect('u3').assertEqual(sorted[2].bookUrl);
     });
 
-    // -1（未探测/失败）沉底：即使sourceCount更高也排在已探测结果之后
-    it('sort_unprobed_negOne_sinks_below_probed', 0, () => {
+    // v2.3.1：-1（未探测）不再沉底——sourceCount 9 的未探测条目排在 sourceCount 1 的已探测条目之前
+    it('sort_unprobed_negOne_not_sunk', 0, () => {
       const results: SearchResult[] = [
         { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 9, isLocal: false, chapterCount: -1 },
         { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 10 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
-      expect('u2').assertEqual(sorted[0].bookUrl);
-      expect('u1').assertEqual(sorted[1].bookUrl);
+      expect('u1').assertEqual(sorted[0].bookUrl);
+      expect('u2').assertEqual(sorted[1].bookUrl);
     });
 
     // 三级兜底：同matchType同chapterCount(-1) → sourceCount降序
@@ -2609,178 +2552,61 @@ export default function abilityTest() {
       expect('u1').assertEqual(sorted[1].bookUrl);
     });
 
-    // 聚合：同书名一空作者一非空作者 → 合并为一条，sourceCount累加，保留非空作者
-    it('aggregate_empty_author_merges_into_named_author', 0, () => {
-      const results: SearchResult[] = [
-        { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
-        { name: '斗破苍穹', author: '天蚕土豆', bookUrl: 'u2', coverUrl: '', lastChapter: '第一章', sourceCount: 3, isLocal: false, chapterCount: 100 },
-      ];
-      const agg = aggregateResults(results);
-      expect(1).assertEqual(agg.length);
-      expect('天蚕土豆').assertEqual(agg[0].author);
-      expect(5).assertEqual(agg[0].sourceCount);
-    });
-
-    // 聚合：同书名两个不同非空作者 → 不合并（防误伤同名异书）
-    it('aggregate_two_distinct_authors_kept_separate', 0, () => {
-      const results: SearchResult[] = [
-        { name: '斗破苍穹', author: '天蚕土豆', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: -1 },
-        { name: '斗破苍穹', author: '李四', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
-      ];
-      const agg = aggregateResults(results);
-      expect(2).assertEqual(agg.length);
-      expect(2).assertEqual(agg[0].sourceCount);
-      expect(1).assertEqual(agg[1].sourceCount);
-    });
-
-    // 聚合：同书同作者多条 → 合并为一条，sourceCount累加，chapterCount取最大
-    it('aggregate_same_book_same_author_merges', 0, () => {
-      const results: SearchResult[] = [
-        { name: '斗破苍穹全集', author: '天蚕土豆', bookUrl: 'u1', coverUrl: '', lastChapter: 'a', sourceCount: 1, isLocal: false, chapterCount: -1 },
-        { name: '斗破苍穹', author: '天蚕土豆', bookUrl: 'u2', coverUrl: '', lastChapter: 'b', sourceCount: 1, isLocal: false, chapterCount: 50 },
-        { name: '斗破苍穹完整版', author: '天蚕土豆', bookUrl: 'u3', coverUrl: '', lastChapter: 'c', sourceCount: 1, isLocal: false, chapterCount: 30 },
-      ];
-      const agg = aggregateResults(results);
-      expect(1).assertEqual(agg.length);
-      expect(3).assertEqual(agg[0].sourceCount);
-      expect(50).assertEqual(agg[0].chapterCount);
-      expect('u2').assertEqual(agg[0].bookUrl);
-    });
-    // 防护规则(2026-09-12用户拍板)：无作者条目沉底——有作者结果永远排在无作者前面
-    // 注：当前实现（HEAD f8f2cfc）未实现此规则，本组用例RED挂起，待实现后转GREEN
-    it('sort_authored_entry_before_no_author_entry', 0, () => {
+    // v2.3.1：作者不再参与排序——无作者沉底规则已删，同级matchType内sourceCount决定
+    it('sort_author_does_not_affect_order_sourceCount_decides', 0, () => {
       const results: SearchResult[] = [
         { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 2, isLocal: false, chapterCount: 100 },
         { name: '斗破苍穹', author: '天蚕土豆', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 100 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
-      expect('u2').assertEqual(sorted[0].bookUrl);
-      expect('u1').assertEqual(sorted[1].bookUrl);
+      // 无作者但sourceCount高 → 在前（旧"无作者沉底"规则已删）
+      expect('u1').assertEqual(sorted[0].bookUrl);
+      expect('u2').assertEqual(sorted[1].bookUrl);
     });
 
-    // 无作者沉底不误伤其他规则：有作者匹配度低的，仍排在无作者匹配度高的后面
-    it('sort_no_author_sinks_only_within_same_matchType', 0, () => {
+    // matchType 优先于作者：equal(无作者) 仍在 contains(有作者) 之前
+    it('sort_matchType_beats_author', 0, () => {
       const results: SearchResult[] = [
         { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 100 },
         { name: '斗破苍穹外传', author: '天蚕土豆', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 100 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
-      // equal(无作者)仍在 contains(有作者) 之前——沉底只在同级matchType内生效
       expect('u1').assertEqual(sorted[0].bookUrl);
       expect('u2').assertEqual(sorted[1].bookUrl);
     });
 
-    // 真实场景防护：无作者chapterCount=-1与有作者chapterCount=300混排（非同档位理想数据），
-    // 无作者仍须沉底——沉底键在章节数档位判断之前生效
-    it('sort_no_author_with_unchaptered_sinks_to_bottom', 0, () => {
+    // v2.3.1：作者与章节数均非排序键——同matchType同sourceCount保持入参顺序
+    it('sort_author_and_chapterCount_not_sort_keys', 0, () => {
       const results: SearchResult[] = [
         { name: '盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
         { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
       ];
       const sorted = sortResults(results, '盘龙');
-      expect('u2').assertEqual(sorted[0].bookUrl);
-      expect('u1').assertEqual(sorted[1].bookUrl);
+      expect('u1').assertEqual(sorted[0].bookUrl);
+      expect('u2').assertEqual(sorted[1].bookUrl);
     });
 
-    // 真实场景防护：同书名下无作者条目并入第一个非空作者组（sourceCount累加），不再独立成组
-    it('aggregate_no_author_merges_into_first_authored_group', 0, () => {
-      const results: SearchResult[] = [
-        { name: '盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-        { name: '盘龙', author: '', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
-      ];
-      const agg = aggregateResults(results);
-      expect(agg.length).assertEqual(1);
-      expect(agg[0].sourceCount).assertEqual(3);
-      expect(300).assertEqual(agg[0].chapterCount);
-      expect('u2').assertEqual(agg[0].bookUrl);
+    // v2.3.1 makeSearchKey 新键规则：书名trim+作者trim+小写，不剥后缀不归一
+    it('makeSearchKey_suffix_not_stripped', 0, () => {
+      const key = makeSearchKey('斗破苍穹全集', '天蚕土豆');
+      expect('斗破苍穹全集\u0001天蚕土豆').assertEqual(key);
     });
 
-    // author变体归一：前缀换行/原文/作者：前缀 三变体同书 → 聚合入口归一后合为1条
-    // （日志实锤：盘龙三变体"\n我吃西红柿"/"我吃西红柿"/"作者：我吃西红柿"按author原文分组裂成3条）
-    it('normalize_author_variants_merge', 0, () => {
-      const results: SearchResult[] = [
-        { name: '盘龙', author: '\n我吃西红柿', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-        { name: '盘龙', author: '作者：我吃西红柿', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-      ];
-      const agg = aggregateResults(results);
-      expect(1).assertEqual(agg.length);
-      expect(3).assertEqual(agg[0].sourceCount);
-      expect('我吃西红柿').assertEqual(agg[0].author);
+    it('makeSearchKey_trims_and_lowercases', 0, () => {
+      const key = makeSearchKey(' Book ', ' Author ');
+      expect('book\u0001author').assertEqual(key);
     });
 
-    // 书源把分类拼进author："米高二\n奇幻" → 换行后分类段丢弃 → "米高二"
-    it('normalize_author_strips_category_suffix', 0, () => {
-      expect('米高二').assertEqual(normalizeAuthor('米高二\n奇幻'));
-      // 归一后的author参与聚合：同书名不再因分类后缀裂组
-      const results: SearchResult[] = [
-        { name: '测试书', author: '米高二', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-        { name: '测试书', author: '米高二\n奇幻', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-      ];
-      const agg = aggregateResults(results);
-      expect(1).assertEqual(agg.length);
-      expect(2).assertEqual(agg[0].sourceCount);
-      expect('米高二').assertEqual(agg[0].author);
+    // author变体不再归一："作者："前缀保留在键里（旧normalizeAuthor已删）
+    it('makeSearchKey_author_variant_not_normalized', 0, () => {
+      const key1 = makeSearchKey('盘龙', '作者：我吃西红柿');
+      const key2 = makeSearchKey('盘龙', '我吃西红柿');
+      expect(false).assertEqual(key1 === key2);
     });
 
-    // 边界：空author/纯空白author归一为空字符串；全角冒号"作者:"前缀同样剥离
-    it('normalize_author_edge_cases', 0, () => {
-      expect('').assertEqual(normalizeAuthor(''));
-      expect('').assertEqual(normalizeAuthor(' \u00A0\uFEFF'));
-      expect('我吃西红柿').assertEqual(normalizeAuthor('作者:我吃西红柿'));
-      expect('我吃西红柿').assertEqual(normalizeAuthor('\u3000作者： 我吃西红柿'));
-    });
-
-    // 私用区字符剥离：书源图标字体隐形前缀U+E604（不可见、非空白、非换行）不再导致author裂组
-    // （日志实锤：盘龙author="\uE604我吃西红柿"与"我吃西红柿"裂成两条）
-    it('normalize_author_strips_pua_char', 0, () => {
-      expect('我吃西红柿').assertEqual(normalizeAuthor('\uE604我吃西红柿'));
-      const results: SearchResult[] = [
-        { name: '盘龙', author: '\uE604我吃西红柿', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-      ];
-      const agg = aggregateResults(results);
-      expect(1).assertEqual(agg.length);
-      expect(2).assertEqual(agg[0].sourceCount);
-      expect('我吃西红柿').assertEqual(agg[0].author);
-    });
-
-    // name书单坨清洗（日志实锤2026-10-09：源站搜索结果页解析错误把整页列表文本塞进name：
-    // "\n盘龙\n盘龙学院\n再世盘龙…"）。含≥2个内部换行判定为书单坨→取第一个非空段；
-    // 该段为纯符号则返回''让聚合降级（无法恢复真实书名）
-    it('clean_name_rejects_book_list_blob', 0, () => {
-      expect('盘龙').assertEqual(normalizeName('\n盘龙\n盘龙学院\n再世盘龙'));
-      expect('盘龙').assertEqual(normalizeName('\u3000\n\n盘龙\n盘龙学院'));
-      expect('').assertEqual(normalizeName('···\n盘龙\n盘龙学院'));
-      const results: SearchResult[] = [
-        { name: '\n盘龙\n盘龙学院\n再世盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-        { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
-      ];
-      const agg = aggregateResults(results);
-      expect(1).assertEqual(agg.length);
-      expect('盘龙').assertEqual(agg[0].name);
-    });
-
-    // name序列化事故清洗（日志实锤2026-10-11：JS对象数组直接toString：
-    // name="[object Object],[object Object],..."）。真实书名无法恢复→整个name置空，
-    // 聚合分组时降级（不与正常书名误合并）
-    it('clean_name_rejects_object_object', 0, () => {
-      expect('').assertEqual(normalizeName('[object Object]'));
-      expect('').assertEqual(normalizeName('[object Object],[object Object],[object Object]'));
-      const results: SearchResult[] = [
-        { name: '[object Object],[object Object]', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-        { name: '盘龙', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
-      ];
-      const agg = aggregateResults(results);
-      expect(2).assertEqual(agg.length);
-    });
-
-    // 正常name原样保留：无换行/无[object Object]/仅首尾空白 → 不受清洗影响
-    it('clean_name_normal_kept', 0, () => {
-      expect('盘龙').assertEqual(normalizeName('盘龙'));
-      expect('斗破苍穹').assertEqual(normalizeName(' 斗破苍穹 '));
-      expect('斗破苍穹').assertEqual(normalizeName('斗破苍穹\uFEFF'));
+    it('makeSearchKey_empty_inputs', 0, () => {
+      const key = makeSearchKey('', '');
+      expect('\u0001').assertEqual(key);
     });
 
   });
@@ -2982,9 +2808,9 @@ export default function abilityTest() {
         expect(MatchType.OTHER).assertEqual(result);
       });
 
-      it('edge_makeSearchKey_strips_suffix', 0, () => {
+      it('edge_makeSearchKey_suffix_not_stripped', 0, () => {
         const key = makeSearchKey('斗破苍穹全集', '天蚕土豆');
-        expect('斗破苍穹\u0001天蚕土豆').assertEqual(key);
+        expect('斗破苍穹全集\u0001天蚕土豆').assertEqual(key);
       });
 
       it('edge_makeSearchKey_no_suffix_unchanged', 0, () => {
@@ -3274,22 +3100,19 @@ export default function abilityTest() {
 
     // --- 1. SearchSort ---
 
-    it('ADV_makeSearchKey_multiSuffix_notStripped', 0, () => {
-      // 用例 A16: 同书不同源可能带"全集"/"完结版"后缀，去重应合并。
-      // 期望：双后缀书名"斗破苍穹全集完结版"应与"斗破苍穹"生成同一 key。
-      // BUG FOUND: makeSearchKey 只剥一个后缀就 break —— "斗破苍穹全集完结版"
-      //   剥"完结版"→"斗破苍穹全集"后停止，未继续剥"全集"。
-      //   key1="斗破苍穹全集|天蚕土豆" ≠ key2="斗破苍穹|天蚕土豆" → 同书不合并。
+    it('ADV_makeSearchKey_multiSuffix_notMerged', 0, () => {
+      // v2.3.1 键规则（_briefs/6_searchflow.md）：键=书名trim+作者trim+小写，不剥后缀。
+      // 双后缀书名"斗破苍穹全集完结版"与"斗破苍穹"生成不同 key（后缀保留，不再合并）。
       const key1 = makeSearchKey('斗破苍穹全集完结版', '天蚕土豆');
       const key2 = makeSearchKey('斗破苍穹', '天蚕土豆');
-      expect(key2).assertEqual(key1);
+      expect(false).assertEqual(key1 === key2);
     });
 
-    it('ADV_makeSearchKey_singleSuffix_strips', 0, () => {
-      // 控制组：单后缀应正常剥除（验证去重基线正确，排除上面的失败是别的原因）。
+    it('ADV_makeSearchKey_singleSuffix_notMerged', 0, () => {
+      // v2.3.1：单后缀同样保留（旧剥后缀规则已删）。
       const key1 = makeSearchKey('斗破苍穹全集', '天蚕土豆');
       const key2 = makeSearchKey('斗破苍穹', '天蚕土豆');
-      expect(key2).assertEqual(key1);
+      expect(false).assertEqual(key1 === key2);
     });
 
     it('ADV_getMatchType_keywordLongerThanName', 0, () => {
@@ -3918,88 +3741,6 @@ export default function abilityTest() {
         state = sleepTimerNextState(state);
         expect(true).assertEqual(validValues.includes(state));
       }
-    });
-  });
-
-  // ===========================================================================
-  // SearchCacheTest — H3：搜索缓存秒开 UT（设备层第2期登记，见 02-架构约束.md StyleSpec常量登记表同批注记）
-  // 缓存实现：BookshelfActions.doSearch 读 SEARCH_CACHE_KEY_PREFIX+keyword（命中即秒铺旧结果），
-  //   writeSearchCache 写快照+index LRU（上限 SEARCH_CACHE_MAX=30，超出删最旧关键词）。
-  // Storage 依赖真实 UIAbilityContext（TestContext.get()），本 describe 在设备上运行。
-  // ===========================================================================
-  describe('SearchCacheTest', () => {
-    const CACHE_PREFIX = 'search_cache_';
-    const CACHE_INDEX_KEY = 'search_cache_index';
-
-    // TDD-RED 推演记录：缓存逻辑（doSearch读缓存/writeSearchCache）在 BookshelfActions.ets L97-102/L221-222/L281-303 已存在，
-    // 本三用例为存量逻辑补测，预期直接GREEN（非TDD违规——行为先于测试存在，如实登记）。
-    // RED 无法在本机执行：设备层用例需 hdc 连接（run-all-tests.ps1），当前无设备，第2期执行。
-
-    const makeResult = (name: string, author: string): SearchResult => {
-      return { name: name, author: author, bookUrl: 'u_' + name, coverUrl: '', lastChapter: '',
-        sourceCount: 1, isLocal: false, chapterCount: -1 };
-    };
-
-    // 用例1：搜一次→写缓存→同key再搜→命中缓存秒开（数据一致）
-    it('search_cache_write_and_read_roundtrip', 0, async () => {
-      const storage = Storage.getInstance();
-      const results: SearchResult[] = [makeResult('斗破苍穹', '天蚕土豆'), makeResult('斗罗大陆', '唐家三少')];
-      // 模拟"搜索完成"点写缓存：与 writeSearchCache 相同的序列化+索引路径
-      storage.put(CACHE_PREFIX + '斗破', JSON.stringify(results));
-      const indexRaw = storage.get(CACHE_INDEX_KEY, '');
-      let keywords: string[] = [];
-      if (indexRaw) { const parsed = JSON.parse(indexRaw) as string[]; if (Array.isArray(parsed)) { keywords = parsed; } }
-      const existed = keywords.indexOf('斗破');
-      if (existed >= 0) { keywords.splice(existed, 1); }
-      keywords.push('斗破');
-      storage.put(CACHE_INDEX_KEY, JSON.stringify(keywords));
-      // 同 key 再搜：doSearch 读缓存秒铺（验证存储层一致性——读回数据与写入一致）
-      const cachedJson = storage.get(CACHE_PREFIX + '斗破', '');
-      expect(true).assertEqual(cachedJson.length > 0);
-      const cached = JSON.parse(cachedJson) as SearchResult[];
-      expect(2).assertEqual(cached.length);
-      expect('斗破苍穹').assertEqual(cached[0].name);
-      expect('天蚕土豆').assertEqual(cached[0].author);
-      expect('斗罗大陆').assertEqual(cached[1].name);
-    });
-
-    // 用例2：写入31条→最旧1条被逐出（LRU上限30）
-    it('search_cache_lru_eviction', 0, async () => {
-      const storage = Storage.getInstance();
-      // 先清理本用例的31个关键词（幂等：重复运行不累积）
-      for (let i = 0; i < 31; i++) { storage.delete(CACHE_PREFIX + 'lrutest' + i); }
-      // 按 writeSearchCache 的 LRU 算法写入31条：超出30删最旧
-      let keywords: string[] = [];
-      for (let i = 0; i < 31; i++) {
-        storage.put(CACHE_PREFIX + 'lrutest' + i, JSON.stringify([makeResult('书' + i, '')]));
-        const existingIdx = keywords.indexOf('lrutest' + i);
-        if (existingIdx >= 0) { keywords.splice(existingIdx, 1); }
-        keywords.push('lrutest' + i);
-        while (keywords.length > 30) {
-          const oldest = keywords.shift();
-          if (oldest) { storage.delete(CACHE_PREFIX + oldest); }
-        }
-      }
-      storage.put(CACHE_INDEX_KEY, JSON.stringify(keywords));
-      // 最旧的 lrutest0 已被逐出（读为默认值），新写入的 lrutest30 存活
-      expect('').assertEqual(storage.get(CACHE_PREFIX + 'lrutest0', ''));
-      expect(true).assertEqual(storage.get(CACHE_PREFIX + 'lrutest30', '').length > 0);
-      expect(30).assertEqual(keywords.length);
-      expect('lrutest1').assertEqual(keywords[0]); // 逐出后最旧变为 lrutest1
-    });
-
-    // 用例3：author含'作者：'前缀/私用区字符 → makeSearchKey 归一后等价（命中同一条缓存）
-    it('search_cache_key_normalization', 0, () => {
-      // 书架侧 author：'作者：天蚕土豆'（全角冒号前缀）+ 私用区字符 \uE00A
-      const shelfKey = makeSearchKey('斗破苍穹', '作者：\uE00A天蚕土豆');
-      // 网络侧 author：纯名字（无前缀无PUA）
-      const netKey = makeSearchKey('斗破苍穹', '天蚕土豆');
-      // normalizeAuthor 去前缀+去不可见字符 → 两键等价 → 命中同一条缓存
-      expect(netKey).assertEqual(shelfKey);
-      // 前缀确实被去除（不是前后缀都保留的假等价）
-      expect(true).assertEqual(netKey.indexOf('天蚕土豆') >= 0);
-      expect(false).assertEqual(netKey.indexOf('\uE00A') >= 0);
-      expect(false).assertEqual(netKey.indexOf('作者：') >= 0);
     });
   });
 
@@ -4684,11 +4425,11 @@ export default function abilityTest() {
       expect(MatchType.EQUAL).assertEqual(t);
     });
 
-    it('INDADV_makeSearchKey_multiSuffix_allStripped', 0, () => {
-      // IND-ADV: 同书不同源带"全集完结版精校版"多后缀，去重应全剥
+    it('INDADV_makeSearchKey_multiSuffix_notStripped', 0, () => {
+      // v2.3.1 键规则：不剥后缀——多后缀书名与无后缀书名生成不同 key
       const key1 = makeSearchKey('斗破苍穹全集完结版精校版', '天蚕土豆');
       const key2 = makeSearchKey('斗破苍穹', '天蚕土豆');
-      expect(key2).assertEqual(key1);
+      expect(false).assertEqual(key1 === key2);
     });
 
     it('INDADV_makeSearchKey_emptyAuthor_noCrash', 0, () => {
@@ -5450,11 +5191,11 @@ export default function abilityTest() {
       expect(0).assertEqual(state);
     });
 
-    it('INDINV_makeSearchKey_sameBookDifferentSuffix_sameKey', 0, () => {
-      // IND-ADV: 同书不同后缀 → 相同key（不变式）
+    it('INDINV_makeSearchKey_sameBookDifferentSuffix_differentKey', 0, () => {
+      // v2.3.1 键规则：同书不同后缀 → 不同key（不变式：后缀保留不剥）
       const key1 = makeSearchKey('斗破苍穹全集完结版', '天蚕土豆');
       const key2 = makeSearchKey('斗破苍穹', '天蚕土豆');
-      expect(key2).assertEqual(key1);
+      expect(false).assertEqual(key1 === key2);
     });
 
     it('INDINV_splitTextIntoChunks_eachChunkHasNoP300', 0, () => {
@@ -5793,9 +5534,9 @@ export default function abilityTest() {
       expect(2.0).assertEqual(TTSManager.getInstance().getSpeed());
     });
 
-    it('ADV_BND_makeSearchKey_dedupSuffix_stripped', 0, () => {
-      // 设计 SearchSort: makeSearchKey 剥除 '全集' 等后缀后合并去重。
-      expect(makeSearchKey('斗破苍穹全集', '天蚕土豆')).assertEqual(makeSearchKey('斗破苍穹', '天蚕土豆'));
+    it('ADV_BND_makeSearchKey_dedupSuffix_kept', 0, () => {
+      // v2.3.1 设计 SearchSort: makeSearchKey 不剥 '全集' 等后缀（键=书名trim+作者trim+小写）。
+      expect(false).assertEqual(makeSearchKey('斗破苍穹全集', '天蚕土豆') === makeSearchKey('斗破苍穹', '天蚕土豆'));
     });
 
     it('ADV_BND_makeSearchKey_emojiAndSpecialChars_deterministic', 0, () => {
@@ -6125,18 +5866,18 @@ export default function abilityTest() {
 
     // === B. 用例可提取测试（5项）— 来源：OPENCODE_ADV_R9 B6-B10 ===
 
-    // 6. makeSearchKey 多后缀去重正确（A06 搜索"剑徒之路"）
-    //    设计 §06 SearchSort: 循环剥除后缀直到无后缀可剥（修复多后缀只剥一个的 bug）
-    it('ADV9_makeSearchKey_multiSuffix_allStripped', 0, () => {
-      // A06: 搜索"剑徒之路" → "剑徒之路全集完结版" 应去重到 "剑徒之路"
+    // 6. makeSearchKey 后缀保留（A06 搜索"剑徒之路"）
+    //    v2.3.1 设计 §06 SearchSort: 键=书名trim+作者trim+小写，不剥后缀（旧循环剥除规则已删）
+    it('ADV9_makeSearchKey_suffixes_kept', 0, () => {
+      // A06: 搜索"剑徒之路" → "剑徒之路全集完结版" 与 "剑徒之路" 不同 key（后缀保留）
       const key1 = makeSearchKey('剑徒之路全集完结版', '作者');
       const key2 = makeSearchKey('剑徒之路', '作者');
-      expect(key1).assertEqual(key2); // 多后缀剥除后 == 无后缀
-      expect(true).assertEqual(key1.startsWith('剑徒之路\u0001'));
+      expect(false).assertEqual(key1 === key2); // 后缀保留 != 无后缀
+      expect(true).assertEqual(key1.startsWith('剑徒之路全集完结版\u0001'));
       // 双后缀：完整版+精校版
       const key3 = makeSearchKey('斗破苍穹完整版精校版', '天蚕土豆');
       const key4 = makeSearchKey('斗破苍穹', '天蚕土豆');
-      expect(key3).assertEqual(key4);
+      expect(false).assertEqual(key3 === key4);
     });
 
     // 7. speakChapter 调用验证（C11 翻页时TTS切换到新页）— 代理测试
@@ -7945,8 +7686,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_1_5', 0, () => {
-          expect('2.2.2').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_3_3', 0, () => {
+          expect('2.3.3').assertEqual(APP_VERSION);
     });
   });
 
@@ -8030,18 +7771,6 @@ export default function abilityTest() {
       expect(false).assertEqual(tts.isCurrentlyListening());
     });
 
-    it('recoveryTimer_clearedAfterClear', 0, () => {
-      const tts = TTSManager.getInstance();
-      tts.clear();
-      expect(-1).assertEqual(tts.getRecoveryTimerId());
-    });
-
-    it('recoveryTimer_clearedAfterPause', 0, () => {
-      const tts = TTSManager.getInstance();
-      tts.clear();
-      expect(-1).assertEqual(tts.getRecoveryTimerId());
-    });
-
     it('pause_setsIsListeningFalse', 0, () => {
       const tts = TTSManager.getInstance();
       tts.clear();
@@ -8065,7 +7794,6 @@ export default function abilityTest() {
       // shutdown应重置isListening
       tts.shutdown();
       expect(false).assertEqual(tts.isCurrentlyListening());
-      expect(-1).assertEqual(tts.getRecoveryTimerId());
     });
 
     it('ADV_stateMachine_isListeningFalse_noEngine', 0, () => {
@@ -8164,64 +7892,6 @@ export default function abilityTest() {
     it('updateSourceStatus_emptyArray_noError', 0, () => {
       const updated = SwitchSourceManager.updateSourceStatus([], 0, 'x', true);
       expect(updated.length).assertEqual(0);
-    });
-  });
-
-  describe('SortSourceOptionsTest', () => {
-    it('sortSourceOptions_descendingByChapterCount', 0, () => {
-      const opts: SourceOption[] = [
-        { url: 'u1', name: 's1', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: 'a' },
-        { url: 'u2', name: 's2', isCurrent: false, isAssociated: true, status: '', chapterCount: 2000, lastChapter: 'b' },
-        { url: 'u3', name: 's3', isCurrent: false, isAssociated: true, status: '', chapterCount: 500, lastChapter: 'c' },
-      ];
-      const sorted = sortSourceOptions(opts);
-      expect(sorted[0].url).assertEqual('u2');
-      expect(sorted[1].url).assertEqual('u3');
-      expect(sorted[2].url).assertEqual('u1');
-    });
-
-    it('sortSourceOptions_unknownCount_sinksToBottom', 0, () => {
-      const opts: SourceOption[] = [
-        { url: 'u1', name: 's1', isCurrent: false, isAssociated: false, status: '未找到', chapterCount: -1, lastChapter: '' },
-        { url: 'u2', name: 's2', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: 'a' },
-        { url: 'u3', name: 's3', isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' },
-      ];
-      const sorted = sortSourceOptions(opts);
-      expect(sorted[0].url).assertEqual('u2');
-      expect(sorted[1].chapterCount).assertEqual(-1);
-      expect(sorted[2].chapterCount).assertEqual(-1);
-    });
-
-    it('sortSourceOptions_currentSourceNotPinnedTop', 0, () => {
-      // 当前源章节数最少：不置顶，完全参与章节数降序
-      const opts: SourceOption[] = [
-        { url: 'cur', name: 'curSrc', isCurrent: true, isAssociated: true, status: '', chapterCount: 50, lastChapter: 'x' },
-        { url: 'u2', name: 's2', isCurrent: false, isAssociated: true, status: '', chapterCount: 300, lastChapter: 'y' },
-        { url: 'u3', name: 's3', isCurrent: false, isAssociated: true, status: '', chapterCount: 120, lastChapter: 'z' },
-      ];
-      const sorted = sortSourceOptions(opts);
-      expect(sorted[0].url).assertEqual('u2');
-      expect(sorted[1].url).assertEqual('u3');
-      expect(sorted[2].url).assertEqual('cur');
-      expect(sorted[2].isCurrent).assertEqual(true);
-    });
-
-    it('sortSourceOptions_stable_sameCountKeepsOriginalOrder', 0, () => {
-      const opts: SourceOption[] = [
-        { url: 'a', name: 'sa', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
-        { url: 'b', name: 'sb', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
-        { url: 'c', name: 'sc', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
-        { url: 'big', name: 'sbig', isCurrent: false, isAssociated: true, status: '', chapterCount: 900, lastChapter: '' },
-      ];
-      const sorted = sortSourceOptions(opts);
-      expect(sorted[0].url).assertEqual('big');
-      expect(sorted[1].url).assertEqual('a');
-      expect(sorted[2].url).assertEqual('b');
-      expect(sorted[3].url).assertEqual('c');
-    });
-
-    it('sortSourceOptions_emptyArray_noError', 0, () => {
-      expect(sortSourceOptions([]).length).assertEqual(0);
     });
   });
 
@@ -8633,7 +8303,7 @@ export default function abilityTest() {
     });
   });
 
-  // v2.1.4: 换源面板数据质量改造 — 严格书名匹配/失败移除/缓存读写
+  // v2.3.0: 换源全或无制 — 书名+作者双严格匹配/失败即移除/无缓存/点选直切
   describe('SwitchSourceQualityTest', () => {
     beforeAll(async () => {
       const ctx = TestContext.get();
@@ -8659,16 +8329,16 @@ export default function abilityTest() {
       expect(false).assertEqual(isStrictNameMatch('剑徒之路', ''));
     });
 
-    // 失败移除：探测失败/搜索未命中的源从列表移除
+    // 失败移除：探测失败/搜索未命中的源从列表移除（纯函数：返回新数组，入参不改）
     it('removeSourceOption_removesEntryFromList', 0, () => {
       const opts: SourceOption[] = [
         { url: 'https://a.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
         { url: 'https://b.com', name: '源B', isCurrent: false, isAssociated: true, status: '', chapterCount: 80, lastChapter: '' },
       ];
       const removed = removeSourceOption(opts, 'https://b.com');
-      expect(true).assertEqual(removed);
-      expect(1).assertEqual(opts.length);
-      expect('https://a.com').assertEqual(opts[0].url);
+      expect(1).assertEqual(removed.length);
+      expect('https://a.com').assertEqual(removed[0].url);
+      expect(2).assertEqual(opts.length);
     });
 
     it('removeSourceOption_missingUrl_noChange', 0, () => {
@@ -8676,131 +8346,128 @@ export default function abilityTest() {
         { url: 'https://a.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
       ];
       const removed = removeSourceOption(opts, 'https://missing.com');
-      expect(false).assertEqual(removed);
-      expect(1).assertEqual(opts.length);
+      expect(1).assertEqual(removed.length);
+      expect('https://a.com').assertEqual(removed[0].url);
     });
 
     // isCurrent 保护：当前书正在用的源永远保留显示
     it('removeSourceOption_currentSourceNeverRemoved', 0, () => {
       const opts: SourceOption[] = [
         { url: 'https://cur.com', name: '当前源', isCurrent: true, isAssociated: true, status: '', chapterCount: 100, lastChapter: '' },
-        { url: 'https://b.com', name: '源B', isCurrent: false, isAssociated: false, status: '搜索中...', chapterCount: -1, lastChapter: '' },
+        { url: 'https://b.com', name: '源B', isCurrent: false, isAssociated: false, status: '刷新中', chapterCount: -1, lastChapter: '' },
       ];
       const removed = removeSourceOption(opts, 'https://cur.com');
-      expect(false).assertEqual(removed);
-      expect(2).assertEqual(opts.length);
-      expect('https://cur.com').assertEqual(opts[0].url);
+      expect(2).assertEqual(removed.length);
+      expect('https://cur.com').assertEqual(removed[0].url);
     });
 
-    // 10秒兜底清扫已删除（v2.1.9）：搜索超时源改为行内"搜索超时"状态（onTimeout），不再清扫"搜索中..."
-    // 缓存读写：存→读→还原一致（chapterCount/lastChapter/isAssociated/isCurrent推导）
-    it('switchCache_roundtrip_saveLoadRestore', 0, () => {
-      const mgr = new SwitchSourceManager();
-      const key = 'ut_switch_cache_key_v214';
-      const opts: SourceOption[] = [
-        { url: 'https://a.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 1200, lastChapter: '大结局' },
-        { url: 'https://b.com', name: '源B', isCurrent: false, isAssociated: false, status: '未找到', chapterCount: -1, lastChapter: '' },
-      ];
-      mgr.saveCachedOptions(key, opts);
-      const loaded = mgr.loadCachedOptions(key);
-      expect(2).assertEqual(loaded.length);
-      // 章节数降序排序后：a(1200)在前，b(-1)沉底
-      expect('https://a.com').assertEqual(loaded[0].url);
-      expect(1200).assertEqual(loaded[0].chapterCount);
-      expect('大结局').assertEqual(loaded[0].lastChapter);
-      expect(true).assertEqual(loaded[0].isAssociated);
-      expect('https://b.com').assertEqual(loaded[1].url);
-      expect(-1).assertEqual(loaded[1].chapterCount);
-      expect(false).assertEqual(loaded[1].isAssociated);
-    });
+    // ================= v2.3.0: judgeRefreshSearch 二值判定 — 书名【和】作者双严格匹配 =================
 
-    it('switchCache_emptyKey_returnsEmpty', 0, () => {
-      const mgr = new SwitchSourceManager();
-      expect(0).assertEqual(mgr.loadCachedOptions('').length);
-      expect(0).assertEqual(mgr.loadCachedOptions('ut_never_saved_key_v214').length);
-    });
-
-    // ================= v2.1.5: 白名单制 — 只有"确认不合格"才移除 =================
-
-    // 判定纯函数：结果为空（超时/异常/无结果不可区分）→ keep 保留
-    it('judgeRefreshSearch_emptyResults_keep', 0, () => {
-      const v = judgeRefreshSearch([], '剑徒之路');
-      expect('keep').assertEqual(v.verdict);
-      expect('').assertEqual(v.bookUrl);
-    });
-
-    // 判定纯函数：有结果且严格命中 → hit
-    it('judgeRefreshSearch_strictHit_returnsBookUrl', 0, () => {
-      const items: BookItem[] = [
-        { name: '灵徒之路', author: 'a', bookUrl: 'u1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
-        { name: '剑徒之路', author: 'a', bookUrl: 'u2', coverUrl: '', intro: '', lastChapter: '', kind: '' },
-      ];
-      const v = judgeRefreshSearch(items, '剑徒之路');
-      expect('hit').assertEqual(v.verdict);
-      expect('u2').assertEqual(v.bookUrl);
-    });
-
-    // 判定纯函数：有结果但全部非严格匹配 → miss（确认不合格，才移除）
-    it('judgeRefreshSearch_allMismatch_miss', 0, () => {
-      const items: BookItem[] = [
-        { name: '灵徒之路', author: 'a', bookUrl: 'u1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
-        { name: '剑境之路', author: 'a', bookUrl: 'u3', coverUrl: '', intro: '', lastChapter: '', kind: '' },
-      ];
-      const v = judgeRefreshSearch(items, '剑徒之路');
+    // 判定纯函数：结果为空（超时/异常/无结果调用方归一为空数组）→ miss（全或无：移除）
+    it('judgeRefreshSearch_emptyResults_miss', 0, () => {
+      const v = judgeRefreshSearch([], '剑徒之路', '情何以甚');
       expect('miss').assertEqual(v.verdict);
       expect('').assertEqual(v.bookUrl);
     });
 
-    // 判定纯函数：trim 后相等仍算命中
+    // 判定纯函数：书名+作者都严格一致 → hit（bookUrl=命中条目）
+    it('judgeRefreshSearch_nameAndAuthorBothMatch_hit', 0, () => {
+      const items: BookItem[] = [
+        { name: '灵徒之路', author: '情何以甚', bookUrl: 'u1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+        { name: '剑徒之路', author: '情何以甚', bookUrl: 'u2', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      ];
+      const v = judgeRefreshSearch(items, '剑徒之路', '情何以甚');
+      expect('hit').assertEqual(v.verdict);
+      expect('u2').assertEqual(v.bookUrl);
+    });
+
+    // 判定纯函数：书名一致但作者不一致 → miss
+    it('judgeRefreshSearch_authorMismatch_miss', 0, () => {
+      const items: BookItem[] = [
+        { name: '剑徒之路', author: '别的作者', bookUrl: 'u1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      ];
+      const v = judgeRefreshSearch(items, '剑徒之路', '情何以甚');
+      expect('miss').assertEqual(v.verdict);
+      expect('').assertEqual(v.bookUrl);
+    });
+
+    // 判定纯函数：条目无作者=异常数据，与请求失败同处理（跳过不进统计，不算命中）
+    it('judgeRefreshSearch_authorEmpty_treatedAsMiss', 0, () => {
+      const items: BookItem[] = [
+        { name: '剑徒之路', author: '', bookUrl: 'u1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+        { name: '剑徒之路', author: '   ', bookUrl: 'u2', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      ];
+      const v = judgeRefreshSearch(items, '剑徒之路', '情何以甚');
+      expect('miss').assertEqual(v.verdict);
+      expect('').assertEqual(v.bookUrl);
+    });
+
+    // 判定纯函数：无作者异常条目跳过后继续找（丢弃不中断），后面的合格命中条目生效
+    it('judgeRefreshSearch_authorEmptySkipped_laterHitWins', 0, () => {
+      const items: BookItem[] = [
+        { name: '剑徒之路', author: '', bookUrl: 'bad', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+        { name: '剑徒之路', author: '情何以甚', bookUrl: 'good', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      ];
+      const v = judgeRefreshSearch(items, '剑徒之路', '情何以甚');
+      expect('hit').assertEqual(v.verdict);
+      expect('good').assertEqual(v.bookUrl);
+    });
+
+    // 判定纯函数：有结果但全部非严格匹配 → miss
+    it('judgeRefreshSearch_allMismatch_miss', 0, () => {
+      const items: BookItem[] = [
+        { name: '灵徒之路', author: '情何以甚', bookUrl: 'u1', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+        { name: '剑境之路', author: '情何以甚', bookUrl: 'u3', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+      ];
+      const v = judgeRefreshSearch(items, '剑徒之路', '情何以甚');
+      expect('miss').assertEqual(v.verdict);
+      expect('').assertEqual(v.bookUrl);
+    });
+
+    // 判定纯函数：书名/作者 trim 后相等仍算命中
     it('judgeRefreshSearch_trimmedHit', 0, () => {
       const items: BookItem[] = [
-        { name: ' 剑徒之路 ', author: 'a', bookUrl: 'u9', coverUrl: '', intro: '', lastChapter: '', kind: '' },
+        { name: ' 剑徒之路 ', author: ' 情何以甚 ', bookUrl: 'u9', coverUrl: '', intro: '', lastChapter: '', kind: '' },
       ];
-      const v = judgeRefreshSearch(items, '剑徒之路');
+      const v = judgeRefreshSearch(items, '剑徒之路', '情何以甚');
       expect('hit').assertEqual(v.verdict);
       expect('u9').assertEqual(v.bookUrl);
     });
 
-    // refresh 超时 → 引擎挂起直到超时窗口，源不被移除
-    it('refreshAllSources_searchTimeout_sourceKept', 0, async () => {
+    // ================= v2.3.0: refreshAllSources 全或无 — 搜索命中 AND 探测成功才进面板 =================
+
+    // 搜索超时/异常 → 移除（超时兜底在 webview 内：bridge.html EXEC_TIMEOUT_MS=30s 从实际执行起算，
+    // 以 reject 到达 app 侧 → 外层 catch → onMiss；无"搜索超时"保留态，全或无不留中间状态）
+    it('refreshAllSources_searchTimeoutOrThrow_removed', 0, async () => {
       seedRefreshTestSources();
-      const engine = new RefreshTestEngine(
-        () => new Promise<BookItem[]>((resolve) => setTimeout(() => resolve([]), REFRESH_SEARCH_TIMEOUT_MS + 3000)),
-        (): Promise<ProbeResultLike> => { const pr: ProbeResultLike = { chapterCount: -1, lastChapter: '' }; return Promise.resolve(pr); });
+      const engine = new RefreshTestEngine(() => Promise.reject(new Error('execute timeout: 30s')));
       const mgr = new SwitchSourceManager();
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
-      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
-        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); },
-        (url: string) => { timedOut.push(url); });
-      expect(0).assertEqual(removed.length);
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url + '|' + count + '|' + last + '|' + isAssociated + '|' + status); },
+        (url: string) => { removed.push(url); });
+      expect(2).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
-      // v2.1.9：搜索超时不再静默，行内"搜索超时"回调两个源
-      expect(2).assertEqual(timedOut.length);
     });
 
-    // refresh 搜索抛异常 → 源保留
-    it('refreshAllSources_searchThrows_sourceKept', 0, async () => {
+    // 搜索抛异常 → 归一为空结果 → miss → 移除（与请求失败同处理）
+    it('refreshAllSources_searchThrows_removed', 0, async () => {
       seedRefreshTestSources();
       const engine = new RefreshTestEngine(() => Promise.reject(new Error('bridge down')));
       const mgr = new SwitchSourceManager();
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
-      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
-        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); },
-        (url: string) => { timedOut.push(url); });
-      expect(0).assertEqual(removed.length);
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url); },
+        (url: string) => { removed.push(url); });
+      expect(2).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
-      expect(2).assertEqual(timedOut.length);
     });
 
-    // refresh 严格匹配失败（真搜到了别的书）→ 移除
+    // 严格匹配失败（真搜到了别的书：书名或作者不一致）→ 移除
     it('refreshAllSources_strictMismatch_removed', 0, async () => {
       seedRefreshTestSources();
       const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(false)));
@@ -8808,67 +8475,92 @@ export default function abilityTest() {
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
-      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
-        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); },
-        (url: string) => { timedOut.push(url); });
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url); },
+        (url: string) => { removed.push(url); });
       expect(2).assertEqual(removed.length);
       expect('https://srca.com').assertEqual(removed[0]);
       expect('https://srcb.com').assertEqual(removed[1]);
       expect(0).assertEqual(updated.length);
     });
 
-    // refresh 命中 + 探测成功 → addBook 关联 + onUpdate 带章节数/末章
-    it('refreshAllSources_hitProbeSuccess_onUpdateWithChapters', 0, async () => {
+    // 命中 + 探测成功 → onUpdate 带章节数/末章；探测成功不自动关联（不写书架，只展示）
+    it('refreshAllSources_hitProbeSuccess_onUpdateWithChapters_noAutoAssociate', 0, async () => {
       seedRefreshTestSources();
-      registerRefreshTestBook();
       const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
       const mgr = new SwitchSourceManager();
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
-      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
-        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); },
-        (url: string) => { timedOut.push(url); });
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url + '|' + count + '|' + last + '|' + isAssociated + '|' + status); },
+        (url: string) => { removed.push(url); });
       expect(0).assertEqual(removed.length);
       expect(2).assertEqual(updated.length);
-      expect('https://srca.com|800|第800章').assertEqual(updated[0]);
-      expect('https://srcb.com|800|第800章').assertEqual(updated[1]);
-      // addBook 已把两个源关联进书架条目
-      const item = BookshelfManager.getInstance().getItem(makeRefreshTestItem().bookKey);
-      if (item) {
-        expect(true).assertEqual(item.sourceUrls.includes('https://srca.com'));
-        expect(true).assertEqual(item.sourceUrls.includes('https://srcb.com'));
-      }
-      cleanupRefreshTestBook();
+      expect('https://srca.com|800|第800章|false|').assertEqual(updated[0]);
+      expect('https://srcb.com|800|第800章|false|').assertEqual(updated[1]);
+      // 全或无：探测成功也不落书架（关联只在点选时发生）
+      expect(true).assertEqual(BookshelfManager.getInstance().getItem(BookshelfManager.makeBookKey('剑徒之路', '情何以甚')) === undefined);
     });
 
-    // refresh 命中 + 探测失败/超时 → 保留原状不移除
-    it('refreshAllSources_hitProbeFail_sourceKept', 0, async () => {
+    // 命中 + 探测失败（章节数拿不到）→ 移除
+    it('refreshAllSources_hitProbeFail_removed', 0, async () => {
       seedRefreshTestSources();
+      const pr: ProbeResultLike = { chapterCount: -1, lastChapter: '' };
       const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)),
-        () => new Promise<ProbeResultLike>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), REFRESH_PROBE_TIMEOUT_MS + 3000)));
+        (): Promise<ProbeResultLike> => Promise.resolve(pr));
       const mgr = new SwitchSourceManager();
       mgr.setEngineForTest(engine);
       const removed: string[] = [];
       const updated: string[] = [];
-      const timedOut: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
-        (url: string, count: number, last: string) => { updated.push(url + '|' + count + '|' + last); },
-        (url: string) => { removed.push(url); },
-        (url: string) => { timedOut.push(url); });
-      expect(0).assertEqual(removed.length);
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url); },
+        (url: string) => { removed.push(url); });
+      expect(2).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
     });
 
-    // 并发/超时参数回归：串行bridge下8并发+10秒窗口（与搜书侧对齐）
-    it('refreshTuning_concurrency8_timeouts10s', 0, () => {
-      expect(8).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
-      expect(10000).assertEqual(REFRESH_SEARCH_TIMEOUT_MS);
-      expect(10000).assertEqual(REFRESH_PROBE_TIMEOUT_MS);
+    // 命中 + 探测无末章名（章节数有了但 lastChapter 空）→ 全或不过 → 移除
+    it('refreshAllSources_hitProbeEmptyLastChapter_removed', 0, async () => {
+      seedRefreshTestSources();
+      const pr: ProbeResultLike = { chapterCount: 5, lastChapter: '' };
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)),
+        (): Promise<ProbeResultLike> => Promise.resolve(pr));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const removed: string[] = [];
+      const updated: string[] = [];
+      await mgr.refreshAllSources(makeRefreshTestItem(),
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url); },
+        (url: string) => { removed.push(url); });
+      expect(2).assertEqual(removed.length);
+      expect(0).assertEqual(updated.length);
+    });
+
+    // 已关联源探测成功 → isAssociated 保持 true；未关联源 false（关联态来自传入条目，刷新不改书架）
+    it('refreshAllSources_associatedSourceKeepsFlag', 0, async () => {
+      seedRefreshTestSources();
+      const item = makeRefreshTestItem();
+      item.sourceUrls = ['https://srca.com'];
+      item.activeSourceUrl = 'https://srca.com';
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const removed: string[] = [];
+      const updated: string[] = [];
+      await mgr.refreshAllSources(item,
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url + '|' + isAssociated); },
+        (url: string) => { removed.push(url); });
+      expect(0).assertEqual(removed.length);
+      expect(2).assertEqual(updated.length);
+      expect('https://srca.com|true').assertEqual(updated[0]);
+      expect('https://srcb.com|false').assertEqual(updated[1]);
+    });
+
+    // 并发参数回归：搜索20并发+探测20并发（拍板#2/#4）；超时兜底在 bridge.html
+    // （EXEC_TIMEOUT_MS=30s 实际执行起算，A0 语义），app 侧无超时常量
+    it('refreshTuning_concurrency20', 0, () => {
+      expect(20).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
     });
 
     // 末章名公告过滤：镜像站把VIP上架公告挂在目录尾，显示层不展示（数据不动）
@@ -8882,76 +8574,7 @@ export default function abilityTest() {
       expect(false).assertEqual(isNoticeChapter('   '));
     });
 
-    // v2.1.9 probeStatus：探测失败仅 chapterCount<0 时置"探测失败"，已有章节数的书保留数据不置状态
-    it('probeStatus_onlyWhenChapterCountNegative', 0, async () => {
-      seedRefreshTestSources();
-      // 未探测目标（无源code缓存）→ probeOne 早退返回false → chapterCount<0 → 置状态
-      const failItem: SearchResult = { name: '无源书', author: 'a', bookUrl: 'https://nosrc.com',
-        coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 };
-      const okFail = await probeOneStatusHarness(failItem);
-      expect(false).assertEqual(okFail);
-      expect('探测失败').assertEqual(failItem.probeStatus);
-      // 已有章节数的书探测失败：不改章节数，不置状态（有数据看数据）
-      const probedItem: SearchResult = { name: '有章书', author: 'a', bookUrl: 'https://nosrc2.com',
-        coverUrl: '', lastChapter: '旧章', sourceCount: 1, isLocal: false, chapterCount: 77 };
-      const okProbed = await probeOneStatusHarness(probedItem);
-      expect(false).assertEqual(okProbed);
-      expect(77).assertEqual(probedItem.chapterCount);
-      expect(undefined).assertEqual(probedItem.probeStatus);
-      // 探测成功 → 清空probeStatus + 更新章节数
-      const goodItem: SearchResult = { name: '成功书', author: 'a', bookUrl: 'https://hit.com',
-        coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 };
-      const okGood = await probeOneStatusHarness(goodItem);
-      expect(true).assertEqual(okGood);
-      expect(800).assertEqual(goodItem.chapterCount);
-      expect('第800章').assertEqual(goodItem.lastChapter);
-      expect('' ).assertEqual(goodItem.probeStatus);
-    });
-
-    // ================= v2.2.2: 换源面板改造 — 探测结果关联化+固定分组排序 =================
-
-    // 探测成功 → onUpdate 携带 isAssociated=true（探测成功=源可用，必须标已关联）
-    it('probe_success_marks_associated', 0, async () => {
-      seedRefreshTestSources();
-      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
-      const mgr = new SwitchSourceManager();
-      mgr.setEngineForTest(engine);
-      const updated: string[] = [];
-      const removed: string[] = [];
-      const timedOut: string[] = [];
-      await mgr.refreshAllSources(makeRefreshTestItem(),
-        (url: string, count: number, last: string, isAssociated: boolean) => { updated.push(url + '|' + count + '|' + last + '|' + isAssociated); },
-        (url: string) => { removed.push(url); },
-        (url: string) => { timedOut.push(url); });
-      expect(2).assertEqual(updated.length);
-      expect('https://srca.com|800|第800章|true').assertEqual(updated[0]);
-      expect('https://srcb.com|800|第800章|true').assertEqual(updated[1]);
-      expect(0).assertEqual(removed.length);
-      expect(0).assertEqual(timedOut.length);
-    });
-
-    // 探测失败 → onUpdate 携带 isAssociated=false 且 status='未找到'（不删源，白名单制沉底）
-    it('probe_fail_sinks_unassociated', 0, async () => {
-      seedRefreshTestSources();
-      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)),
-        () => new Promise<ProbeResultLike>((resolve) => setTimeout(() => resolve({ chapterCount: -1, lastChapter: '' }), REFRESH_PROBE_TIMEOUT_MS + 3000)));
-      const mgr = new SwitchSourceManager();
-      mgr.setEngineForTest(engine);
-      const updated: string[] = [];
-      const removed: string[] = [];
-      const timedOut: string[] = [];
-      await mgr.refreshAllSources(makeRefreshTestItem(),
-        (url: string, count: number, last: string, isAssociated: boolean) => { updated.push(url + '|' + count + '|' + last + '|' + isAssociated); },
-        (url: string) => { removed.push(url); },
-        (url: string) => { timedOut.push(url); });
-      expect(2).assertEqual(updated.length);
-      expect('https://srca.com|-1||false|未找到').assertEqual(updated[0]);
-      expect('https://srcb.com|-1||false|未找到').assertEqual(updated[1]);
-      // 白名单制：探测失败不移除
-      expect(0).assertEqual(removed.length);
-    });
-
-    // 固定分组排序：当前源(置顶高亮) → 已关联(章节数降序,-1沉底) → 未关联(沉底)
+    // 固定分组排序：当前源(置顶高亮) → 已关联(章节数降序,-1沉底) → 未关联(沉底，组内也按章节数降序)
     it('fixed_order_no_reshuffle', 0, () => {
       const opts: SourceOption[] = [
         { url: 'u-na2', name: '未关联2', isCurrent: false, isAssociated: false, status: '', chapterCount: 9000, lastChapter: '' },
@@ -8969,7 +8592,7 @@ export default function abilityTest() {
       expect('u-ass-top').assertEqual(sorted[1].url);
       expect('u-ass-mid').assertEqual(sorted[2].url);
       expect('u-ass-unk').assertEqual(sorted[3].url);
-      // 未关联沉底（章节数序保持原序：9000在前，-1在后）
+      // 未关联沉底，组内也按章节数降序（v2.3.0：未关联源经探测带章节数，参与排序）
       expect('u-na2').assertEqual(sorted[4].url);
       expect('u-na1').assertEqual(sorted[5].url);
       // 分组结构稳定：同一份数据排序两次结果一致（数据更新不会闪跳重排）
@@ -8982,10 +8605,20 @@ export default function abilityTest() {
       }
     });
 
-    // 回写书架：探测严格命中 → sourceUrls 包含新源且幂等；activeSourceUrl 保持不变
-    it('rewrite_bookshelf_keeps_active_source', 0, async () => {
+    // v2.3.0：未关联组内按章节数降序（未关联源刷新通过后带章节数，排序适配）
+    it('flocked_unassociatedSortedByChapterDesc', 0, () => {
+      const opts: SourceOption[] = [
+        { url: 'u-na-low', name: '未关联少章', isCurrent: false, isAssociated: false, status: '', chapterCount: 100, lastChapter: '' },
+        { url: 'u-na-high', name: '未关联多章', isCurrent: false, isAssociated: false, status: '', chapterCount: 9000, lastChapter: '' },
+      ];
+      const sorted = sortSourceOptionsFlocked(opts);
+      expect('u-na-high').assertEqual(sorted[0].url);
+      expect('u-na-low').assertEqual(sorted[1].url);
+    });
+
+    // v2.3.0：刷新绝不写书架 — sourceUrls/activeSourceUrl 原样（关联只在点选时发生）
+    it('refresh_bookshelfUntouched', 0, async () => {
       seedRefreshTestSources();
-      // 先手动注册书架条目：当前源指向 srca.com，sourceUrls 里只含 srca.com
       const key = BookshelfManager.makeBookKey('剑徒之路', '情何以甚');
       BookshelfManager.getInstance().addBook('剑徒之路', '情何以甚', 'https://srca.com', 'https://book.example.com/jt', '');
       const before = BookshelfManager.getInstance().getItem(key);
@@ -8996,60 +8629,152 @@ export default function abilityTest() {
       const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
       const mgr = new SwitchSourceManager();
       mgr.setEngineForTest(engine);
-      const updated: string[] = [];
       await mgr.refreshAllSources(before,
-        (url: string, count: number, last: string, isAssociated: boolean) => { updated.push(url + '|' + count + '|' + isAssociated); },
-        (url: string) => {},
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => {},
         (url: string) => {});
-      expect(2).assertEqual(updated.length);
       const item = BookshelfManager.getInstance().getItem(key);
       if (!item) { expect(true).assertEqual(false); return; }
-      // 回写书架：两个源都进 sourceUrls（严格命中）
+      // srcb 严格命中且探测成功，但未点选 → 不关联
+      expect(1).assertEqual(item.sourceUrls.length);
       expect(true).assertEqual(item.sourceUrls.includes('https://srca.com'));
-      expect(true).assertEqual(item.sourceUrls.includes('https://srcb.com'));
-      expect(2).assertEqual(item.sourceUrls.length);
+      expect(false).assertEqual(item.sourceUrls.includes('https://srcb.com'));
       // activeSourceUrl 绝不被动
       expect('https://srca.com').assertEqual(item.activeSourceUrl);
       cleanupRefreshTestBook();
-      // 幂等：再跑一遍 refreshAllSources，sourceUrls 不重复
-      BookshelfManager.getInstance().addBook('剑徒之路', '情何以甚', 'https://srca.com', 'https://book.example.com/jt', '');
-      const item2 = BookshelfManager.getInstance().getItem(key);
-      if (!item2) { expect(true).assertEqual(false); return; }
-      item2.sourceUrls = ['https://srca.com', 'https://srcb.com'];
-      item2.bookUrls = { 'https://srca.com': 'https://book.example.com/jt', 'https://srcb.com': 'https://book.example.com/jt' };
-      item2.activeSourceUrl = 'https://srca.com';
-      const engine2 = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
-      const mgr2 = new SwitchSourceManager();
-      mgr2.setEngineForTest(engine2);
-      await mgr2.refreshAllSources(item2,
-        (url: string, count: number, last: string, isAssociated: boolean) => {},
-        (url: string) => {},
+    });
+
+    // 点选已关联源 → 直接切换（无任何额外动作）
+    it('selectSource_associated_directSwitch', 0, async () => {
+      registerRefreshTestBook();
+      const key = BookshelfManager.makeBookKey('剑徒之路', '情何以甚');
+      const mgr = new SwitchSourceManager();
+      const updates: string[] = [];
+      let switched = '';
+      let closed = false;
+      const opt: SourceOption = { url: 'https://srca.com', name: '源A', isCurrent: false, isAssociated: true, status: '', chapterCount: 800, lastChapter: '第800章' };
+      await mgr.selectSource(opt, key,
+        (url: string, status: string) => { updates.push(url + '|' + status); },
+        (bookKey: string, url: string) => { switched = url; },
+        () => { closed = true; });
+      expect('https://srca.com').assertEqual(switched);
+      expect(true).assertEqual(closed);
+      expect(0).assertEqual(updates.length);
+      cleanupRefreshTestBook();
+    });
+
+    // 点选当前源 → 无操作（面板onClick已挡，数据层再兜底）
+    it('selectSource_currentSource_noop', 0, async () => {
+      registerRefreshTestBook();
+      const key = BookshelfManager.makeBookKey('剑徒之路', '情何以甚');
+      const mgr = new SwitchSourceManager();
+      const updates: string[] = [];
+      let switched = '';
+      let closed = false;
+      const opt: SourceOption = { url: 'https://srca.com', name: '源A', isCurrent: true, isAssociated: true, status: '', chapterCount: 10, lastChapter: '' };
+      await mgr.selectSource(opt, key,
+        (url: string, status: string) => { updates.push(url + '|' + status); },
+        (bookKey: string, url: string) => { switched = url; },
+        () => { closed = true; });
+      expect('').assertEqual(switched);
+      expect(false).assertEqual(closed);
+      expect(0).assertEqual(updates.length);
+      cleanupRefreshTestBook();
+    });
+
+    // 点选未关联源（刷新已暂存bookUrl）→ 关联+切换一气呵成，无现场搜索无"切换中"临时态
+    it('selectSource_unassociated_withRefreshBookUrl_directAssociateAndSwitch', 0, async () => {
+      seedRefreshTestSources();
+      registerRefreshTestBook();
+      const key = BookshelfManager.makeBookKey('剑徒之路', '情何以甚');
+      const shelfItem = BookshelfManager.getInstance().getItem(key);
+      if (!shelfItem) { expect(true).assertEqual(false); return; }
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      // 先刷新：srcb 严格命中+探测成功 → bookUrl 暂存（但未关联书架）
+      await mgr.refreshAllSources(shelfItem,
+        (url: string, count: number, last: string, isAssociated: boolean, status: string) => {},
         (url: string) => {});
-      const item3 = BookshelfManager.getInstance().getItem(key);
-      if (!item3) { expect(true).assertEqual(false); return; }
-      expect(2).assertEqual(item3.sourceUrls.length);
-      expect('https://srca.com').assertEqual(item3.activeSourceUrl);
+      const after = BookshelfManager.getInstance().getItem(key);
+      if (!after) { expect(true).assertEqual(false); return; }
+      expect(false).assertEqual(after.sourceUrls.includes('https://srcb.com'));
+      // 点选 srcb：直接 addBook 关联 + 切换
+      const updates: string[] = [];
+      let switched = '';
+      let closed = false;
+      const opt: SourceOption = { url: 'https://srcb.com', name: '源B', isCurrent: false, isAssociated: false, status: '', chapterCount: 800, lastChapter: '第800章' };
+      await mgr.selectSource(opt, key,
+        (url: string, status: string) => { updates.push(url + '|' + status); },
+        (bookKey: string, url: string) => { switched = url; },
+        () => { closed = true; });
+      expect('https://srcb.com').assertEqual(switched);
+      expect(true).assertEqual(closed);
+      expect(0).assertEqual(updates.length);
+      const item = BookshelfManager.getInstance().getItem(key);
+      if (!item) { expect(true).assertEqual(false); return; }
+      expect(true).assertEqual(item.sourceUrls.includes('https://srcb.com'));
+      expect('https://book.example.com/jt').assertEqual(item.bookUrls['https://srcb.com']);
+      // activeSourceUrl 的切换由 onSwitch 回调的 UI 层完成，selectSource 不越权
+      expect('https://srca.com').assertEqual(item.activeSourceUrl);
+      cleanupRefreshTestBook();
+    });
+
+    // 点选未关联源且无暂存bookUrl → 现场搜一次仅取第一个结果bookUrl（不校验书名作者）→ 关联+切换
+    it('selectSource_unassociated_noBookUrl_onDemandSearchTakesFirstResult', 0, async () => {
+      seedRefreshTestSources();
+      registerRefreshTestBook();
+      const key = BookshelfManager.makeBookKey('剑徒之路', '情何以甚');
+      const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(false)));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const updates: string[] = [];
+      let switched = '';
+      let closed = false;
+      const opt: SourceOption = { url: 'https://srcb.com', name: '源B', isCurrent: false, isAssociated: false, status: '', chapterCount: -1, lastChapter: '' };
+      await mgr.selectSource(opt, key,
+        (url: string, status: string) => { updates.push(url + '|' + status); },
+        (bookKey: string, url: string) => { switched = url; },
+        () => { closed = true; });
+      expect('https://srcb.com').assertEqual(switched);
+      expect(true).assertEqual(closed);
+      // 临时态只有"切换中..."一条（拿到bookUrl后不再更新）
+      expect(1).assertEqual(updates.length);
+      expect('https://srcb.com|切换中...').assertEqual(updates[0]);
+      const item = BookshelfManager.getInstance().getItem(key);
+      if (!item) { expect(true).assertEqual(false); return; }
+      expect(true).assertEqual(item.sourceUrls.includes('https://srcb.com'));
+      // 不校验：现场搜索第一个结果（灵徒之路）的bookUrl被直接采用
+      expect('https://src.com/mismatch1').assertEqual(item.bookUrls['https://srcb.com']);
+      cleanupRefreshTestBook();
+    });
+
+    // 现场搜索无结果 → 提示"未找到"不切换不关联
+    it('selectSource_unassociated_searchEmpty_notFoundNoSwitch', 0, async () => {
+      seedRefreshTestSources();
+      registerRefreshTestBook();
+      const key = BookshelfManager.makeBookKey('剑徒之路', '情何以甚');
+      const engine = new RefreshTestEngine(() => Promise.resolve([]));
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      const updates: string[] = [];
+      let switched = '';
+      let closed = false;
+      const opt: SourceOption = { url: 'https://srcb.com', name: '源B', isCurrent: false, isAssociated: false, status: '', chapterCount: -1, lastChapter: '' };
+      await mgr.selectSource(opt, key,
+        (url: string, status: string) => { updates.push(url + '|' + status); },
+        (bookKey: string, url: string) => { switched = url; },
+        () => { closed = true; });
+      expect('').assertEqual(switched);
+      expect(false).assertEqual(closed);
+      expect(2).assertEqual(updates.length);
+      expect('https://srcb.com|切换中...').assertEqual(updates[0]);
+      expect('https://srcb.com|未找到').assertEqual(updates[1]);
+      const item = BookshelfManager.getInstance().getItem(key);
+      if (!item) { expect(true).assertEqual(false); return; }
+      expect(false).assertEqual(item.sourceUrls.includes('https://srcb.com'));
       cleanupRefreshTestBook();
     });
   });
-}
-
-/** v2.1.9 UT辅助：复刻 BookshelfActions.probeWorker 的 probeStatus 原地更新规则（依赖生产 probeOne） */
-async function probeOneStatusHarness(target: SearchResult): Promise<boolean> {
-  const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
-  const timed = Promise.race([
-    probeOne(engine, '{"ut":"a"}', target).catch((_e: object): boolean => false),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
-  ]);
-  let ok = false;
-  try {
-    ok = await timed;
-    if (!ok && target.chapterCount < 0) { target.probeStatus = '探测失败'; }
-    if (ok) { target.probeStatus = ''; }
-  } catch (e) {
-    if (target.chapterCount < 0) { target.probeStatus = '探测失败'; }
-  }
-  return ok;
 }
 
 /** 白名单UT：探测返回结构（与 ProbeResult 字段一致，避免为测试导出生产类型） */

@@ -83,22 +83,6 @@
    ]
   ]
  ],
- "UserNavExemptTest": [
-  [
-   "hypium",
-   [
-    "describe",
-    "it",
-    "expect"
-   ]
-  ],
-  [
-   "ReaderPageHelper",
-   [
-    "shouldSkipAutoAdvance"
-   ]
-  ]
- ],
  "ReadingFlowTest": [
   [
    "@kit.PerformanceAnalysisKit",
@@ -341,9 +325,7 @@
     "getMatchType",
     "MatchType",
     "SearchResult",
-    "aggregateResults",
-    "normalizeAuthor",
-    "normalizeName"
+    "makeSearchKey"
    ]
   ]
  ],
@@ -972,23 +954,6 @@
    [
     "SwitchSourceManager",
     "SourceOption"
-   ]
-  ]
- ],
- "SortSourceOptionsTest": [
-  [
-   "hypium",
-   [
-    "describe",
-    "it",
-    "expect"
-   ]
-  ],
-  [
-   "SwitchSourceManager",
-   [
-    "SourceOption",
-    "sortSourceOptions"
    ]
   ]
  ],
