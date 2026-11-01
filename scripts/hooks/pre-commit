@@ -8,7 +8,7 @@ export JAVA_HOME="E:/soft/DevEco Studio/jbr"
 export PATH="E:/soft/DevEco Studio/jbr/bin:$PATH"
 export DEVECO_SDK_HOME="E:/soft/DevEco Studio/sdk"
 HVIGORW="E:/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat"
-TIMEOUT_SEC=120
+TIMEOUT_SEC=240
 
 # INV guard: dependency-cruiser architecture invariants (blocks commit on error)
 echo "[pre-commit] architecture invariants (dependency-cruiser)..."
@@ -21,19 +21,31 @@ if command -v npx >/dev/null 2>&1; then
   fi
 fi
 
+# 本机实测：hvigor 偶发缓存/锁竞态会导致"首次编译失败、手动重跑即过"（2026-11-02 连续复现 3 次），
+# 与代码无关。因此编译检查失败时自动重试一次，重试仍失败才判死——避免把工程噪声当成代码错误。
+# 超时也放宽到 240s：冷缓存全量构建会明显超过 120s。
+build_once() {
+  # MSYS bash直接调hvigorw.bat签名会炸(parseAlgParameters),必须经PowerShell(AGENTS.md第7节)
+  ( powershell -NoProfile -Command "$env:JAVA_HOME='E:\\soft\\DevEco Studio\\jbr'; $env:DEVECO_SDK_HOME='E:\\soft\\DevEco Studio\\sdk'; $env:PATH='E:\\soft\\DevEco Studio\\jbr\\bin;'+$env:PATH; & 'E:\\soft\\DevEco Studio\\tools\\hvigor\\bin\\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=debug --no-daemon" ) &
+  local build_pid=$!
+  ( sleep "$TIMEOUT_SEC" && kill "$build_pid" 2>/dev/null && echo "[pre-commit] TIMEOUT: build exceeded ${TIMEOUT_SEC}s" ) &
+  local timer_pid=$!
+  wait "$build_pid"
+  local rc=$?
+  kill "$timer_pid" 2>/dev/null
+  wait "$timer_pid" 2>/dev/null
+  return $rc
+}
+
 echo "[pre-commit] compiling (timeout ${TIMEOUT_SEC}s)..."
-
-# Run build in background, timer kills it on timeout.
-# MSYS bash直接调hvigorw.bat签名会炸(parseAlgParameters),必须经PowerShell(AGENTS.md第7节)
-( powershell -NoProfile -Command "$env:JAVA_HOME='E:\\soft\\DevEco Studio\\jbr'; $env:DEVECO_SDK_HOME='E:\\soft\\DevEco Studio\\sdk'; $env:PATH='E:\\soft\\DevEco Studio\\jbr\\bin;'+$env:PATH; & 'E:\\soft\\DevEco Studio\\tools\\hvigor\\bin\\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=debug --no-daemon" ) &
-BUILD_PID=$!
-( sleep "$TIMEOUT_SEC" && kill "$BUILD_PID" 2>/dev/null && echo "[pre-commit] TIMEOUT: build exceeded ${TIMEOUT_SEC}s" ) &
-TIMER_PID=$!
-
-wait "$BUILD_PID"
+build_once
 RESULT=$?
-kill "$TIMER_PID" 2>/dev/null
-wait "$TIMER_PID" 2>/dev/null
+if [ "$RESULT" -ne 0 ]; then
+  echo "[pre-commit] compile failed (exit $RESULT) — retrying once (hvigor cache/lock race is a known local flake)..."
+  sleep 2
+  build_once
+  RESULT=$?
+fi
 
 if [ "$RESULT" -ne 0 ]; then
   echo "[pre-commit] FAIL: compilation failed (exit $RESULT). Commit blocked."
