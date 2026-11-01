@@ -44,6 +44,11 @@ struct MainPage {
     const ctx = getContext(this) as common.UIAbilityContext;
     FileLogger.getInstance().init(ctx.filesDir);
     await Storage.getInstance().init(ctx);
+    // 2026-11-02 存储卫生：一次性清掉历史遗留的 preferences 死键（搜索/换源缓存，代码已零引用）。
+    // 不 await：清理失败不影响启动，且它只是省磁盘/省写放大，不参与任何业务判定。
+    Storage.getInstance().purgeLegacyKeys().catch((e: Error) => {
+      hilog.error(0x9901, TAG, 'purge legacy keys failed: %s', e.message);
+    });
     LocalBookManager.getInstance().init(ctx);
     BookSourceManager.getInstance().load();
     BookshelfManager.getInstance().load();

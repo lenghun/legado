@@ -1,0 +1,66 @@
+/**
+ * MaintenanceFlow.ets — 存储卫生相关的纯函数（2026-11-02 内存/存储审计）
+ *
+ * 为什么抽成纯函数文件：手机实测发现 preferences 660KB 里 357KB 是历史死键，
+ * 书架单本 59KB（94 个源的 URL 全存着），日志 3 天 11.8MB 无上限。
+ * 这几条都要在启动/写入路径上执行，不能只靠人肉 review，所以判定逻辑放这里供 node UT 直测。
+ */
+
+/**
+ * 历史版本遗留的 preferences 键前缀。
+ * 搜索缓存、换源候选缓存在 v2.3.0 换源重构后已无任何代码引用（grep 零命中），
+ * 但它们还躺在 preferences 里，每次 put/flush 都要被全量重写一遍。
+ */
+const LEGACY_PREF_PREFIXES: string[] = ['search_cache_', 'switch_source_cache_'];
+
+/** 完全匹配的历史键（非前缀型） */
+const LEGACY_PREF_KEYS: string[] = ['search_cache_index'];
+
+export function isLegacyPrefKey(key: string): boolean {
+  for (let i = 0; i < LEGACY_PREF_KEYS.length; i++) {
+    if (key === LEGACY_PREF_KEYS[i]) { return true; }
+  }
+  for (let i = 0; i < LEGACY_PREF_PREFIXES.length; i++) {
+    if (key.startsWith(LEGACY_PREF_PREFIXES[i])) { return true; }
+  }
+  return false;
+}
+
+/** 从 preferences 全量键里挑出该清理的历史键（保持传入顺序，便于日志核对） */
+export function pickLegacyPrefKeys(keys: string[]): string[] {
+  const doomed: string[] = [];
+  for (let i = 0; i < keys.length; i++) {
+    if (isLegacyPrefKey(keys[i])) { doomed.push(keys[i]); }
+  }
+  return doomed;
+}
+
+/**
+ * 每本书最多保留多少个"源→书URL"映射。
+ * 4 = 当前活跃源 + 最近 3 个备选：换源时够用（真丢了，重新搜一次也能拿回来），
+ * 但不至于像实测那样一本书记 94 个源、59KB。
+ */
+export const MAX_SOURCES_PER_BOOK: number = 4;
+
+/**
+ * 算出书架上该保留哪些源（顺序 = 活跃源优先，其后按"最近加入"倒序）。
+ * 只返回 key 列表，具体 Record 的裁剪由调用方做，保证纯函数零副作用。
+ */
+export function keepBookSourceKeys(sourceUrls: string[], activeSourceUrl: string, keep: number): string[] {
+  if (keep <= 0) { return []; }
+  const kept: string[] = [];
+  if (activeSourceUrl !== '' && sourceUrls.indexOf(activeSourceUrl) >= 0) {
+    kept.push(activeSourceUrl);
+  }
+  for (let i = sourceUrls.length - 1; i >= 0 && kept.length < keep; i--) {
+    const url: string = sourceUrls[i];
+    if (kept.indexOf(url) < 0) { kept.push(url); }
+  }
+  return kept;
+}
+
+/** 单个日志文件是否该滚动（>= 上限就滚，避免"刚好等于"时继续追加） */
+export function shouldRotateLog(sizeBytes: number, maxBytes: number): boolean {
+  if (maxBytes <= 0) { return false; }
+  return sizeBytes >= maxBytes;
+}

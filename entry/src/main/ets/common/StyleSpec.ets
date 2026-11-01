@@ -51,7 +51,7 @@ export const SEARCH_BUTTON_WIDTH: number = 64;
 
 export const EMPTY_STATE_FONT_SIZE: number = 15;
 
-export const APP_VERSION: string = '2.3.12';
+export const APP_VERSION: string = '2.3.13';
 
 export const EMPTY_STATE_SUB_FONT_SIZE: number = 13;
 

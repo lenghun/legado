@@ -1,4 +1,5 @@
 import { fileIo } from '@kit.CoreFileKit';
+import { shouldRotateLog } from './MaintenanceFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'FileLogger';
@@ -41,6 +42,10 @@ export class FileLogger {
   // critical 行只做短防抖而非逐行同步落盘：朗读时 ST/EV/心跳/巡检会连发多行，
   // 50ms 既能把一批行并成一次 writeSync，崩溃最坏也只丢这 50ms 内的行。
   private static readonly CRITICAL_FLUSH_MS: number = 50;
+  // 2026-11-02 存储审计：实测单日日志 6.7MB、三天 11.8MB 且无上限（只按"文件个数≤3"清）。
+  // 加单文件上限 + 滚动（app_xxx.log → .1 → .2），把磁盘占用钉死在 3 天 × (8MB + 16MB) 以内。
+  private static readonly MAX_LOG_BYTES: number = 8 * 1024 * 1024;
+  private static readonly MAX_ROTATIONS: number = 2;
 
   private constructor() {}
 
@@ -147,6 +152,7 @@ export class FileLogger {
     this.logQueue = [];
     try {
       const filePath = `${this.filesDir}/app_${this.currentDate}.log`;
+      this.rotateIfNeeded(filePath);
       const content = queue.join('');
       let file: fileIo.File | null = null;
       try {
@@ -161,6 +167,31 @@ export class FileLogger {
       }
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'flush failed: %s', (e as Error).message);
+    }
+  }
+
+  /**
+   * 单文件超过上限就滚动：app_YYYYMMDD.log → .1 → .2（最旧的删掉）。
+   * 只在 flush 前检查一次，避免每行都 stat；8MB 一天顶多滚几次。
+   */
+  private rotateIfNeeded(filePath: string): void {
+    try {
+      if (!fileIo.accessSync(filePath)) return;
+      const st = fileIo.statSync(filePath);
+      if (!shouldRotateLog(st.size, FileLogger.MAX_LOG_BYTES)) return;
+      for (let i = FileLogger.MAX_ROTATIONS; i >= 1; i--) {
+        const dst = `${filePath}.${i}`;
+        const src = i === 1 ? filePath : `${filePath}.${i - 1}`;
+        if (i === FileLogger.MAX_ROTATIONS && fileIo.accessSync(dst)) {
+          fileIo.unlinkSync(dst);
+        }
+        if (fileIo.accessSync(src)) {
+          fileIo.renameSync(src, dst);
+        }
+      }
+      hilog.info(DOMAIN, TAG, 'log rotated: %s (was %d bytes)', filePath, st.size);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'rotateIfNeeded failed: %s', (e as Error).message);
     }
   }
 
@@ -239,7 +270,16 @@ export class FileLogger {
     const files = this.getLogFiles();
     if (files.length <= 3) return;
     for (let i = 3; i < files.length; i++) {
-      try { fileIo.unlinkSync(files[i]); } catch (e) {}
+      // 连滚动文件一起删，否则老的 .1/.2 会变成无人回收的孤儿文件
+      const doomed: string[] = [files[i]];
+      for (let r = 1; r <= FileLogger.MAX_ROTATIONS; r++) { doomed.push(`${files[i]}.${r}`); }
+      for (let j = 0; j < doomed.length; j++) {
+        try {
+          if (fileIo.accessSync(doomed[j])) { fileIo.unlinkSync(doomed[j]); }
+        } catch (e) {
+          hilog.warn(DOMAIN, TAG, 'cleanOldLogs unlink failed: %s', (e as Error).message);
+        }
+      }
     }
   }
 }

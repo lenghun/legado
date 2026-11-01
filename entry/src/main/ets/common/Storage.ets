@@ -3,6 +3,7 @@ import { fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { pickLegacyPrefKeys } from './MaintenanceFlow';
 
 const TAG = 'Storage';
 const DOMAIN = 0x9901;
@@ -49,6 +50,30 @@ export class Storage {
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'get failed: %s', String(e));
       return defaultValue;
+    }
+  }
+
+  /**
+   * 清理历史版本遗留的 preferences 死键（2026-11-02 存储审计）。
+   * 实测：preferences 660KB 里 357KB 是 search_cache_ 与 switch_source_cache_ 这两类前缀的键，
+   * 当前代码已零引用，但每次 put/flush 都会把这坨垃圾整体重写一遍 → 清掉即减去 54% 写放大。
+   * 只删明确登记的遗留键，不碰未知键（避免误删将来新增的配置）。
+   */
+  async purgeLegacyKeys(): Promise<number> {
+    if (!this.prefs) return 0;
+    try {
+      const all = await this.prefs.getAll();
+      const doomed = pickLegacyPrefKeys(Object.keys(all));
+      if (doomed.length === 0) return 0;
+      for (let i = 0; i < doomed.length; i++) {
+        this.prefs.deleteSync(doomed[i]);
+      }
+      await this.prefs.flush();
+      hilog.info(DOMAIN, TAG, 'purged %{public}d legacy pref keys', doomed.length);
+      return doomed.length;
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'purgeLegacyKeys failed: %s', (e as Error).message);
+      return 0;
     }
   }
 
