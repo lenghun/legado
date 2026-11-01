@@ -1,4 +1,4 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, ConfigurationConstant, UIAbility, Want, errorManager } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
@@ -17,6 +17,55 @@ export default class EntryAbility extends UIAbility {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'onCreate: setColorMode failed: %{public}s', JSON.stringify(err));
+    }
+    this.registerCrashForensics();
+  }
+
+  /**
+   * 崩溃/冻结信号监听（21号崩溃取证②）：onCreate即注册四路errorManager，回调死前留证。
+   * 只取证不干预——回调里任何恢复动作都可能雪上加霜；loopObserver例外不flushNow
+   * （主线程已卡死，立即写盘会加剧卡死，logCritical内部的普通flush已够）。
+   * loopObserver注册需在主线程空闲期（onCreate即官方推荐时机）。
+   */
+  private registerCrashForensics(): void {
+    try {
+      // ① JS未捕获异常：errMsg为系统拼好的字符串（含name/msg/stack），截前800字防刷屏
+      errorManager.on('error', {
+        onUnhandledException: (errMsg: string) => {
+          FileLogger.getInstance().logCritical(TAG, `[crash] jsError: ${errMsg.slice(0, 800)}`);
+          FileLogger.getInstance().flushNow();
+        },
+      });
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'register on(error) failed: %s', String(e));
+    }
+    try {
+      // ② 未处理的Promise rejection
+      errorManager.on('unhandledRejection', (reason: Error) => {
+        FileLogger.getInstance().logCritical(TAG, `[crash] unhandledRejection name=${reason.name} msg=${reason.message}`);
+        FileLogger.getInstance().flushNow();
+      });
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'register on(unhandledRejection) failed: %s', String(e));
+    }
+    try {
+      // ③ 主线程事件循环卡3秒（冻结前兆）
+      errorManager.on('loopObserver', 3000, {
+        onLoopTimeOut: (timeout: number) => {
+          FileLogger.getInstance().logCritical(TAG, `[freeze] loop block ${timeout}ms`);
+        },
+      });
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'register on(loopObserver) failed: %s', String(e));
+    }
+    try {
+      // ④ 应用冻结回调（FreezeObserver无参数，只留标记）
+      errorManager.on('freeze', () => {
+        FileLogger.getInstance().logCritical(TAG, '[freeze] app freeze detected');
+        FileLogger.getInstance().flushNow();
+      });
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'register on(freeze) failed: %s', String(e));
     }
   }
 

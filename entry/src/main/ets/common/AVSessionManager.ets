@@ -9,6 +9,8 @@ import { startBackground as startBg, stopBackground, BgStateHolder, registerSusp
 import { hidebug } from '@kit.PerformanceAnalysisKit';
 import { AudioInterruptHandler } from './AudioInterruptHandler';
 import { window } from '@kit.ArkUI';
+import { formatMemDetailLine, formatMemVMLine, buildMemLimitReport, formatCpuLine,
+  NativeMemSnapshot, VMMemSnapshot, MemLimitSnapshot } from './MemWatermark';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -302,11 +304,50 @@ export class AVSessionManager {
   }
 
   private logMemoryWatermark(): void {
+    // 21号崩溃取证①: 心跳升级为内存分布全景——native 7字段 + JS堆 + 配额对比(超80% CRITICAL预警) + CPU。
+    // 每路独立try-catch: 任一hidebug失败只打一行failed，不中断其他路取证。
+    let rss: number = -1; // native取值失败时保持-1，配额对比不误报
     try {
       const memInfo = hidebug.getAppNativeMemInfo();
       FileLogger.getInstance().log(TAG, `[mem] rss=${memInfo.rss}KB pss=${memInfo.pss}KB vss=${memInfo.vss}KB`);
+      const native: NativeMemSnapshot = {
+        pss: Number(memInfo.pss), vss: Number(memInfo.vss), rss: Number(memInfo.rss),
+        sharedDirty: Number(memInfo.sharedDirty), privateDirty: Number(memInfo.privateDirty),
+        sharedClean: Number(memInfo.sharedClean), privateClean: Number(memInfo.privateClean),
+      };
+      FileLogger.getInstance().log(TAG, formatMemDetailLine(native));
+      rss = native.rss;
     } catch (e) {
       FileLogger.getInstance().log(TAG, `[mem] getAppNativeMemInfo failed: ${String(e)}`);
+    }
+    try {
+      const vm = hidebug.getAppVMMemoryInfo();
+      const vmSnap: VMMemSnapshot = {
+        totalHeap: Number(vm.totalHeap), heapUsed: Number(vm.heapUsed), allArraySize: Number(vm.allArraySize),
+      };
+      FileLogger.getInstance().log(TAG, formatMemVMLine(vmSnap));
+    } catch (e) {
+      FileLogger.getInstance().log(TAG, `[memVM] getAppVMMemoryInfo failed: ${String(e)}`);
+    }
+    try {
+      const limit = hidebug.getAppMemoryLimit();
+      const limitSnap: MemLimitSnapshot = {
+        rssLimit: Number(limit.rssLimit), vssLimit: Number(limit.vssLimit),
+        vmHeapLimit: Number(limit.vmHeapLimit), vmTotalHeapSize: Number(limit.vmTotalHeapSize),
+      };
+      const report = buildMemLimitReport(limitSnap, rss);
+      if (report.critical) {
+        FileLogger.getInstance().logCritical(TAG, report.line); // 超80%配额——低内存被杀提前预警
+      } else {
+        FileLogger.getInstance().log(TAG, report.line);
+      }
+    } catch (e) {
+      FileLogger.getInstance().log(TAG, `[memLimit] getAppMemoryLimit failed: ${String(e)}`);
+    }
+    try {
+      FileLogger.getInstance().log(TAG, formatCpuLine(hidebug.getCpuUsage(), hidebug.getSystemCpuUsage()));
+    } catch (e) {
+      FileLogger.getInstance().log(TAG, `[cpu] getCpuUsage failed: ${String(e)}`);
     }
   }
 
