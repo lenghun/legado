@@ -1,3 +1,5 @@
+import { lineEndAt, lineStartBack, lastLineStart, previousLineStart } from './TxtStreamFlow';
+
 export interface ParsedChapter {
   name: string;
   content: string;
@@ -62,21 +64,84 @@ function extractSpamTitle(line: string): string {
   return '';
 }
 
-function isTailDirectory(lines: string[], startIdx: number): boolean {
-  // 检测尾部目录列表：连续多个标题行之间没有正文内容
+/**
+ * 检测尾部目录列表：连续多个标题行之间没有正文内容。
+ *
+ * 为什么改成行游标而不是传 lines 数组：旧实现要求先把整篇内容按换行符全量切成行数组，
+ * 几十万行时这份行数组本身就是一大块常驻内存；这里从目录候选行起始偏移开始
+ * 向后逐行扫描，任意时刻只看当前行，逻辑与旧版逐行遍历逐条等价。
+ */
+function isTailDirectoryAt(content: string, startOffset: number): boolean {
   let consecutiveHeadings = 0;
-  for (let i = startIdx; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (line.length === 0) continue;
-    if (isHeading(line) || isJunkLine(line)) {
-      consecutiveHeadings++;
-      if (consecutiveHeadings >= 5) return true;
-    } else {
-      // 有正文内容，不是目录
-      return false;
+  let pos = startOffset;
+  while (true) {
+    const end = lineEndAt(content, pos);
+    const line = content.substring(pos, end).trim();
+    if (line.length > 0) {
+      if (isHeading(line) || isJunkLine(line)) {
+        consecutiveHeadings++;
+        if (consecutiveHeadings >= 5) return true;
+      } else {
+        // 有正文内容，不是目录
+        return false;
+      }
     }
+    if (end >= content.length) {
+      return consecutiveHeadings >= 5;
+    }
+    pos = end + 1;
   }
-  return consecutiveHeadings >= 5;
+}
+
+/**
+ * 目录命中后确定正文结束偏移：从目录候选行往前找第一个"正文行"，
+ * 返回该行结束位置（等价旧实现的 contentEnd = j + 1）；全是标题/垃圾行则返回 0。
+ */
+function findTailDirectoryBodyEnd(content: string, fromOffset: number): number {
+  let pos = fromOffset;
+  while (true) {
+    const end = lineEndAt(content, pos);
+    const trimmed = content.substring(pos, end).trim();
+    if (trimmed.length > 0 && !isHeading(trimmed) && !isJunkLine(trimmed)) {
+      return end;
+    }
+    const prev = previousLineStart(content, pos);
+    if (prev < 0) {
+      return 0;
+    }
+    pos = prev;
+  }
+}
+
+/**
+ * 计算正文结束位置（偏移，独占）。
+ *
+ * 与旧实现从后往前的三段语义一一对应：
+ * 1. 跳过尾部空行，找到最后一个非空行；
+ * 2. 若它是标题/垃圾行，先做尾部目录判定，命中则把目录起点之前的正文结束位置定下来；
+ * 3. 若它是正文行，正文就到这里结束。
+ * 为什么用偏移而不是行号：游标扫描不需要知道总行数，也不需要保存行号↔偏移映射表。
+ */
+function findContentEndOffset(content: string): number {
+  let pos = lastLineStart(content);
+  while (pos >= 0) {
+    const end = lineEndAt(content, pos);
+    const trimmed = content.substring(pos, end).trim();
+    if (trimmed.length === 0) {
+      pos = previousLineStart(content, pos);
+      continue;
+    }
+    if (isHeading(trimmed) || isJunkLine(trimmed)) {
+      if (isTailDirectoryAt(content, lineStartBack(content, pos, 10))) {
+        return findTailDirectoryBodyEnd(content, pos);
+      }
+      pos = previousLineStart(content, pos);
+      continue;
+    }
+    // 最后一个非标题非垃圾行，正文到这里结束
+    return end;
+  }
+  return content.length;
 }
 
 export function findChapterHeadings(content: string): number[] {
@@ -116,33 +181,13 @@ export function splitByChunkSize(content: string, chunkSize: number): ParsedChap
 }
 
 export function parseChapters(content: string): ParsedChapter[] {
-  const lines = content.split('\n');
+  // 为什么不用整篇按换行符切分的方式：一本 50MB 的 TXT 有几十万行，切分会额外常驻
+  // 一整份行字符串数组（每个字符串对象头 + 字符数据，通常是 content 的 1~2 倍）；
+  // 这里改用"行首游标 + indexOf/lastIndexOf"逐行扫描，任意时刻只持有当前行和当前章节正文。
+  // 行语义与按换行符切分完全一致：行不含 '\n'，行尾 '\r' 保留交给 trim 处理。
 
-  // 1. 检测尾部目录列表，找到正文结束位置
-  let contentEnd = lines.length;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i].trim();
-    if (line.length === 0) continue;
-    if (isHeading(line) || isJunkLine(line)) {
-      // 继续往前找，看是否是目录列表
-      if (isTailDirectory(lines, i - 10 >= 0 ? i - 10 : 0)) {
-        // 找到目录列表的起始位置
-        for (let j = i; j >= 0; j--) {
-          const l = lines[j].trim();
-          if (l.length > 0 && !isHeading(l) && !isJunkLine(l)) {
-            contentEnd = j + 1;
-            break;
-          }
-          if (j === 0) contentEnd = 0;
-        }
-        break;
-      }
-    } else {
-      // 最后一个非标题非垃圾行，正文到这里结束
-      contentEnd = i + 1;
-      break;
-    }
-  }
+  // 1. 检测尾部目录列表，找到正文结束位置（偏移）
+  const contentEndOffset = findContentEndOffset(content);
 
   // 2. 逐行处理，状态机切割章节
   const chapters: ParsedChapter[] = [];
@@ -160,9 +205,13 @@ export function parseChapters(content: string): ParsedChapter[] {
     currentContent = [];
   };
 
-  for (let i = 0; i < contentEnd; i++) {
-    const line = lines[i];
+  let pos = 0;
+  while (pos < contentEndOffset) {
+    const end = lineEndAt(content, pos);
+    const line = content.substring(pos, end);
     const trimmed = line.trim();
+    // 先推进游标再处理，保证下面任何分支都不会漏掉换行/死循环
+    pos = end + 1;
 
     // 跳过垃圾行
     if (isJunkLine(trimmed)) {
@@ -176,21 +225,16 @@ export function parseChapters(content: string): ParsedChapter[] {
           }
           flushChapter();
           currentTitle = '';
-          continue;
         }
       }
-      continue;
-    }
-
-    // 检查是否是章节标题行
-    if (isHeading(trimmed)) {
+    } else if (isHeading(trimmed)) {
+      // 检查是否是章节标题行
       flushChapter();
       currentTitle = extractHeadingName(trimmed);
-      continue;
+    } else {
+      // 正文内容，积累
+      currentContent.push(line);
     }
-
-    // 正文内容，积累
-    currentContent.push(line);
   }
 
   // 最后一个章节

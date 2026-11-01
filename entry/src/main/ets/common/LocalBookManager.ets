@@ -3,6 +3,7 @@ import { common } from '@kit.AbilityKit';
 import { ChapterItem } from './BookSourceEngine';
 import { parseChapters as parseChaptersPure, ParsedChapter } from './TxtParser';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { keysToTrim, CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from './CacheTrimFlow';
 
 interface OldBookData { bookName: string; chapters: ParsedChapter[]; }
 
@@ -43,6 +44,67 @@ export class LocalBookManager {
   /** 章节列表缓存：bookKey → ChapterIndexData */
   private indexCache: Map<string, ChapterIndexData> = new Map();
 
+  // ---- 缓存上限自约束 ----
+
+  /** 取出 chapterCache 的 key，按 Map 插入序（旧 → 新） */
+  private chapterCacheKeys(): string[] {
+    const keys: string[] = [];
+    this.chapterCache.forEach((_value: string, key: string) => {
+      keys.push(key);
+    });
+    return keys;
+  }
+
+  /** 取出 indexCache 的 key，按 Map 插入序（旧 → 新） */
+  private indexCacheKeys(): string[] {
+    const keys: string[] = [];
+    this.indexCache.forEach((_value: ChapterIndexData, key: string) => {
+      keys.push(key);
+    });
+    return keys;
+  }
+
+  /** 章节缓存按上限删最旧。为什么保留最新的：正在读的书在 clearOtherBooks 后始终处于最新一侧，
+   *  删旧等于删别的书/很早之前读过的章，不会把当前章节踢出内存。 */
+  private trimChapterCache(max: number): void {
+    const doomed: string[] = keysToTrim(this.chapterCacheKeys(), max);
+    for (let i = 0; i < doomed.length; i++) {
+      this.chapterCache.delete(doomed[i]);
+    }
+    if (doomed.length > 0) {
+      hilog.info(DOMAIN, TAG, 'chapterCache over limit: evicted %d oldest (max=%d)', doomed.length, max);
+    }
+  }
+
+  /** 目录缓存按上限删最旧（同上：保留最近读过的书） */
+  private trimIndexCache(max: number): void {
+    const doomed: string[] = keysToTrim(this.indexCacheKeys(), max);
+    for (let i = 0; i < doomed.length; i++) {
+      this.indexCache.delete(doomed[i]);
+    }
+    if (doomed.length > 0) {
+      hilog.info(DOMAIN, TAG, 'indexCache over limit: evicted %d oldest (max=%d)', doomed.length, max);
+    }
+  }
+
+  /** 写后自约束：缓存上限不能只在内存告警 trim 时才收——长听书一轮跑下来照样能堆到 OOM。 */
+  private enforceCacheLimits(): void {
+    this.trimChapterCache(CHAPTER_CACHE_MAX);
+    this.trimIndexCache(INDEX_CACHE_MAX);
+  }
+
+  /**
+   * C1: 内存告警（CRITICAL）时的低风险降级——按插入序只删最旧的缓存条目，保留最近写入的。
+   * 为什么现在能安全调用：本类与 ContentCache 一样是懒加载单例，getInstance() 只 new 空对象、
+   * 不碰 fileIo/preferences，因此 MyAbilityStage 早于 EntryAbility.onCreate 调用本方法也不会崩；
+   * 本方法只操作内存 Map，不做任何文件 IO，最坏情况只是缓存命中率变差。
+   * 为什么不会影响正在播放：播放文本在 TTSManager.chunks 里，这里完全不碰 TTSManager。
+   */
+  trimCaches(maxChapters: number, maxIndex: number): void {
+    this.trimChapterCache(maxChapters);
+    this.trimIndexCache(maxIndex);
+  }
+
   // ---- 文件路径 ----
 
   private bookDir(bookKey: string): string {
@@ -74,6 +136,7 @@ export class LocalBookManager {
       const text = fileIo.readTextSync(indexPath);
       const data = JSON.parse(text) as ChapterIndexData;
       this.indexCache.set(bookKey, data);
+      this.enforceCacheLimits();
       return data.chapterNames;
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'getChapterNames failed: %s', (e as Error).message);
@@ -103,6 +166,7 @@ export class LocalBookManager {
       if (!fileIo.accessSync(filePath)) return '';
       const content = fileIo.readTextSync(filePath);
       this.chapterCache.set(cacheKey, content);
+      this.enforceCacheLimits();
       return content;
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'getChapterContent failed: %s', (e as Error).message);
@@ -125,6 +189,7 @@ export class LocalBookManager {
       try {
         const content = fileIo.readTextSync(filePath);
         this.chapterCache.set(cacheKey, content);
+        this.enforceCacheLimits();
         return content;
       } finally {
         try { fileIo.closeSync(file); } catch (e) { hilog.error(DOMAIN, TAG, 'closeSync failed: %s', (e as Error).message); }
@@ -204,6 +269,7 @@ export class LocalBookManager {
 
     // 缓存索引
     this.indexCache.set(bookKey, indexData);
+    this.enforceCacheLimits();
 
     // 删除旧的整本 JSON 文件（如有）
     try {
@@ -303,6 +369,7 @@ export class LocalBookManager {
         this.writeChapterContent(bookKey, i, oldData.chapters[i].content);
       }
       this.indexCache.set(bookKey, indexData);
+      this.enforceCacheLimits();
 
       // 删除旧文件
       fileIo.unlinkSync(oldPath);

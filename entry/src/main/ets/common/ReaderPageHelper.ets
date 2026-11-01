@@ -72,17 +72,26 @@ export function speakChapterPage(tts: TTSManager, controls: ReaderPageControls, 
   if (tts.isEngineReady()) {
     tts.speak(pageText); AVSessionManager.getInstance().setPlaying(true, readChars);
   } else {
-    tts.init().then(() => { tts.speak(pageText); }).catch((e: Error) => {
+    tts.init().then(() => {
+      // 2026-11-02审计A6：旧代码冷启动分支只 speak 不 setPlaying → 无心跳、无长时任务、无保活流，
+      // 退后台必掉保活（比"会话为空"更隐蔽）。这里与引擎就绪分支对齐。
+      tts.speak(pageText);
+      AVSessionManager.getInstance().setPlaying(true, readChars);
+    }).catch((e: Error) => {
       AVSessionManager.getInstance().setPlaying(false, readChars);
     });
   }
 }
 
 export function preloadNextPageText(tts: TTSManager, pageContent: string[],
-  currentPage: number, totalPages: number): void {
+  currentPage: number, totalPages: number, chapterIdx: number = 0): void {
+  // 2026-11-02审计A4：预读带「章:页」令牌，消费时校验，防止翻页/换章后把陈旧队列当下一页读
   if (currentPage < totalPages - 1) {
-    const t = pageContent[currentPage + 1] || '';
-    if (t) tts.preloadNextChunks(t);
+    const nextPage: number = currentPage + 1;
+    const t: string = pageContent[nextPage] || '';
+    tts.preloadNextChunksWithToken(t, `${chapterIdx}:${nextPage}`);
+  } else {
+    tts.clearPreload();
   }
 }
 

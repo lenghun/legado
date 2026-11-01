@@ -24,7 +24,9 @@ export default class EntryAbility extends UIAbility {
   /**
    * 崩溃/冻结信号监听（21号崩溃取证②）：onCreate即注册四路errorManager，回调死前留证。
    * 只取证不干预——回调里任何恢复动作都可能雪上加霜；loopObserver例外不flushNow
-   * （主线程已卡死，立即写盘会加剧卡死，logCritical内部的普通flush已够）。
+   * （主线程已卡死，立即写盘会加剧卡死）。
+   * 注意：2026-11-02 日志降压后 logCritical 改为 50ms 合并落盘，因此 loopObserver 这一路
+   * 若恰好被 SIGKILL，该行有 <=50ms 丢失窗口——它本身就是"主线程卡死"的证据，可接受。
    * loopObserver注册需在主线程空闲期（onCreate即官方推荐时机）。
    */
   private registerCrashForensics(): void {

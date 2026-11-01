@@ -69,6 +69,7 @@ struct ReaderPage {
   private readonly PAGE_INDICATOR_HEIGHT: number = 32;
   private charsPerLine: number = 38; private linesPerPage: number = 20;
   private isAlive: boolean = true; private preloadForward: boolean = true;
+  private lastPreloadedPage: number = -1; // 上次触发预读的页码（审计A4：防同一页重复切分）
   private pageState: PageState = { paragraphs: [], pageContent: [], pageParaStart: [], totalPages: 0 };
 
   async aboutToAppear() {
@@ -81,6 +82,10 @@ struct ReaderPage {
       onExpire: (): void => {
         this.autoContinue = false; this.tts.pause(); this.tts.clear();
         this.isListening = false; this.statusMsg = '定时结束';
+        // 2026-11-02审计A5：定时停必须同步 AVSession/长时任务，否则心跳仍每15s刷PLAY（通知栏卡播放、任务不释放）
+        AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
+          FileLogger.getInstance().logCritical(TAG, `[onExpire] setPlaying(false) failed: ${e.message}`);
+        });
       }
     });
     const args = router.getParams() as ReaderParams;
@@ -106,7 +111,13 @@ struct ReaderPage {
         this.readingParaIdx = this.ttsPageStartPara + this.tts.getCurrentParagraphIdx()
           - (this.pageState.pageParaStart[this.currentPage] || 0);
         this.applyHighlight();
-        if (state.totalChunks > 1 && state.currentChunk >= state.totalChunks - 2) { this.preloadNextPageText(); }
+        // 2026-11-02审计A4：旧条件 totalChunks>1 让"只有1段的页"永不预读，
+        // 页末 speakPreloaded 必失败 → 回落 speakChapter 重读刚读完的当前页（整页复读）。
+        // lastPreloadedPage 去重，避免每次状态变化都重切下一页。
+        if (state.currentChunk >= Math.max(0, state.totalChunks - 2) && this.lastPreloadedPage !== this.currentPage) {
+          this.lastPreloadedPage = this.currentPage;
+          this.preloadNextPageText();
+        }
       } else { this.readingParaIdx = -1; this.applyHighlight(); }
     });
     this.tts.onChapterComplete(() => {
@@ -114,6 +125,14 @@ struct ReaderPage {
       this.handlePageComplete();
     });
     this.tts.onNeedPrevChapter(() => { this.handleNeedPrevChapter(); });
+    // 2026-11-02审计A3/B1：自动恢复放弃时必须收尾，否则 UI 与通知栏仍显示"播放中"而实际无声
+    this.tts.onAbort((reason: string) => {
+      FileLogger.getInstance().logCritical(TAG, `[TTS abort] ${reason}`);
+      this.isListening = false; this.statusMsg = `朗读已停止：${reason}`;
+      AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
+        FileLogger.getInstance().logCritical(TAG, `[abort] setPlaying(false) failed: ${e.message}`);
+      });
+    });
     AVSessionManager.getInstance().onChapterNavigate(() => { this.nextChapter(); }, () => { this.prevChapter(); });
   }
 
@@ -202,7 +221,11 @@ struct ReaderPage {
       else if (this.autoContinue && !this.content) { setTimeout(() => { this.handlePageComplete(); }, 0); }
     } catch (e) {
       FileLogger.getInstance().logCritical(TAG, `[loadContent] CATCH ch=${this.currentIdx} url=${this.params.chapterList[this.currentIdx]?.url || ''} err=${(e as Error).message}`);
-      this.errorMsg = ''; this.content = ''; this.paragraphs = []; this.autoContinue = false;
+      // 2026-11-02审计A7：失败不能静默——旧代码把 errorMsg 清空，用户听不到也看不到任何提示，
+      // 本地书还会永久卡在"正在加载"。这里置错误文案，走已有覆盖层的"重试/换源"
+      this.errorMsg = `第${this.currentIdx + 1}章加载失败，请重试或换源`;
+      this.statusMsg = '';
+      this.content = ''; this.paragraphs = []; this.autoContinue = false;
     }
     finally { this.loading = false; }
   }
@@ -210,13 +233,23 @@ struct ReaderPage {
   private handlePageComplete(): void {
     if (this.sleepMinutes === -1) {
       this.autoContinue = false; this.stopSleepTimer(); this.tts.pause(); this.tts.clear();
-      this.isListening = false; this.statusMsg = '本节已播完，定时停止'; return;
+      this.isListening = false; this.statusMsg = '本节已播完，定时停止';
+      // 2026-11-02审计A5：同上，定时停要同步 AVSession，不能留着心跳继续报 PLAY
+      AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
+        FileLogger.getInstance().logCritical(TAG, `[handlePageComplete] setPlaying(false) failed: ${e.message}`);
+      });
+      return;
     }
     if (this.currentPage < this.totalPages - 1) {
       this.isListening = true;
-      if (!this.tts.speakPreloaded()) { this.speakChapter(); }
-      else { this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage + 1] || 0; } // 预读文本=下一页
-      this.setPage(this.currentPage + 1);
+      // 2026-11-02审计A4：顺序改为「先翻页 → 设新页高亮基准 → 再读」。
+      // 旧序是「先读后翻」：预读失效时 speakChapter 读的是刚读完的当前页（整页复读），
+      // 且 ttsPageStartPara 用 currentPage+1 计算、翻页后基准错位一页。
+      const nextPageIdx: number = this.currentPage + 1;
+      this.setPage(nextPageIdx, 0); // 书签直接写新页第0段（读的就是新页）
+      this.ttsPageStartPara = this.pageState.pageParaStart[nextPageIdx] || 0;
+      const pageToken: string = `${this.currentIdx}:${nextPageIdx}`;
+      if (!this.tts.speakPreloadedWithToken(pageToken)) { this.speakChapter(); }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.autoContinue = true; this.setChapter(this.currentIdx + 1); this.loadContent();
     } else { this.autoContinue = false; this.isListening = false; this.statusMsg = '本书已读完'; }
@@ -246,7 +279,7 @@ struct ReaderPage {
   private speakChapter(): void {
     this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage] || 0; // 朗读文本=当前页（onStateChange 同步触发前先记基准）
     FileLogger.getInstance().log(TAG, `[speakChapter] ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages} paras=${this.pageContent?.length || 0}`); speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx); }
-  private preloadNextPageText(): void { preloadNextPageText(this.tts, this.pageContent, this.currentPage, this.totalPages); }
+  private preloadNextPageText(): void { preloadNextPageText(this.tts, this.pageContent, this.currentPage, this.totalPages, this.currentIdx); }
   /** 翻页朗读明路统一封装：先记朗读页全局起始段再 flipToPage（设计27：重排后高亮换算基准） */
   private flipTtsToPage(): void {
     this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage] || 0;
@@ -305,11 +338,14 @@ struct ReaderPage {
     buildPagesFn(this.pageState, this.paragraphs, this.charsPerLine, this.linesPerPage, this.INDENT_CHARS);
     this.pageContent = this.pageState.pageContent; this.totalPages = this.pageState.totalPages;
   }
-  private setPage(page: number): void {
+  private setPage(page: number, bookmarkChunk: number = -1): void {
     this.currentPage = Math.max(0, Math.min(page, Math.max(0, this.totalPages - 1))); this.updatePageParas();
+    this.lastPreloadedPage = -1; // 换页后允许重新预读下一页
     if (this.params.bookKey) {
       const cn = this.params.chapterList && this.currentIdx < this.params.chapterList.length ? (this.params.chapterList[this.currentIdx]?.name || '') : '';
-      BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, this.currentIdx, cn, this.tts.getCurrentChunk(), this.currentPage);
+      // bookmarkChunk>=0 时显式指定（翻页瞬间 TTS 的 chunk 还停在上页末段，直接取会写错）
+      const chunk: number = bookmarkChunk >= 0 ? bookmarkChunk : this.tts.getCurrentChunk();
+      BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, this.currentIdx, cn, chunk, this.currentPage);
     }
   }
   private updatePageParas(): void { this.currentPageParas = updateParasFn(this.pageContent, this.currentPage, this.readingParaIdx); }

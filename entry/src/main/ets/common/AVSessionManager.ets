@@ -407,8 +407,17 @@ export class AVSessionManager {
     try {
       // 心跳瘦身: 只发state不发position, 避免position:0把进度条拉回起点(跳动); 其他字段保留
       // (2026-10-23 DUCK风暴32次实锤排查发现)
-      const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, speed: this.tts.getSpeed(), bufferedTime: 0 };
-      await this.session.setAVPlaybackState(state);
+      if (this.tts.isCurrentlyListening()) {
+        const state: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PLAY, speed: this.tts.getSpeed(), bufferedTime: 0 };
+        await this.session.setAVPlaybackState(state);
+      } else {
+        // 2026-11-02审计C2：心跳只报"真在播"。TTS 哑死/已停却继续刷 PLAY，
+        // 会让系统与通知栏长期谎报播放中（用户听不到、只能手动暂停再播放）。
+        // 仍发一次 PAUSE 而不是直接跳过：这条调用同时充当"会话是否还活着"的探针。
+        const idleState: avSession.AVPlaybackState = { state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE, speed: this.tts.getSpeed(), bufferedTime: 0 };
+        await this.session.setAVPlaybackState(idleState);
+        FileLogger.getInstance().log(TAG, 'checkSessionAlive: tts not listening → heartbeat reports PAUSE');
+      }
       // 心跳重申长时任务: 用真实状态this.isBgRunning(9800005=已申请过≠失败)
       // 只有真实状态为false时才需要重新申请
       if (!this.isBgRunning) {

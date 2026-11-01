@@ -70,7 +70,8 @@ export function isRssOverThreshold(rss: number, rssLimit: number): boolean {
 
 /**
  * [memLimit] 配额行+预警判定——超80%时行内追加CRITICAL标记并置critical=true，
- * 调用方据此走logCritical通道（FileLogger立即flush，死前留证不丢）。
+ * 调用方据此走logCritical通道；真要"死前不丢"必须再显式 flushNow()（2026-11-02 日志降压后
+ * logCritical 是 50ms 合并落盘，不再同步写盘）。
  */
 export function buildMemLimitReport(l: MemLimitSnapshot, rss: number): MemLimitReport {
   const over = isRssOverThreshold(rss, l.rssLimit);

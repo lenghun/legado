@@ -36,7 +36,11 @@ export class FileLogger {
   private logQueue: string[] = [];
   private flushTimerId: number = -1;
   private periodicFlushTimerId: number = -1;
+  private criticalFlushTimerId: number = -1;
   private static readonly PERIODIC_FLUSH_MS: number = 5000;
+  // critical 行只做短防抖而非逐行同步落盘：朗读时 ST/EV/心跳/巡检会连发多行，
+  // 50ms 既能把一批行并成一次 writeSync，崩溃最坏也只丢这 50ms 内的行。
+  private static readonly CRITICAL_FLUSH_MS: number = 50;
 
   private constructor() {}
 
@@ -86,7 +90,9 @@ export class FileLogger {
     const line = `${timeStr} ${tag}: ${message}\n`;
     if (dateStr !== this.currentDate) { this.currentDate = dateStr; }
     this.logQueue.push(line);
-    this.flush();  // 立即flush，不等待1秒延迟
+    // 改走 50ms 短防抖：仍走 critical 通道，但不逐行做同步四连IO（主线程毛刺源）；
+    // 需要"立即落盘"的崩溃取证路径统一调 flushNow()，语义由它保证。
+    this.scheduleCriticalFlush();
   }
 
   /**
@@ -116,7 +122,25 @@ export class FileLogger {
     this.flushTimerId = setTimeout(() => { this.flushTimerId = -1; this.flush(); }, 1000) as number;
   }
 
+  private scheduleCriticalFlush(): void {
+    if (this.criticalFlushTimerId !== -1) return;
+    this.criticalFlushTimerId = setTimeout(() => {
+      this.criticalFlushTimerId = -1;
+      this.flush();
+    }, FileLogger.CRITICAL_FLUSH_MS) as number;
+  }
+
+  private cancelCriticalFlush(): void {
+    if (this.criticalFlushTimerId !== -1) {
+      clearTimeout(this.criticalFlushTimerId);
+      this.criticalFlushTimerId = -1;
+    }
+  }
+
   private flush(): void {
+    // 一次落盘会清空整条队列，此时挂着的短防抖已无事可做——顺手取消，避免遗留空转定时器
+    // （flushNow 已先显式取消，这里兜住周期 flush 等其它入口）。
+    this.cancelCriticalFlush();
     if (this.logQueue.length === 0 || !this.filesDir) return;
     if (!/^\d{8}$/.test(this.currentDate)) return;
     const queue = this.logQueue;
@@ -140,11 +164,20 @@ export class FileLogger {
     }
   }
 
-  flushNow(): void { this.flush(); }
+  /**
+   * 崩溃取证专用：必须同步落盘，不能等短防抖。
+   * 先取消待触发的 critical 定时器，再全量 flush——保证调用时队列里所有行
+   * （含刚 logCritical 的）一次 writeSync 落盘。
+   */
+  flushNow(): void {
+    this.cancelCriticalFlush();
+    this.flush();
+  }
 
     shutdown(): void {
     this.stopPeriodicFlush();
     if (this.flushTimerId !== -1) { clearTimeout(this.flushTimerId); this.flushTimerId = -1; }
+    this.cancelCriticalFlush();
     this.flush();
     hilog.info(DOMAIN, TAG, '[shutdown] flushed all logs');
   }
