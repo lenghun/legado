@@ -11,6 +11,7 @@ import { AudioInterruptHandler } from './AudioInterruptHandler';
 import { window } from '@kit.ArkUI';
 import { formatMemDetailLine, formatMemVMLine, buildMemLimitReport, formatCpuLine,
   NativeMemSnapshot, VMMemSnapshot, MemLimitSnapshot } from './MemWatermark';
+import { keepaliveHalfPeriod, KEEPALIVE_TONE_HZ, shouldReleaseBackgroundTask } from './MaintenanceFlow';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -32,6 +33,9 @@ export class AVSessionManager {
   private static readonly HEARTBEAT_INTERVAL_MS: number = 15000;
   private memMonitorTimerId: number = -1;
   private static readonly MEM_MONITOR_INTERVAL_MS: number = 15000;
+  private bgReleaseTimerId: number = -1; // 暂停空闲释放长时任务的定时器（审计C5）
+  private pausedAt: number = 0; // 进入暂停态的时间戳：定时器可能延迟触发，用它算真实空闲时长
+  private static readonly BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000;
 
   private constructor() {}
 
@@ -175,10 +179,12 @@ export class AVSessionManager {
         }
         // 低音量真实播放波形: 40Hz正负1样本远低于可闻域修复沙沙杂音
         // 全零数据可能被音频服务判定为"无有效播放"——必须写非零样本
+        // 2026-11-02 修正：半周期按采样率反推（旧实现写死 400 样本，在 44100Hz 下实际是 110.25Hz）
+        const halfPeriod = keepaliveHalfPeriod(44100, KEEPALIVE_TONE_HZ);
         const writer = (data: ArrayBuffer) => {
           const view = new Int16Array(data);
           for (let i = 0; i < view.length; i++) {
-            view[i] = (i % 400) < 200 ? 1 : -1;  // 幅值±1/32767 ≈ -90dB,40Hz以下物理不可闻
+            view[i] = (i % (halfPeriod * 2)) < halfPeriod ? 1 : -1;  // 幅值±1/32767 ≈ -90dB，物理不可闻
           }
         };
         this.silenceWriter = writer;
@@ -206,10 +212,14 @@ export class AVSessionManager {
     FileLogger.getInstance().log(TAG, `setPlaying isPlaying=${isPlaying} readChars=${readChars}`);
     try {
       if (isPlaying) {
+        this.pausedAt = 0;
         await this.session.activate();
+        this.cancelBgRelease();  // 又开始听了 → 撤销空闲释放
         this.startHeartbeat();  // 启动保活心跳
       } else {
+        this.pausedAt = Date.now();
         this.stopHeartbeat();  // 停止保活心跳
+        this.scheduleBgRelease();  // 2026-11-02 审计C5：暂停久了要还后台任务配额，否则易被判"后台滥用"
       }
 
       // setWindowKeepScreenOn: 播放时true防CPU降频，暂停时false
@@ -250,6 +260,7 @@ export class AVSessionManager {
   }
 
   async deactivate(): Promise<void> {
+    this.cancelBgRelease();
     this.stopHeartbeat();  // 停止保活心跳
     // Detach audio interrupt handler
     AudioInterruptHandler.getInstance().detach();
@@ -280,6 +291,32 @@ export class AVSessionManager {
       }
       this.session = null;
     }
+  }
+
+  /**
+   * 暂停空闲超时后释放长时任务（docs/design/15 §6.5 承接）。
+   * 原有设计是"暂停不取消后台任务，避免频繁 start/stop 抖动"，代价是暂停后仍占 AUDIO_PLAYBACK 配额；
+   * 21 号那次 SIGKILL 说明该代价会被系统记账，所以加个 10 分钟兜底：真没人听就还回去，播放时重新申请。
+   */
+  private scheduleBgRelease(): void {
+    this.cancelBgRelease();
+    this.bgReleaseTimerId = setTimeout(() => {
+      this.bgReleaseTimerId = -1;
+      if (this.tts.isCurrentlyListening()) { return; }  // 期间又开听了
+      if (this.pausedAt <= 0) { return; }
+      if (!shouldReleaseBackgroundTask(Date.now() - this.pausedAt, AVSessionManager.BG_RELEASE_IDLE_MS)) { return; }
+      const holder: BgStateHolder = { isBgRunning: this.isBgRunning, context: this.context };
+      stopBackground(holder).then(() => {
+        this.isBgRunning = holder.isBgRunning;
+        FileLogger.getInstance().log(TAG, `[bgRelease] idle 10min → stopBackground (isBgRunning=${this.isBgRunning})`);
+      }).catch((e: Error) => {
+        FileLogger.getInstance().logCritical(TAG, `[bgRelease] stopBackground failed: ${e.message}`);
+      });
+    }, AVSessionManager.BG_RELEASE_IDLE_MS) as number;
+  }
+
+  private cancelBgRelease(): void {
+    if (this.bgReleaseTimerId !== -1) { clearTimeout(this.bgReleaseTimerId); this.bgReleaseTimerId = -1; }
   }
 
   private startHeartbeat(): void {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'hypium';
 import { isLegacyPrefKey, pickLegacyPrefKeys, keepBookSourceKeys, shouldRotateLog,
-  MAX_SOURCES_PER_BOOK } from '../../../entry/src/main/ets/common/MaintenanceFlow';
+  MAX_SOURCES_PER_BOOK, keepaliveHalfPeriod, shouldReleaseBackgroundTask, KEEPALIVE_TONE_HZ,
+  BG_RELEASE_IDLE_MS } from '../../../entry/src/main/ets/common/MaintenanceFlow';
 
 describe('MaintenanceFlowTest', () => {
   it('isLegacyPrefKey_prefixKeys_true', 0, () => {
@@ -80,5 +81,37 @@ describe('MaintenanceFlowTest', () => {
     expect(true).assertEqual(shouldRotateLog(100, 100));  // 恰好等于上限也滚，避免继续追加
     expect(true).assertEqual(shouldRotateLog(101, 100));
     expect(false).assertEqual(shouldRotateLog(1000, 0));  // 上限<=0 视为不启用
+  });
+
+  it('keepaliveHalfPeriod_44100_40hz_is551', 0, () => {
+    // 44100/40/2 = 551.25 → 551 样本半周期（旧实现写死 400 → 实际 110.25Hz）
+    expect(551).assertEqual(keepaliveHalfPeriod(44100, 40));
+  });
+
+  it('keepaliveHalfPeriod_otherRates_scale', 0, () => {
+    expect(200).assertEqual(keepaliveHalfPeriod(16000, 40));   // 16000/40/2 = 200
+    expect(551).assertEqual(keepaliveHalfPeriod(44100, KEEPALIVE_TONE_HZ));
+  });
+
+  it('keepaliveHalfPeriod_invalidInputs_fallbackOne', 0, () => {
+    expect(1).assertEqual(keepaliveHalfPeriod(0, 40));
+    expect(1).assertEqual(keepaliveHalfPeriod(44100, 0));
+    expect(1).assertEqual(keepaliveHalfPeriod(-1, -1));
+  });
+
+  it('shouldReleaseBackgroundTask_thresholdBoundary', 0, () => {
+    expect(false).assertEqual(shouldReleaseBackgroundTask(0, 600000));
+    expect(false).assertEqual(shouldReleaseBackgroundTask(599999, 600000));
+    expect(true).assertEqual(shouldReleaseBackgroundTask(600000, 600000));
+    expect(true).assertEqual(shouldReleaseBackgroundTask(900000, 600000));
+  });
+
+  it('shouldReleaseBackgroundTask_invalidThreshold_false', 0, () => {
+    expect(false).assertEqual(shouldReleaseBackgroundTask(999999, 0));
+    expect(false).assertEqual(shouldReleaseBackgroundTask(999999, -1));
+  });
+
+  it('bgReleaseIdle_isTenMinutes', 0, () => {
+    expect(600000).assertEqual(BG_RELEASE_IDLE_MS);
   });
 });

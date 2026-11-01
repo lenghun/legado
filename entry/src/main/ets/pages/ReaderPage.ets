@@ -323,7 +323,14 @@ struct ReaderPage {
     this.readingParaIdx = this.readingParaIdx >= 0
       ? anchor - (this.pageState.pageParaStart[newPage] || 0) : -1;
     this.setPage(newPage);
-    this.preloadNextPageText();
+    // 2026-11-02 审计B8：分页变了但 TTS 的 chunks 还是旧版式的，页边界会错位（重复/漏段）。
+    // 正在朗读时直接按新页重读一次（重读量=当前页），比"继续读旧 chunks 再消费新预读"可控。
+    if (this.isListening) {
+      this.tts.clearPreload();
+      this.speakChapter();
+    } else {
+      this.preloadNextPageText();
+    }
     this.committedFont = next;
     Storage.getInstance().put(READER_FONT_SIZE_KEY, String(next)); // 松手防抖到期落盘（杀App重开保持）
   }

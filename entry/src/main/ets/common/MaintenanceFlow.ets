@@ -59,6 +59,29 @@ export function keepBookSourceKeys(sourceUrls: string[], activeSourceUrl: string
   return kept;
 }
 
+/** 保活音目标频率（Hz）：远低于人耳可闻域，只为了让系统判定"有有效播放" */
+export const KEEPALIVE_TONE_HZ: number = 40;
+
+/**
+ * 算出方波的半周期（样本数）。
+ * 2026-11-02 审计：旧实现把半周期写死 400 样本，但保活 renderer 实际跑 44100Hz
+ * → 真实频率 110.25Hz（注释却写 40Hz）。按采样率反推，参数才和注释一致。
+ */
+export function keepaliveHalfPeriod(sampleRate: number, hz: number): number {
+  if (sampleRate <= 0 || hz <= 0) { return 1; }
+  const half = Math.round(sampleRate / hz / 2);
+  return half > 0 ? half : 1;
+}
+
+/** 暂停后多久释放长时任务配额（毫秒）。docs/design/15 §6.5 已声明"暂停不释放"是权衡，这里是超时兜底 */
+export const BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000;
+
+/** 暂停态是否已超过空闲阈值、该释放后台任务了 */
+export function shouldReleaseBackgroundTask(pausedMs: number, thresholdMs: number): boolean {
+  if (thresholdMs <= 0) { return false; }
+  return pausedMs >= thresholdMs;
+}
+
 /** 单个日志文件是否该滚动（>= 上限就滚，避免"刚好等于"时继续追加） */
 export function shouldRotateLog(sizeBytes: number, maxBytes: number): boolean {
   if (maxBytes <= 0) { return false; }
