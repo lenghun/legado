@@ -292,13 +292,13 @@ private bookFilePath(bookKey: string): string {
 | `CLAUDE.md` | 已跟踪 | ✅ 指向 AGENTS.md |
 | `README.md` | 已跟踪 | ✅ 项目说明 |
 | `PRIVACY.md` | 已跟踪 | ✅ 隐私政策（合规必需） |
-| `PROGRESS.md` | 已跟踪 | ✅ 进度跟踪 |
+| `PROGRESS.md` | 已删除（M0-D1） | 进度改看 `git log`，架构数字见 `docs/architecture/` |
 | `build-profile.json5` | 已跟踪 | ✅ DevEco 配置 |
 | `oh-package.json5` | 已跟踪 | ✅ 依赖管理 |
 | `oh-package-lock.json5` | 已跟踪 | ✅ 锁文件 |
 | `hvigorfile.ts` | 已跟踪 | ✅ 构建脚本 |
 | `code-linter.json5` | 已跟踪 | ✅ 代码规范 |
-| `run-tests.ps1` | 已跟踪 | ✅ 测试脚本 |
+| `run-all-tests.ps1` | 已跟踪 | ✅ 测试脚本 |
 | `opencode-*.md` (4个) | **未跟踪** | ✅ 临时任务文件，已在 docs/archive/ 归档 |
 | `sim_screen.jpeg` | **.gitignore 忽略** | ✅ 截图文件，未提交 |
 
@@ -379,3 +379,13 @@ docs/usecases/M01-导入搜索.md:21: | **输入** | URL: `https://www.yckceo.co
 7. ✅ **隐私政策完备** — PRIVACY.md 与代码实现一致
 
 需修复的主要问题是 `BookSourceManager.fetchUrl` 缺少 URL 协议校验（与 `HttpHelper.httpFetch` 不一致），建议尽快补齐。
+
+---
+
+## 附：2026-11-03 密钥泄漏排查（T8 追加）
+
+- **发现**：`docs/analysis/08-loopback被VPN驱动阻断.md` 的「附录：API Key归档」含 **2 处明文凭据**——DeepSeek API Key（`sk-753c****`）与火山引擎 AI Gateway Key（`177db942-****`），均由 commit `ea3d5ff`（2026-08-27）随「API key归档」写入。
+- **泄漏面**：该 commit 已是 `origin/master` 祖先，**已推送到远端仓库**，自 `ea3d5ff` 起 132 个 commit 均携带该明文（路径唯一，未扩散到代码）。`entry/src/**` 业务代码零命中、无服务端使用点，故无需发版。
+- **处置**：两处已于 2026-11-03 脱敏为 `****` 占位（全仓 `sk-[a-zA-Z0-9]{16,}` 现为 0）。**脱敏不回收凭证，两枚 key 必须轮换作废**（P0，待 Owner 执行）。
+- **P2 遗留**：`build-profile.json5` 签名口令（DevEco 加密串）+ `decrypt_pwd_v2.js` 解密脚本同仓，建议迁出仓库。
+- **详见**：`docs/reports/密钥泄漏排查-2026-11-03.md`（历史取证 / 轮换流程 / pre-commit 防复发规则）。

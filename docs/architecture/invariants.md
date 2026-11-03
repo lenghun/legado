@@ -1,5 +1,7 @@
 # 架构不变量守卫（Architecture Invariants）
 
+> **⚠ 本文件已冻结（2026-11-03，T2 收敛）**：INV-01~07 与「变更规则」已整体并入 `docs/architecture/dependencies.md` §3/§6，**唯一权威在那里**。本文件仅作 2026-09-27 的历史锚点，不再维护、勿在此新增不变量；末段「INV-01 当前有 10 条存量违例」为历史记录（实测已 0 违例，7 个文件走 `pathNot` 基线豁免，见 `dependencies.md` §2）。
+
 > 每条不变量 = 一条机器可执行的守护。AI改码违例 → 立即红，不靠自觉。
 > 执行命令：`npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs`
 

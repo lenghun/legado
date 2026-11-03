@@ -1,0 +1,169 @@
+# 行数表（line-counts）
+
+> **本文件是「每个 .ets 多少行、上限多少」的唯一写入口。**
+> **表格区由脚本生成，禁止手工维护**：手工改行数 = 违规（校验器 `scripts/doc-consistency-check.py` 的 `[1/3]` 段会把「文档值 ≠ 实测值」判为错误并中断提交）。
+> 上限口径的唯一出处是 `dependencies.md` §5；本文件只负责「实测值 + 是否超限」。
+> 行数口径：`wc -l`（只数换行符），与校验器 `wc_lines()` 同源。
+
+---
+
+## 1. 分级上限（摘要，权威见 `dependencies.md` §5）
+
+| 类别 | 上限 | 判定方式 |
+|------|-----:|----------|
+| `pages/*.ets`（UI 页面） | 600 | 路径前缀 `pages/` |
+| `pages/components/*.ets`（UI 子组件） | 300 | 路径前缀 `pages/components/` |
+| `common/*Flow.ets`（纯函数） | 250 | 文件名后缀 `Flow.ets` |
+| 其余代码文件（Manager/Helper/Parser/Types/Logger/ability） | 300 | 默认 |
+| 任意文件 | **>800 必须拆分** | 硬红线，无豁免 |
+
+---
+
+## 2. 表格区（`<!-- BEGIN:LINE-TABLE -->` 与 `<!-- END:LINE-TABLE -->` 之间由脚本重写）
+
+<!-- BEGIN:LINE-TABLE -->
+| 文件 | 职责 | 上限 | 实际 |
+|------|------|-----:|-----:|
+| `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 600 | 126 ✅ |
+| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 586 ✅ |
+| `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 600 | 258 ✅ |
+| `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 600 | 223 ✅ |
+| `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 600 | 169 ✅ |
+| `pages/ChapterListPage.ets` | 目录页：薄查看器（router.back + onPageShow） | 600 | 107 ✅ |
+| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 600 | 204 ✅ |
+| `pages/SourceActions.ets` | 书源动作纯函数（doNetworkImport / scanQRCode） | 600 | 76 ✅ |
+| `pages/components/ReaderControls.ets` | 阅读页控制栏（含字号 A± 内联实现） | 300 | 105 ✅ |
+| `pages/components/SwitchSourcePanel.ets` | 换源面板 | 300 | 110 ✅ |
+| `pages/components/SearchResultsList.ets` | 搜索结果列表 | 300 | 72 ✅ |
+| `pages/components/ChapterListItems.ets` | 章节列表项 | 300 | 63 ✅ |
+| `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 61 ✅ |
+| `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
+| `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
+| `common/TTSManager.ets` | TTS 引擎 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 哑死看门狗 | 300 | 803 ⚠️ |
+| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 549 ⚠️ |
+| `common/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001) | 300 | 496 ⚠️ |
+| `common/LocalBookManager.ets` | TXT 导入调度 + 按章文件存储 + 缓存裁剪 | 300 | 404 ⚠️ |
+| `common/BookSourceManager.ets` | 书源解析 / 导入 / 校验 / 持久化 | 300 | 349 ⚠️ |
+| `common/BookSourceEngine.ets` | WebView 桥 + HTTP + 书源 JS 执行 | 300 | 346 ⚠️ |
+| `common/FileLogger.ets` | 落盘日志 + ST/EV 结构化事件流 | 300 | 285 ✅ |
+| `common/TxtParser.ets` | TXT 章节解析（组合正则） | 300 | 260 ✅ |
+| `common/BookshelfManager.ets` | 书架 CRUD + 多源映射 + 位置记忆 | 300 | 211 ✅ |
+| `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 300 | 159 ✅ |
+| `common/Storage.ets` | preferences + 文件 IO 唯一入口 | 300 | 133 ✅ |
+| `common/SelfTestHelper.ets` | 设备自测项（TTS / 本地书 / 日志） | 300 | 121 ✅ |
+| `common/SelfTestHelper2.ets` | 设备自测项（书源 / 书架 / 缓存） | 300 | 119 ✅ |
+| `common/AlertDialogHelper.ets` | 统一弹窗参数构建（纯函数） | 300 | 114 ✅ |
+| `common/ReaderPageControls.ets` | 阅读页控制逻辑（持有 SwitchSourceManager） | 300 | 135 ✅ |
+| `common/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）幂等处理 | 300 | 182 ✅ |
+| `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页） | 300 | 154 ✅ |
+| `common/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 300 | 144 ✅ |
+| `common/LogExporter.ets` | 日志导出（纯函数拼接） | 300 | 91 ✅ |
+| `common/TTSStateMachineFlow.ets` | 三态机决策纯函数（dispatchCallback / shouldEnterStopping） | 250 | 107 ✅ |
+| `common/FlipTtsResume.ets` | 跨章翻页 TTS 恢复决策（纯函数） | 300 | 104 ✅ |
+| `common/TxtStreamFlow.ets` | 流式解码累加器 + 行游标（纯函数） | 250 | 122 ✅ |
+| `common/MaintenanceFlow.ets` | 存储卫生判定（prefs 死键 / 书架源裁剪 / 日志轮转） | 250 | 89 ✅ |
+| `common/CacheTrimFlow.ets` | 缓存上限裁剪判定（保留最近写入） | 250 | 55 ✅ |
+| `common/WebviewLifecycleFlow.ets` | WebView 按需挂载 / 空闲释放判定（60s） | 250 | 49 ✅ |
+| `common/MemWatermark.ets` | 内存水位判定（纯函数） | 300 | 82 ✅ |
+| `common/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart） | 300 | 62 ✅ |
+| `common/TTSChunker.ets` | 分块 + speak 参数构建 + PCM 时长估算 | 300 | 62 ✅ |
+| `common/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 300 | 74 ✅ |
+| `common/SourceParser.ets` | 书源代码解析（纯函数） | 300 | 64 ✅ |
+| `common/BridgeProtocol.ets` | bridge:// URL 路由与查询解析（纯函数） | 300 | 30 ✅ |
+| `common/ChapterListLoader.ets` | 章节列表加载 + 自动换源回退 | 300 | 122 ✅ |
+| `common/ChapterLoader.ets` | 章节加载验证逻辑 | 300 | 44 ✅ |
+| `common/ChapterMatch.ets` | 章节按名匹配 | 300 | 11 ✅ |
+| `common/ReadingFlow.ets` | 翻页与睡眠定时决策（纯函数） | 250 | 41 ✅ |
+| `common/AVSessionFlow.ets` | AVSession 决策纯函数 | 250 | 25 ✅ |
+| `common/SourceSort.ets` | 书源排序规则 | 300 | 41 ✅ |
+| `common/SourceFormatCompat.ets` | 书源格式兼容层 | 300 | 65 ✅ |
+| `common/StyleSpec.ets` | UI 常量 token（颜色/字号/间距） | 300 | 159 ✅ |
+| `common/BookSourceTypes.ets` | 书源类型定义 | 300 | 35 ✅ |
+| `common/TTSTypes.ets` | TTS 状态与回调类型 | 300 | 12 ✅ |
+| `common/IBookSourceEngine.ets` | 书源引擎接口（可替换点） | 300 | 8 ✅ |
+| `common/SwitchTaskStore.ets` | 换源当日任务缓存持久化 | 300 | 137 ✅ |
+| `common/AVSessionBg.ets` | 长时任务申请 / 停止 + 挂起监听 | 300 | 82 ✅ |
+| `common/FlipTtsAction.ets` | 翻页与 TTS 联动动作（纯函数） | 300 | 46 ✅ |
+| `common/SleepTimerHelper.ets` | 睡眠定时辅助 | 300 | 56 ✅ |
+| `common/BookshelfNavHelper.ets` | 书架导航辅助（跳转参数构建） | 300 | 60 ✅ |
+| `common/UiVisibility.ets` | UI 可见性判定（纯函数） | 300 | 41 ✅ |
+| `common/HtmlSanitizer.ets` | HTML 清洗（纯函数） | 300 | 30 ✅ |
+| `common/LocalBookImport.ets` | 本地书导入参数 | 300 | 13 ✅ |
+| `common/SelfTest.ets` | 设备端自测入口 | 300 | 22 ✅ |
+| `common/TTSAudioHelper.ets` | AudioRenderer 配置（`playType:1` 后生产零引用） | 300 | 32 ✅ |
+| `common/MockBookSourceEngine.ets` | 设备 UT 的假引擎 | 300 | 116 ✅ |
+| `common/BatchEdit.ets` | 批量编辑选择判定（仅 UT 引用） | 300 | 21 ✅ |
+| `common/FlipDebounce.ets` | 翻页去抖判定（仅 UT 引用） | 300 | 12 ✅ |
+| `common/QRImport.ets` | 二维码导入解析（未接线） | 300 | 13 ✅ |
+| `common/HttpHelper.ets` | HTTP 请求封装 | 300 | 63 ✅ |
+| `entryability/EntryAbility.ets` | UIAbility 入口 + 崩溃/冻结取证注册 | 300 | 139 ✅ |
+| `abilitystage/MyAbilityStage.ets` | AbilityStage 入口 | 300 | 101 ✅ |
+<!-- END:LINE-TABLE -->
+
+**合计**：74 个 `.ets` / 9748 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+
+---
+
+## 3. 生成与校验（复制即可跑）
+
+**生成（重写表格区，保留职责列与上限列；说明列只有人工改）**
+
+```bash
+cd "$(git rev-parse --show-toplevel)" && python - <<'PY'
+import pathlib
+p = pathlib.Path('docs/architecture/line-counts.md')
+txt = p.read_text(encoding='utf-8')
+def wc(path):            # 与 wc -l 及校验器 wc_lines() 同源：只数换行符
+    return path.read_text(encoding='utf-8', errors='replace').count('\n')
+def cap(rel):
+    if rel.startswith('pages/components/'): return 300
+    if rel.startswith('pages/'):            return 600
+    if rel.rsplit('/', 1)[-1].endswith('Flow.ets'): return 250
+    return 300
+out, inside = [], False
+for line in txt.splitlines():
+    if line.startswith('<!-- BEGIN:LINE-TABLE'): inside = True; out.append(line); continue
+    if line.startswith('<!-- END:LINE-TABLE'):   inside = False; out.append(line); continue
+    if inside and line.startswith('| `') and '.ets`' in line:
+        c = line.split('|')                      # ['', ' `file` ', ' 职责 ', ' 上限 ', ' 实际 ', '']
+        rel = c[1].strip().strip('`')
+        n = wc(pathlib.Path('entry/src/main/ets') / rel)
+        c[3] = f' {cap(rel)} '
+        c[4] = f' {n} ' + ('⚠️' if n > cap(rel) else '✅') + ' '
+        line = '|'.join(c)
+    out.append(line)
+with open(p, 'w', encoding='utf-8', newline='\n') as fh:   # 固定 LF（避免 CRLF/LF 混排）
+    fh.write('\n'.join(out) + '\n')
+PY
+```
+
+**校验（门禁就是这么判的）**
+
+```bash
+LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实测行数
+# 期望：数据源 docs/architecture/line-counts.md；74 行可对账；0 ✗ / 0 ⚠
+```
+
+---
+
+## 4. 存量超限登记（只登记，不属本次文档治理范围）
+
+> 用列表而非表格：校验器会把「首列以 .ets 结尾的表格行」一律当成行数表数据行来对账，登记表混进去会污染解析结果。
+
+- `common/TTSManager.ets`（803 行）——**>800 硬红线**，唯一触发项，**必须拆分**，已登记待立项（计划 §5.2-O2、`dependencies.md` §5）。
+- `common/SwitchSourceManager.ets`（549 行）——超 300 上限，存量豁免，随下次换源重构拆分。
+- `common/AVSessionManager.ets`（496 行）——超 300 上限，存量豁免，可先提取保活（`holdFocus`/heartbeat）。
+- `common/LocalBookManager.ets`（404 行）——超 300 上限，存量豁免，可先提取 TXT 流式导入。
+- `common/BookSourceManager.ets`（349 行）——超 300 上限，存量豁免，解析层已部分外提（`SourceParser`）。
+- `common/BookSourceEngine.ets`（346 行）——超 300 上限，存量豁免，协议层已外提（`BridgeProtocol`）。
+
+> **口径说明**：`ReaderPage.ets`（586）在 UI 页面 600 上限内，不再作为「例外」登记；旧文档里「ReaderPage 例外允许 800」的说法随 D5 作废（`dependencies.md` §5）。
+
+---
+
+## 5. 变更记录
+
+| 日期 | 变更 | 依据 |
+|------|------|------|
+| 2026-11-03 | T2 建立本表，从 `docs/analysis/02-架构约束.md` §一 迁移并修复损坏行（`TTSManager` 缺列；`LocalBookManager`/`Storage` 曾因基线脚本 `grep -v 文件` 被整行丢弃） | 台账 L18/L19；`docs/architecture/README.md` §6.3 |
+| 2026-11-03 | 覆盖范围从 40 行扩到 **74** 个 `.ets` 全覆盖（旧表漏 34 个文件，含全部 `pages/components/` 与 `abilitystage/`） | `find entry/src/main/ets -name "*.ets" \| wc -l` = 74 |

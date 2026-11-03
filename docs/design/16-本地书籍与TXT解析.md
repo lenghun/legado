@@ -512,7 +512,7 @@ getChapterContent(bookKey, chapterIndex):
 - **有状态单例**（`LocalBookManager`）：管理文件 IO、缓存、生命周期。
 - **无状态纯函数**（`TxtParser`）：核心算法（正则匹配 + 切分），可独立单测。
 
-这种拆分使章节解析逻辑可在不启动 App、不注入 `filesDir` 的情况下单测，与 `BridgeProtocol` 的测试策略一致（见 `21-书源引擎.md` §4.6）。
+这种拆分使章节解析逻辑可在不启动 App、不注入 `filesDir` 的情况下单测，与 `BridgeProtocol` 的测试策略一致（见 `docs/design/12-书源引擎.md` §4.6）。
 
 ### 9.5 虚拟 URL 协议
 

@@ -1,6 +1,11 @@
 #!/bin/bash
-# pre-commit hook — compile check before commit.
-# Blocks commit if hvigorw assembleHap fails. 120s timeout.
+# pre-commit hook — 提交前门禁（按顺序，任一环节失败即拒提交）
+#   1) dependency-cruiser 架构不变量（INV-01/02）
+#   2) 编译检查（hvigorw assembleHap，失败自动重试 1 次，超时 240s）
+#   3) node UT 层（npm run test:node）
+#   4) slop scan（9 类 AI 代码 slop）
+#   5) lint-check.py（代码 + 文档门禁：行数/AkTS 严格/孤岛/编号/破损引用/版本/密钥）
+#   6) consistency-check.sh（行数表 vs 实测、测试数双口径、用例代码追溯）
 # Install: cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
 
 # DevEco Studio paths (match run-tests.ps1)
@@ -90,6 +95,33 @@ if [ -f "$SLOP_SCAN" ]; then
     exit 1
   fi
   echo "[pre-commit] OK: slop scan clean."
+fi
+
+# --- Lint check（代码 + 文档门禁；fail-open：缺 Python / 缺脚本只告警放行，不误杀提交）---
+LINT_CHECK="$SCRIPT_DIR/lint-check.py"
+PY_BIN=""
+for cand in "${DOC_GATE_PYTHON:-}" python python3 py; do
+  [ -n "$cand" ] || continue
+  if "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 6) else 1)' >/dev/null 2>&1; then
+    PY_BIN="$cand"
+    break
+  fi
+done
+if [ ! -f "$LINT_CHECK" ]; then
+  echo "[pre-commit] WARN: lint-check.py not found ($LINT_CHECK) — lint gate skipped (fail-open)"
+elif [ -z "$PY_BIN" ]; then
+  echo "[pre-commit] WARN: no usable python3 — lint gate skipped (fail-open)"
+else
+  echo "[pre-commit] running lint check..."
+  PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY_BIN" "$LINT_CHECK"
+  LINT_RESULT=$?
+  if [ "$LINT_RESULT" -ne 0 ]; then
+    echo "[pre-commit] FAIL: lint check failed. Commit blocked."
+    echo "[pre-commit] Fix lint errors, then retry: git commit"
+    echo "[pre-commit] Or bypass: git commit --no-verify"
+    exit 1
+  fi
+  echo "[pre-commit] OK: lint check passed."
 fi
 
 # --- Consistency check ---

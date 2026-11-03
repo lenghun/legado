@@ -33,7 +33,7 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 6. **docs/analysis/02-架构约束.md** —— 行数红线+委托边界
 7. **docs/analysis/06（锁屏/保活）+ 09（音频知识）** —— 最难的音频架构专题
 8. **docs/analysis/03踩坑 + 04错题** —— 历史教训（别再踩）
-9. **tests/node/** —— UT三层架构（463用例全绿）
+9. **tests/node/** —— node UT **601** 全绿；设备 ohosTest **925**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
 10. **entry/src/main/ets/** —— 代码本体（common/纯逻辑 → pages/薄UI）
 
 ## 功能
@@ -66,7 +66,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   └── ohosTest/ets/ ← 测试代码（925 项）
 ├── AGENTS.md             ← 项目指令索引（agent 自动发现）
 ├── CLAUDE.md             ← 指向 AGENTS.md
-├── run-tests.ps1         ← 强制验证脚本
+├── run-all-tests.ps1         ← 强制验证脚本
 ├── docs/                 ← 文档体系（三类：用例/分析/设计 + 流程/报告）
 │   ├── README.md         ← 文档体系总索引
 │   ├── usecases/         ← 用例文档（按模块拆，7字段全细节）
@@ -75,14 +75,13 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
 │   ├── reports/          ← 验证报告（覆盖率/验证结果）
 │   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
-├── tests/                ← Node UT（三层架构，465用例全绿：npm run test:node）
+├── tests/                ← node UT **601** 全绿（npm run test:node）；设备 UT **925**（权威见 docs/architecture/overview.md §6）
 │   └── node/blocks/      ← 测试块（stateful/ttsmanager/protocol/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
-├── PROGRESS.md           ← v1.3.x进度日志（已冻结2026-09-27，当前进度看git log + openspec/changes/）
 └── README.md             ← 本文件
 ```
 
-> **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/workflow/05-doc-first-flow.md`。
+> **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/workflow/05-文档优先流程.md`。
 
 ## 快速开始
 
@@ -98,7 +97,7 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 ### 运行测试
 
 ```powershell
-.\run-tests.ps1
+.\run-all-tests.ps1
 ```
 
 ### 安装到设备/模拟器

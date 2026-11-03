@@ -1,7 +1,7 @@
 # tests/ — 三层UT架构（UT架构重设计）
 
 > 背景：原938个UT全部集中在 `entry/src/ohosTest/ets/test/Ability.test.ets`，必须连接
-> 真机/模拟器才能跑（hvigor ohosTest），设备离线=UT瘫痪。本目录第1层(终态463 PASS/0 FAIL/exit 0)把**纯逻辑UT**
+> 真机/模拟器才能跑（hvigor ohosTest），设备离线=UT瘫痪。本目录第1层（node UT，当前口径见 `npm run test:node` 末行；权威 `docs/architecture/overview.md` §6）把**纯逻辑UT**
 > 解放到Node直跑（毫秒级、零设备依赖、CI友好），设备能力测试留在第2层真机。
 
 ## 三层架构
@@ -78,7 +78,7 @@ describe('MyTest', () => {
 
 ## 2026-10-11 第2期迁移终态（归档）
 
-**第1层终态：463 it / 全PASS / exit 0**（`npm run test:node`，8批次blocks/*.ets + wrapper）。
+**第1层终态：全 PASS / exit 0**（`npm run test:node`，8批次blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 601（`npm run test:node` 末行）+ 设备 UT 925 `it()` 双口径，永不混称「UT」。
 
 **第2层回填登记（7个真系统能力用例，迁移中发现stub无法保真，明确回填）**：
 - 真BookSourceEngine readyPromise卡Node（4个）：`RELAXED_loadFallback_allSourcesEmpty_noFatalError`、`ULTRA_loadFallback_allSourcesEmpty_noFatalError`、`REG_verifyAndLoadChapters_sourceThrows_okFalse_triggersFallback`、`REG_fetchChapterListForSource_switchFail_reportsError`

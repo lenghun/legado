@@ -10,14 +10,16 @@
 - **语言**: ArkTS（严格模式）
 - **工程目录**: `.`（根目录即 DevEco 工程）
 
+## 当前版本状态（**只写指针，不写具体值**）
 
-## 当前版本状态（v2.2.8, 2026-10-18）
+> 版本号 / HEAD / 测试数一律现取，禁止在本文件抄写数字（写了就会腐烂，历史教训见 `docs/reports/文档治理基线盘点-2026-11-03.md` L01/L05）。
 
-- **HEAD**: 3190dd0 v2.2.8 + 00a9adf docs（远端已同步）
-- **UT**: 463/463 全绿（tests/node/，三层架构）
-- **音频架构核心**: TTS流在系统TTS服务进程；保活=AVSession+长时任务+心跳15s+focusRenderer 0.001音量真实播放；DUCK/UNDUCK只取证不动作（高频事件，handler必须幂等）
-- **研发工具链**: codegraph CLI（快查+sync）+ codebase-memory-mcp（深度分析+ADR知识服务，opencode已接入）；改码必委托opencode后grep验证
-- **文档同步纪律**: 版本迭代必须同步 docs/analysis/02-架构约束.md（行数表）+ 04-错题记录 + 06-锁屏分析
+- **版本号**：`grep -E "versionName|versionCode" AppScope/app.json5`（版本历史见根 `README.md` 版本表）
+- **当前 HEAD**：`git rev-parse --short HEAD`
+- **测试数（双口径，永不混称）**：node UT = `npm run test:node` 末行；设备 UT = `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets`
+- **规模 / 行数 / 不变量 / 分层**：只看 `docs/architecture/`（入口 `docs/architecture/README.md`）
+- **研发工具链**：codegraph CLI（快查 + sync）+ codebase-memory-mcp（深度分析 + ADR 知识服务，opencode 已接入）；改码必委托 opencode 后 grep 验证
+
 ## 目录结构
 
 ```
@@ -25,34 +27,36 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 ├── build-profile.json5   ← DevEco 工程配置
 ├── hvigorfile.ts         ← 构建脚本
 ├── oh-package.json5      ← 依赖管理
-├── AppScope/             ← 应用级资源
+├── AppScope/             ← 应用级资源（app.json5：版本号 + bundleName）
 ├── entry/                ← 主模块
 │   └── src/
 │       ├── main/ets/
 │       │   ├── common/   ← 业务逻辑（纯函数 + 单例，可测试）
 │       │   ├── entryability/
 │       │   └── pages/    ← UI 组件（薄，委托给 common/）
-│       └── ohosTest/ets/ ← 测试代码
+│       └── ohosTest/ets/ ← 设备测试代码
 ├── AGENTS.md             ← 本文件（项目指令索引）
 ├── CLAUDE.md             ← 指向 AGENTS.md
 ├── PRIVACY.md            ← 隐私政策
 ├── SECURITY-AUDIT.md     ← 安全合规审查报告
-├── run-tests.ps1         ← 强制验证脚本
+├── run-all-tests.ps1     ← 全量测试脚本（编译+UT+风格门禁）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
-├── docs/                 ← 文档体系（三类：用例/分析/设计 + 流程/报告）
-│   ├── README.md         ← 文档体系总索引
+├── docs/                 ← 文档体系（架构/用例/分析/设计/流程/报告）
+│   ├── README.md         ← 文档体系总索引（唯一主索引）
+│   ├── architecture/     ← **架构唯一权威入口**（见下一节）
 │   ├── usecases/         ← 用例文档（按模块拆，7字段全细节）
-│   ├── analysis/         ← 分析文档（需求/风险/数据模型/约束/ADR）
-│   ├── design/           ← 设计文档（架构/接口契约/数据流/算法）
+│   ├── analysis/         ← 分析文档（需求/风险/约束/教训）
+│   ├── design/           ← 设计文档（接口契约/数据流/算法/状态机）
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
-│   ├── reports/          ← 验证报告（覆盖率/验证结果）
+│   ├── reports/          ← 验证报告（覆盖率/验证结果/取证）
 │   └── archive/          ← 归档任务文件
-└── PROGRESS.md           ← 进度跟踪
 ```
 
-## 文档体系（2026-08-02 重构）
+## 文档体系（**唯一权威在 `docs/architecture/`**）
 
-**三类文档 + 流程规范 + 报告**，细节在子目录，顶层是索引。
+- **架构事实**（分层 / 进程边界 / 模块清单 / 依赖与不变量 / 行数 / 黑盒能力）：`docs/architecture/README.md` → 先读它，按其中「三条阅读路径」走。
+- **文档索引**（哪个文档在哪、编号与登记）：`docs/README.md`（唯一主索引；各专题目录的 `README.md` 只做本目录说明）。
+- **本文件不再维护第二份文档索引与架构原则清单**——旧版「项目文档索引（27 行）」已删除，避免三处并行维护（历史冲突见台账 L36/L50）。
 
 ### 文档优先硬约束
 
@@ -62,90 +66,40 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 ### 文档命名硬约束
 
 > **docs/ 下所有 .md 文件名必须用中文，编号必须连续无缺口。**
-> - design/analysis/workflow/reports 目录全部中文命名，不混英文
-> - 新增文件接续最大编号，不预留空号
+> - design/analysis/workflow/reports 目录全部中文命名，不混英文（`docs/architecture/` 的英文名是既定例外，需在 `conventions.md` 登记）
+> - 新增文件接续最大编号，不预留空号；历史缺口（如 analysis 10–26）**登记不补**
 > - 新增文件时必须同时更新 `docs/README.md` 索引——无孤岛原则
 > - 代码文件（.ets/.ts/.js）和脚本文件（.sh/.ps1）保持英文
-
-### 渐进式文档读取
-
-按需读取，不要一次全读：
-
-| 文档 | 路径 | 何时读 |
-|------|------|--------|
-| **文档优先流程** | `docs/workflow/05-文档优先流程.md` | **改任何功能前必读** — 先文档后编码硬约束 |
-| 研发工作流 | `docs/workflow/01-研发流程.md` | 开始工作前 — 9 阶段研发流程 + TDD + 模拟器闭环 |
-| 用例总索引 | `docs/usecases/` | 改功能前 — 找对应模块用例，先改用例再编码 |
-| 用例模板范例 | `docs/usecases/M03-听书播放.md` | 写用例时参考 7 字段模板 |
-| 架构约束 | `docs/analysis/02-架构约束.md` | **修改代码前必读** — 分层/ArkTS/通信机制 |
-| 模块特性矩阵 | `docs/analysis/05-模块特性矩阵.md` | 修改BUG/增加特性前 — 先查业界方案 |
-| 踩坑笔记 | `docs/analysis/03-踩坑笔记.md` | 修改代码前 — 踩过的坑 |
-| 错题记录 | `docs/analysis/04-错题记录.md` | 修改代码前 — 错题记录 |
-| 系统总览 | `docs/design/00-系统总览.md` | 了解项目全貌 — 架构 + 功能 + 使用指南 |
-| CodeGraph 规则 | `docs/workflow/06-代码图谱规则.md` | 修改代码前 — CodeGraph 使用规则 |
-| 测试约束 | `docs/workflow/07-测试约束.md` | 写测试/声称完成前 — 防虚假UT |
-| Slop 检查 | `docs/workflow/10-人工智能代码质量检查.md` | 3+文件改动后 — Slop 9类检查 |
-| 覆盖率报告 | `docs/reports/03-测试覆盖率.md` | 修改代码后 — 覆盖率 |
-| `PROGRESS.md` | 根目录 | 了解当前进度 + 待验证项 |
-
-## 项目文档索引
-
-### 设计文档
-- docs/design/02-数据流.md — 7条核心数据流（搜索/导入/阅读/TTS/换源/后台/页码）
-- docs/design/21-听书交互规则.md — 听书行为规则（暂停恢复、锁屏、翻页、失败处理）
-- docs/design/22-TTS播放状态机设计.md — wasInterrupted+isUserPaused状态机
-- docs/design/23-TTS调用路径清单.md — 所有TTS调用路径+历史问题记录
-- docs/design/03-状态机.md — 4套核心状态机（TTS/ReaderPage/搜索/睡眠定时）
-- docs/design/04-算法设计.md — 8个核心算法（分页/排序/解析/分块/LRU等）
-- docs/design/00-系统总览.md — 全局架构 + 使用指南
-
-### 分析文档
-- docs/analysis/02-架构约束.md — 分层/ArkTS/通信机制（修改代码前必读）
-- docs/analysis/03-踩坑笔记.md — 踩过的坑（11条）
-- docs/analysis/04-错题记录.md — 错题记录（9条）
-- docs/analysis/05-模块特性矩阵.md — 模块特性 × 业界对比
-- docs/analysis/09-harmonyos音频知识归档.md — HarmonyOS音频焦点/后台保活知识
-
-### 研发流程
-- docs/workflow/代码修改检查清单.md — 每次改代码前必读（改前改后检查+虚拟架构师审核门控）
-- docs/workflow/01-研发流程.md — 9阶段研发流程 + TDD + 模拟器闭环
-- docs/workflow/05-文档优先流程.md — 文档优先流程（硬约束：先文档后编码）
-- scripts/quality-scan.py — 代码质量扫描脚本（集成到build.ps1）
-- build.ps1 — 编译脚本（含质量扫描+编译错误检查）
-- install.ps1 — 安装脚本（含版本验证+HAP新鲜度检查）
-- run-all-tests.ps1 — 全量测试脚本
 
 ## 核心约束
 
 - ArkTS 严格模式，禁止 `any`/`unknown`/`delete`/`Set`
-- WebView 1x1 像素，URL 拦截通信（javaScriptProxy 不可用）
-- TTS playType:1（系统播放），onComplete=播放完成直接推进
-- TTS person=0（系统默认），语音切换已移除（系统 listVoices 返回的 person ID 被 createEngine 拒绝 1002300003）
+- WebView 1x1 像素，URL 拦截通信（`javaScriptProxy` 不可用）
+- TTS `playType:1`（系统播放），`onComplete type=1` = 朗读完成直接推进（`common/TTSChunker.ets:58`、`common/TTSManager.ets:412`）
+- TTS `person=0`（系统默认），语音切换已移除（系统 `listVoices` 返回的 person ID 被 createEngine 拒绝 1002300003）
 - TTS 失败不阻塞阅读（阅读是主体，听书是附加层）
 - bridge 返回结果必须带请求 ID
-- 子组件必须在自身 aboutToAppear 中加载数据
-- openSync 后必须 try/finally closeSync（防 fd 泄漏）
+- 子组件必须在自身 `aboutToAppear` 中加载数据
+- `openSync` 后必须 `try/finally closeSync`（防 fd 泄漏）
 - 修一个 bug 后必须 grep 所有同类调用方（举一反三）
-- **同类错题出现第二次时**：必须调研业界设计模式，从架构层面彻底解决（不只是打补丁），更新设计文档+分析文档
-- 改代码前先 `codegraph explore` 查 blast radius
-- 改代码后必须 `codegraph index` 更新索引 + `run-tests.ps1` 验证
-- **CodeGraph 嵌入研发流程**：改代码前查 blast radius，改代码后更新索引
+- **同类错题出现第二次时**：必须调研业界设计模式，从架构层面彻底解决（不只是打补丁），更新设计文档 + 分析文档
+- 改代码前先 `codegraph explore` 查 blast radius；改代码后 `codegraph index` 更新索引 + `run-all-tests.ps1` 验证
 - **UI 交互类用例优先用模拟器多轮验证到没问题为止，最后才上真机**
 - **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/workflow/05-文档优先流程.md`
 - **确认门控**：每个大环节开始前检查前序环节是否完成，未完成则从缺失环节从头再来
 - **版本号每次编译 +0.01**，设置页显示当前版本号
 - **启动时不检测书源** — 用户手动触发（书源→检测清除）
 
-## 架构原则
+## 架构原则（8 条，细则在 `docs/architecture/`）
 
-1. **业务逻辑在 `common/`，UI 在 `pages/`**
-2. **纯函数提取到独立文件**（Pagination/ReadingFlow/AVSessionFlow）
-3. **外部依赖明确隔离**（BookSourceEngine/TTSManager/Storage）
-4. **每个文件单一职责，<250 行**
+1. **业务逻辑在 `common/`，UI 在 `pages/`** → 分层与禁则：`docs/architecture/overview.md` §3 + `dependencies.md` §1
+2. **纯函数提取到独立文件**（`Pagination`/`ReadingFlow`/`AVSessionFlow`…）→ 清单：`docs/architecture/modules.md` §3
+3. **外部依赖明确隔离**（`BookSourceEngine`/`TTSManager`/`Storage`）→ 隔离表：`dependencies.md` §4
+4. **每个文件单一职责，行数上限分级**（原「<250 行」表述已作废）→ **口径见 `docs/architecture/dependencies.md` §5**，逐文件实测见 `line-counts.md`
 5. **hilog 覆盖关键路径**
-6. **SSOT 双统一入口**：`setPage(page)` + `setChapter(idx)`
+6. **SSOT 双统一入口**：`setPage(page)` + `setChapter(idx)`（详见下节）
 7. **阅读是主体，听书是附加层** — TTS 任何失败不阻塞阅读
-8. **界面随数据变化** — 状态变量用 @State，UI 自动响应
+8. **界面随数据变化** — 状态变量用 `@State`，UI 自动响应
 
 ## SSOT 统一入口
 
@@ -154,12 +108,13 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 | currentPage | setPage(page) | updatePageParas + applyHighlight |
 | currentIdx | setChapter(idx) | savedPage=0 |
 
-## TTS 架构（v3.1）
+## TTS 架构（要点；细则见 `docs/analysis/02-架构约束.md` §七）
 
-- **引擎创建**: VoiceSelector.createEngine — person=0 默认，失败回退 person=0
-- **分块**: TTSChunker — 每段一个 chunk，无 [p300] 标签
-- **播放**: TTSManager — FLUSH 模式（queueMode:0），段间间隙 ~70ms
-- **预热排队**: queueMode:1 已验证不可用（onComplete 41ms 未真正播放）
+- **引擎创建**：`textToSpeech.createEngine(initParams)`（`common/TTSManager.ets:166`），`person=0`、`playType:1` 系统播放
+- **分块**：`TTSChunker` — 每段一个 chunk（`MAX_CHUNK_LENGTH = 8000`）
+- **播放**：`TTSManager` 三态状态机（IDLE/SPEAKING/STOPPING）+ FLUSH（`queueMode:0`）；`pause()` 走 `engine.stop()` + 停稳协议
+- **哑死守护**：doSpeak 后 4s 无 `onStart` → `recreateEngine()` 重建重读（每段 1 次）
+- **不可用**：`queueMode:1` 预热排队（`onComplete` 41ms 即回调、实际未播放）
 
 ## 编译环境
 
@@ -204,8 +159,5 @@ ohpm            = E:\soft\DevEco Studio\tools\ohpm\bin\ohpm.bat
 
 ## 日志标签
 
-- `A09901` — MainPage / ReaderPage / ContentCache / Storage / SelfTest / BookSourceManager
-- `A09902` — TTSManager / AVSessionManager / VoiceSelector
-- `A09903` — BookSourceEngine / HttpHelper
-- `A09904` — BookshelfManager
-- `A09905` — LocalBookManager
+> **DOMAIN ↔ 模块对照表见 `docs/architecture/blackbox-capabilities.md` 附录 A**（`A0990X` 只是人读的助记标签，hilog 里只有数值；实测 `BookSourceEngine=0x9901`、`HttpHelper=0x9903`、`0x9900=EntryAbility/MyAbilityStage`）。
+> 本文件不再复制该表——此处历史上写错过一次（把 `A09903` 记成 BookSourceEngine/HttpHelper），详见图谱 §4-E7。
