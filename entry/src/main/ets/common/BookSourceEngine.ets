@@ -5,6 +5,7 @@ import { httpFetch, httpBatchGet } from './HttpHelper';
 import { BookItem, BookInfo, ChapterItem, BookSource, PendingRequest } from './BookSourceTypes';
 import { extractArray, splitMergedChapters } from './SourceFormatCompat';
 import type { IBookSourceEngine } from './IBookSourceEngine';
+import { decideWebviewAction, ENABLE_WEBVIEW_IDLE_RELEASE, WEBVIEW_IDLE_RELEASE_MS } from './WebviewLifecycleFlow';
 
 export { BookItem, BookInfo, ChapterItem, BookSource } from './BookSourceTypes';
 export { extractArray, splitMergedChapters } from './SourceFormatCompat';
@@ -20,6 +21,15 @@ export class BookSourceEngine implements IBookSourceEngine {
   private readyPromise: Promise<void>;
   private pendingRequests: Map<number, PendingRequest> = new Map();
   private requestId: number = 0;
+  // 2026-11-03 方案B：WebView 生命周期（按需挂载 + 空闲释放）
+  private attached: boolean = false;      // controller 是否绑定到活着的 Web 组件
+  private inflight: number = 0;           // 在飞请求数：>0 严禁释放
+  private idleTimerId: number = -1;       // 空闲释放定时器
+  private lastActivityTs: number = Date.now();
+  private onMountRequest: (() => void) | null = null;
+  private onUnmountRequest: (() => void) | null = null;
+  // 熔断：懒挂载后若紧接着的请求失败，说明"重建后桥没起来"，立即回退常驻，避免持续失败
+  private releaseDisabled: boolean = false;
 
   private constructor() {
     this.readyPromise = this.init();
@@ -54,6 +64,97 @@ export class BookSourceEngine implements IBookSourceEngine {
         }
       }, 10000);
     });
+  }
+
+  /** MainPage 注册挂载/卸载钩子（UI 侧真正执行 Web 组件的增删） */
+  setMountHooks(onMount: () => void, onUnmount: () => void): void {
+    this.onMountRequest = onMount;
+    this.onUnmountRequest = onUnmount;
+  }
+
+  /** Web 组件挂上了（onControllerAttached 后调用）：重新武装"桥就绪"等待 */
+  markAttached(): void {
+    this.attached = true;
+    this.ready = false;
+    this.rearmReadyWait();
+    hilog.info(DOMAIN, TAG, 'webview attached');
+  }
+
+  /** Web 组件卸掉了：清就绪状态与定时器，避免"以为还挂着" */
+  markDetached(): void {
+    this.attached = false;
+    this.ready = false;
+    this.cancelIdleRelease();
+    hilog.info(DOMAIN, TAG, 'webview detached');
+  }
+
+  isAttached(): boolean { return this.attached; }
+  getInflightCount(): number { return this.inflight; }
+
+  /**
+   * 确保 Web 组件在位且桥就绪；不在位则请上层挂载并等就绪。
+   * 这是方案B的关键：所有请求进来先过这道门，卸载期间到达的请求不会失败，只是多等一次握手。
+   */
+  private async ensureMounted(): Promise<boolean> {
+    const action = decideWebviewAction(this.attached, this.ready, this.inflight, 0, 0);
+    const mountedNow: boolean = action === 'mount';
+    if (mountedNow) {
+      this.cancelIdleRelease();
+      this.rearmReadyWait();
+      if (this.onMountRequest) { this.onMountRequest(); }
+      hilog.info(DOMAIN, TAG, 'webview mount requested (lazy)');
+    }
+    await this.readyPromise;
+    return mountedNow;
+  }
+
+  /**
+   * 熔断：懒挂载后请求仍失败 → 本次会话不再释放 WebView（回退到"常驻"旧行为），
+   * 同时立刻重新挂上，避免下一个请求继续踩空。宁可多占 60MB，也不能让搜索/换章挂掉。
+   */
+  private disableReleaseForever(reason: string): void {
+    if (this.releaseDisabled) { return; }
+    this.releaseDisabled = true;
+    this.cancelIdleRelease();
+    hilog.error(DOMAIN, TAG, 'idle-release CIRCUIT BREAKER: %s — WebView stays mounted for this session', reason);
+    if (!this.attached && this.onMountRequest) { this.onMountRequest(); }
+  }
+
+  private rearmReadyWait(): void {
+    this.readyPromise = this.init();
+    // 无消费者时也要吞掉超时 reject，避免进程级 unhandled rejection
+    this.readyPromise.catch(() => {
+    });
+  }
+
+  private beginRequest(): void {
+    this.inflight++;
+    this.lastActivityTs = Date.now();
+    this.cancelIdleRelease();
+  }
+
+  private endRequest(): void {
+    if (this.inflight > 0) { this.inflight--; }
+    this.lastActivityTs = Date.now();
+    if (this.inflight === 0) { this.scheduleIdleRelease(); }
+  }
+
+  private scheduleIdleRelease(): void {
+    if (!ENABLE_WEBVIEW_IDLE_RELEASE || this.releaseDisabled || this.idleTimerId !== -1) { return; }
+    this.idleTimerId = setTimeout(() => {
+      this.idleTimerId = -1;
+      const idleMs = Date.now() - this.lastActivityTs;
+      const action = decideWebviewAction(this.attached, this.ready, this.inflight, idleMs, WEBVIEW_IDLE_RELEASE_MS);
+      if (action !== 'release') { return; }
+      hilog.info(DOMAIN, TAG, 'webview idle %dms → release (render 进程可回收)', idleMs);
+      this.ready = false;
+      this.attached = false;
+      if (this.onUnmountRequest) { this.onUnmountRequest(); }
+    }, WEBVIEW_IDLE_RELEASE_MS) as number;
+  }
+
+  private cancelIdleRelease(): void {
+    if (this.idleTimerId !== -1) { clearTimeout(this.idleTimerId); this.idleTimerId = -1; }
   }
 
   setController(controller: webview.WebviewController): void {
@@ -176,7 +277,9 @@ export class BookSourceEngine implements IBookSourceEngine {
   }
 
   async execute(sourceCode: string, functionName: string, args: Object[]): Promise<Object> {
-    await this.readyPromise;
+    // 方案B：Web 组件可能已被空闲释放，这里按需挂载并等桥就绪
+    const lazyMounted: boolean = await this.ensureMounted();
+    this.beginRequest();
     const argsJson = JSON.stringify(args);
     const isLegado = sourceCode.trimStart().startsWith('{');
     const jsFunc = isLegado
@@ -191,6 +294,7 @@ export class BookSourceEngine implements IBookSourceEngine {
       // bridge://result / bridge://error 回调清理，webview 超时会走 error 通道 reject。
       this.pendingRequests.set(id, {
         resolve: (result: string) => {
+          this.endRequest();
           hilog.info(DOMAIN, TAG, 'execute OK: %s, resultLen=%d', functionName, result.length);
           try {
             resolve(JSON.parse(result));
@@ -199,6 +303,8 @@ export class BookSourceEngine implements IBookSourceEngine {
           }
         },
         reject: (error: Error) => {
+          this.endRequest();
+          if (lazyMounted) { this.disableReleaseForever('first request after lazy mount failed: ' + error.message); }
           hilog.error(DOMAIN, TAG, 'execute ERR: %s', error.message);
           reject(error);
         },
@@ -211,6 +317,8 @@ export class BookSourceEngine implements IBookSourceEngine {
 
       this.controller.runJavaScript(js).catch((e: Error) => {
         this.pendingRequests.delete(id);
+        this.endRequest();
+        if (lazyMounted) { this.disableReleaseForever('runJavaScript failed after lazy mount: ' + e.message); }
         reject(e);
       });
     });

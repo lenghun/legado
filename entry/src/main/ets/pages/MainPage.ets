@@ -26,6 +26,8 @@ struct MainPage {
   @State currentTab: number = 0;
   @State refreshTrigger: number = 0;
   @State statusBarInset: number = 36;
+  // 2026-11-03 方案B：Web 组件是否挂在树上。空闲释放后置 false，下次请求再挂回来。
+  @State webviewMounted: boolean = true;
   @StorageProp('bookshelfHasSearch') bookshelfHasSearch: boolean = false;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
@@ -41,6 +43,11 @@ struct MainPage {
   }
 
   async aboutToAppear() {
+    // 方案B：把"挂/卸 Web 组件"交给引擎按需触发（引擎只管决策，UI 由这里执行）
+    this.engine.setMountHooks(
+      (): void => { this.webviewMounted = true; },
+      (): void => { this.webviewMounted = false; }
+    );
     const ctx = getContext(this) as common.UIAbilityContext;
     FileLogger.getInstance().init(ctx.filesDir);
     await Storage.getInstance().init(ctx);
@@ -65,6 +72,7 @@ struct MainPage {
   }
 
   aboutToDisappear() {
+    this.engine.markDetached();
     ContentCache.getInstance().flush();
     this.tts.shutdown();
     AVSessionManager.getInstance().deactivate();
@@ -84,14 +92,20 @@ struct MainPage {
 
   build() {
     Column() {
-      Web({ src: $rawfile('bridge.html'), controller: this.webController })
-        .width('1px')
-        .height('1px')
-        .onControllerAttached(() => { this.engine.setController(this.webController); })
-        .onUrlLoadIntercept((e) => {
-          if (!e) { return false; }
-          return this.engine.handleUrl(typeof e.data === 'string' ? e.data : '');
-        })
+      // 方案B：条件挂载——空闲释放后这里不渲染 Web，render 进程随之回收（约 48MB）
+      if (this.webviewMounted) {
+        Web({ src: $rawfile('bridge.html'), controller: this.webController })
+          .width('1px')
+          .height('1px')
+          .onControllerAttached(() => {
+            this.engine.setController(this.webController);
+            this.engine.markAttached();
+          })
+          .onUrlLoadIntercept((e) => {
+            if (!e) { return false; }
+            return this.engine.handleUrl(typeof e.data === 'string' ? e.data : '');
+          })
+      }
 
       Tabs({ barPosition: BarPosition.End }) {
         TabContent() { BookshelfView({ refreshTrigger: this.refreshTrigger }) }.tabBar(this.tabBuilder('书架', 0))

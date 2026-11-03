@@ -9,6 +9,7 @@ export PATH="E:/soft/DevEco Studio/jbr/bin:$PATH"
 export DEVECO_SDK_HOME="E:/soft/DevEco Studio/sdk"
 HVIGORW="E:/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat"
 TIMEOUT_SEC=240
+HVIGOR_LOG="/tmp/precommit_hvigor.log"
 
 # INV guard: dependency-cruiser architecture invariants (blocks commit on error)
 echo "[pre-commit] architecture invariants (dependency-cruiser)..."
@@ -26,7 +27,9 @@ fi
 # 超时也放宽到 240s：冷缓存全量构建会明显超过 120s。
 build_once() {
   # MSYS bash直接调hvigorw.bat签名会炸(parseAlgParameters),必须经PowerShell(AGENTS.md第7节)
-  ( powershell -NoProfile -Command "$env:JAVA_HOME='E:\\soft\\DevEco Studio\\jbr'; $env:DEVECO_SDK_HOME='E:\\soft\\DevEco Studio\\sdk'; $env:PATH='E:\\soft\\DevEco Studio\\jbr\\bin;'+$env:PATH; & 'E:\\soft\\DevEco Studio\\tools\\hvigor\\bin\\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=debug --no-daemon" ) &
+  # 2026-11-03：构建输出必须重定向到文件，不能继承 hook 的 stdout——
+  # git 走管道时会把输出截断，hvigor 写 stdout 失败会直接报 BUILD FAILED（实测复现多次）。
+  ( powershell -NoProfile -Command "$env:JAVA_HOME='E:\soft\DevEco Studio\jbr'; $env:DEVECO_SDK_HOME='E:\soft\DevEco Studio\sdk'; $env:PATH='E:\soft\DevEco Studio\jbr\bin;'+$env:PATH; & 'E:\soft\DevEco Studio\tools\hvigor\bin\hvigorw.bat' assembleHap --mode module -p product=default -p buildMode=debug --no-daemon" > "$HVIGOR_LOG" 2>&1 ) &
   local build_pid=$!
   ( sleep "$TIMEOUT_SEC" && kill "$build_pid" 2>/dev/null && echo "[pre-commit] TIMEOUT: build exceeded ${TIMEOUT_SEC}s" ) &
   local timer_pid=$!
@@ -36,6 +39,7 @@ build_once() {
   wait "$timer_pid" 2>/dev/null
   return $rc
 }
+
 
 echo "[pre-commit] compiling (timeout ${TIMEOUT_SEC}s)..."
 build_once
@@ -48,6 +52,9 @@ if [ "$RESULT" -ne 0 ]; then
 fi
 
 if [ "$RESULT" -ne 0 ]; then
+  echo "[pre-commit] ---- hvigor output (last 30 lines) ----"
+  tail -30 "$HVIGOR_LOG" 2>/dev/null || true
+  echo "[pre-commit] ---- end ----"
   echo "[pre-commit] FAIL: compilation failed (exit $RESULT). Commit blocked."
   echo "[pre-commit] Fix compile errors, then retry: git commit"
   exit 1
