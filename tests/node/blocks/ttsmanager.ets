@@ -842,6 +842,9 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 import { TTSManager } from '../../../entry/src/main/ets/common/TTSManager';
 import { TtsState } from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
+  // UT 不等待真实的重建就绪延迟（生产 500ms），置 0 让断言保持同步
+  TTSManager.getInstance().rebuildSettleMs = 0;
+
   describe('TTSStartWatchdogTest', () => {
     // 2026-10-26事故(_briefs/14_tts_rebuild.md): 引擎哑死自动重建 — 行为级UT。
     // 事故: 系统TTS引擎长时间后台播放后回调链冻结(连onStart都不来), doSpeak重试无效,
@@ -1130,7 +1133,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         };
       };
       tts.speak('段一\n段二\n段三'); // IDLE → 同步doSpeak chunk0 on engine1
-      realListener.onComplete('c0', { type: 1 }); // 推进到chunk1, doSpeak '段二' on engine1
+      realListener.onComplete(tts.requestId, { type: 1 }); // 推进到chunk1（reqId 必须匹配当前请求）
       await sleep(20); // engine1 onStart到达 → watchdog撤防
       expect(2).assertEqual(speaks1.length);   // sanity: chunk0+chunk1已在engine1读过
       expect(1).assertEqual(tts.targetChunk);  // sanity: 当前chunk1

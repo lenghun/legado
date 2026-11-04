@@ -15,6 +15,9 @@ const DOMAIN = 0x9902;
 const MAX_CHUNK_LENGTH = 8000;
 const SPEED_KEY = 'tts_speed';
 const STOP_SETTLE_MS = 300;
+// 重建引擎后到下发 speak 的等待：新建的在线引擎立刻喂文本会被回一条极短的"完成"
+// （2026-11-05 真机实测：87 字 495ms 报完成 → 跳段），先让它就绪。
+const REBUILD_SETTLE_MS = 200;
 const START_WATCHDOG_MS = 4000; // doSpeak→onStart正常<200ms，4秒=30倍余量（_briefs/14）
 const MS_PER_CHAR = 300; // 1x语速每字约300ms（与AVSession进度估算同源），推进看门狗时长预算的单位
 const PROGRESS_CHECK_MS = 5000; // 推进看门狗巡检周期
@@ -65,6 +68,8 @@ export class TTSManager {
   private chapterCompleteCallback: (() => void) | null = null;
   private needPrevChapterCallback: (() => void) | null = null;
   private requestId: string = '';
+  /** 重建引擎后到下发 speak 的等待（生产 500ms；UT 置 0 便于同步断言） */
+  private rebuildSettleMs: number = REBUILD_SETTLE_MS;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
   private nextChunks: string[] = [];
@@ -407,7 +412,10 @@ export class TTSManager {
     const chars = chunkText.length;
     const head = chunkText.substring(0, 16).replace(/\s+/g, '');
     const elapsed = this.lastChunkStartTs > 0 ? (Date.now() - this.lastChunkStartTs) : -1;
-    const expect = chars * MS_PER_CHAR;
+    // 预算必须按当前语速折算，否则 2 倍速下"完整读完"的 ratio 只有 ~50%，
+    // SUSPECT_SHORT 会全部误报（真机实测：62 字播 7012ms 被标 38%）
+    const safeSpeed: number = this.speed > 0 ? this.speed : 1;
+    const expect = Math.round(chars * MS_PER_CHAR / safeSpeed);
     const ratio = (elapsed >= 0 && expect > 0) ? Math.round(elapsed * 100 / expect) : -1;
     const verdict = (elapsed >= 0 && expect > 0 && elapsed * 100 / expect < 40) ? 'SUSPECT_SHORT' : 'ok';
     return `reqId=${reqId} chunk=${this.targetChunk}/${this.chunks.length} chars=${chars} elapsed=${elapsed}ms expect=${expect}ms ratio=${ratio}% ${verdict} head="${head}"`;
@@ -424,6 +432,11 @@ export class TTSManager {
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         if (response.type === 0) { return; } // 合成完成，忽略
         if (this.rebuilding) { FileLogger.getInstance().log(TAG, `onComplete ignored (rebuilding) reqId=${reqId}`); return; }
+        if (reqId !== this.requestId) {
+          // 2026-11-05 审计：旧请求的迟到完成不能算到当前段头上（此前只有 onError 有这层校验）
+          FileLogger.getInstance().log(TAG, `onComplete ignored (stale reqId=${reqId} current=${this.requestId})`);
+          return;
+        }
         FileLogger.getInstance().logCritical(TAG, `onComplete type=1 state=${this.machineState} isListening=${this.isListening} ${this.describeProgress(reqId)}`);
         const d = dispatchCallback(this.machineState, 'onComplete', this.isListening);
         FileLogger.getInstance().logCritical(TAG, `onComplete → ${d.action} (${d.reason})`);
@@ -437,6 +450,11 @@ export class TTSManager {
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
         if (this.rebuilding) { FileLogger.getInstance().log(TAG, `onStop ignored (rebuilding) reqId=${reqId}`); return; }
+        if (reqId !== this.requestId) {
+          // 2026-11-05 审计：旧请求的 onStop 不能打断当前段（真机实测会出现 -1 的 stop 打在 -2 的请求上）
+          FileLogger.getInstance().log(TAG, `onStop ignored (stale reqId=${reqId} current=${this.requestId})`);
+          return;
+        }
         FileLogger.getInstance().logCritical(TAG, `onStop type=${response.type} state=${this.machineState} isListening=${this.isListening} currentReqId=${this.requestId} ${this.describeProgress(reqId)}`);
         const d = dispatchCallback(this.machineState, 'onStop', this.isListening);
         FileLogger.getInstance().logCritical(TAG, `onStop → ${d.action} (${d.reason})`);
@@ -618,6 +636,17 @@ export class TTSManager {
       return;
     }
     // 重读当前段: 越界哨兵归位/清停由speakTargetChunk内部处理, 锚点targetChunk不动
+    // 2026-11-05：先等新建引擎就绪（实测重建后立刻 speak 会拿到一条 0.5s 的假完成 → 跳段）
+    const settleToken: number = this.targetChunk;
+    await this.delay(this.rebuildSettleMs);
+    if (!this.isListening) {
+      FileLogger.getInstance().log(TAG, `[onAppBackground] user stopped during settle — skip reread`);
+      return;
+    }
+    if (this.targetChunk !== settleToken) {
+      FileLogger.getInstance().log(TAG, `[onAppBackground] chunk changed during settle (${settleToken}→${this.targetChunk}) — skip reread`);
+      return;
+    }
     this.speakTargetChunk();
     FileLogger.getInstance().logCritical(TAG, `[onAppBackground] rebuild done — reread chunk ${chunkBefore} → ${this.targetChunk}`);
     FileLogger.getInstance().logEvent('EV', 'onBackground_rebuild', '', 'LIFECYCLE', 'onBackground',
@@ -685,7 +714,14 @@ export class TTSManager {
       FileLogger.getInstance().log(TAG, `[startWatchdog] new speak consumed during rebuild — skip reread`);
       return;
     }
-    // 重读targetChunk：doSpeak重新arm watchdog；isWatchdogReread使其不重置重建预算
+    // 重读targetChunk：先等引擎就绪（同 onAppBackground，重建后立刻 speak 会拿到假完成）
+    const settleTokenW: number = this.targetChunk;
+    await this.delay(this.rebuildSettleMs);
+    if (!this.isListening || this.targetChunk !== settleTokenW) {
+      FileLogger.getInstance().log(TAG, `[startWatchdog] state changed during settle — skip reread (listening=${this.isListening} chunk=${this.targetChunk})`);
+      return;
+    }
+    // doSpeak重新arm watchdog；isWatchdogReread使其不重置重建预算
     this.isWatchdogReread = true;
     try { this.speakTargetChunk(); } finally { this.isWatchdogReread = false; }
   }
@@ -695,6 +731,11 @@ export class TTSManager {
    * 而 14 号事故实锤的失效形态是「onStart 之后死寂」——那一刻它已经撤防了。
    * 这里补的正是"已经开始读、却再也不推进"这一段：按本段字数算时长预算，超了才升级。
    */
+  /** 重建后的引擎就绪等待（Promise 包装 setTimeout，不阻塞 UI 线程） */
+  private delay(ms: number): Promise<void> {
+    return new Promise<void>((resolve: () => void) => { setTimeout(() => { resolve(); }, ms); });
+  }
+
   private armProgressWatchdog(): void {
     if (this.progressTimerId !== -1) { return; }
     this.progressTimerId = setInterval(() => { this.checkProgress(); }, PROGRESS_CHECK_MS) as number;
