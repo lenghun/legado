@@ -126,7 +126,6 @@ struct ReaderPage {
       FileLogger.getInstance().log(TAG, `[onChapterComplete] → handlePageComplete currentPage=${this.currentPage}/${this.totalPages} currentIdx=${this.currentIdx}/${this.params.totalChapters} isListening=${this.isListening} autoContinue=${this.autoContinue}`);
       this.handlePageComplete();
     });
-    this.tts.onNeedPrevChapter(() => { this.handleNeedPrevChapter(); });
     // 2026-11-02审计A3/B1：自动恢复放弃时必须收尾，否则 UI 与通知栏仍显示"播放中"而实际无声
     this.tts.onAbort((reason: string) => {
       FileLogger.getInstance().logCritical(TAG, `[TTS abort] ${reason}`);
@@ -190,7 +189,7 @@ struct ReaderPage {
     FileLogger.getInstance().log(TAG, `[aboutToDisappear] isAlive→false ch=${this.currentIdx} isListening=${this.isListening}`);
     this.isAlive = false; this.stopSleepTimer();
     if (this.fontCommitTimer >= 0) { clearTimeout(this.fontCommitTimer); this.fontCommitTimer = -1; }
-    this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {}); this.tts.onNeedPrevChapter(() => {});
+    this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {});
   }
 
   async loadContent() {
@@ -276,27 +275,6 @@ struct ReaderPage {
     } else { this.autoContinue = false; this.isListening = false; this.statusMsg = '本书已读完'; }
   }
 
-  /**
-   * handleNeedPrevChapter: stepBack到targetChunk==0时，跨章回退到上一章末页。
-   * 与手动翻页（flipLeft听书跨章分支）走同一条 flipToPage 明路：
-   * 清空当前朗读 → 加载上一章 → 定位末页 → wasListening时flipToPage(末页文本)从头读，
-   * 读完自然走 onChunkComplete → chapterComplete → handlePageComplete 翻章/翻页续读。
-   * 未在听（暂停态）→ 只更新页内容不播（与手动翻页暂停态一致）。
-   */
-  private handleNeedPrevChapter(): void {
-    FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] currentIdx=${this.currentIdx} → prev chapter last page (unified flipToPage path)`);
-    if (this.currentIdx <= 0) {
-      FileLogger.getInstance().log(TAG, `[handleNeedPrevChapter] already at chapter 0 — cannot go back further`);
-      return;
-    }
-    const wasListening = this.isListening;
-    if (wasListening) { this.tts.stopOnly(); }
-    this.setChapter(this.currentIdx - 1); this.preloadForward = false; this.autoContinue = false;
-    this.loadContent().then(() => {
-      this.setPage(this.totalPages - 1);
-      if (wasListening) { this.flipTtsToPage(); }
-    }).catch(() => {});
-  }
   private speakChapter(): void {
     this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage] || 0; // 朗读文本=当前页（onStateChange 同步触发前先记基准）
     FileLogger.getInstance().log(TAG, `[speakChapter] ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages} paras=${this.pageContent?.length || 0}`); speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx); }

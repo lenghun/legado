@@ -720,54 +720,6 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       return new Promise<void>((resolve) => { setTimeout(resolve, ms); });
     };
 
-    it('stepBack_crossChapter_unifiedFlipToPage_resumesPrevLastPage_thenChapterAdvance', 0, async () => {
-      // 验收#3：退后台/锁屏（在听）→ stepBack chunk0 → handleNeedPrevChapter走统一flipToPage明路
-      // → 上一章末页从头读 → 读完 chapterComplete 翻章信号必达（豁免机制已删，不再被吞）
-      const tts = TTSManager.getInstance();
-      tts.clear();
-      const speaks: string[] = [];
-      const stops: number[] = [];
-      let chapterCompletes: number = 0;
-      tts.engine = { // fake engine注入（Node层专用，验证speak/stop被调）
-        speak: (t: string): void => { speaks.push(t); },
-        stop: (): void => { stops.push(1); },
-        shutdown: (): void => {},
-        setListener: (): void => {},
-      };
-      tts.onChapterComplete((): void => { chapterCompletes++; });
-      tts.onNeedPrevChapter((): void => {
-        // ReaderPage.handleNeedPrevChapter新语义（与flipLeft听书跨章分支同构）：
-        // stopOnly → setChapter(-1) → loadContent（首行pause+clear）→ .then(setPage末页+flipToPage从头读)
-        tts.stopOnly();
-        tts.pause(); tts.clear(); // loadContent首行
-        Promise.resolve().then((): void => {
-          tts.flipToPage('上一章末页段一\n上一章末页段二');
-        });
-      });
-      tts.speak('本章段一\n本章段二'); // 后台前正常朗读chunk0
-      expect(1).assertEqual(speaks.length);
-      expect('本章段一').assertEqual(speaks[0]);
-      tts.stepBack(); // onBackground：chunk0 → 跨章回退，回调异步走flipToPage明路
-      await sleep(400); // loadContent异步完成时序（flipToPage自带settle协议）
-      expect(true).assertEqual(stops.length >= 1); // 旧请求被engine.stop()停稳
-      expect(2).assertEqual(speaks.length); // 上一章末页从头读：恰好多一次speak
-      expect('上一章末页段一').assertEqual(speaks[1]); // 读的是新位置第0段（非续播中间段）
-      expect(0).assertEqual(tts.getCurrentChunk());
-      expect(2).assertEqual(tts.getTotalChunks());
-      expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
-      expect(true).assertEqual(tts.isCurrentlyListening());
-      tts.onChunkComplete(); // 末页段一读完 → 段二
-      expect('上一章末页段二').assertEqual(speaks[2]);
-      tts.onChunkComplete(); // 末页读完 → chapterComplete翻章信号（handlePageComplete正常推进，无豁免）
-      expect(1).assertEqual(chapterCompletes);
-      expect(false).assertEqual(tts.isCurrentlyListening());
-      expect(TtsState.IDLE).assertEqual(tts.getMachineState());
-      tts.onNeedPrevChapter((): void => {}); // 复位回调，避免污染单例后续用例
-      tts.onChapterComplete((): void => {});
-      tts.shutdown();
-      tts.clear();
-    });
-
     it('manualFlipLeft_crossChapter_prevLastPage_readsFromStart_completesToChapterAdvance', 0, async () => {
       // 验收#1：手动翻上一章（在听）= 清空当前朗读 → 上章末页从头读 → 读完自动翻章续读
       const tts = TTSManager.getInstance();
@@ -891,7 +843,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       tts.recreateEngine = async (): Promise<void> => {
         rebuilds++;
         tts.engine.shutdown(); // 真实recreateEngine第一阶段：shutdown旧引擎
-        tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart('r2', { sampleRate: 16000 }); });
+        tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart(tts.requestId, { sampleRate: 16000 }); });
       };
       tts.speak('段一\n段二'); // doSpeak段一 → arm watchdog(40ms)
       expect(1).assertEqual(speaks1.length);
@@ -923,7 +875,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       tts.engine = makeMuteEngine(speaks, shutdowns); // 哑引擎，但测试手动补发onStart
       tts.recreateEngine = async (): Promise<void> => { rebuilds++; };
       tts.speak('段一\n段二'); // doSpeak → arm(40ms)
-      realListener.onStart('r1', { sampleRate: 16000 }); // 引擎真活信号到达 → disarm
+      realListener.onStart(tts.requestId, { sampleRate: 16000 }); // 引擎真活信号到达 → disarm
       await sleep(150); // watchdog窗口早已过
       expect(0).assertEqual(rebuilds);         // 未触发重建
       expect(0).assertEqual(shutdowns.length); // 引擎未被销毁
@@ -982,7 +934,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         tts.engine = null; // 真实recreateEngine中间态：旧引擎已销毁、新引擎未就绪
         return new Promise<void>((resolve) => {
           releaseRebuild = (): void => {
-            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart('r4', { sampleRate: 16000 }); });
+            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart(tts.requestId, { sampleRate: 16000 }); });
             resolve();
           };
         });
@@ -1021,7 +973,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         tts.engine = null;
         return new Promise<void>((resolve) => {
           releaseRebuild = (): void => {
-            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart('r5', { sampleRate: 16000 }); });
+            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart(tts.requestId, { sampleRate: 16000 }); });
             resolve();
           };
         });
@@ -1060,7 +1012,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         tts.engine = null;
         return new Promise<void>((resolve) => {
           releaseSpeak = (): void => {
-            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart('r6', { sampleRate: 16000 }); });
+            tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart(tts.requestId, { sampleRate: 16000 }); });
             // 模拟init()的pendingText通道：重建窗口期间的speak请求在引擎就绪后开读
             if (tts.pendingText !== '') {
               const t: string = tts.pendingText;
@@ -1118,7 +1070,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       let creates: number = 0;
       const realListener = tts.createListener();
       tts.engine = {
-        speak: (t: string): void => { speaks1.push(t); setTimeout((): void => { realListener.onStart('e1', { sampleRate: 16000 }); }, 5); },
+        speak: (t: string): void => { speaks1.push(t); setTimeout((): void => { realListener.onStart(tts.requestId, { sampleRate: 16000 }); }, 5); },
         stop: (): void => {},
         shutdown: (): void => { shutdowns.push(1); },
         setListener: (_l: object): void => {},
@@ -1126,7 +1078,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       tts.createSystemEngine = async (): Promise<object> => {
         creates++;
         return {
-          speak: (t: string): void => { speaks2.push(t); setTimeout((): void => { realListener.onStart('e2', { sampleRate: 16000 }); }, 5); },
+          speak: (t: string): void => { speaks2.push(t); setTimeout((): void => { realListener.onStart(tts.requestId, { sampleRate: 16000 }); }, 5); },
           stop: (): void => {},
           shutdown: (): void => { shutdowns.push(2); },
           setListener: (_l: object): void => {},
@@ -1198,7 +1150,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         return new Promise<object>((resolve) => {
           releaseEngine2 = (): void => {
             resolve({
-              speak: (t: string): void => { speaks2.push(t); setTimeout((): void => { realListener.onStart('e2', { sampleRate: 16000 }); }, 5); },
+              speak: (t: string): void => { speaks2.push(t); setTimeout((): void => { realListener.onStart(tts.requestId, { sampleRate: 16000 }); }, 5); },
               stop: (): void => {},
               shutdown: (): void => { shutdowns.push(2); },
               setListener: (_l: object): void => {},
