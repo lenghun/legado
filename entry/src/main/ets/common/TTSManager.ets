@@ -398,18 +398,33 @@ export class TTSManager {
     }
   }
 
+  /**
+   * 观测用：算本段"实际播了多久 vs 按字数预期多久"。
+   * 只用于日志取证（后台回来是否被误报为完成），不参与任何决策。
+   */
+  private describeProgress(reqId: string): string {
+    const chunkText = (this.targetChunk >= 0 && this.targetChunk < this.chunks.length) ? this.chunks[this.targetChunk] : '';
+    const chars = chunkText.length;
+    const head = chunkText.substring(0, 16).replace(/\s+/g, '');
+    const elapsed = this.lastChunkStartTs > 0 ? (Date.now() - this.lastChunkStartTs) : -1;
+    const expect = chars * MS_PER_CHAR;
+    const ratio = (elapsed >= 0 && expect > 0) ? Math.round(elapsed * 100 / expect) : -1;
+    const verdict = (elapsed >= 0 && expect > 0 && elapsed * 100 / expect < 40) ? 'SUSPECT_SHORT' : 'ok';
+    return `reqId=${reqId} chunk=${this.targetChunk}/${this.chunks.length} chars=${chars} elapsed=${elapsed}ms expect=${expect}ms ratio=${ratio}% ${verdict} head="${head}"`;
+  }
+
   private createListener(): textToSpeech.SpeakListener {
     return {
       onStart: (reqId: string, response: textToSpeech.StartResponse) => {
         this.disarmStartWatchdog(); // 引擎真活信号到达 → 撤除哑死守护
         this.lastChunkStartTs = Date.now(); // 推进看门狗起算点：此刻起按字数预算判超时
-        FileLogger.getInstance().log(TAG, `onStart reqId=${reqId} sr=${response.sampleRate}`);
+        FileLogger.getInstance().log(TAG, `onStart sr=${response.sampleRate} ${this.describeProgress(reqId)}`);
         this.notifyState();
       },
       onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
         if (response.type === 0) { return; } // 合成完成，忽略
         if (this.rebuilding) { FileLogger.getInstance().log(TAG, `onComplete ignored (rebuilding) reqId=${reqId}`); return; }
-        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 reqId=${reqId} state=${this.machineState} targetChunk=${this.targetChunk} isListening=${this.isListening}`);
+        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 state=${this.machineState} isListening=${this.isListening} ${this.describeProgress(reqId)}`);
         const d = dispatchCallback(this.machineState, 'onComplete', this.isListening);
         FileLogger.getInstance().logCritical(TAG, `onComplete → ${d.action} (${d.reason})`);
         if (d.action === 'advance') {
@@ -422,7 +437,7 @@ export class TTSManager {
       },
       onStop: (reqId: string, response: textToSpeech.StopResponse) => {
         if (this.rebuilding) { FileLogger.getInstance().log(TAG, `onStop ignored (rebuilding) reqId=${reqId}`); return; }
-        FileLogger.getInstance().logCritical(TAG, `onStop reqId=${reqId} type=${response.type} state=${this.machineState} targetChunk=${this.targetChunk} isListening=${this.isListening} currentReqId=${this.requestId}`);
+        FileLogger.getInstance().logCritical(TAG, `onStop type=${response.type} state=${this.machineState} isListening=${this.isListening} currentReqId=${this.requestId} ${this.describeProgress(reqId)}`);
         const d = dispatchCallback(this.machineState, 'onStop', this.isListening);
         FileLogger.getInstance().logCritical(TAG, `onStop → ${d.action} (${d.reason})`);
         if (d.action === 'replay') {
