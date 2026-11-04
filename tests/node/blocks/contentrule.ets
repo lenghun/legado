@@ -43,10 +43,12 @@ describe('ContentRuleSupport', () => {
     expect(r.reason.indexOf('@js:') > -1).assertEqual(true);
   });
 
-  it('json_prefix_unsupported_not_confused_with_js', 0, () => {
+  it('json_prefix_now_supported_and_not_confused_with_js', 0, () => {
+    // @json:/@JSon: 已支持（引擎转成 JSONPath）；关键是不能被当成 @js: 脚本
     const r = analyzeContentRule(jsonSource('@JSon:$.data.content'));
-    expect(false).assertEqual(r.supported);
-    expect(true).assertEqual(r.reason.indexOf('@json:') >= 0);
+    expect(true).assertEqual(r.supported);
+    expect('').assertEqual(r.reason);
+    expect(false).assertEqual(isContentRuleScripted(jsonSource('@JSon:$.data.content')));
   });
 
   it('scripted_only_covers_script_class', 0, () => {

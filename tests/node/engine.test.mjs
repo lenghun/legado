@@ -307,3 +307,43 @@ describe('LiteralLinkRule（A 类源）', () => {
     expect(1).assertEqual(calls);
   });
 });
+
+// ---------------------------------------------------------------------------
+// @json: 前缀（大小写不敏感）—— 声明式 JSONPath，不能被当成 @js: 脚本
+// ---------------------------------------------------------------------------
+describe('AtJsonPrefix', () => {
+  const data = {
+    data: { content: '正文A', body: '正文B', list: [{ c: 'x1' }, { c: 'x2' }] },
+    other: { body: '正文C' },
+  };
+
+  it('atjson_lowercase_path', 0, () => {
+    expect('正文A').assertEqual(String(engine.applyRule(data, '@json:$.data.content')));
+  });
+
+  it('atjson_uppercase_variant', 0, () => {
+    expect('正文A').assertEqual(String(engine.applyRule(data, '@JSon:$.data.content')));
+  });
+
+  it('atjson_without_dollar', 0, () => {
+    expect('正文A').assertEqual(String(engine.applyRule(data, '@json:data.content')));
+  });
+
+  it('atjson_deep_scan', 0, () => {
+    expect('正文B\n正文C').assertEqual(String(engine.applyRule(data, '@json:$..body')));
+  });
+
+  it('atjson_wildcard', 0, () => {
+    expect('x1\nx2').assertEqual(String(engine.applyRule(data, '@json:$.data.list[*].c')));
+  });
+
+  it('atjson_with_regex_chain', 0, () => {
+    expect('A').assertEqual(String(engine.applyRule(data, '@json:$.data.content##正文')));
+  });
+
+  it('atjs_still_script_not_json', 0, () => {
+    // @js: 仍是脚本（不执行意味着走 eval → 这里只断言两条前缀不会混淆）
+    expect(true).assertEqual(/^@json:/i.test('@JSon:$.data.content'));
+    expect(false).assertEqual(/^@json:/i.test('@js:$.data.content'));
+  });
+});

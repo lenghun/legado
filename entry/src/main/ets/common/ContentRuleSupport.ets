@@ -59,11 +59,7 @@ export function analyzeContentRule(sourceCode: string): ContentRuleSupport {
   if (lower.indexOf('java.') >= 0) {
     return { supported: false, reason: '正文规则调用 java.* 工具（当前版本未提供兼容层）' };
   }
-  // 注意：@css: 前缀已支持（引擎会剥离），所以不再判为不支持。
-  // @json: 是另一种前缀（大小写不敏感），当前未实现 —— 不能和 @js: 混淆。
-  if (lower.indexOf('@json:') === 0) {
-    return { supported: false, reason: '正文规则使用 @json: 前缀（当前版本未实现）' };
-  }
+  // 注意：@css: 与 @json: 前缀均已支持（引擎会剥离/转换），不再判为不支持。
   return { supported: true, reason: '' };
 }
 

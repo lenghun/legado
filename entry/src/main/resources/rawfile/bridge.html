@@ -187,6 +187,13 @@ window._legadoEngine = (function() {
     if (selector.indexOf('@css:') === 0) {
       selector = selector.substring(5).trim();
     }
+    // @json: 前缀（大小写不敏感）：显式声明「按 JSONPath 解析」。
+    // 与 @js: 是两回事，必须先判，否则 @JSon: 会被误当成脚本。
+    if (/^@json:/i.test(selector)) {
+      var jp = selector.substring(6).trim();
+      if (jp.charAt(0) !== '$') { jp = '$.' + jp.replace(/^\./, ''); }
+      selector = jp;
+    }
 
     if (selector.startsWith('@js:')) {
       result = (function() { return eval(selector.substring(4)); })();
