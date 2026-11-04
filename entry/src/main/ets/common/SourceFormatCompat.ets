@@ -39,14 +39,21 @@ export function splitMergedChapters(list: ChapterItem[]): ChapterItem[] {
     if (item.name.includes('\n') && item.url.includes('\n')) {
       const names = item.name.split('\n').filter((s: string) => s.trim().length > 0);
       const urls = item.url.split('\n').filter((s: string) => s.trim().length > 0);
-      if (names.length > 1 && names.length === urls.length) {
+      // 原来要求 name/url 数量完全相等才拆，差一条就整条放弃（目录退化成 1 章、URL 是拼串 → 请求 414）。
+      // 改为按 min 对齐拆，多余项丢弃并记日志：数量差通常来自尾部多出来的"下一页"之类链接。
+      if (names.length > 1 && urls.length > 1) {
+        if (names.length !== urls.length) {
+          hilog.info(DOMAIN, TAG, 'splitMergedChapters: count mismatch name=%{public}d url=%{public}d, align to min',
+            names.length, urls.length);
+        }
+        const pairCount = Math.min(names.length, urls.length);
         let baseUrl = '';
         const firstUrl = urls[0].trim();
         if (firstUrl.startsWith('http://') || firstUrl.startsWith('https://')) {
           const match = firstUrl.match(/^https?:\/\/[^\/]+/);
           if (match) baseUrl = match[0];
         }
-        for (let i = 0; i < names.length; i++) {
+        for (let i = 0; i < pairCount; i++) {
           let url = urls[i].trim();
           if (baseUrl && url.startsWith('/') && !url.startsWith('http')) {
             url = baseUrl + url;

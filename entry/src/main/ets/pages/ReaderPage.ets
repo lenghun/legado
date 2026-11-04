@@ -1,8 +1,10 @@
-﻿import { router, window } from '@kit.ArkUI';
+import { router, window } from '@kit.ArkUI';
 import { BookSourceEngine, ChapterItem } from '../common/BookSourceEngine';
 import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { sanitizeChapterHtml } from '../common/HtmlSanitizer';
+import { emptyContentHint } from '../common/ContentRuleSupport';
+import { validateChapterText, isExternalLinkOnly } from '../common/ContentValidator';
 import { SleepTimerHelper } from '../common/SleepTimerHelper';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
@@ -207,7 +209,26 @@ struct ReaderPage {
       }
       if (!this.isAlive) { FileLogger.getInstance().log(TAG, `[loadContent] abort isAlive=false ch=${this.currentIdx}`); return; }
       FileLogger.getInstance().log(TAG, `[loadContent] ok ch=${this.currentIdx} len=${text.length} src=${this.params.sourceCode}`);
-      text = sanitizeChapterHtml(text); this.content = text;
+      text = sanitizeChapterHtml(text);
+      // A 类源（正文就是章节链接）：不能拿去朗读，否则 TTS 会把 URL 一字一句念出来
+      if (isExternalLinkOnly(text)) {
+        this.errorMsg = `本章是外部链接（音视频/下载），当前版本不朗读链接章节：\n${text.trim()}`;
+        FileLogger.getInstance().logCritical(TAG, `[loadContent] LINK_ONLY ch=${this.currentIdx} url=${text.trim()}`);
+        text = '';
+      }
+      // 空正文 / 反爬页：不再静默渲染空白，给出可解释的原因
+      const verdictNow = validateChapterText(text);
+      if (this.errorMsg) {
+        // 链接型已在上面给出更贴切的提示，不再被「空正文」文案覆盖
+      } else if (!text.trim()) {
+        this.errorMsg = this.params.sourceCode === 'local'
+          ? '本地文件该章为空' : emptyContentHint(this.params.sourceCode);
+        FileLogger.getInstance().logCritical(TAG, `[loadContent] EMPTY ch=${this.currentIdx} → ${this.errorMsg}`);
+      } else if (!verdictNow.ok) {
+        this.errorMsg = `正文疑似反爬/错误页（${verdictNow.reason}），可重试或换源`;
+        FileLogger.getInstance().logCritical(TAG, `[loadContent] SUSPECT ch=${this.currentIdx} reason=${verdictNow.reason}`);
+      }
+      this.content = text;
       this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
       const chName = this.params.chapterList[this.currentIdx].name;
       this.paragraphs.unshift((this.params.sourceCode === 'local' || chName.startsWith('第')) ? chName : `第${this.currentIdx + 1}章 ${chName}`);

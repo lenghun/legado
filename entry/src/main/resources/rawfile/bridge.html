@@ -182,11 +182,17 @@ window._legadoEngine = (function() {
     var selector = segs[0];
     var result;
 
+    // @css: 前缀：Legado 用它显式声明「这条按 CSS 解析」。原实现没剥离，
+    // 整串被当成选择器 → 静默取空。剥掉后按普通 CSS 处理。
+    if (selector.indexOf('@css:') === 0) {
+      selector = selector.substring(5).trim();
+    }
+
     if (selector.startsWith('@js:')) {
       result = (function() { return eval(selector.substring(4)); })();
     } else if (selector.startsWith('{{') && selector.endsWith('}}')) {
       result = applyTemplate(root, selector);
-    } else if (selector.startsWith('$.')) {
+    } else if (selector.startsWith('$')) {
       result = applyJsonPath(root, selector);
     } else if (typeof root === 'string') {
       result = root; // raw text, just apply regex
@@ -315,16 +321,95 @@ window._legadoEngine = (function() {
     return texts.join('\n');
   }
 
+  // JSONPath：
+  //   $.a.b          原语义（逐字保留，保证已经能跑的源输出不变）
+  //   $..a           递归深扫：找所有同名 key
+  //   a[0] / a[*]    数组下标 / 通配
+  // 多值结果用 \n 连接；对象值转 JSON 字符串。
   function applyJsonPath(obj, path) {
     if (!obj || !path) return '';
-    // Simple $.field.subfield support
-    var parts = path.replace(/^\$\./, '').split('.');
-    var cur = obj;
-    for (var p of parts) {
-      if (cur == null) return '';
-      cur = cur[p];
+    var p = String(path).trim();
+
+    // 兼容路径：不含深扫、不含下标的规则走原实现（零行为变化）
+    if (p.indexOf('$..') !== 0 && p.indexOf('[') < 0) {
+      var parts = p.replace(/^\$\./, '').split('.');
+      var cur = obj;
+      for (var q of parts) {
+        if (cur == null) return '';
+        cur = cur[q];
+      }
+      return cur != null ? String(cur) : '';
     }
-    return cur != null ? String(cur) : '';
+
+    var deep = p.indexOf('$..') === 0;
+    var rest = deep ? p.substring(3) : p.replace(/^\$/, '');
+    var tokens = [];
+    var buf = '';
+    for (var i = 0; i < rest.length; i++) {
+      var ch = rest.charAt(i);
+      if (ch === '.') {
+        if (buf) { tokens.push(buf); buf = ''; }
+      } else if (ch === '[') {
+        if (buf) { tokens.push(buf); buf = ''; }
+        var close = rest.indexOf(']', i);
+        if (close < 0) { buf += ch; continue; }
+        tokens.push(rest.substring(i, close + 1));
+        i = close;
+      } else {
+        buf += ch;
+      }
+    }
+    if (buf) tokens.push(buf);
+    if (!tokens.length) return obj != null ? String(obj) : '';
+
+    function walk(node, idx) {
+      if (node == null) return [];
+      if (idx >= tokens.length) return [node];
+      var t = tokens[idx];
+      if (t === '[*]') {
+        if (!Array.isArray(node)) return [];
+        var acc = [];
+        for (var k = 0; k < node.length; k++) acc = acc.concat(walk(node[k], idx + 1));
+        return acc;
+      }
+      var m = t.match(/^\[(\d+)\]$/);
+      if (m) {
+        if (!Array.isArray(node)) return [];
+        var ix = parseInt(m[1], 10);
+        return ix < node.length ? walk(node[ix], idx + 1) : [];
+      }
+      if (typeof node !== 'object') return [];
+      return walk(node[t], idx + 1);
+    }
+
+    var found = [];
+    if (deep) {
+      var key = tokens[0];
+      var rec = function(node) {
+        if (node == null || typeof node !== 'object') return;
+        if (Array.isArray(node)) {
+          for (var a = 0; a < node.length; a++) rec(node[a]);
+          return;
+        }
+        for (var kk in node) {
+          if (!Object.prototype.hasOwnProperty.call(node, kk)) continue;
+          if (kk === key) found = found.concat(walk(node[kk], 1));
+          rec(node[kk]);
+        }
+      };
+      rec(obj);
+    } else {
+      found = walk(obj, 0);
+    }
+    if (!found.length) return '';
+    var out = [];
+    for (var f = 0; f < found.length; f++) {
+      var v = found[f];
+      if (v == null) continue;
+      out.push(typeof v === 'object' ? JSON.stringify(v) : String(v));
+    }
+    if (!out.length) return '';
+    return out.length === 1 ? out[0] : out.join('\n');
   }
 
   function applyTemplate(root, tpl) {
@@ -343,6 +428,210 @@ window._legadoEngine = (function() {
     if (relative.startsWith('//')) return b.protocol + relative;
     if (relative.startsWith('/')) return b.origin + relative;
     return b.origin + '/' + relative;
+  }
+
+  // ==========================================================================
+  // 方案C：正文「数据形态」后处理（只处理我们取回来的数据，不执行源脚本）
+  //   触发条件：规则取不到正文（空串）→ 从页面找线索；或取到的是图片URL列表/base64
+  //   护栏：递归深度 ≤ 3、额外请求 ≤ 2，任何异常都回退原值
+  // ==========================================================================
+  var SNIFF_ENABLED = true;
+  var SNIFF_MAX_DEPTH = 3;
+  var SNIFF_MAX_FETCH = 2;
+  var SNIFF_PROSE_MIN_RATIO = 0.30; // 去标签后汉字占比阈值
+
+  function sniffStripTags(s) {
+    return String(s == null ? '' : s)
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/p>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#\d+;/g, '');
+  }
+  function sniffCjkRatio(s) {
+    var t = sniffStripTags(s).replace(/\s+/g, '');
+    if (!t) return 0;
+    var m = t.match(/[\u4e00-\u9fa5]/g);
+    return (m ? m.length : 0) / t.length;
+  }
+  function sniffIsProse(s) {
+    var t = sniffStripTags(s).replace(/\s+/g, '');
+    if (t.length < 40) return false;
+    var cjk = (t.match(/[\u4e00-\u9fa5]/g) || []).length;
+    var letters = (t.match(/[A-Za-z]/g) || []).length;
+    var cjkRatio = cjk / t.length;
+    var letterRatio = letters / t.length;
+    // 中英文正文都认；但纯符号/乱码不算
+    if (cjkRatio < SNIFF_PROSE_MIN_RATIO && letterRatio < 0.5) return false;
+    // 导航/设置/登录面板的判别（空壳页最容易骗过长度与汉字比例）
+    if (sniffUiHits(s) >= 4) return false;
+    // 正文是「一段段」的，导航是一堆短标签拼起来的
+    var paraTags = (String(s).match(/<p[\s>]/gi) || []).length;
+    var blankLines = (String(s).match(/\n\s*\n/g) || []).length;
+    return paraTags >= 2 || blankLines >= 2 || t.length >= 200;
+  }
+  var SNIFF_UI_WORDS = ['目录', '书架', '设置', '登录', '注册', '上一章', '下一章', '返回',
+    '首页', '投票', '评论', '阅读主题', '字体大小', '页面宽度', '保存', '扫码', '加入书架',
+    '阅读进度', '换源', '书签', '打赏', '章节列表'];
+  function sniffUiHits(s) {
+    var t = sniffStripTags(s);
+    var n = 0;
+    for (var i = 0; i < SNIFF_UI_WORDS.length; i++) {
+      if (t.indexOf(SNIFF_UI_WORDS[i]) >= 0) n++;
+    }
+    return n;
+  }
+  function sniffIsMediaUrl(s) {
+    return /\.(mp3|m4a|aac|wav|flac|mp4|m3u8|jpg|jpeg|png|webp|gif|bmp|avif)(\?|#|$)/i.test(String(s || '').trim());
+  }
+  function sniffIsUrl(s) {
+    var t = String(s || '').trim();
+    if (!t || t.length > 500 || /\s/.test(t)) return false;
+    return /^(https?:\/\/|\/\/)/i.test(t) || /^\/[A-Za-z0-9_\-./?%&=:]*$/.test(t);
+  }
+  function sniffIsMediaList(s) {
+    var lines = String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!lines.length) return false;
+    return lines.every(function (l) {
+      return /^(https?:\/\/|\/\/)/i.test(l) && /\.(jpg|jpeg|png|webp|gif|bmp|avif)(\?|#|$)/i.test(l);
+    });
+  }
+  function sniffWrapImages(s) {
+    return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean)
+      .map(function (u) { return '<img src="' + u + '">'; }).join('\n');
+  }
+  function sniffIsBase64(s) {
+    var t = String(s || '').replace(/\s+/g, '');
+    return t.length >= 64 && /^[A-Za-z0-9+/=]+$/.test(t);
+  }
+  function sniffB64Decode(s) {
+    try {
+      var raw = atob(String(s).replace(/\s+/g, ''));
+      try { return decodeURIComponent(escape(raw)); } catch (e) { return raw; }
+    } catch (e) { return ''; }
+  }
+  // 在 JSON 里挑「最长且最像正文」的字符串（长度 × 汉字占比）
+  function sniffPickText(obj, depth) {
+    if (obj == null || depth > 6) return '';
+    if (typeof obj === 'string') return obj;
+    var best = '';
+    var bestScore = -1;
+    var keys = Array.isArray(obj) ? obj.map(function (_, i) { return i; }) : Object.keys(obj);
+    for (var i = 0; i < keys.length; i++) {
+      var v = obj[keys[i]];
+      var s = (typeof v === 'object') ? sniffPickText(v, depth + 1) : (typeof v === 'string' ? v : '');
+      if (!s) continue;
+      var plain = sniffStripTags(s).replace(/\s+/g, '');
+      if (plain.length < 40) continue;
+      var score = plain.length * (0.2 + sniffCjkRatio(s));
+      if (score > bestScore) { bestScore = score; best = s; }
+    }
+    return best;
+  }
+
+  async function sniffResolve(raw, ctx) {
+    if (!SNIFF_ENABLED || !ctx || ctx.depth > SNIFF_MAX_DEPTH) return String(raw == null ? '' : raw);
+    var v = String(raw == null ? '' : raw);
+    var next = { depth: ctx.depth + 1, fetched: ctx.fetched, chapUrl: ctx.chapUrl, header: ctx.header };
+
+    // 图片 URL 列表 → <img>（图集/漫画源）
+    if (sniffIsMediaList(v)) return sniffWrapImages(v);
+
+    var trimmed = v.trim();
+    // JSONP：cb({...}) / cb({...});
+    if (trimmed.charAt(0) !== '{' && trimmed.charAt(0) !== '[') {
+      var jm = trimmed.match(/^[A-Za-z_$][\w$.]*\s*\(\s*([\[{][\s\S]*[\]}])\s*\)\s*;?\s*$/);
+      if (jm) return sniffResolve(jm[1], next);
+    }
+    // JSON → 挑最长正文串
+    if (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[') {
+      try {
+        var picked = sniffPickText(JSON.parse(trimmed), 0);
+        if (picked) return sniffResolve(picked, next);
+      } catch (e) {}
+    }
+    // 单个链接（非媒体直链）→ 再请求一次
+    if (sniffIsUrl(trimmed) && !sniffIsMediaUrl(trimmed) && ctx.fetched < SNIFF_MAX_FETCH) {
+      try {
+        var got = await legado.http.get(fullUrl(ctx.chapUrl, trimmed), ctx.header);
+        return sniffResolve(got, { depth: ctx.depth + 1, fetched: ctx.fetched + 1, chapUrl: ctx.chapUrl, header: ctx.header });
+      } catch (e2) {}
+    }
+    // base64 密文 → 解码后若像正文才采纳
+    if (sniffIsBase64(trimmed)) {
+      var dec = sniffB64Decode(trimmed);
+      if (dec && sniffIsProse(dec)) return dec;
+    }
+    return v;
+  }
+
+  var SNIFF_CONTENT_SELECTORS = ['#partContent', '#content', '.article-content',
+    '#chaptercontent', '#booktxt', '#nr1', '#nr', '#TextContent', '.content', 'article'];
+
+  async function sniffRescueFromPage(doc, chapUrl, header) {
+    if (!doc) return '';
+    // 1) JSON 页面：直接挑
+    if (!doc.querySelectorAll) {
+      var picked = sniffPickText(doc, 0);
+      return sniffIsProse(picked) ? picked : '';
+    }
+    // 2) 常见正文容器
+    for (var i = 0; i < SNIFF_CONTENT_SELECTORS.length; i++) {
+      try {
+        var el = doc.querySelector(SNIFF_CONTENT_SELECTORS[i]);
+        if (!el) continue;
+        var html = el.innerHTML || el.textContent || '';
+        if (sniffIsProse(html)) return html;
+      } catch (e) {}
+    }
+    // 3) 页面里的链接线索：隐藏域 value / iframe src（例：塔读把取正文的接口地址放在隐藏 input 里）
+    var cands = [];
+    try {
+      var ins = doc.querySelectorAll('input[type="hidden"], input[type=hidden]');
+      for (var a = 0; a < ins.length && a < 8; a++) {
+        var val = ins[a].getAttribute('value') || '';
+        if (sniffIsUrl(val.trim())) cands.push(val.trim());
+      }
+      var ifr = doc.querySelectorAll('iframe');
+      for (var b = 0; b < ifr.length && b < 4; b++) {
+        var src = ifr[b].getAttribute('src') || '';
+        if (sniffIsUrl(src.trim())) cands.push(src.trim());
+      }
+    } catch (e2) {}
+    for (var c = 0; c < cands.length && c < SNIFF_MAX_FETCH; c++) {
+      try {
+        var got = await legado.http.get(fullUrl(chapUrl, cands[c]), header);
+        var out = await sniffResolve(got, { depth: 1, fetched: 1, chapUrl: chapUrl, header: header });
+        if (sniffIsProse(out)) return out;
+      } catch (e3) {}
+    }
+    return '';
+  }
+
+  // A 类特例：识别「正文就是章节链接」的字面量规则（不做任何求值）
+  //   @js:baseUrl            / <js>baseUrl</js>
+  //   @js:"前缀"+baseUrl     / @js:baseUrl+"后缀"
+  // 返回 {prefix, suffix} 或 null。只认这几种纯字面量形态，其余一律交回规则引擎。
+  function detectLiteralLinkRule(rule) {
+    var t = String(rule == null ? '' : rule).trim();
+    var body = null;
+    if (t.indexOf('@js:') === 0) {
+      body = t.substring(4);
+    } else if (/^<js>/i.test(t)) {
+      body = t.replace(/^<js>/i, '').replace(/<\/js>\s*$/i, '');
+    } else {
+      return null;
+    }
+    body = body.trim().replace(/;\s*$/, '').trim();
+    if (body === 'baseUrl') return { prefix: '', suffix: '' };
+    var m1 = body.match(/^(['"])([^'"]*)\1\s*\+\s*baseUrl$/);
+    if (m1) return { prefix: m1[2], suffix: '' };
+    var m2 = body.match(/^baseUrl\s*\+\s*(['"])([^'"]*)\1$/);
+    if (m2) return { prefix: '', suffix: m2[2] };
+    return null;
   }
 
   // Parse searchUrl: "url,{json}" or just "url"
@@ -506,6 +795,12 @@ window._legadoEngine = (function() {
       var chapUrl = args[0];
       var rc = source.ruleContent;
       var contentParts = [];
+      // A 类特例：规则体只做「返回章节链接」的字面量形式（如 @js:baseUrl）。
+      // 只做字面量匹配，不执行脚本 —— 数据层能确定的唯一一种「正文就是链接」。
+      var linkOnly = detectLiteralLinkRule(rc && rc.content);
+      if (linkOnly) {
+        return linkOnly.prefix + chapUrl + linkOnly.suffix;
+      }
       var MAX_CONTENT_PAGES = 50; // anti-infinite-loop cap
       var contentPageCount = 0;
       // P0-1: follow ruleContent.nextContentUrl pagination — long chapters
@@ -537,7 +832,23 @@ window._legadoEngine = (function() {
       if (contentPageCount >= MAX_CONTENT_PAGES) {
         console.log('[legado] content pagination hit 50-page cap, possible loop');
       }
-      return contentParts.join('\n');
+      var joinedContent = contentParts.join('\n');
+      // 方案C：数据形态后处理。规则取空 → 从页面找线索再取；取到图片列表/base64 → 归一化。
+      // 任何异常都不影响主流程（回退原值）。
+      try {
+        if (SNIFF_ENABLED) {
+          if (joinedContent && joinedContent.trim()) {
+            joinedContent = await sniffResolve(joinedContent,
+              { depth: 0, fetched: 0, chapUrl: chapUrl, header: header });
+          } else {
+            var rescued = await sniffRescueFromPage(cDoc, chapUrl, header);
+            if (rescued) joinedContent = rescued;
+          }
+        }
+      } catch (eSniff) {
+        console.log('[legado] content sniff skipped: ' + (eSniff && eSniff.message));
+      }
+      return joinedContent;
     }
 
     throw new Error('Unknown function: ' + fnName);

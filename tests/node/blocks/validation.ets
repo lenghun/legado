@@ -197,7 +197,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   });
 
 import { MOCK_CHAPTER_CONTENT } from '../../../entry/src/main/ets/common/MockBookSourceEngine';
-import { validateChapterText, cleanForMeasure } from '../../../entry/src/main/ets/common/ContentValidator';
+import { validateChapterText, cleanForMeasure , isExternalLinkOnly } from '../../../entry/src/main/ets/common/ContentValidator';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('ContentValidatorTest', () => {
     // --- 正常正文通过 ---
@@ -300,4 +300,17 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     it('CV_cleanForMeasure_emptyInput_returnsEmpty', 0, () => {
       expect('').assertEqual(cleanForMeasure(''));
     });
-  });
+  
+    // --- A 类源：正文就是章节链接 ---
+    it('CV_linkOnly_singleUrl_detected', 0, () => {
+      expect(true).assertEqual(isExternalLinkOnly('https://media.example.com/a/1.mp3'));
+      expect(true).assertEqual(isExternalLinkOnly('  http://x.com/ch/1  '));
+    });
+
+    it('CV_linkOnly_withText_prefix_notDetected', 0, () => {
+      expect(false).assertEqual(isExternalLinkOnly('请点击章节链接下载：https://x.com/a.mp3'));
+      expect(false).assertEqual(isExternalLinkOnly('正文第一段'));
+      expect(false).assertEqual(isExternalLinkOnly(''));
+    });
+
+});

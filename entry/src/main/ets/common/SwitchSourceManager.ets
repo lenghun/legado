@@ -5,6 +5,7 @@ import { BookSourceEngine, BookItem } from './BookSourceEngine';
 import type { IBookSourceEngine } from './IBookSourceEngine';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from './FileLogger';
+import { isContentRuleScripted } from './ContentRuleSupport';
 import { SwitchTaskStore, SwitchTaskRecord, SwitchTaskSourceEntry } from './SwitchTaskStore';
 
 const TAG = 'SwitchSourceManager';
@@ -54,6 +55,8 @@ export interface SourceOption {
 export interface ProbeResult {
   chapterCount: number;
   lastChapter: string;
+  /** 正文规则注定取不到（脚本/空规则）——面板提前标记，避免用户点进去才发现白屏 */
+  contentBlocked: boolean;
 }
 
 /** 全量刷新阶段2的探测目标（搜索严格命中后的中间产物） */
@@ -420,7 +423,8 @@ export class SwitchSourceManager {
           this.refreshBookUrls.set(item.bookKey + '|' + hit.url, bookUrl);
           const associated = item.sourceUrls.includes(hit.url) || item.activeSourceUrl === hit.url;
           judged++;
-          onUpdate(hit.url, probed.chapterCount, probed.lastChapter, associated, '');
+          const rowStatus = probed.contentBlocked ? '正文不可用' : '';
+          onUpdate(hit.url, probed.chapterCount, probed.lastChapter, associated, rowStatus);
           if (onProgress) { onProgress(judged, removedCnt, total); }
         } else {
           judged++; removedCnt++;
@@ -457,7 +461,7 @@ export class SwitchSourceManager {
 
   /** 探测单源章节数和最新章名（bookInfo→chapterList），失败静默降级为 -1/空串 */
   async probeSourceChapterInfo(srcMgr: BookSourceManager, url: string, bookUrl: string): Promise<ProbeResult> {
-    const fallback: ProbeResult = { chapterCount: -1, lastChapter: '' };
+    const fallback: ProbeResult = { chapterCount: -1, lastChapter: '', contentBlocked: false };
     try {
       const sourceCode = srcMgr.getSourceCode(url);
       if (!sourceCode) return fallback;
@@ -465,7 +469,11 @@ export class SwitchSourceManager {
       const tocUrl = (info && info.tocUrl) ? info.tocUrl : bookUrl;
       const chapters = await this.engine.chapterList(sourceCode, tocUrl);
       if (!chapters || chapters.length === 0) return fallback;
-      const ret: ProbeResult = { chapterCount: chapters.length, lastChapter: chapters[chapters.length - 1].name };
+      const ret: ProbeResult = {
+        chapterCount: chapters.length,
+        lastChapter: chapters[chapters.length - 1].name,
+        contentBlocked: isContentRuleScripted(sourceCode)
+      };
       return ret;
     } catch (e) {
       return fallback;

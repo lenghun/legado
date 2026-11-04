@@ -142,3 +142,16 @@ export function validateChapterText(text: string): ContentValidationResult {
   };
   return pass;
 }
+
+/**
+ * 正文是否只是「一个外部链接」。
+ * A 类源的正文规则就是 `@js:baseUrl`（音视频/下载链接章节）——这类内容不能拿去朗读，
+ * 否则 TTS 会把 http://... 一字一句念出来。识别后由调用方改成提示。
+ */
+export function isExternalLinkOnly(text: string): boolean {
+  const t = (text || '').trim();
+  if (!t) { return false; }
+  const lines = t.split(/\n+/).map((s: string) => s.trim()).filter((s: string) => s.length > 0);
+  if (lines.length !== 1) { return false; }
+  return /^https?:\/\/\S+$/i.test(lines[0]);
+}
