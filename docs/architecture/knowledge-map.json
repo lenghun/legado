@@ -2566,6 +2566,48 @@
       "case": "J05",
       "module": "M10",
       "name": "睡眠定时"
+    },
+    {
+      "id": "DESIGN-34",
+      "kind": "doc",
+      "title": "规则引擎 ArkTS 化（L4：去掉内置浏览器）",
+      "path": "docs/design/34-规则引擎ArkTS化-L4.md"
+    },
+    {
+      "id": "M11",
+      "kind": "usecase",
+      "title": "规则引擎与正文抓取 R01-R12",
+      "path": "docs/usecases/M11-规则引擎.md"
+    },
+    {
+      "id": "CODE-RuleEngineCore",
+      "kind": "code",
+      "title": "RuleEngineCore.ets",
+      "path": "entry/src/main/ets/common/RuleEngineCore.ets"
+    },
+    {
+      "id": "CODE-ArkBookSourceEngine",
+      "kind": "code",
+      "title": "ArkBookSourceEngine.ets",
+      "path": "entry/src/main/ets/common/ArkBookSourceEngine.ets"
+    },
+    {
+      "id": "CODE-BookSourceEngine",
+      "kind": "code",
+      "title": "BookSourceEngine.ets",
+      "path": "entry/src/main/ets/common/BookSourceEngine.ets"
+    },
+    {
+      "id": "RULEENGINE_TEST",
+      "kind": "test",
+      "title": "tests/node/blocks/ruleengine.ets",
+      "path": "tests/node/blocks/ruleengine.ets"
+    },
+    {
+      "id": "ARKSOURCE_TEST",
+      "kind": "test",
+      "title": "tests/node/blocks/arksource.ets",
+      "path": "tests/node/blocks/arksource.ets"
     }
   ],
   "edges": [
@@ -11100,6 +11142,48 @@
       "to": "tests/node/ttsmanager.test.mjs",
       "kind": "usecase-test",
       "strength": "curated"
+    },
+    {
+      "from": "M11",
+      "to": "DESIGN-34",
+      "kind": "usecase-code",
+      "strength": "curated"
+    },
+    {
+      "from": "M11",
+      "to": "CODE-RuleEngineCore",
+      "kind": "usecase-code",
+      "strength": "literal"
+    },
+    {
+      "from": "M11",
+      "to": "CODE-ArkBookSourceEngine",
+      "kind": "usecase-code",
+      "strength": "literal"
+    },
+    {
+      "from": "M11",
+      "to": "RULEENGINE_TEST",
+      "kind": "usecase-test",
+      "strength": "literal"
+    },
+    {
+      "from": "M11",
+      "to": "ARKSOURCE_TEST",
+      "kind": "usecase-test",
+      "strength": "literal"
+    },
+    {
+      "from": "DESIGN-34",
+      "to": "CODE-RuleEngineCore",
+      "kind": "code-design",
+      "strength": "literal"
+    },
+    {
+      "from": "DESIGN-34",
+      "to": "CODE-ArkBookSourceEngine",
+      "kind": "code-design",
+      "strength": "literal"
     }
   ]
 }
