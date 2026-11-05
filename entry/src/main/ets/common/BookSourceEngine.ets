@@ -2,6 +2,7 @@ import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from './BridgeProtocol';
 import { httpFetch, httpBatchGet } from './HttpHelper';
+import { ArkBookSourceEngine } from './ArkBookSourceEngine';
 import { BookItem, BookInfo, ChapterItem, BookSource, PendingRequest } from './BookSourceTypes';
 import { extractArray, splitMergedChapters } from './SourceFormatCompat';
 import type { IBookSourceEngine } from './IBookSourceEngine';
@@ -14,7 +15,15 @@ export type { IBookSourceEngine } from './IBookSourceEngine';
 const TAG = 'BookSourceEngine';
 const DOMAIN = 0x9901;
 
+/**
+ * 2026-11-05 L4：规则引擎已迁到 ArkTS（ArkBookSourceEngine），WebView 不再是必需。
+ * 开关保留一天用于灰度/回退；关掉即回到 bridge.html 路径。
+ */
+export const USE_ARK_ENGINE: boolean = true;
+
 export class BookSourceEngine implements IBookSourceEngine {
+  private ark: ArkBookSourceEngine = new ArkBookSourceEngine();
+
   private static instance: BookSourceEngine | null = null;
   private controller: webview.WebviewController = new webview.WebviewController();
   private ready: boolean = false;
@@ -325,22 +334,26 @@ export class BookSourceEngine implements IBookSourceEngine {
   }
 
   async search(sourceCode: string, keyword: string, page: number = 1): Promise<BookItem[]> {
+    if (USE_ARK_ENGINE) { return this.ark.search(sourceCode, keyword, page); }
     const result = await this.execute(sourceCode, 'search', [keyword, page]);
     return extractArray<BookItem>(result);
   }
 
   async bookInfo(sourceCode: string, bookUrl: string): Promise<BookInfo> {
+    if (USE_ARK_ENGINE) { return this.ark.bookInfo(sourceCode, bookUrl); }
     const result = await this.execute(sourceCode, 'bookInfo', [bookUrl]);
     return result as BookInfo;
   }
 
   async chapterList(sourceCode: string, tocUrl: string): Promise<ChapterItem[]> {
+    if (USE_ARK_ENGINE) { return splitMergedChapters(await this.ark.chapterList(sourceCode, tocUrl)); }
     const result = await this.execute(sourceCode, 'chapterList', [tocUrl]);
     const list = extractArray<ChapterItem>(result);
     return splitMergedChapters(list);
   }
 
   async chapterContent(sourceCode: string, chapterUrl: string): Promise<string> {
+    if (USE_ARK_ENGINE) { return this.ark.chapterContent(sourceCode, chapterUrl); }
     const result = await this.execute(sourceCode, 'chapterContent', [chapterUrl]);
     return typeof result === 'string' ? result : String(result);
   }

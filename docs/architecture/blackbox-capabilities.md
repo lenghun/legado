@@ -77,6 +77,10 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 
 ### BB-02 · WebView / Chromium 书源执行内核
 
+> **2026-11-05 更新**：规则引擎已迁到 ArkTS（`ArkBookSourceEngine` + `RuleEngineCore`），
+> `MainPage` 不再挂载 WebView，render 进程随之消失。本节保留为**历史黑盒记录**与回退参考，
+> 现行架构见 `docs/design/34-规则引擎ArkTS化-L4.md`。
+
 **① 黑盒名**：ArkWeb（`Web` 组件 / `WebviewController`，底层 Chromium）——1px×1px 隐藏组件 + `bridge://` URL 拦截桥，运行用户书源脚本。
 
 **② 为什么是黑盒**：我们调用 `Web({src:$rawfile('bridge.html'), controller})`（`MainPage.ets:96-97`）、`controller.runJavaScript(js)`（`BookSourceEngine.ets:242`）、`onUrlLoadIntercept`（`MainPage.ets:104`）。边界：Chromium 跑在**独立 render 进程**，内存/启动耗时/崩溃都不由 App 决定；ArkTS 无 `eval`、无 DOMParser、`javaScriptProxy` 在目标 API 不可用 → 只能走 URL 拦截桥（`design/12` §1.2）。用户书源脚本长什么样，引擎就得执行什么样。

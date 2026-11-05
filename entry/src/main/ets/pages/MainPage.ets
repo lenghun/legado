@@ -43,11 +43,7 @@ struct MainPage {
   }
 
   async aboutToAppear() {
-    // 方案B：把"挂/卸 Web 组件"交给引擎按需触发（引擎只管决策，UI 由这里执行）
-    this.engine.setMountHooks(
-      (): void => { this.webviewMounted = true; },
-      (): void => { this.webviewMounted = false; }
-    );
+    // 2026-11-05 L4：规则引擎已迁到 ArkTS，不再需要挂载 bridge WebView
     const ctx = getContext(this) as common.UIAbilityContext;
     FileLogger.getInstance().init(ctx.filesDir);
     await Storage.getInstance().init(ctx);
@@ -92,21 +88,7 @@ struct MainPage {
 
   build() {
     Column() {
-      // 方案B：条件挂载——空闲释放后这里不渲染 Web，render 进程随之回收（约 48MB）
-      if (this.webviewMounted) {
-        Web({ src: $rawfile('bridge.html'), controller: this.webController })
-          .width('1px')
-          .height('1px')
-          .onControllerAttached(() => {
-            this.engine.setController(this.webController);
-            this.engine.markAttached();
-          })
-          .onUrlLoadIntercept((e) => {
-            if (!e) { return false; }
-            return this.engine.handleUrl(typeof e.data === 'string' ? e.data : '');
-          })
-      }
-
+      // 2026-11-05 L4：这里原本挂 1x1 的 bridge WebView（render 进程 ~48MB）；引擎已迁 ArkTS，整块移除
       Tabs({ barPosition: BarPosition.End }) {
         TabContent() { BookshelfView({ refreshTrigger: this.refreshTrigger }) }.tabBar(this.tabBuilder('书架', 0))
         TabContent() { SourceView({ refreshTrigger: this.refreshTrigger }) }.tabBar(this.tabBuilder('书源', 1))

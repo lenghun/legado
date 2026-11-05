@@ -66,14 +66,16 @@ describe('WebviewLifecycleFlowTest', () => {
   });
 
   // ---- 源码防复发：MainPage 必须是条件渲染 + 挂载钩子接线 ----
-  it('mainPage_rendersWebConditionally', 0, () => {
+  it('mainPage_hasNoWebView_engineIsArkTs', 0, () => {
+    // 2026-11-05 L4：规则引擎迁到 ArkTS 后，MainPage 不再挂任何 WebView（render 进程消失）
     const fs = require('node:fs');
     const p = require('node:path');
     const src = fs.readFileSync(p.join(repoRoot(), 'entry', 'src', 'main', 'ets', 'pages', 'MainPage.ets'), 'utf8');
-    expect(true).assertEqual(src.includes('if (this.webviewMounted)'));
-    expect(true).assertEqual(src.includes('setMountHooks'));
-    expect(true).assertEqual(src.includes('markAttached'));
-    expect(true).assertEqual(src.includes('markDetached'));
+    expect(false).assertEqual(src.includes('Web({'));
+    expect(false).assertEqual(src.includes('bridge.html'));
+    const eng = fs.readFileSync(p.join(repoRoot(), 'entry', 'src', 'main', 'ets', 'common', 'BookSourceEngine.ets'), 'utf8');
+    expect(true).assertEqual(eng.includes('USE_ARK_ENGINE'));
+    expect(true).assertEqual(eng.includes('ArkBookSourceEngine'));
   });
 
   // ---- 源码防复发：预取仍是"5章一批"（方案B的批次边界，不能被改成逐章）----
