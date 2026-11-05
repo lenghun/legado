@@ -24,8 +24,8 @@
 <!-- BEGIN:LINE-TABLE -->
 | 文件 | 职责 | 上限 | 实际 |
 |------|------|-----:|-----:|
-| `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 600 | 126 ✅ |
-| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 586 ✅ |
+| `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 600 | 104 ✅ |
+| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 623 ⚠ |
 | `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 600 | 258 ✅ |
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 600 | 223 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 600 | 169 ✅ |
@@ -36,16 +36,16 @@
 | `pages/components/SwitchSourcePanel.ets` | 换源面板 | 300 | 110 ✅ |
 | `pages/components/SearchResultsList.ets` | 搜索结果列表 | 300 | 72 ✅ |
 | `pages/components/ChapterListItems.ets` | 章节列表项 | 300 | 63 ✅ |
-| `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 61 ✅ |
+| `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 62 ✅ |
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
-| `common/TTSManager.ets` | TTS 引擎 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 哑死看门狗 | 300 | 803 ⚠️ |
-| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 549 ⚠️ |
-| `common/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001) | 300 | 496 ⚠️ |
-| `common/LocalBookManager.ets` | TXT 导入调度 + 按章文件存储 + 缓存裁剪 | 300 | 404 ⚠️ |
-| `common/BookSourceManager.ets` | 书源解析 / 导入 / 校验 / 持久化 | 300 | 349 ⚠️ |
-| `common/BookSourceEngine.ets` | WebView 桥 + HTTP + 书源 JS 执行 | 300 | 346 ⚠️ |
-| `common/FileLogger.ets` | 落盘日志 + ST/EV 结构化事件流 | 300 | 285 ✅ |
+| `common/TTSManager.ets` | TTS 引擎 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 哑死看门狗 | 300 | 840 ⚠ |
+| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 557 ⚠ |
+| `common/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001) | 300 | 535 ⚠ |
+| `common/LocalBookManager.ets` | TXT 导入调度 + 按章文件存储 + 缓存裁剪 | 300 | 404 ⚠ |
+| `common/BookSourceManager.ets` | 书源解析 / 导入 / 校验 / 持久化 | 300 | 349 ⚠ |
+| `common/BookSourceEngine.ets` | WebView 桥 + HTTP + 书源 JS 执行 | 300 | 55 ✅ |
+| `common/FileLogger.ets` | 落盘日志 + ST/EV 结构化事件流 | 300 | 315 ⚠ |
 | `common/TxtParser.ets` | TXT 章节解析（组合正则） | 300 | 260 ✅ |
 | `common/BookshelfManager.ets` | 书架 CRUD + 多源映射 + 位置记忆 | 300 | 211 ✅ |
 | `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 300 | 159 ✅ |
@@ -56,28 +56,26 @@
 | `common/ReaderPageControls.ets` | 阅读页控制逻辑（持有 SwitchSourceManager） | 300 | 135 ✅ |
 | `common/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）幂等处理 | 300 | 182 ✅ |
 | `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页） | 300 | 154 ✅ |
-| `common/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 300 | 144 ✅ |
-| `common/LogExporter.ets` | 日志导出（纯函数拼接） | 300 | 91 ✅ |
+| `common/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 300 | 157 ✅ |
+| `common/LogExporter.ets` | 日志导出（纯函数拼接） | 300 | 92 ✅ |
 | `common/TTSStateMachineFlow.ets` | 三态机决策纯函数（dispatchCallback / shouldEnterStopping） | 250 | 107 ✅ |
 | `common/FlipTtsResume.ets` | 跨章翻页 TTS 恢复决策（纯函数） | 300 | 104 ✅ |
 | `common/TxtStreamFlow.ets` | 流式解码累加器 + 行游标（纯函数） | 250 | 122 ✅ |
 | `common/MaintenanceFlow.ets` | 存储卫生判定（prefs 死键 / 书架源裁剪 / 日志轮转） | 250 | 89 ✅ |
 | `common/CacheTrimFlow.ets` | 缓存上限裁剪判定（保留最近写入） | 250 | 55 ✅ |
-| `common/WebviewLifecycleFlow.ets` | WebView 按需挂载 / 空闲释放判定（60s） | 250 | 49 ✅ |
 | `common/MemWatermark.ets` | 内存水位判定（纯函数） | 300 | 82 ✅ |
 | `common/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart） | 300 | 62 ✅ |
 | `common/TTSChunker.ets` | 分块 + speak 参数构建 + PCM 时长估算 | 300 | 62 ✅ |
 | `common/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 300 | 74 ✅ |
 | `common/SourceParser.ets` | 书源代码解析（纯函数） | 300 | 64 ✅ |
-| `common/BridgeProtocol.ets` | bridge:// URL 路由与查询解析（纯函数） | 300 | 30 ✅ |
 | `common/ChapterListLoader.ets` | 章节列表加载 + 自动换源回退 | 300 | 122 ✅ |
 | `common/ChapterLoader.ets` | 章节加载验证逻辑 | 300 | 44 ✅ |
 | `common/ChapterMatch.ets` | 章节按名匹配 | 300 | 11 ✅ |
-| `common/ReadingFlow.ets` | 翻页与睡眠定时决策（纯函数） | 250 | 41 ✅ |
+| `common/ReadingFlow.ets` | 翻页与睡眠定时决策（纯函数） | 250 | 58 ✅ |
 | `common/AVSessionFlow.ets` | AVSession 决策纯函数 | 250 | 25 ✅ |
 | `common/SourceSort.ets` | 书源排序规则 | 300 | 41 ✅ |
-| `common/SourceFormatCompat.ets` | 书源格式兼容层 | 300 | 65 ✅ |
-| `common/StyleSpec.ets` | UI 常量 token（颜色/字号/间距） | 300 | 159 ✅ |
+| `common/SourceFormatCompat.ets` | 书源格式兼容层 | 300 | 72 ✅ |
+| `common/StyleSpec.ets` | UI 常量 token（颜色/字号/间距） | 300 | 163 ✅ |
 | `common/BookSourceTypes.ets` | 书源类型定义 | 300 | 35 ✅ |
 | `common/TTSTypes.ets` | TTS 状态与回调类型 | 300 | 12 ✅ |
 | `common/IBookSourceEngine.ets` | 书源引擎接口（可替换点） | 300 | 8 ✅ |
@@ -97,10 +95,14 @@
 | `common/QRImport.ets` | 二维码导入解析（未接线） | 300 | 13 ✅ |
 | `common/HttpHelper.ets` | HTTP 请求封装 | 300 | 63 ✅ |
 | `entryability/EntryAbility.ets` | UIAbility 入口 + 崩溃/冻结取证注册 | 300 | 139 ✅ |
-| `abilitystage/MyAbilityStage.ets` | AbilityStage 入口 | 300 | 101 ✅ |
+| `abilitystage/MyAbilityStage.ets` | AbilityStage 入口 | 300 | 82 ✅ |
+| `common/ArkBookSourceEngine.ets` | 书源四段执行（搜索/书籍信息/目录/正文），ArkTS 实现 | 300 | 368 ⚠ |
+| `common/ContentRuleSupport.ets` | 正文规则支持性判定（脚本类/空规则/链接型提示） | 300 | 88 ✅ |
+| `common/MemorySlimmer.ets` | 内存预警处置：清 ContentCache/章节缓存/预读队列 | 300 | 50 ✅ |
+| `common/RuleEngineCore.ets` | 规则引擎核心：HTML 解析/选择器/JSONPath/模板/正则链（纯函数） | 300 | 669 ⚠ |
 <!-- END:LINE-TABLE -->
 
-**合计**：74 个 `.ets` / 9748 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：76 个 `.ets` / 10706 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 

@@ -33,7 +33,7 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 6. **docs/analysis/02-架构约束.md** —— 行数红线+委托边界
 7. **docs/analysis/06（锁屏/保活）+ 09（音频知识）** —— 最难的音频架构专题
 8. **docs/analysis/03踩坑 + 04错题** —— 历史教训（别再踩）
-9. **tests/node/** —— node UT **601** 全绿；设备 ohosTest **925**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
+9. **tests/node/** —— node UT **607** 全绿；设备 ohosTest **889**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
 10. **entry/src/main/ets/** —— 代码本体（common/纯逻辑 → pages/薄UI）
 
 ## 功能
@@ -63,7 +63,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │       │   ├── common/   ← 业务逻辑（纯函数 + 单例，可测试）
 │       │   ├── entryability/
 │       │   └── pages/    ← UI 组件（薄，委托给 common/）
-│   └── ohosTest/ets/ ← 测试代码（925 项）
+│   └── ohosTest/ets/ ← 测试代码（889 项）
 ├── AGENTS.md             ← 项目指令索引（agent 自动发现）
 ├── CLAUDE.md             ← 指向 AGENTS.md
 ├── run-all-tests.ps1         ← 强制验证脚本
@@ -75,8 +75,8 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
 │   ├── reports/          ← 验证报告（覆盖率/验证结果）
 │   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
-├── tests/                ← node UT **601** 全绿（npm run test:node）；设备 UT **925**（权威见 docs/architecture/overview.md §6）
-│   └── node/blocks/      ← 测试块（stateful/ttsmanager/protocol/...）
+├── tests/                ← node UT **607** 全绿（npm run test:node）；设备 UT **889**（权威见 docs/architecture/overview.md §6）
+│   └── node/blocks/      ← 测试块（stateful/ttsmanager/ruleengine/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 └── README.md             ← 本文件
 ```
@@ -116,4 +116,4 @@ $hdc = "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe"
 | 存储   | HarmonyOS preferences + 文件存储 |
 | 后台播放 | backgroundModes + AVSession  |
 | 通信   | WebView URL 拦截（bridge:// 协议） |
-| 测试   | @ohos/hypium (925 项 ohosTest) |
+| 测试   | @ohos/hypium (889 项 ohosTest) |

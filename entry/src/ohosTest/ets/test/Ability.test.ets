@@ -18,7 +18,6 @@ import { sortResults, getMatchType, MatchType, SearchResult, makeSearchKey } fro
 import { parseChapters, findChapterHeadings } from '../../../main/ets/common/TxtParser';
 import { findChapterByName } from '../../../main/ets/common/ChapterMatch';
 import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from '../../../main/ets/common/TTSChunker';
-import { classifyBridgeUrl, parseBridgeId, parseBridgeData } from '../../../main/ets/common/BridgeProtocol';
 import { parseSourceCode as parseSourceCodePure } from '../../../main/ets/common/SourceParser';
 import { validateChapterResult } from '../../../main/ets/common/ChapterLoader';
 import { shouldSearchButtonBeEnabled, getNoSourceHint, shouldShowEmptyChapterState, shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar } from '../../../main/ets/common/UiVisibility';
@@ -2036,64 +2035,14 @@ export default function abilityTest() {
   });
 
   describe('BookSourceEngineTest', () => {
-    // Test parseBridgeData — URL parsing for bridge communication
-    it('engine_parseBridgeData_result', 0, () => {
-      // Simulate bridge://result?id=1&data=hello
-      const query = 'id=1&data=hello';
-      const match = query.match(/(?:^|&)data=(.*)$/);
-      const data = match ? decodeURIComponent(match[1]) : '';
-      expect('hello').assertEqual(data);
-    });
 
-    it('engine_parseBridgeData_encoded', 0, () => {
-      const query = 'id=2&data=%E6%B5%8B%E8%AF%95';
-      const match = query.match(/(?:^|&)data=(.*)$/);
-      const data = match ? decodeURIComponent(match[1]) : '';
-      expect('测试').assertEqual(data);
-    });
 
-    it('engine_parseBridgeData_noData', 0, () => {
-      const query = 'id=3&action=test';
-      const match = query.match(/(?:^|&)data=(.*)$/);
-      const data = match ? decodeURIComponent(match[1]) : '';
-      expect('').assertEqual(data);
-    });
 
-    it('engine_parseBridgeData_emptyResult', 0, () => {
-      // Bridge returns empty string "[]" → search returns 0 results
-      const result = '[]';
-      const parsed = JSON.parse(result) as Object[];
-      expect(0).assertEqual(parsed.length);
-    });
 
-    it('engine_parseBridgeData_validResults', 0, () => {
-      const result = '[{"name":"斗破苍穹","author":"天蚕土豆"}]';
-      const parsed = JSON.parse(result) as Object[];
-      expect(1).assertEqual(parsed.length);
-    });
 
-    // ADV: 对抗式重写 — 调用实际 parseBridgeData 函数（非重新实现正则）
-    // 原有 engine_parseBridgeData_* 测试在测试内部重新实现正则匹配，是循环验证。
-    // 对抗式版本调用导入的 parseBridgeData 函数，测试真实行为。
-    it('ADV_engine_parseBridgeData_callsRealFunction_result', 0, () => {
-      // 用例: bridge://result?id=1&data=hello → parseBridgeData 应返回 'hello'
-      expect('hello').assertEqual(parseBridgeData('id=1&data=hello'));
-    });
 
-    it('ADV_engine_parseBridgeData_callsRealFunction_encoded', 0, () => {
-      // URL 编码的中文应正确解码。
-      expect('测试').assertEqual(parseBridgeData('id=2&data=%E6%B5%8B%E8%AF%95'));
-    });
 
-    it('ADV_engine_parseBridgeData_callsRealFunction_noData', 0, () => {
-      // 无 data 参数 → 返回空字符串。
-      expect('').assertEqual(parseBridgeData('id=3&action=test'));
-    });
 
-    it('ADV_engine_parseBridgeData_callsRealFunction_empty', 0, () => {
-      // 空查询字符串 → 返回空字符串。
-      expect('').assertEqual(parseBridgeData(''));
-    });
 
     it('ADV_engine_searchResult_emptyArray_noCrash', 0, () => {
       // M01 A07: 搜索返回 '[]' → 0 结果，不崩溃。
@@ -2964,74 +2913,6 @@ export default function abilityTest() {
     });
   });
 
-  describe('BridgeProtocolTest', () => {
-    // Pure functions for WebView bridge:// URL routing — testable without WebView.
-    it('classify_ready_url', 0, () => {
-      const info = classifyBridgeUrl('bridge://ready');
-      expect('ready').assertEqual(info.type);
-      expect('').assertEqual(info.query);
-    });
-
-    it('classify_req_url_extracts_payload', 0, () => {
-      const info = classifyBridgeUrl('bridge://req?%7B%22id%22%3A1%7D');
-      expect('req').assertEqual(info.type);
-      expect('%7B%22id%22%3A1%7D').assertEqual(info.query);
-    });
-
-    it('classify_result_url_extracts_query', 0, () => {
-      const info = classifyBridgeUrl('bridge://result?id=5&data=hello');
-      expect('result').assertEqual(info.type);
-      expect('id=5&data=hello').assertEqual(info.query);
-    });
-
-    it('classify_error_url_extracts_query', 0, () => {
-      const info = classifyBridgeUrl('bridge://error?id=9&data=fail');
-      expect('error').assertEqual(info.type);
-      expect('id=9&data=fail').assertEqual(info.query);
-    });
-
-    it('classify_non_bridge_url_returns_unknown', 0, () => {
-      const info = classifyBridgeUrl('https://example.com/page');
-      expect('other').assertEqual(info.type);
-    });
-
-    it('classify_empty_url_returns_unknown', 0, () => {
-      const info = classifyBridgeUrl('');
-      expect('other').assertEqual(info.type);
-    });
-
-    it('parseBridgeId_extracts_id', 0, () => {
-      expect(123).assertEqual(parseBridgeId('id=123&data=abc'));
-    });
-
-    it('parseBridgeId_extracts_id_from_middle', 0, () => {
-      expect(42).assertEqual(parseBridgeId('foo=bar&id=42&data=x'));
-    });
-
-    it('parseBridgeId_returns_zero_when_missing', 0, () => {
-      expect(0).assertEqual(parseBridgeId('data=only'));
-    });
-
-    it('parseBridgeId_returns_zero_for_empty', 0, () => {
-      expect(0).assertEqual(parseBridgeId(''));
-    });
-
-    it('parseBridgeData_extracts_and_decodes', 0, () => {
-      expect('hello world').assertEqual(parseBridgeData('id=1&data=hello%20world'));
-    });
-
-    it('parseBridgeData_handles_special_chars', 0, () => {
-      expect('{"key":"value"}').assertEqual(parseBridgeData('id=1&data=%7B%22key%22%3A%22value%22%7D'));
-    });
-
-    it('parseBridgeData_returns_empty_when_missing', 0, () => {
-      expect('').assertEqual(parseBridgeData('id=1'));
-    });
-
-    it('parseBridgeData_returns_empty_for_empty', 0, () => {
-      expect('').assertEqual(parseBridgeData(''));
-    });
-  });
 
   describe('SourceParserTest', () => {
     // Pure function for source code parsing — testable without Manager/Storage.
@@ -3310,23 +3191,9 @@ export default function abilityTest() {
       expect('').assertEqual(result[0]);
     });
 
-    // --- 8. BridgeProtocol ---
 
-    it('ADV_parseBridgeId_multipleIds_takesFirst', 0, () => {
-      // 边界：多个 id 参数。正则无 g 标志 → 匹配第一个。
-      expect(1).assertEqual(parseBridgeId('id=1&id=2&data=x'));
-    });
 
-    it('ADV_parseBridgeData_ampersandInValue_capturesAll', 0, () => {
-      // 边界：data 值含原始 &（未编码）。(.*)$ 贪婪到串尾 → 捕获"a&b"。
-      // 期望：捕获全部（data 是最后一个参数，贪婪到尾）。
-      expect('a&b').assertEqual(parseBridgeData('id=1&data=a&b'));
-    });
 
-    it('ADV_parseBridgeData_chineseUrlEncoded', 0, () => {
-      // 边界：URL 编码的中文应正确解码。
-      expect('测试').assertEqual(parseBridgeData('id=1&data=%E6%B5%8B%E8%AF%95'));
-    });
 
     // --- 9. SourceParser ---
 
@@ -4975,61 +4842,15 @@ export default function abilityTest() {
 
     // ===== G. Bridge协议边界 (10项) =====
 
-    it('INDADV_classifyBridgeUrl_ready_type', 0, () => {
-      // IND-ADV: "bridge://ready" → type="ready"
-      const info = classifyBridgeUrl('bridge://ready');
-      expect('ready').assertEqual(info.type);
-    });
 
-    it('INDADV_classifyBridgeUrl_req_type', 0, () => {
-      // IND-ADV: "bridge://req?data=xxx" → type="req"
-      const info = classifyBridgeUrl('bridge://req?data=xxx');
-      expect('req').assertEqual(info.type);
-    });
 
-    it('INDADV_classifyBridgeUrl_result_type', 0, () => {
-      // IND-ADV: "bridge://result?id=1&data=xxx" → type="result"
-      const info = classifyBridgeUrl('bridge://result?id=1&data=xxx');
-      expect('result').assertEqual(info.type);
-    });
 
-    it('INDADV_classifyBridgeUrl_error_type', 0, () => {
-      // IND-ADV: "bridge://error?id=1&data=xxx" → type="error"
-      const info = classifyBridgeUrl('bridge://error?id=1&data=xxx');
-      expect('error').assertEqual(info.type);
-    });
 
-    it('INDADV_classifyBridgeUrl_nonBridge_unknown', 0, () => {
-      // IND-ADV: "https://example.com" → type="other"
-      const info = classifyBridgeUrl('https://example.com');
-      expect('other').assertEqual(info.type);
-    });
 
-    it('INDADV_classifyBridgeUrl_emptyString_unknown', 0, () => {
-      // IND-ADV: "" → type="other"
-      const info = classifyBridgeUrl('');
-      expect('other').assertEqual(info.type);
-    });
 
-    it('INDADV_parseBridgeId_normalFormat', 0, () => {
-      // IND-ADV: "id=123&data=xxx" → 123
-      expect(123).assertEqual(parseBridgeId('id=123&data=xxx'));
-    });
 
-    it('INDADV_parseBridgeId_idInMiddle', 0, () => {
-      // IND-ADV: "data=xxx&id=456" → 456（从中间匹配）
-      expect(456).assertEqual(parseBridgeId('data=xxx&id=456'));
-    });
 
-    it('INDADV_parseBridgeId_noId_returnsZero', 0, () => {
-      // IND-ADV: "no_id_here" → 0
-      expect(0).assertEqual(parseBridgeId('no_id_here'));
-    });
 
-    it('INDADV_parseBridgeData_urlEncoded_decoded', 0, () => {
-      // IND-ADV: "data=hello%20world" → "hello world"（URL解码）
-      expect('hello world').assertEqual(parseBridgeData('data=hello%20world'));
-    });
 
     // ===== H. TXT解析边界 (10项) =====
 
@@ -8447,7 +8268,8 @@ export default function abilityTest() {
       const updated: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url + '|' + count + '|' + last + '|' + isAssociated + '|' + status); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        null);
       expect(2).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
     });
@@ -8462,7 +8284,8 @@ export default function abilityTest() {
       const updated: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        null);
       expect(2).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
     });
@@ -8477,7 +8300,8 @@ export default function abilityTest() {
       const updated: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        null);
       expect(2).assertEqual(removed.length);
       expect('https://srca.com').assertEqual(removed[0]);
       expect('https://srcb.com').assertEqual(removed[1]);
@@ -8494,7 +8318,8 @@ export default function abilityTest() {
       const updated: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url + '|' + count + '|' + last + '|' + isAssociated + '|' + status); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        null);
       expect(0).assertEqual(removed.length);
       expect(2).assertEqual(updated.length);
       expect('https://srca.com|800|第800章|false|').assertEqual(updated[0]);
@@ -8515,7 +8340,8 @@ export default function abilityTest() {
       const updated: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        null);
       expect(2).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
     });
@@ -8532,7 +8358,8 @@ export default function abilityTest() {
       const updated: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        null);
       expect(2).assertEqual(removed.length);
       expect(0).assertEqual(updated.length);
     });
@@ -8550,7 +8377,8 @@ export default function abilityTest() {
       const updated: string[] = [];
       await mgr.refreshAllSources(item,
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => { updated.push(url + '|' + isAssociated); },
-        (url: string) => { removed.push(url); });
+        (url: string) => { removed.push(url); },
+        null);
       expect(0).assertEqual(removed.length);
       expect(2).assertEqual(updated.length);
       expect('https://srca.com|true').assertEqual(updated[0]);
@@ -8631,7 +8459,8 @@ export default function abilityTest() {
       mgr.setEngineForTest(engine);
       await mgr.refreshAllSources(before,
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => {},
-        (url: string) => {});
+        (url: string) => {},
+        null);
       const item = BookshelfManager.getInstance().getItem(key);
       if (!item) { expect(true).assertEqual(false); return; }
       // srcb 严格命中且探测成功，但未点选 → 不关联
@@ -8694,7 +8523,8 @@ export default function abilityTest() {
       // 先刷新：srcb 严格命中+探测成功 → bookUrl 暂存（但未关联书架）
       await mgr.refreshAllSources(shelfItem,
         (url: string, count: number, last: string, isAssociated: boolean, status: string) => {},
-        (url: string) => {});
+        (url: string) => {},
+        null);
       const after = BookshelfManager.getInstance().getItem(key);
       if (!after) { expect(true).assertEqual(false); return; }
       expect(false).assertEqual(after.sourceUrls.includes('https://srcb.com'));
