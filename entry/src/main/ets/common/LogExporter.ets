@@ -54,7 +54,8 @@ export function getAvailableLogFiles(): string[] {
 export class LogExporter {
     static async exportLog(ctx: common.UIAbilityContext): Promise<ExportResult> {
     FileLogger.getInstance().flushNow();
-    const fullContent = FileLogger.getInstance().getLatestLogContent();
+    // 2026-11-05：只读尾部 256KB（约 1~2 万行），导出 500 行的场景不必把 8MB 全量读进堆
+    const fullContent = FileLogger.getInstance().readTail();
     const exportContent = truncateToLatestLines(fullContent, EXPORT_LINE_LIMIT);
     if (exportContent.length === 0) {
       return { success: false, message: '暂无日志', filePath: '' };

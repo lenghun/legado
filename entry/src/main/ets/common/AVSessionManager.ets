@@ -9,6 +9,7 @@ import { startBackground as startBg, stopBackground, BgStateHolder, registerSusp
 import { hidebug } from '@kit.PerformanceAnalysisKit';
 import { AudioInterruptHandler } from './AudioInterruptHandler';
 import { window } from '@kit.ArkUI';
+import { slimMemory } from './MemorySlimmer';
 import { formatMemDetailLine, formatMemVMLine, buildMemLimitReport, formatCpuLine,
   NativeMemSnapshot, VMMemSnapshot, MemLimitSnapshot } from './MemWatermark';
 import { keepaliveHalfPeriod, KEEPALIVE_TONE_HZ, shouldReleaseBackgroundTask } from './MaintenanceFlow';
@@ -137,6 +138,13 @@ export class AVSessionManager {
 
       // 注册长时任务挂起监听: 系统判"无有效播放"时先挂起(不取消),回调里立即恢复触发复检
       registerSuspendListener((taskId: number) => {
+        // 2026-11-05：定时/用户已停（TTS 不在播）时绝不能刷 PLAY ——
+        // 否则系统挂起长时任务后卡片会被我们重新拉回"播放中"（用户实拍：定时结束但卡片仍显示播放）。
+        if (!this.tts.isCurrentlyListening()) {
+          FileLogger.getInstance().logCritical(TAG, `suspend received: task ${taskId} but tts idle — keep PAUSE`);
+          this.pushPausedState();
+          return;
+        }
         FileLogger.getInstance().logCritical(TAG, `suspend received: task ${taskId} — refreshing PLAY state to recover`);
         this.recoverFromSuspend();
       });
@@ -375,6 +383,8 @@ export class AVSessionManager {
       const report = buildMemLimitReport(limitSnap, rss);
       if (report.critical) {
         FileLogger.getInstance().logCritical(TAG, report.line); // 超80%配额——低内存被杀提前预警
+        // 2026-11-05(D6)：预警必须伴随处置，否则只是"留下遗言"。只清可重建缓存，不碰播放链路。
+        slimMemory('rss80%');
       } else {
         FileLogger.getInstance().log(TAG, report.line);
       }
@@ -389,6 +399,11 @@ export class AVSessionManager {
   }
 
   private recoverFromSuspend(): void {
+    // 同一道闸：不在播时只推 PAUSE，不激活焦点/不刷 PLAY
+    if (!this.tts.isCurrentlyListening()) {
+      this.pushPausedState();
+      return;
+    }
     // 系统挂起长时任务后的恢复动作:
     // ① AVSession刷PLAYING(告知系统媒体会话活跃)
     // ② focusRenderer重申真静音混音+0.001音量(不参与焦点仲裁,再次挂起仍由监听兜底)
@@ -404,6 +419,30 @@ export class AVSessionManager {
       FileLogger.getInstance().logCritical(TAG, `recover: session state error: ${String(e)}`);
     }
     this.activateFocusRendererAudible();
+  }
+
+  /** 向会话推一次 PAUSE（卡片状态纠正用；不改心跳/长时任务） */
+  /** 清掉 ReaderPage 注入的翻章回调：避免单例持有已销毁页面（退出阅读页时调用） */
+  clearChapterNavigate(): void {
+    this.chapterNextCallback = null;
+    this.chapterPrevCallback = null;
+    FileLogger.getInstance().log(TAG, 'clearChapterNavigate: callbacks cleared');
+  }
+
+  private pushPausedState(): void {
+    if (!this.session) { return; }
+    try {
+      const paused: avSession.AVPlaybackState = {
+        state: avSession.PlaybackState.PLAYBACK_STATE_PAUSE,
+        speed: this.tts.getSpeed(),
+        bufferedTime: 0,
+      };
+      this.session.setAVPlaybackState(paused).catch((e: Error) => {
+        FileLogger.getInstance().logCritical(TAG, `pushPausedState failed: ${e.message}`);
+      });
+    } catch (e) {
+      FileLogger.getInstance().logCritical(TAG, `pushPausedState error: ${String(e)}`);
+    }
   }
 
   private activateFocusRendererAudible(): void {

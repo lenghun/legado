@@ -100,18 +100,23 @@ describe('CacheTrimFlowTest', () => {
     // 原有取证仍在：logCritical + flushNow
     expect(src.includes('logCritical')).assertTrue();
     expect(src.includes('MEMORY_LEVEL_CRITICAL')).assertTrue();
-    // C1 动作已接线，且先落证词再动缓存（clearAll 在 logCritical 之后）
+    // 2026-11-05：瘦身动作抽到 MemorySlimmer（与 AVSessionManager rss80% 共用），页面侧只调它
     const idxEvidence = src.indexOf('logCritical');
-    const idxClear = src.indexOf('ContentCache.getInstance().clearAll()');
-    const idxTrim = src.indexOf('trimCaches(CHAPTER_CACHE_MAX');
-    expect(idxClear > 0).assertTrue();
-    expect(idxTrim > 0).assertTrue();
-    expect(idxEvidence < idxClear).assertTrue();
-    expect(idxClear < idxTrim).assertTrue();
+    const idxSlim = src.indexOf('slimMemory(');
+    expect(idxSlim > 0).assertTrue();
+    expect(idxEvidence < idxSlim).assertTrue();   // 先落证词，再动缓存
     // 最后还要再落一次盘（动作结果）
     expect(countOccurrences(src, 'flushNow()') >= 2).assertTrue();
     // 硬约束：不得在内存告警路径里 clear TTSManager（会打断播放）
-    expect(src.includes('../common/TTSManager')).assertFalse();
+    expect(src.includes('TTSManager.getInstance().clear()')).assertFalse();
+  });
+
+  it('memorySlimmer_slimsRebuildableCachesOnly', 0, () => {
+    const src = readSource('entry/src/main/ets/common/MemorySlimmer.ets');
+    expect(src.includes('ContentCache.getInstance().clearAll()')).assertTrue();
+    expect(src.includes('trimCaches(CHAPTER_CACHE_MAX, INDEX_CACHE_MAX)')).assertTrue();
+    // 只清预读队列，绝不 clear()（那会打断当前播放段）
+    expect(src.includes('clearPreload()')).assertTrue();
     expect(src.includes('TTSManager.getInstance().clear()')).assertFalse();
   });
 

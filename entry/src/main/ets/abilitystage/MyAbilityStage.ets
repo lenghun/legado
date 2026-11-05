@@ -1,9 +1,7 @@
 import { AbilityStage, AbilityConstant } from '@kit.AbilityKit';
 import { hilog, hidebug } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from '../common/FileLogger';
-import { ContentCache } from '../common/ContentCache';
-import { LocalBookManager } from '../common/LocalBookManager';
-import { CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from '../common/CacheTrimFlow';
+import { slimMemory } from '../common/MemorySlimmer';
 
 const DOMAIN = 0x9900;
 const TAG = 'MyAbilityStage';
@@ -65,26 +63,9 @@ export default class MyAbilityStage extends AbilityStage {
    * - FileLogger 未 init 时 log/flushNow 会在 filesDir 为空时静默返回，因此这里最坏是少几行日志，不会崩。
    */
   private trimLowRiskCaches(): void {
-    // a. 内容缓存（章节正文/目录的二级缓存）：清了下次读会回落本地文件或网络，
-    //    当前正在播的文本不在这一层，所以清了不影响这一章继续播。
-    try {
-      ContentCache.getInstance().clearAll();
-      this.safeLog('[memLevel] action ContentCache.clearAll ok');
-    } catch (e) {
-      this.safeLog(`[memLevel] action ContentCache.clearAll failed: ${String(e)}`);
-    }
-
-    // b. 本地书按章缓存：只删最旧条目，当前书的最近章节在 Map 尾部不会被删。
-    try {
-      LocalBookManager.getInstance().trimCaches(CHAPTER_CACHE_MAX, INDEX_CACHE_MAX);
-      this.safeLog(`[memLevel] action LocalBookManager.trimCaches ok (maxChapters=${CHAPTER_CACHE_MAX}, maxIndex=${INDEX_CACHE_MAX})`);
-    } catch (e) {
-      this.safeLog(`[memLevel] action LocalBookManager.trimCaches failed: ${String(e)}`);
-    }
-
-    // c. TTSManager 有意不碰：它没有"只清预读队列"的公开方法，而 clear() 会打断正在播放的朗读。
-    //    内存告警时宁可少省一点内存，也不能把用户的播放打断——那是比 OOM 更直接的体验事故。
-    this.safeLog('[memLevel] action TTSManager skipped (no prefetch-only API; must not interrupt playback)');
+    // 2026-11-05：瘦身动作抽到 MemorySlimmer（与 AVSessionManager 的 rss80% 预警共用一份），
+    // 三步各自 try/catch，一步失败不影响其余。
+    slimMemory('memLevel');
   }
 
   /**

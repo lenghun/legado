@@ -1,7 +1,7 @@
 import { BACK_BUTTON_TEXT,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   TEXT_ON_BUTTON, TITLE_LARGE, SUBTITLE_FONT_SIZE,
-  PAGE_PADDING, FLOAT_MENU_BG_ALPHA } from '../../common/StyleSpec';
+  PAGE_PADDING, FLOAT_MENU_BG_COLOR } from '../../common/StyleSpec';
 import { shouldShowReaderTopBar, shouldShowReaderActionButtons } from '../../common/UiVisibility';
 
 @Component
@@ -53,7 +53,8 @@ export struct ReaderTopBar {
         }
       }
       .width('100%')
-      .backgroundColor($r('app.color.bg_button')).opacity(FLOAT_MENU_BG_ALPHA)
+      // 不要用 .opacity()：它作用于整棵子树（标题文字也会变透明），且背景透出正文造成字压字。
+      .backgroundColor(FLOAT_MENU_BG_COLOR)
       .borderRadius({ topLeft: BTN_UNIFORM_RADIUS, topRight: BTN_UNIFORM_RADIUS })
       .position({ x: 0, y: 0 })
     }

@@ -13,6 +13,10 @@ export const SEARCH_UNIFORM_HEIGHT: number = 48;
 export const DIVIDER_COLOR: string = '#1A1A1E';
 // 悬浮菜单半透明底色（bg_button带透明度）
 export const FLOAT_MENU_BG_ALPHA: number = 0.92;
+// 2026-11-05：浮层改用「背景色自带 alpha」代替整棵子树 .opacity()。
+// .opacity() 会把标题文字一起变透明，且背景透出正文造成"字压字"（真机截图实锤）。
+// #F2 = 95% 不透明，文字保持 100% 清晰。
+export const FLOAT_MENU_BG_COLOR: string = '#F21E1E22';
 
 export const BUTTON_RADIUS: number = 20;
 

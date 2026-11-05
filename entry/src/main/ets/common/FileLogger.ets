@@ -1,4 +1,5 @@
 import { fileIo } from '@kit.CoreFileKit';
+import { util } from '@kit.ArkTS';
 import { shouldRotateLog } from './MaintenanceFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
@@ -262,6 +263,35 @@ export class FileLogger {
       return fileIo.readTextSync(files[0]);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'getLatestLogContent failed: %s', (e as Error).message);
+      return '';
+    }
+  }
+
+  /**
+   * 只读最新日志文件的尾部（默认 256KB）。
+   * 导出/取证不应该把整个 8MB 文件读进堆（原实现 readTextSync 全量读，导出瞬时 40~60MB）。
+   * 尾部起点可能切断多字节字符 —— 丢掉第一个换行之前的内容即可对齐行边界。
+   */
+  readTail(maxBytes: number = 256 * 1024): string {
+    const files = this.getLogFiles();
+    if (files.length === 0) return '';
+    try {
+      const path = files[0];
+      const st = fileIo.statSync(path);
+      const size = Number(st.size);
+      if (size <= maxBytes) { return fileIo.readTextSync(path); }
+      const f = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
+      try {
+        const buf = new ArrayBuffer(maxBytes);
+        fileIo.readSync(f.fd, buf, { offset: size - maxBytes });
+        const text = util.TextDecoder.create('utf-8').decodeWithStream(new Uint8Array(buf));
+        const nl = text.indexOf(String.fromCharCode(10));
+        return nl >= 0 ? text.substring(nl + 1) : text;
+      } finally {
+        try { fileIo.closeSync(f); } catch (e) { hilog.error(DOMAIN, TAG, 'readTail close failed: %s', (e as Error).message); }
+      }
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'readTail failed: %s', (e as Error).message);
       return '';
     }
   }

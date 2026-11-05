@@ -190,6 +190,8 @@ struct ReaderPage {
     this.isAlive = false; this.stopSleepTimer();
     if (this.fontCommitTimer >= 0) { clearTimeout(this.fontCommitTimer); this.fontCommitTimer = -1; }
     this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {});
+    // 2026-11-05(D5)：单例持有本页回调会让整个页面对象（含整本目录）退出后不释放
+    AVSessionManager.getInstance().clearChapterNavigate();
   }
 
   async loadContent() {

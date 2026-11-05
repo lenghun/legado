@@ -69,6 +69,8 @@ export class TTSManager {
   private requestId: string = '';
   /** 重建引擎后到下发 speak 的等待（生产 500ms；UT 置 0 便于同步断言） */
   private rebuildSettleMs: number = REBUILD_SETTLE_MS;
+  /** init 单飞（D7）：并发的 createEngine 只会有一个真正执行 */
+  private initPromise: Promise<void> | null = null;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
   private nextChunks: string[] = [];
@@ -121,6 +123,19 @@ export class TTSManager {
   getMachineState(): TtsState { return this.machineState; }
 
   async init(): Promise<void> {
+    // D7(2026-11-05)：并发调用方（MainPage / speakChapterPage）都在 engine==null 时进入会各建一个引擎，
+    // 后者覆盖前者 → 先前那个永不 shutdown。用 in-flight promise 单飞。
+    if (this.engine) { return; }
+    if (this.initPromise) { return this.initPromise; }
+    this.initPromise = this.doInit();
+    try {
+      await this.initPromise;
+    } finally {
+      this.initPromise = null;
+    }
+  }
+
+  private async doInit(): Promise<void> {
     try { this.speed = parseFloat(Storage.getInstance().get(SPEED_KEY, '1.0')) || 1.0; } catch (e) { this.speed = 1.0; }
     if (this.engine) { return; }
     try {
