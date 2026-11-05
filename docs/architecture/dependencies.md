@@ -72,14 +72,14 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 | 能力 | 来源 | 隔离点（唯一允许调用的地方） | 替换难度 | 依据 |
 |------|------|------------------------------|----------|------|
-| 书源执行 | Legado Tauri `.js` 规则 | `BookSourceEngine` + `resources/rawfile/bridge.html` | 高（需重写 JS 引擎） | `pages/MainPage.ets:97` |
+| 书源执行 | Legado 规则（声明式） | `ArkBookSourceEngine` + `RuleEngineCore`（纯 ArkTS，不执行脚本） | 无外部依赖 | `common/ArkBookSourceEngine.ets` |
 | HTTP | `@ohos.net.http`（封装） | `BookSourceEngine.fetchUrl` / `HttpHelper` | 低 | `common/BookSourceEngine.ets:275` |
 | TTS 语音 | `@kit.CoreSpeechKit`（系统播放 `playType:1`） | `TTSManager` + `TTSChunker.buildSpeakParams` | 中（改参数与状态机） | `common/TTSChunker.ets:58` |
 | 音频焦点 | `@ohos.multimedia.audio` | `AudioInterruptHandler`、`AVSessionManager.holdFocus` | 低 | `common/AudioInterruptHandler.ets:37` |
 | 存储 | `@ohos.data.preferences` + `@ohos.file.fs` | `Storage` | 低（统一接口） | `common/Storage.ets:26` |
 | 后台播放 | `backgroundModes: audioPlayback` + 长时任务 | `module.json5` + `AVSessionBg` | 中 | `entry/src/main/module.json5:35` |
 | 锁屏/通知栏 | AVSession | `AVSessionManager` + `AVSessionFlow` | 中 | `common/AVSessionManager.ets:53` |
-| WebView | `@kit.ArkWeb` | `MainPage` controller + `BookSourceEngine` | 高 | `common/BookSourceEngine.ets:160` |
+| ~~WebView~~ | 已移除（L4, 2026-11-05） | — | — | `docs/design/34-规则引擎ArkTS化-L4.md` |
 | 测试 | `@ohos/hypium`（设备）+ 自建 node runner | `entry/src/ohosTest/ets/`、`tests/node/` | — | `npm run test:node` |
 
 **隔离原则**：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import `ohos.*`（类型除外）。依据：原 `docs/design/01-架构设计.md` §六（同表迁移），已按当前代码校正（`playType:1`）。

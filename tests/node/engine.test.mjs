@@ -10,7 +10,7 @@ import url from 'node:url';
 import { describe, it, expect } from './run.mjs';
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
-const BRIDGE = path.resolve(here, '..', '..', 'entry', 'src', 'main', 'resources', 'rawfile', 'bridge.html');
+const BRIDGE = path.resolve(here, '..', '..', 'docs', 'reference', 'bridge-engine.html');
 
 // ---- 最小 DOM 桩：够 applyCssRule 用（querySelectorAll / innerHTML / textContent / getAttribute）
 function makeEl(tag, opts = {}) {

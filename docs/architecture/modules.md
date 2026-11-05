@@ -13,7 +13,7 @@
 | UI 层 | `entry/src/main/ets/pages/` | 15（页面 8 + 组件 7） | `MainPage.ets`、`ReaderPage.ets`、`components/ReaderControls.ets` |
 | 业务层 | `entry/src/main/ets/common/`（Manager/服务型） | 13（10 单例 + 3 非单例服务） | `TTSManager.ets`、`BookshelfManager.ets`、`AVSessionBg.ets` |
 | 纯函数层 | `entry/src/main/ets/common/`（Flow/Parser/Sort/Helper/Types） | 44 | `ReadingFlow.ets`、`TxtParser.ets`、`SearchSort.ets` |
-| 基础设施层 | `common/Storage.ets`、`common/BookSourceEngine.ets`、`common/HttpHelper.ets`、`resources/rawfile/bridge.html` | 3 + 1 资源 | `bridge.html`（21KB，Legado API 兼容层） |
+| 基础设施层 | `common/Storage.ets`、`common/BookSourceEngine.ets`、`common/ArkBookSourceEngine.ets`、`common/RuleEngineCore.ets`、`common/HttpHelper.ets` | 5 | 规则引擎已完全 ArkTS 化（L4，2026-11-05） |
 | 应用骨架 | `entryability/`、`abilitystage/` | 2 | `EntryAbility.ets`、`MyAbilityStage.ets` |
 
 > 计数口径：`find <dir> -name "*.ets" | wc -l`；合计 15 + 57 + 1 + 1 = 74（`common/` 共 57 个文件）。
@@ -27,7 +27,7 @@
 | # | 模块 | 文件 | 职责 | 关键 API（public） | 依据 |
 |---|------|------|------|--------------------|------|
 | 1 | **TTSManager** | `common/TTSManager.ets` | TTS 引擎生命周期 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 分块推进 + 哑死看门狗 | `init()`、`speak(text,startChunk)`、`preloadNextChunks()`、`recreateEngine()`、`stepBack()`、`onStateChange()`、`onChapterComplete()` | `:56`、`:92`、`:148`、`:177`、`:261` |
-| 2 | **BookSourceEngine** | `common/BookSourceEngine.ets` | WebView 桥＋HTTP＋书源 JS 执行；桥接请求路由 | `setController()`、`setReady()`、`handleBridgeRequest()`、`fetchUrl()`、`execute()`、`getInflightCount()` | `:42`、`:160`、`:195`、`:275`、`:279` |
+| 2 | **BookSourceEngine** | `common/BookSourceEngine.ets` | 门面：四段转发给 `ArkBookSourceEngine`（无 WebView） | `getInstance()`、`search()`、`bookInfo()`、`chapterList()`、`chapterContent()` | 全文 |
 | 3 | **BookSourceManager** | `common/BookSourceManager.ets` | 书源解析/导入/校验/持久化 | `load()`、`addSource()`、`removeSource()`、`toggleSource()`、`markSourceUnavailable()`、`getEnabledCount()` | `:52`、`:59`、`:95`、`:120` |
 | 4 | **BookshelfManager** | `common/BookshelfManager.ets` | 书架 CRUD + 多源映射 + 位置记忆（章/段/页） | `load()`、`addBook()`、`updatePositionAndPage()`、`switchSource()`、`getActiveSourceUrl()` | `:33`、`:67`、`:156`、`:121` |
 | 5 | **ContentCache** | `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | `load()`、`getChapterContent()`、`putChapterContent()`、`clearBook()`、`getCacheSize()` | `:29`、`:50`、`:62`、`:98` |
@@ -59,7 +59,7 @@
 | 排序与匹配 | `SearchSort`、`SourceSort`、`ChapterMatch` | `getMatchType()`、`sortResults()`、`makeSearchKey()`；`findChapterByName()` |
 | 章节加载 | `ChapterLoader`、`ChapterListLoader` | `verifyAndLoadChapters()`、`validateChapterResult()`；`loadChapterListWithFallback()`、`fetchChapterListForSource()`、`preloadAdjacentChapters()` |
 | TXT 解析 | `TxtParser`、`TxtStreamFlow`、`LocalBookImport` | `parseChapters()`、`findChapterHeadings()`、`splitByHeadings()`；流式解码累加器 + 行游标 |
-| 音频/缓存/存储策略 | `AVSessionFlow`、`CacheTrimFlow`、`MaintenanceFlow`、`MemWatermark`、`WebviewLifecycleFlow` | `shouldStopBackground()`、`stopButtonAction()`；裁剪/轮转/水位/WebView 空闲释放判定（`shouldReleaseWebview()`） |
+| 音频/缓存/存储策略 | `AVSessionFlow`、`CacheTrimFlow`、`MaintenanceFlow`、`MemWatermark` | `shouldStopBackground()`、`stopButtonAction()`；裁剪/轮转/内存水位判定 |
 | UI 辅助 | `StyleSpec`、`AlertDialogHelper`、`UiVisibility`、`BookshelfNavHelper`、`ReaderPageControls`、`LogExporter`、`SelfTest`/`SelfTestHelper`/`SelfTestHelper2` | 常量 token、弹窗参数、可见性判定、自测入口 |
 | 测试替身 | `MockBookSourceEngine` | 设备 UT 的假引擎（`Ability.test.ets:30` 引用） |
 
@@ -71,7 +71,7 @@
 
 | 文件 | 职责 | 依据 |
 |------|------|------|
-| `pages/MainPage.ets` | 应用入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | `:45`（aboutToAppear）、`:97`（`Web`）、`:104`（`onUrlLoadIntercept`） |
+| `pages/MainPage.ets` | 应用入口页：3 Tab 容器 + 启动时序（L4 后不再承载 WebView） | `aboutToAppear()` |
 | `pages/ReaderPage.ets` | 阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载（依赖最多，故上限 600） | `docs/design/07-阅读器.md` |
 | `pages/BookshelfView.ets` | 书架 UI + 搜索 + 本地导入入口 | 同上 |
 | `pages/ChapterListPage.ets` | 章节目录薄查看器（UX 重构后不再加载） | `docs/design/08-章节目录.md` |

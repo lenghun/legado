@@ -13,7 +13,7 @@ const DOMAIN = 0x9901;
 const REFRESH_CONCURRENCY = 20; // 阶段1搜索并发（worker池上限=在途engine调用≤20，分发≈webview实际执行起算）
 const PROBE_CONCURRENCY = 20; // 阶段2探测并发（worker池）
 export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发档位（生产代码不使用）
-// 超时兜底已移至 webview 内（bridge.html _withExecTimeout，30s 从实际执行起算，排队不计时），
+// 历史：超时兜底曾在 bridge WebView 内（L4 已移除），
 // app 侧不再有 Promise.race+setTimeout 超时。
 
 /** 全量刷新单源搜索判定结果（二值：hit/miss） */

@@ -48,7 +48,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
    ↓ 依赖
 纯函数层     common/*Flow.ets / *Parser.ets / *Sort.ets / *Helper.ets            
    ↓ 依赖
-基础设施层   common/Storage.ets、common/BookSourceEngine.ets、resources/rawfile/bridge.html
+基础设施层   common/Storage.ets、common/BookSourceEngine.ets、common/ArkBookSourceEngine.ets、common/RuleEngineCore.ets
 ```
 
 **四条反向依赖禁则**（违反即分层失效）：

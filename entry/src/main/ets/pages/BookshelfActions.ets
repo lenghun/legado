@@ -12,7 +12,7 @@ import { ChunkedTextDecoder, looksLikeGbk } from '../common/TxtStreamFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfActions';
-const SEARCH_CONCURRENCY = 20; // 搜索worker池并发（超时兜底在 webview 内，bridge.html 30s 实际执行起算）
+const SEARCH_CONCURRENCY = 20; // 搜索worker池并发（ArkTS 引擎，单请求超时由 httpFetch 控制）
 const SEARCH_REFRESH_MS = 500; // 界面刷新节流：500ms 合并一次 setResults
 const SEARCH_RESULT_MAX = 100; // 结果上限：排序后最多取前100条，超出丢弃
 

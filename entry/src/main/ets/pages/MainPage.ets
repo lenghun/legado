@@ -1,5 +1,4 @@
-﻿import { webview } from '@kit.ArkWeb';
-import { common } from '@kit.AbilityKit';
+﻿import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { BookSourceEngine } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
@@ -27,11 +26,9 @@ struct MainPage {
   @State refreshTrigger: number = 0;
   @State statusBarInset: number = 36;
   // 2026-11-03 方案B：Web 组件是否挂在树上。空闲释放后置 false，下次请求再挂回来。
-  @State webviewMounted: boolean = true;
   @StorageProp('bookshelfHasSearch') bookshelfHasSearch: boolean = false;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
-  private webController: webview.WebviewController = new webview.WebviewController();
 
   onBackPress(): boolean {
     if (this.currentTab === 0 && this.bookshelfHasSearch) {
@@ -68,7 +65,6 @@ struct MainPage {
   }
 
   aboutToDisappear() {
-    this.engine.markDetached();
     ContentCache.getInstance().flush();
     this.tts.shutdown();
     AVSessionManager.getInstance().deactivate();

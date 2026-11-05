@@ -224,7 +224,7 @@ export class BookSourceManager {
   }
 
     // 批量检测：内存标记可用性，全部完成后由调用方 saveNow() 一次性落盘（不逐源 save）。
-    // 超时兜底在 webview 内（bridge.html _withExecTimeout，30s 从实际执行起算，
+    // 历史：超时兜底曾在 bridge WebView 内（已于 L4 移除，改为 ArkTS 引擎自带超时），
     // 排队未执行不计时）；超时以 reject 抛出 → 下方 catch → available=false。
     async checkSourceNoSave(url: string): Promise<boolean> {
       const source = this.getSource(url);

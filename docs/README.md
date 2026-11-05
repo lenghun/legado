@@ -72,7 +72,7 @@
 | docs/design/09-书源管理.md | 设计 | 09 | SourceView + BookSourceManager + SourceParser | 专题 | 现行 |
 | docs/design/10-设置与自测.md | 设计 | 10 | SettingsView + SelfTest + ohosTest | 专题 | 现行 |
 | docs/design/11-语音听书引擎.md | 设计 | 11 | TTSManager + TTSChunker + ReadingFlow | 专题 | 现行 |
-| docs/design/12-书源引擎.md | 设计 | 12 | BookSourceEngine + BridgeProtocol + bridge.html | 专题 | 现行 |
+| docs/design/12-书源引擎.md | 设计 | 12 | 书源引擎旧设计（WebView 时代）；L4 后已被 34 取代，保留作历史 | 专题 | 历史 |
 | docs/design/13-书架与位置管理.md | 设计 | 13 | BookshelfManager + Storage | 专题 | 现行 |
 | docs/design/14-缓存与预加载.md | 设计 | 14 | ContentCache | 专题 | 现行 |
 | docs/design/15-媒体会话与后台播放.md | 设计 | 15 | AVSessionManager + AVSessionFlow | 专题 | 现行 |
@@ -93,6 +93,8 @@
 | docs/design/30-换源当日任务缓存机制.md | 设计 | 30 | 换源 v2 当日任务缓存：结果永不过期 + 手动「缓存刷新」原子替换 | 专题 | 现行 |
 | docs/design/31-搜书换源最终架构.md | 设计 | 31 | 搜书与换源最终架构与流程（并发/过滤/排序） | 专题 | 现行 |
 | docs/design/32-播放状态机与事件溯源日志设计.md | 设计 | 32 | 播放状态机 + 事件溯源日志（`FileLogger` 的 `[ST]` 行） | 专题 | 现行 |
+| docs/design/34-规则引擎ArkTS化-L4.md | 设计 | 34 | 规则引擎 ArkTS 化（去掉 WebView）：架构/语义对齐/parity/回退/缺口 | 权威 | 现行 |
+| docs/reference/bridge-engine.html | 参考 | — | 旧 bridge 规则引擎原文（parity 基线 + 回滚参考，不参与运行时） | 专题 | 历史 |
 | docs/design/33-音频架构审核报告.md | 设计 | 33 | 音频架构审核（2026-10-23 实测日志 + 4 文件逐行审读，历史报告） | 专题 | 现行 |
 | docs/design/DESIGN.md | 设计 | — | Google DESIGN.md token 规范（英文名，工具约定例外） | 专题 | 现行 |
 | docs/design/README.md | 索引 | — | 本目录说明（清单以主索引为准） | 专题 | 现行 |
@@ -169,7 +171,7 @@
 | 黑盒 | 一句话 | 专题文档 |
 |------|--------|----------|
 | BB-01 | 系统 TTS 引擎（playType:1 / 4000ms 哑死守护 / 8000 字符上限） | `docs/design/11-语音听书引擎.md`、`22-`、`23-`、`26-` |
-| BB-02 | WebView + Chromium 内核（60s 空闲释放 / 在飞保护 / 30s 执行超时） | `docs/design/12-书源引擎.md`、`_briefs/25_webview_lazy.md` |
+| BB-02 | ~~WebView + Chromium 内核~~ **已于 2026-11-05 移除**（规则引擎 ArkTS 化） | `docs/design/34-规则引擎ArkTS化-L4.md`、`docs/reference/bridge-engine.html` |
 | BB-03 | AVSession / 音频焦点 / 长时任务（15s 心跳、40Hz 保活音、10 分钟配额） | `docs/design/15-媒体会话与后台播放.md`、`docs/analysis/09-harmonyos音频知识归档.md` |
 | BB-04 | Legado 书源运行时语义（桥接协议、并发、去抖） | `docs/analysis/27-书源系统摸底报告.md`、`_briefs/6_searchflow.md` |
 | BB-05 | 文件编码与 TXT 流式解析（UTF-8 假设已被 v2.3.12 推翻，见图谱 §4-E8） | `docs/design/16-本地书籍与TXT解析.md` |
