@@ -28,7 +28,7 @@
 ② 找分析     docs/analysis/（为什么这么做；踩坑/错题先查 03、04，别重复掉坑）
 ③ 找设计     docs/design/NN-*.md（接口/数据流/算法/状态机）
 ④ 找代码     docs/architecture/modules.md §2–§4 → 目标 .ets；blast radius 用 codegraph explore <file>
-⑤ 找边界     docs/architecture/blackbox-capabilities.md（改到 TTS / WebView / AVSession / 书源引擎 / TXT / 后台内存时必读）
+⑤ 找边界     docs/architecture/blackbox-capabilities.md（改到 TTS / AVSession / 书源引擎 / TXT / 后台内存时必读；WebView 已于 L4 移除）
 ⑥ 改完回填   用例「实际证据」+「状态」；设计文档若变 → 同步；行数 → 重跑 line-counts 生成命令
 ⑦ 提交前     bash scripts/consistency-check.sh && python scripts/lint-check.py && bash .expert-plans/T3-证据核验.sh
 ```

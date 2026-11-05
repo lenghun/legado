@@ -68,7 +68,7 @@
 | 端到端数据流 F1–F7（搜索/导入/阅读/TTS/换源/后台/页码） | `docs/design/02-数据流.md` §四 |
 | 状态机（TTS 三态 / ReaderPage / 搜索 / 睡眠定时） | `docs/design/03-状态机.md` |
 | 算法（分页/排序/解析/分块/LRU…） | `docs/design/04-算法设计.md` |
-| ArkTS 严格模式、颜色、组件加载、WebView bridge、TTS 回调、AVSession、持久化、搜索、书源导入细则 | `docs/analysis/02-架构约束.md` |
+| ArkTS 严格模式、颜色、组件加载、TTS 回调、AVSession、持久化、搜索、书源导入细则 | `docs/analysis/02-架构约束.md` |
 | 外部黑盒的边界行为与取证方法 | `docs/architecture/blackbox-capabilities.md`（T3 交付） |
 | 功能用例（做什么） | `docs/usecases/`（10 模块 163 项） |
 | 为什么这么做（需求/风险/决策） | `docs/analysis/`（01/05/06/07/08/09/27） |
@@ -109,7 +109,7 @@ git show 5fcca35:AGENTS.md > AGENTS.md
 |----------|---------|--------------------|----------------|
 | `docs/design/00-系统总览.md` | 251 → 90（-64%） | 架构图/文件结构/通信机制 → `overview.md` §2–§3、`modules.md`；技术约束 → `analysis/02`；行数 → `line-counts.md` | 使用指南、历史 Phase A–D 里程碑、已知问题（历史） |
 | `docs/design/01-架构设计.md` | 477 → 199（-58%） | 四层/禁则 → `overview.md` §3；依赖图 → `codegraph`；模块职责矩阵 → `modules.md`；行数表 → `line-counts.md`；初始化时序 → `overview.md` §4；单例约定 → `modules.md` §2；外部依赖表 → `dependencies.md` §4；MainPage 契约 → `modules.md` §4 | 设计目标、4 条结构观察、3 条初始化硬约束、扩展点 §七、**ADR-1~6**（含 ADR-3 废弃标注） |
-| `docs/analysis/02-架构约束.md` | 393 → 221（-44%） | **行数表（40 行）→ `line-counts.md`（74 行全覆盖）**；分层 → `overview.md`；初始化顺序 → `overview.md` §4；纯函数提取表 → `modules.md` §3；StyleSpec 63 项明细 → 仅存 `git show 5fcca35:` 副本 | ArkTS 严格模式、颜色、组件加载、WebView bridge、**TTS 回调（按 playType:1 重写）**、AVSession、持久化、搜索、书源导入、StyleSpec 结论摘要、AI 可读性 |
+| `docs/analysis/02-架构约束.md` | 393 → 221（-44%） | **行数表（40 行）→ `line-counts.md`（74 行全覆盖）**；分层 → `overview.md`；初始化顺序 → `overview.md` §4；纯函数提取表 → `modules.md` §3；StyleSpec 63 项明细 → 仅存 `git show 5fcca35:` 副本 | ArkTS 严格模式、颜色、组件加载、**TTS 回调（按 playType:1 重写）**、AVSession、持久化、搜索、书源导入、StyleSpec 结论摘要、AI 可读性 |
 | `AGENTS.md`（文档体系/项目文档索引/架构原则/SSOT/TTS 架构 5 节） | 211 → 见 `wc -l AGENTS.md` | 索引与架构事实全部改为**一行指针**指向本目录 | 环境/编译/日志标签/技能体系/核心约束（保留，均为项目特有） |
 
 ### 6.3 删除清单（D1 裁决：直接删除，不归档）

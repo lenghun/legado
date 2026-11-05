@@ -98,6 +98,7 @@
 | M08 | 设置缓存 | 10 | `SettingsView`、`ContentCache`、`Storage`、`StyleSpec` |
 | M09 | 异常边界 | 22 | `ContentValidator`、`AlertDialogHelper`、`FileLogger`、`MockBookSourceEngine` |
 | M10 | 睡眠定时 | 5 | `ReadingFlow.sleepTimerNextState()`、`SleepTimerHelper` |
+| 规则引擎（L4） | `RuleEngineCore` + `ArkBookSourceEngine` | M11（R01-R12） | `tests/node/blocks/ruleengine.ets`、`arksource.ets` |
 
 取法：`for f in docs/usecases/M*.md; do printf "%s %s\n" "$(grep -coE '^## [A-J][0-9]{2}' $f)" "$(basename $f)"; done` → 合计 163。
 **注意**：`docs/usecases/README.md` 与 `docs/README.md` 的合计仍写 128/123（含 `已验证/待验证` 列），属台账 L14–L17 待修项，归 T4；本表为唯一权威。
