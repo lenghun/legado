@@ -1,4 +1,4 @@
-import { parseHtml, applyRule, applyJsonPath, fullUrl, parseSearchUrl, textContent, innerHtml, DomNode } from '../../../entry/src/main/ets/common/RuleEngineCore';
+import { parseHtml, applyRule, applyJsonPath, fullUrl, parseSearchUrl, textContent, innerHtml, queryAll, DomNode } from '../../../entry/src/main/ets/common/RuleEngineCore';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
 const HTML = '<html><body>'
@@ -66,6 +66,28 @@ describe('RuleEngineCore', () => {
     expect('正文A').assertEqual(applyRule(data, '@json:$.data.content'));
     // 与旧引擎一致：只有整条规则就是 {{...}} 时才走模板
     expect('正文A').assertEqual(applyRule(data, '{{$.data.content}}'));
+  });
+
+  it('pseudo_nth_of_type_not_contains', 0, () => {
+    const h = '<html><body><div id="w"><p>甲</p><p>乙</p><p>丙</p></div>'
+      + '<span>一</span><span>二</span><span>三</span></body></html>';
+    const d2 = parseHtml(h);
+    // nth-of-type：第 2 个 p
+    expect('乙').assertEqual(applyRule(d2, '#w p:nth-of-type(2)@text'));
+    // nth-of-type(n+2)：从第 2 个起
+    expect('乙' + String.fromCharCode(10) + '丙').assertEqual(applyRule(d2, '#w p:nth-of-type(n+2)@text'));
+    // :not(第一项)
+    expect('二' + String.fromCharCode(10) + '三').assertEqual(applyRule(d2, 'span:not(:nth-of-type(1))@text'));
+    // :contains
+    expect('丙').assertEqual(applyRule(d2, 'p:contains(丙)@text'));
+  });
+
+  it('implicit_close_li_stays_flat', 0, () => {
+    // 真实页面常用 <li> 不写 </li>：必须解析成并列项，不能嵌套
+    const h = '<html><body><ul><li>甲<li>乙<li>丙</ul></body></html>';
+    const d2 = parseHtml(h);
+    expect('甲' + String.fromCharCode(10) + '乙' + String.fromCharCode(10) + '丙').assertEqual(applyRule(d2, 'ul>li@text'));
+    expect(3).assertEqual(queryAll(d2, 'ul>li').length);
   });
 
   it('js_rules_never_execute', 0, () => {

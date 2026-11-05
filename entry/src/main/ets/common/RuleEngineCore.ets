@@ -81,6 +81,29 @@ function findTagEnd(html: string, from: number): number {
   return -1;
 }
 
+
+/** 隐式闭合表：开标签 T 出现时，若当前打开元素在其中则先弹出（与浏览器解析一致） */
+const AUTO_CLOSE: Map<string, string[]> = new Map<string, string[]>([
+  ['li', ['li']],
+  ['p', ['p']],
+  ['tr', ['tr', 'td', 'th']],
+  ['td', ['td', 'th']],
+  ['th', ['td', 'th']],
+  ['option', ['option']],
+  ['dt', ['dt', 'dd']],
+  ['dd', ['dt', 'dd']],
+  ['thead', ['tbody', 'tfoot', 'tr', 'td', 'th']],
+  ['tbody', ['tbody', 'tfoot', 'tr', 'td', 'th']],
+  ['tfoot', ['tbody', 'tr', 'td', 'th']],
+  ['div', ['p']],
+  ['section', ['p']],
+  ['article', ['p']],
+  ['ul', ['p']],
+  ['ol', ['p']],
+  ['table', ['p']],
+  ['h1', ['p']], ['h2', ['p']], ['h3', ['p']], ['h4', ['p']], ['h5', ['p']], ['h6', ['p']],
+]);
+
 /** 解析标签属性串 */
 function parseAttrs(node: DomNode, raw: string): void {
   let i = 0;
@@ -175,6 +198,13 @@ export function parseHtml(html: string): DomNode {
     const attrStr = sp < 0 ? '' : inner.substring(sp + 1);
 
     flushText();
+    // 隐式闭合：<li> 开新项要先关掉上一个 <li>（浏览器行为），否则会解析成嵌套，选择器与文本顺序全变
+    const closers = AUTO_CLOSE.get(tagName);
+    if (closers !== undefined) {
+      while (cur !== doc && closers.indexOf(cur.tag) >= 0) {
+        cur = cur.parent === null ? doc : cur.parent;
+      }
+    }
     const node = new DomNode(tagName);
     parseAttrs(node, attrStr);
     node.parent = cur;
@@ -250,14 +280,28 @@ class Compound {
   id: string = '';
   classes: string[] = [];
   attrs: string[][] = []; // [op, name, value]
+  pseudos: string[] = []; // :nth-of-type(...) / :not(...) / :contains(...)
 }
+
+const SUPPORTED_PSEUDOS: string[] = ['nth-of-type', 'not', 'contains', 'first-child'];
 
 function isSupportedSelector(sel: string): boolean {
   // 选择器不能以 '-' / 数字开头（旧引擎 querySelectorAll 会抛错 → 0 个匹配）
   if (/^[\s>]*-/.test(sel)) { return false; }
+  // 伪类只放行白名单；XPath(//)、兄弟(~ +)、范围([0:2])、路径(/) 一律视为不支持
+  const pseudoRe = /:([a-zA-Z-]+)/g;
+  let pm = pseudoRe.exec(sel);
+  while (pm !== null) {
+    if (SUPPORTED_PSEUDOS.indexOf(pm[1].toLowerCase()) < 0) { return false; }
+    pm = pseudoRe.exec(sel);
+  }
+  let parenDepth = 0;
   for (let i = 0; i < sel.length; i++) {
     const ch = sel.charAt(i);
-    if (ch === ':' || ch === '~' || ch === '+' || ch === '/' || ch === '|') { return false; }
+    if (ch === '(') { parenDepth++; }
+    if (ch === ')') { parenDepth = Math.max(0, parenDepth - 1); }
+    // 括号内（伪类参数，如 nth-of-type(n+2)）允许 + 等符号；括号外一律视为不支持
+    if (parenDepth === 0 && (ch === '~' || ch === '+' || ch === '/' || ch === '|')) { return false; }
     if (ch === '[') {
       const close = sel.indexOf(']', i);
       if (close < 0) { return false; }
@@ -265,7 +309,7 @@ function isSupportedSelector(sel: string): boolean {
       if (!/^\s*[\w-]+\s*([~^$*]?=\s*("[^"]*"|'[^']*'|[\w-]+)\s*)?$/.test(body)) { return false; }
       i = close;
     }
-    if (!/[\w\-#.\[\]="'~^$*\s>]/.test(ch)) { return false; }
+    if (parenDepth === 0 && !/[\w\-#.\[\]="'~^$*\s>:+()]/.test(ch)) { return false; }
   }
   return true;
 }
@@ -288,6 +332,23 @@ function parseCompound(part: string): Compound {
       let v = '';
       while (i < n && /[\w-]/.test(part.charAt(i))) { v += part.charAt(i); i++; }
       c.id = v;
+      continue;
+    }
+    if (ch === ':') {
+      i++;
+      let name = '';
+      while (i < n && /[\w-]/.test(part.charAt(i))) { name += part.charAt(i); i++; }
+      let arg = '';
+      if (part.charAt(i) === '(') {
+        let depth = 1; i++;
+        while (i < n && depth > 0) {
+          const c2 = part.charAt(i);
+          if (c2 === '(') { depth++; }
+          if (c2 === ')') { depth--; if (depth === 0) { i++; break; } }
+          arg += c2; i++;
+        }
+      }
+      c.pseudos.push(name.toLowerCase() + '(' + arg + ')');
       continue;
     }
     if (ch === '[') {
@@ -313,8 +374,50 @@ function parseCompound(part: string): Compound {
   return c;
 }
 
+/** 同标签兄弟中的序号（1 基） */
+function typeIndex(node: DomNode): number {
+  const p = node.parent;
+  if (p === null) { return 1; }
+  let idx = 0;
+  for (const sib of p.children) {
+    if (sib.tag === node.tag) { idx++; if (sib === node) { return idx; } }
+  }
+  return idx;
+}
+
+function matchPseudo(node: DomNode, pseudo: string): boolean {
+  const open = pseudo.indexOf('(');
+  const name = open < 0 ? pseudo : pseudo.substring(0, open);
+  const arg = open < 0 ? '' : pseudo.substring(open + 1, pseudo.length - 1).trim();
+  if (name === 'nth-of-type') {
+    const idx = typeIndex(node);
+    if (/^\d+$/.test(arg)) { return idx === parseInt(arg, 10); }
+    const m = arg.match(/^(\d*)n(?:\+\s*(\d+))?$/);
+    if (m !== null) {
+      const a = m[1] === '' ? 1 : parseInt(m[1], 10);
+      const b = m[2] === undefined ? 0 : parseInt(m[2], 10);
+      if (a === 0) { return idx === b; }
+      return idx >= b && (idx - b) % a === 0;
+    }
+    return false;
+  }
+  if (name === 'not') {
+    const inner = parseCompound(arg);
+    return !matchCompound(node, inner);
+  }
+  if (name === 'contains') {
+    return textContent(node).indexOf(arg) >= 0;
+  }
+  if (name === 'first-child') {
+    const p = node.parent;
+    return p !== null && p.children.length > 0 && p.children[0] === node;
+  }
+  return false; // 未支持的伪类：与 querySelectorAll 抛错同效（匹配 0 个）
+}
+
 function isEmptyCompound(c: Compound): boolean {
-  return c.tag.length === 0 && c.id.length === 0 && c.classes.length === 0 && c.attrs.length === 0;
+  return c.tag.length === 0 && c.id.length === 0 && c.classes.length === 0
+    && c.attrs.length === 0 && c.pseudos.length === 0;
 }
 
 function matchCompound(node: DomNode, c: Compound): boolean {
@@ -324,6 +427,9 @@ function matchCompound(node: DomNode, c: Compound): boolean {
   if (c.id.length > 0 && node.attr('id') !== c.id) { return false; }
   for (const cls of c.classes) {
     if (node.classList.indexOf(cls) < 0) { return false; }
+  }
+  for (const ps of c.pseudos) {
+    if (!matchPseudo(node, ps)) { return false; }
   }
   for (const a of c.attrs) {
     const op = a[0];
@@ -396,22 +502,23 @@ export function queryAll(root: DomNode, selector: string): DomNode[] {
   const sel = selector.trim();
   if (sel.length === 0) { return []; }
   if (!isSupportedSelector(sel)) { return []; } // 无效选择器（XPath/伪类/范围）：旧引擎同样取不到
-  // 逗号并列：分别查再合并
-  const ors = sel.split(',');
-  const out: DomNode[] = [];
-  const seen = new Set<DomNode>();
-  for (const one of ors) {
+  // 逗号并列：一次遍历、任意一组命中即收 —— 与 querySelectorAll 一样保持文档顺序
+  const chains: SelStep[][] = [];
+  for (const one of sel.split(',')) {
     const chain = parseSelector(one.trim());
-    if (chain.length === 0) { continue; }
-    const walk = (n: DomNode): void => {
-      if (n !== root && matchesAt(n, chain, chain.length - 1) && !seen.has(n)) {
-        seen.add(n);
-        out.push(n);
-      }
-      for (const c of n.children) { walk(c); }
-    };
-    walk(root);
+    if (chain.length > 0) { chains.push(chain); }
   }
+  if (chains.length === 0) { return []; }
+  const out: DomNode[] = [];
+  const walk = (n: DomNode): void => {
+    if (n !== root) {
+      for (const chain of chains) {
+        if (matchesAt(n, chain, chain.length - 1)) { out.push(n); break; }
+      }
+    }
+    for (const c of n.children) { walk(c); }
+  };
+  walk(root);
   return out;
 }
 

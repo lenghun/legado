@@ -99,7 +99,7 @@
 | `common/ArkBookSourceEngine.ets` | 书源四段执行（搜索/书籍信息/目录/正文），ArkTS 实现 | 300 | 409 ⚠ |
 | `common/ContentRuleSupport.ets` | 正文规则支持性判定（脚本类/空规则/链接型提示） | 300 | 88 ✅ |
 | `common/MemorySlimmer.ets` | 内存预警处置：清 ContentCache/章节缓存/预读队列 | 300 | 50 ✅ |
-| `common/RuleEngineCore.ets` | 规则引擎核心：HTML 解析/选择器/JSONPath/模板/正则链（纯函数） | 300 | 676 ⚠ |
+| `common/RuleEngineCore.ets` | 规则引擎核心：HTML 解析/选择器/JSONPath/模板/正则链（纯函数） | 300 | 783 ⚠ |
 <!-- END:LINE-TABLE -->
 
 **合计**：76 个 `.ets` / 10706 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
