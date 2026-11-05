@@ -145,6 +145,22 @@ describe('ArkBookSourceEngine', () => {
     expect('正文').assertEqual(out);
   });
 
+  it('bookList_class_shorthand_supported', 0, async () => {
+    // 旧引擎列表规则支持 class./id./tag. 简写（class.novels@li!0 这类）；新引擎必须一致
+    const src = JSON.stringify({
+      'bookSourceUrl': 'https://x.com#分组标签',
+      'searchUrl': '/s?q={{key}}',
+      'ruleSearch': { 'bookList': 'class.result@li!0', 'name': '.title@text', 'bookUrl': 'a@href' }
+    });
+    const page = '<html><body><ul class="result"><li><a class="title" href="/b/1">书一</a></li><li><a class="title" href="/b/2">书二</a></li></ul></body></html>';
+    const http = new FakeHttp().add('https://x.com/s?q=' + encodeURIComponent('斗破'), page);
+    const eng = new ArkBookSourceEngine(http.fetch);
+    const books = await eng.search(src, '斗破', 1);
+    expect(2).assertEqual(books.length);
+    // bookSourceUrl 带 #分组标签 时，相对链接必须仍按 origin 补全
+    expect('https://x.com/b/1').assertEqual(books[0].bookUrl);
+  });
+
   it('bookInfo_extracts_tocUrl', 0, async () => {
     const page = '<html><body><h1 class="n">书名</h1><a class="toc" href="/toc">目录</a></body></html>';
     const src = JSON.stringify({

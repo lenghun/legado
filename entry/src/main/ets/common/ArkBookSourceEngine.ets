@@ -147,10 +147,51 @@ export class ArkBookSourceEngine {
   private selectItems(root: RuleRoot, listRule: string): RuleRoot[] {
     if (listRule === undefined || listRule.length === 0) { return []; }
     if (root instanceof DomNode) {
-      const nodes = queryAll(root as DomNode, listRule.split('@')[0]);
-      return nodes as RuleRoot[];
+      return this.selectNodes(root as DomNode, listRule) as RuleRoot[];
     }
     return this.jsonSelect(root as Object, listRule);
+  }
+
+  /**
+   * 列表类规则选节点：按 `@` 分步，支持 class./id./tag. 简写与 !n 跳过 / .n 取下标。
+   * 与 applyCssRule 的区别：这里返回节点数组（列表规则要的是"一行一个条目"），
+   * 而 applyCssRule 最终把结果拼成字符串。
+   */
+  selectNodes(root: DomNode, rule: string): DomNode[] {
+    const ATTR_STEPS = ['text', 'textNodes', 'html', 'href', 'src', 'content', 'title', 'alt', 'value', 'data-original', 'data-src'];
+    const steps = rule.split('@');
+    let current: DomNode[] = [root];
+    for (let s = 0; s < steps.length; s++) {
+      const step = steps[s].trim();
+      if (step.length === 0) { continue; }
+      if (s === steps.length - 1 && ATTR_STEPS.indexOf(step) >= 0) { break; }
+      let css = step;
+      if (css.startsWith('class.')) { css = '.' + css.substring(6); }
+      else if (css.startsWith('id.')) { css = '#' + css.substring(3); }
+      else if (css.startsWith('tag.')) { css = css.substring(4); }
+      const next: DomNode[] = [];
+      const skipMatch = css.match(/^(.+?)!(\d+)$/);
+      const idxMatch = css.match(/^(.+?)\.(\d+)$/);
+      if (skipMatch !== null) {
+        const skipN = parseInt(skipMatch[2], 10);
+        for (const n of current) { next.push(...queryAll(n, skipMatch[1]).slice(skipN)); }
+      } else if (idxMatch !== null) {
+        const ix = parseInt(idxMatch[2], 10);
+        for (const n of current) {
+          const els = queryAll(n, idxMatch[1]);
+          if (ix < els.length) { next.push(els[ix]); }
+        }
+      } else {
+        for (const n of current) { next.push(...queryAll(n, css)); }
+      }
+      if (next.length === 0 && current.length > 0) {
+        // 与 bridge 一致：某一步选择器不合法/选不到（如 Legado 的 `!0:1:2` 多下标语法）时，
+        // 保留上一步的节点继续走，而不是整体归零。
+        break;
+      }
+      current = next;
+    }
+    return current;
   }
 
   /** JSON 版 list 选择：返回匹配到的一批对象（数组元素或单对象） */

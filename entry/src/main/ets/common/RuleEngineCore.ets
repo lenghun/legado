@@ -638,7 +638,14 @@ export function applyRule(root: RuleRoot, ruleRaw: string): string {
 export function fullUrl(base: string, relative: string): string {
   if (relative.length === 0) { return ''; }
   if (relative.startsWith('http')) { return relative; }
-  const m = base.match(/^(https?:)\/\/([^\/]+)/);
+  // Legado 书源常用 `bookSourceUrl#分组标签` 这种写法（# 不是 URL fragment，是源的分组注释）。
+  // 旧引擎走 new URL(base).origin，天然丢掉 path/query/fragment；这里先切掉 # 与 ? 再取 origin。
+  let cleanBase = base;
+  const hashIdx = cleanBase.indexOf('#');
+  if (hashIdx >= 0) { cleanBase = cleanBase.substring(0, hashIdx); }
+  const qIdx = cleanBase.indexOf('?');
+  if (qIdx >= 0) { cleanBase = cleanBase.substring(0, qIdx); }
+  const m = cleanBase.match(/^(https?:)\/\/([^\/]+)/);
   if (m === null) { return relative; }
   const origin = m[1] + '//' + m[2];
   if (relative.startsWith('//')) { return m[1] + relative; }

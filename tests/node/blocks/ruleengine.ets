@@ -78,6 +78,9 @@ describe('RuleEngineCore', () => {
     // 与旧引擎一致：相对路径按 origin 拼，不保留 base 的目录
     expect('https://a.com/x.html').assertEqual(fullUrl('https://a.com/b/c', 'x.html'));
     expect('http://b.com/z').assertEqual(fullUrl('https://a.com', 'http://b.com/z'));
+    // Legado 的 bookSourceUrl#分组标签：# 不是 URL fragment，取 origin 时必须丢掉
+    expect('https://a.com/x.html').assertEqual(fullUrl('https://a.com#分组', '/x.html'));
+    expect('https://a.com/x.html').assertEqual(fullUrl('https://a.com/path?q=1#g', 'x.html'));
   });
 
   it('parse_search_url_with_options', 0, () => {
