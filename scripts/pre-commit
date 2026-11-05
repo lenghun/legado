@@ -82,7 +82,11 @@ if [ -f "package.json" ] && grep -q '"test:node"' package.json; then
 fi
 
 # --- Slop scan ---
-SCRIPT_DIR="$(cd "$(dirname "$0")/../../" && pwd)/scripts"
+# 2026-11-05：改用 pwd -W 拿 Windows 原生路径。此前 `pwd` 返回 /e/... 形式，
+# 传给原生 python.exe 会被拼成 E:\e\workspace\... 直接找不到脚本（实测门禁假失败）。
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT_DIR="$REPO_ROOT/scripts"
+case "$SCRIPT_DIR" in /*) SCRIPT_DIR="$(cd "$SCRIPT_DIR" && { pwd -W 2>/dev/null || pwd; })";; esac
 SLOP_SCAN="$SCRIPT_DIR/slop-scan.sh"
 if [ -f "$SLOP_SCAN" ]; then
   echo "[pre-commit] running slop scan..."
@@ -113,7 +117,8 @@ elif [ -z "$PY_BIN" ]; then
   echo "[pre-commit] WARN: no usable python3 — lint gate skipped (fail-open)"
 else
   echo "[pre-commit] running lint check..."
-  PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY_BIN" "$LINT_CHECK"
+  # 用相对路径 + cd 到仓库根：原生 python.exe 收到 /e/... 会被拼成 E:\e\...（实测门禁假失败）
+  ( cd "$REPO_ROOT" && PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY_BIN" scripts/lint-check.py )
   LINT_RESULT=$?
   if [ "$LINT_RESULT" -ne 0 ]; then
     echo "[pre-commit] FAIL: lint check failed. Commit blocked."

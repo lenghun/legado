@@ -1,7 +1,7 @@
 # 34 · 规则引擎 ArkTS 化（L4：去掉内置浏览器）
 
 > 2026-11-05｜状态：已实现并编译通过，待真机验证
-> 关联：`blackbox-capabilities.md` BB-02（ArkWeb 黑盒）、`WebviewLifecycleFlow.ets`（方案B 懒挂载）
+> 关联：`blackbox-capabilities.md` BB-02（ArkWeb 黑盒）、`WebviewLifecycleFlow`（已删除，2026-11-05）
 
 ## 1. 为什么做
 
@@ -27,7 +27,7 @@ ReaderPage / MainPage
 ```
 
 - `ArkBookSourceEngine` 的 HTTP 走**注入点** `SourceFetch`：生产用 `httpFetch`，单测用假实现（离线可测）。
-- `MainPage` 不再渲染 `Web(...)`，`bridge.html` 仅作为历史参考留在 rawfile。
+- `MainPage` 不再渲染 `Web(...)`，`docs/reference/bridge-engine.html` 仅作为历史参考留在 rawfile。
 
 ## 3. 语义对齐（与 bridge.html 一致，勿"顺手改进"）
 

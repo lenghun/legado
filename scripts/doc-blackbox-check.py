@@ -170,12 +170,10 @@ def main():
         "tests/node/webviewflow.test.mjs",
         "tests/node/txtstream.test.mjs",
         "tests/node/crashforensics.test.mjs",
-        "tests/node/protocol.test.mjs",
         "tests/node/validation.test.mjs",
         "tests/node/blocks/ttsmanager.ets",
         "tests/node/blocks/webviewflow.ets",
         "tests/node/blocks/crashforensics.ets",
-        "entry/src/main/resources/rawfile/bridge.html",
         "install.ps1",
         "run-all-tests.ps1",
         "scripts/emulator-verify.py",
@@ -193,14 +191,13 @@ def main():
     grep_q("触点 两级看门狗 arm", "armProgressWatchdog()", f"{ETS}/common/TTSManager.ets")
     grep_q("触点 chunk 上限 8000", "MAX_CHUNK_LENGTH = 8000", f"{ETS}/common/TTSManager.ets")
 
-    _out("\n=== 3. BB-02 WebView/Chromium ===")
-    grep_q("S1 空闲释放 60s", "WEBVIEW_IDLE_RELEASE_MS: number = 60 * 1000",
-           f"{ETS}/common/WebviewLifecycleFlow.ets")
-    grep_q("S2 在飞请求保护", "inflight > 0", f"{ETS}/common/WebviewLifecycleFlow.ets")
-    grep_q("S3 条件渲染挂载态", "this.webviewMounted", f"{ETS}/pages/MainPage.ets")
-    grep_q("S4 熔断", "idle-release CIRCUIT BREAKER", f"{ETS}/common/BookSourceEngine.ets")
-    grep_q("触点 ensureMounted", "ensureMounted", f"{ETS}/common/BookSourceEngine.ets")
-    grep_q("触点 执行超时 30s", "EXEC_TIMEOUT_MS = 30000", "entry/src/main/resources/rawfile/bridge.html")
+    _out("\n=== 3. BB-02 规则引擎（WebView 已移除，L4）===")
+    grep_q("S1 引擎门面转发 ArkTS", "ArkBookSourceEngine", f"{ETS}/common/BookSourceEngine.ets")
+    grep_q("S2 列表选节点", "selectNodes(", f"{ETS}/common/ArkBookSourceEngine.ets")
+    grep_q("S3 目录分页上限 50", "MAX_TOC_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
+    grep_q("S4 选择器白名单", "isSupportedSelector", f"{ETS}/common/RuleEngineCore.ets")
+    grep_q("触点 A 类源短路", "detectLiteralLinkRule", f"{ETS}/common/ArkBookSourceEngine.ets")
+    grep_q("触点 空章跳过上限", "MAX_EMPTY_SKIP", f"{ETS}/common/ReadingFlow.ets")
 
     _out("\n=== 4. BB-03 AVSession/音频焦点/长时任务 ===")
     grep_q("S1 心跳 15s", "HEARTBEAT_INTERVAL_MS: number = 15000", f"{ETS}/common/AVSessionManager.ets")
@@ -211,10 +208,10 @@ def main():
     grep_q("触点 0.001 音量保活", "setVolume(0.001)", f"{ETS}/common/AVSessionManager.ets")
     grep_q("触点 continuousTaskSuspend", "continuousTaskSuspend", f"{ETS}/common/AVSessionBg.ets")
 
-    _out("\n=== 5. BB-04 Legado 书源运行时 ===")
-    grep_q("S1 格式分流", "startsWith('{')", f"{ETS}/common/BookSourceEngine.ets")
-    grep_q("S2 目录分页上限 50", "MAX_TOC_PAGES = 50", "entry/src/main/resources/rawfile/bridge.html")
-    grep_q("S3 执行超时 30s", "EXEC_TIMEOUT_MS = 30000", "entry/src/main/resources/rawfile/bridge.html")
+    _out("\n=== 5. BB-04 Legado 书源规则运行时（ArkTS）===")
+    grep_q("S1 格式分流", "isJsonText", f"{ETS}/common/ArkBookSourceEngine.ets")
+    grep_q("S2 目录分页上限 50", "MAX_TOC_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
+    grep_q("S3 正文分页上限 50", "MAX_CONTENT_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
     grep_q("S4 搜索并发 20", "SEARCH_CONCURRENCY = 20", f"{ETS}/pages/BookshelfActions.ets")
     grep_q("触点 结果容错 extractArray", "export function extractArray", f"{ETS}/common/SourceFormatCompat.ets")
     grep_q("触点 合并章拆分", "export function splitMergedChapters", f"{ETS}/common/SourceFormatCompat.ets")
@@ -247,9 +244,9 @@ def main():
         (f"{ETS}/common/TTSManager.ets", "recreateEngine"),
         (f"{ETS}/common/TTSManager.ets", "createSystemEngine"),
         (f"{ETS}/common/TTSChunker.ets", "buildSpeakParams"),
-        (f"{ETS}/common/WebviewLifecycleFlow.ets", "decideWebviewAction"),
-        (f"{ETS}/common/BookSourceEngine.ets", "disableReleaseForever"),
-        (f"{ETS}/pages/MainPage.ets", "setMountHooks"),
+        (f"{ETS}/common/ArkBookSourceEngine.ets", "selectNodes"),
+        (f"{ETS}/common/RuleEngineCore.ets", "isSupportedSelector"),
+        (f"{ETS}/common/ReadingFlow.ets", "decideEmptyChapterAction"),
         (f"{ETS}/common/AVSessionManager.ets", "holdFocus"),
         (f"{ETS}/common/AVSessionManager.ets", "recoverFromSuspend"),
         (f"{ETS}/common/AudioInterruptHandler.ets", "handleInterrupt"),
@@ -277,8 +274,9 @@ def main():
     bad("E2 run-tests.ps1 竟然存在（勘误需更新）") if (ROOT / "run-tests.ps1").is_file() else ok("E2 run-tests.ps1 不存在（勘误成立）")
     bad("E4 Logger.ets 存在（勘误需更新）") if (ROOT / ETS / "common/Logger.ets").is_file() else ok("E4 common/Logger.ets 不存在（勘误成立）")
     bad("E5 SourceQuality.ets 存在（勘误需更新）") if (ROOT / ETS / "common/SourceQuality.ets").is_file() else ok("E5 common/SourceQuality.ets 不存在（勘误成立）")
-    n_bridge = wc_l("entry/src/main/resources/rawfile/bridge.html")
-    ok(f"E6 bridge.html 行数 {n_bridge}（与勘误一致）") if n_bridge == 563 else bad(f"E6 bridge.html 实为 {n_bridge} 行（勘误需更新）")
+    n_bridge = wc_l("docs/reference/bridge-engine.html")
+    n_engine = wc_l("entry/src/main/ets/common/BookSourceEngine.ets")
+    ok(f"E6 旧引擎原文 {n_bridge} 行 / 门面 {n_engine} 行（与勘误一致）") if (n_bridge == 881 and n_engine == 55) else bad(f"E6 实测 {n_bridge}/{n_engine} 行（勘误需更新）")
     ok("E8 代码仍有 startWatchdog（三态机口径成立）") if "startWatchdog" in (read(f"{ETS}/common/TTSManager.ets") or "") else bad("E8 看门狗改名（E8 需复核）")
 
     _out("\n=== 11. 全量 node UT（BB-05 行为锁定，约 10s）===")

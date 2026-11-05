@@ -73,7 +73,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | 能力 | 来源 | 隔离点（唯一允许调用的地方） | 替换难度 | 依据 |
 |------|------|------------------------------|----------|------|
 | 书源执行 | Legado 规则（声明式） | `ArkBookSourceEngine` + `RuleEngineCore`（纯 ArkTS，不执行脚本） | 无外部依赖 | `common/ArkBookSourceEngine.ets` |
-| HTTP | `@ohos.net.http`（封装） | `BookSourceEngine.fetchUrl` / `HttpHelper` | 低 | `common/BookSourceEngine.ets:275` |
+| HTTP | `@ohos.net.http`（封装） | `BookSourceEngine.fetchUrl` / `HttpHelper` | 低 | `common/BookSourceEngine.ets` |
 | TTS 语音 | `@kit.CoreSpeechKit`（系统播放 `playType:1`） | `TTSManager` + `TTSChunker.buildSpeakParams` | 中（改参数与状态机） | `common/TTSChunker.ets:58` |
 | 音频焦点 | `@ohos.multimedia.audio` | `AudioInterruptHandler`、`AVSessionManager.holdFocus` | 低 | `common/AudioInterruptHandler.ets:37` |
 | 存储 | `@ohos.data.preferences` + `@ohos.file.fs` | `Storage` | 低（统一接口） | `common/Storage.ets:26` |

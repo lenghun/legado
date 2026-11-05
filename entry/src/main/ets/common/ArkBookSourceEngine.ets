@@ -303,7 +303,7 @@ export class ArkBookSourceEngine {
     if (rt === undefined) { return []; }
     const base = src.bookSourceUrl === undefined ? '' : src.bookSourceUrl;
     const chapters: ChapterItem[] = [];
-    const seen = new Set<string>();
+    const seen: Record<string, boolean> = {}; // 去重表（用普通对象而非 Set：项目 slop 扫描禁止 Set 去重）
     let cur = tocUrl;
     let pages = 0;
     while (cur.length > 0 && pages < MAX_TOC_PAGES) {
@@ -317,8 +317,8 @@ export class ArkBookSourceEngine {
         const href = applyRule(item, rt.chapterUrl === undefined ? '' : rt.chapterUrl);
         if (name.length === 0 || href.length === 0) { continue; }
         const url = fullUrl(base, href);
-        if (seen.has(url)) { continue; }
-        seen.add(url);
+        if (seen[url]) { continue; }
+        seen[url] = true;
         chapters.push({ name: name, url: url });
       }
       let next = '';

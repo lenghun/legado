@@ -19,9 +19,9 @@
 | ID | 黑盒 | 类别 | 主代码触点 | 头号证据 | 失效信号 |
 |----|------|------|-----------|---------|---------|
 | BB-01 | 系统 TTS 引擎（Core Speech Kit，`playType:1`） | 运行时 | `TTSManager.ets`、`TTSChunker.ets` | `analysis/06`、`design/11/26`、`_briefs/14` | 6 条 |
-| BB-02 | WebView / Chromium 书源执行内核 | 运行时 | `BookSourceEngine.ets`、`WebviewLifecycleFlow.ets`、`MainPage.ets` | `design/12`、`_briefs/25` | 5 条 |
+| BB-02 | ~~WebView / Chromium 书源执行内核~~（2026-11-05 L4 已移除） | 运行时 | `BookSourceEngine.ets`（门面）、`ArkBookSourceEngine.ets` | `design/34`、`reference/bridge-engine.html` | 4 条 |
 | BB-03 | AVSession / 音频焦点 / 长时任务 | 运行时 | `AVSessionManager.ets`、`AudioInterruptHandler.ets`、`AVSessionBg.ets` | `analysis/09`、`design/15`、`_briefs/17,24` | 6 条 |
-| BB-04 | Legado 书源脚本运行时（JSON / .js 兼容层） | 运行时 | `bridge.html`、`BookSourceEngine.ets`、`SourceParser.ets` | `analysis/27`、`design/12` | 5 条 |
+| BB-04 | Legado 书源规则运行时（声明式，不执行脚本） | 运行时 | `RuleEngineCore.ets`、`ArkBookSourceEngine.ets`、`SourceParser.ets` | `design/34`、`usecases/M11` | 5 条 |
 | BB-05 | 系统文件编码（GBK / BOM / 多字节跨块） | 运行时 | `TxtStreamFlow.ets`、`TxtParser.ets`、`BookshelfActions.ets` | `design/16`、`_briefs/22`、`tests/node/txtstream.test.mjs` | 5 条 |
 | BB-07 | HarmonyOS 后台管理 / 内存回收 | 运行时 | `MyAbilityStage.ets`、`MemWatermark.ets`、`EntryAbility.ets` | `_briefs/21,22`、`reports/v2.3.12` | 5 条 |
 | BB-06 | 本机 loopback 被 VPN 驱动阻断 | **开发环境** | 无项目源码触点；`install.ps1`、`scripts/emulator-verify.py` | `analysis/08` | 4 条 |
@@ -81,46 +81,44 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 > `MainPage` 不再挂载 WebView，render 进程随之消失。本节保留为**历史黑盒记录**与回退参考，
 > 现行架构见 `docs/design/34-规则引擎ArkTS化-L4.md`。
 
-**① 黑盒名**：ArkWeb（`Web` 组件 / `WebviewController`，底层 Chromium）——1px×1px 隐藏组件 + `bridge://` URL 拦截桥，运行用户书源脚本。
+**① 黑盒名**：~~ArkWeb（`Web` 组件 / Chromium）~~ —— **2026-11-05 已移除（L4）**。
+规则引擎改为纯 ArkTS（`RuleEngineCore` + `ArkBookSourceEngine`），App 内不再有 WebView、render 子进程与 `bridge://` 桥。
+旧实现原文留档：`docs/reference/bridge-engine.html`（仅 parity 基线，不参与运行时）。
 
-**② 为什么是黑盒**：我们调用 `Web({src:$rawfile('bridge.html'), controller})`（`MainPage.ets:96-97`）、`controller.runJavaScript(js)`（`BookSourceEngine.ets:242`）、`onUrlLoadIntercept`（`MainPage.ets:104`）。边界：Chromium 跑在**独立 render 进程**，内存/启动耗时/崩溃都不由 App 决定；ArkTS 无 `eval`、无 DOMParser、`javaScriptProxy` 在目标 API 不可用 → 只能走 URL 拦截桥（`design/12` §1.2）。用户书源脚本长什么样，引擎就得执行什么样。
+**② 为什么曾是黑盒**：`Web({src:$rawfile('bridge.html')})` + `onUrlLoadIntercept` 跑规则引擎，
+Chromium 在独立 render 进程，内存/启动/崩溃不由 App 决定（历史见 `docs/design/12`）。
+移除理由与替代方案见 `docs/design/34-规则引擎ArkTS化-L4.md`。
 
-**③ 可观测边界行为**
+**③ 可观测边界行为（现状）**
 
 | 观测项 | 数值 | 证据强度 |
 |---|---|---|
-| WebView 相关内存 | 约 60MB（v2.3.14/nova 15：主进程 Pss 115MB + render 48MB） | 【文档二手】`_briefs/25` §1 |
-| 同上（另一口径） | render 56MB + arkweb 13MB ≈ 70~100MB | 【文档二手】`_briefs/24` §2（两口径差 ~40%，见 S5） |
-| 空闲释放阈值 | **60s**（`WEBVIEW_IDLE_RELEASE_MS = 60 * 1000`） | 【代码实测】`WebviewLifecycleFlow.ets:20` |
-| 在飞请求保护 | `inflight > 0` 一律不释放 | 【代码实测】`WebviewLifecycleFlow.ets:24-31` |
-| 懒挂载首次可用延迟 | 0.4~1.2s | 【文档二手】`_briefs/25` §5 |
-| 单次脚本执行上限 | 30s（`EXEC_TIMEOUT_MS`） | 【代码实测】`bridge.html:83` |
-| 熔断 | 懒挂载后首个请求失败 → 本会话永不释放（回常驻） | 【代码实测】`BookSourceEngine.ets:115` |
-| 首启形态 | `@State webviewMounted = true`，冷启动即挂 | 【代码实测】`MainPage.ets:30` |
+| render 进程内存 | **不再产生**（省掉历史口径 48~61MB） | 【代码实测】全仓 `grep -c "@kit.ArkWeb" entry/src/main/ets` = 0 |
+| 规则执行位置 | 主进程 ArkTS（`RuleEngineCore.applyRule`） | 【代码实测】`common/RuleEngineCore.ets` |
+| 单次 HTTP 超时 | 由 `httpFetch` 控制（无 30s 兜底常量） | 【代码实测】`common/HttpHelper.ets` |
+| 目录/正文分页上限 | 各 50 页（`MAX_TOC_PAGES` / `MAX_CONTENT_PAGES`） | 【代码实测】`common/ArkBookSourceEngine.ets` |
+| 无效选择器 | 返回 0 个匹配（XPath/伪类白名单外/范围语法） | 【代码实测】`isSupportedSelector` |
 
-**④ 对 App 的硬约束**：1) 空闲阈值必须大于单章朗读时长、且大于预取批次间隔（5 章/批），否则听书每章重建一次浏览器；2) 在飞请求 >0 严禁释放，否则请求永久挂起、搜索/换章直接挂；3) bridge 重载后 `@put/@get` 变量表重置，跨请求存变量的源会失效；4) 懒挂载后桥可能起不来 → 必须熔断回常驻（宁可多占 ~60MB，不能让搜索挂掉）。不满足 → 跳章卡顿、搜索全挂、反复重建反而更耗内存。
+**④ 对 App 的硬约束（现行）**：1) 不执行任何源脚本（`@js:`/`<js>`/`java.*` 一律空返回）；2) 无效选择器必须"取不到"而不是瞎匹配；
+3) 列表规则要按 `@` 分步并支持 `class./id./tag.` 简写；4) `bookSourceUrl#分组标签` 取 origin 时必须剥离；5) 分页必须有 50 页上限 + URL 去重。
 
 **⑤ 取证方法**
 ```bash
-grep -n "ENABLE_WEBVIEW_IDLE_RELEASE\|WEBVIEW_IDLE_RELEASE_MS\|inflight > 0" entry/src/main/ets/common/WebviewLifecycleFlow.ets
-grep -n "ensureMounted\|beginRequest\|endRequest\|disableReleaseForever\|scheduleIdleRelease" entry/src/main/ets/common/BookSourceEngine.ets
-grep -n "webviewMounted\|setMountHooks\|onUrlLoadIntercept" entry/src/main/ets/pages/MainPage.ets
-hdc shell "hidumper --mem \$(pidof com.opensource.audiobook) | head -20; ps -ef | grep -c ':render'"
+grep -rn "@kit.ArkWeb\|WebviewController\|rawfile('bridge" entry/src/main/ets/ | head   # 应为空
+grep -n "class ArkBookSourceEngine\|selectNodes\|detectLiteralLinkRule" entry/src/main/ets/common/ArkBookSourceEngine.ets
+grep -n "isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP" entry/src/main/ets/common/RuleEngineCore.ets entry/src/main/ets/common/ReadingFlow.ets
 ```
-日志通道：DOMAIN `0x9901`（`BookSourceEngine.ets:15`）；关键行 `webview mount requested (lazy)`、`webview idle ... → release`、`idle-release CIRCUIT BREAKER`（`_briefs/25` §4 验收清单）。
+日志通道：TAG `ArkBookSourceEngine`；关键行 `[skipEmpty]`（空章跳过）、`parseSource failed`。
 
-**⑥ 证据文档位置**：`docs/design/12-书源引擎.md`（称 `bridge.html` 455 行 / 引擎 345 行，**实测 563 / 346**，见 §4-E6）｜`_briefs/25_webview_lazy.md`｜`_briefs/24_storage_hygiene.md`｜`docs/reports/13-v2.3.12-四类问题审计与加固报告.md`｜`tests/node/webviewflow.test.mjs` → `tests/node/blocks/webviewflow.ets`
+**⑥ 证据文档位置**：`docs/design/34-规则引擎ArkTS化-L4.md`（架构/parity/缺口）｜`docs/usecases/M11-规则引擎.md`（12 项用例）｜`docs/reference/bridge-engine.html`（旧引擎原文）｜`tests/node/ruleengine.test.mjs`、`tests/node/arksource.test.mjs`
 
-**⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（决策函数/阈值/熔断/条件渲染全部命中）+ 文档交叉；**未做真机 hidumper 复测**（`_briefs/25` §4 六项真机验收仍标"待装验证"）。
+**⑦ 最近核验日期**：2026-11-05｜方式：node UT（610 条）+ 新旧 parity（11930 条规则，忽略空白 100.0%）+ PC 侧真实网络 E2E（64 源）；真机待验。
 
 **⑧ 失效信号**（T5 机器检查）
-- `S1` `grep -q "WEBVIEW_IDLE_RELEASE_MS: number = 60 \* 1000" …/WebviewLifecycleFlow.ets` → 阈值变，数字与"大于单章时长"论证需重算
-- `S2` `grep -q "inflight > 0" …/WebviewLifecycleFlow.ets` → 在飞保护被删，约束 2 失效（高危）
-- `S3` `grep -q "this.webviewMounted" entry/src/main/ets/pages/MainPage.ets` → 回到常驻渲染，"按需挂载"整条过期
-- `S4` `grep -q "idle-release CIRCUIT BREAKER" …/BookSourceEngine.ets` → 熔断被删，约束 4 失效
-- `S5` `test -f _briefs/24_storage_hygiene.md && test -f _briefs/25_webview_lazy.md` → 两份内存口径来源缺失，数字无出处，须重新 hidumper
-
-**代码触点**：`WebviewLifecycleFlow.ets:12/20`（总开关 / 60s 阈值）、`:24/32/43`（`shouldReleaseWebview` / `shouldRequestWebview` / `decideWebviewAction`）、`BookSourceEngine.ets:26-28`（`inflight`/`idleTimerId`/`lastActivityTs`）、`:98/115/130/136/143`（`ensureMounted`/熔断/请求计数/空闲调度）、`:279-288`（`execute` 分流）、`MainPage.ets:30/47/96/104`（挂载态/钩子/条件渲染/URL 拦截）、`bridge.html:83`（`EXEC_TIMEOUT_MS`）
+- `S1` `grep -q "@kit.ArkWeb" entry/src/main/ets/**/*.ets` → 出现即说明 WebView 回退，本节"已移除"不成立
+- `S2` `grep -q "ArkBookSourceEngine" entry/src/main/ets/common/BookSourceEngine.ets` → 引擎门面被改回 WebView 实现
+- `S3` `grep -q "MAX_TOC_PAGES = 50" entry/src/main/ets/common/ArkBookSourceEngine.ets` → 分页上限变化，约束 5 需重算
+- `S4` `grep -q "detectLiteralLinkRule" entry/src/main/ets/common/ArkBookSourceEngine.ets` → A 类源短路逻辑被删
 
 ### BB-03 · AVSession / 音频焦点 / 长时任务
 
@@ -169,44 +167,44 @@ hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDU
 
 ### BB-04 · Legado 书源脚本运行时（JSON / .js 兼容层）
 
-**① 黑盒名**：用户自带 Legado 书源规则引擎（`bridge.html` 内 `_legadoEngine`）+ Tauri 风格 JS 源执行器，及其依赖的外部站点。
+**① 黑盒名**：用户自带 Legado 书源规则（声明式 CSS / 正则 / JSONPath / 模板），及其依赖的外部站点。
 
-**② 为什么是黑盒**：我们调用 `execute(sourceCode, fnName, args)`，按 `code.trimStart().startsWith('{')` 分流（`BookSourceEngine.ets:284-287`）→ `window._executeLegadoSource(...)`（`bridge.html:550`）或 `window._executeSource(...)`（`:99`）。边界：**规则语义、异常形态、HTML 结构、分页规则全在用户/站点侧**；我们能控的只有"跑在 Chromium 沙箱 + 超时 + 分页上限 + 结果容错"，控不了源写得对不对。
+**② 为什么是黑盒**：规则语义、HTML 结构、分页规则全在用户/站点侧；我们能控的只有"解释规则 + 超时 + 分页上限 + 结果容错"。
+**不执行源脚本**（架构铁律）：`@js:` / `<js>` / `java.*` 一律返回空，见 `RuleEngineCore.applyRule` 首部分支。
 
 **③ 可观测边界行为**
 
 | 观测项 | 数值 | 证据强度 |
 |---|---|---|
-| 单次执行超时 | 30s（`EXEC_TIMEOUT_MS`） | 【代码实测】`bridge.html:83` |
-| 目录分页上限 | 50 页（`MAX_TOC_PAGES`） | 【代码实测】`bridge.html:455` |
-| 正文分页上限 | 50 页（`MAX_CONTENT_PAGES`） | 【代码实测】`bridge.html:509` |
-| 搜索并发 / 节流 / 结果上限 | 20 源 / 500ms / 100 条 | 【代码实测】`BookshelfActions.ets:15-17` |
+| 目录分页上限 | 50 页（`MAX_TOC_PAGES`） | 【代码实测】`common/ArkBookSourceEngine.ets` |
+| 正文分页上限 | 50 页（`MAX_CONTENT_PAGES`） | 【代码实测】`common/ArkBookSourceEngine.ets` |
+| 正文抢救次数 | ≤2 次额外请求（`MAX_SNIFF_FETCH`） | 【代码实测】`common/ArkBookSourceEngine.ets` |
+| 搜索并发 / 节流 / 结果上限 | 20 源 / 500ms / 100 条 | 【代码实测】`pages/BookshelfActions.ets` |
 | 书源规模基线 | legado 合集 9.96MB / **1339 源** | 【文档二手】`analysis/27` 抬头 |
-| 源格式判别 | 首字符 `{` = Legado JSON，否则 = Tauri JS | 【代码实测】`BookSourceEngine.ets:284` |
+| 源格式判别 | 首字符 `{`/`[` = JSON，否则按 HTML 解析 | 【代码实测】`ArkBookSourceEngine.isJsonText` |
 
-**④ 对 App 的硬约束**：1) 源返回可能是非数组/嵌套对象/字符串 JSON → 必须走 `extractArray` 容错（`SourceFormatCompat.ets:9`），不得假设形状；2) 目录名与 URL 可能被一个字段塞多行（合并章）→ 必须走 `splitMergedChapters`（`:34`）；3) 必须设双层上限（30s 执行 + 50 页分页），否则写错的源就死循环拖死 WebView；4) 导入时必须拒绝"有 URL 无书名"的坏源（`SourceParser.ets:11`）；5) 单源失败不能拖垮整次搜索（并发池 + 独立失败 + 去重截断 100 条）。不满足 → 搜索空结果/整页卡死、目录缺章、正文串章。
+**④ 对 App 的硬约束**：1) 源返回可能是非数组/嵌套对象/字符串 JSON → 必须走 `extractArray` 容错（`common/SourceFormatCompat.ets`）；
+2) 目录名与 URL 可能被一个字段塞多行（合并章）→ 必须走 `splitMergedChapters`；
+3) 必须设双层上限（分页 50 + 抢救 2 次），否则写错的源会无限翻页；
+4) 导入时必须拒绝"有 URL 无书名"的坏源（`common/SourceParser.ets`）；
+5) 单源失败不能拖垮整次搜索（并发池 + 独立失败 + 去重截断 100 条）。
 
 **⑤ 取证方法**
 ```bash
-grep -n "isLegado\|_executeLegadoSource\|_executeSource" entry/src/main/ets/common/BookSourceEngine.ets
+grep -n "MAX_TOC_PAGES\|MAX_CONTENT_PAGES\|MAX_SNIFF_FETCH\|detectLiteralLinkRule" entry/src/main/ets/common/ArkBookSourceEngine.ets
 grep -n "export function extractArray\|export function splitMergedChapters" entry/src/main/ets/common/SourceFormatCompat.ets
-grep -n "EXEC_TIMEOUT_MS\|MAX_TOC_PAGES\|MAX_CONTENT_PAGES" entry/src/main/resources/rawfile/bridge.html
 grep -n "SEARCH_CONCURRENCY\|SEARCH_REFRESH_MS\|SEARCH_RESULT_MAX" entry/src/main/ets/pages/BookshelfActions.ets
-hdc shell "hilog -x 2>/dev/null | grep -E '9901' | grep -E 'execute:|timeout|bridge://error' | tail -50"
 ```
 
-**⑥ 证据文档位置**：`docs/analysis/27-书源系统摸底报告.md`（其文件清单里 `common/SourceQuality.ets`、`common/SourceRateLimiter.ets`、`scripts/BuildBookSource.ts` **实测不存在**，见 §4-E5）｜`docs/design/12-书源引擎.md`｜`docs/design/09-书源管理.md`｜`_briefs/7_switchsource.md`｜`_briefs/6_searchflow.md`｜`tests/node/protocol.test.mjs`、`tests/node/validation.test.mjs`
+**⑥ 证据文档位置**：`docs/design/34-规则引擎ArkTS化-L4.md`｜`docs/usecases/M11-规则引擎.md`｜`docs/analysis/27-书源系统摸底报告.md`（历史）｜`tests/node/ruleengine.test.mjs`、`tests/node/arksource.test.mjs`
 
-**⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（分流、容错函数、五处上限全部命中）+ 文档交叉；未做真机书源回归（依赖外部站点）。
+**⑦ 最近核验日期**：2026-11-05｜方式：node UT + parity + 真实网络 E2E；未做真机书源回归（依赖外部站点）。
 
 **⑧ 失效信号**（T5 机器检查）
-- `S1` `grep -q "startsWith('{')" …/BookSourceEngine.ets` → 分流规则变，兼容层描述过期
-- `S2` `grep -q "MAX_TOC_PAGES = 50" entry/src/main/resources/rawfile/bridge.html` → 分页上限变，防死循环论证需重算
-- `S3` `grep -q "EXEC_TIMEOUT_MS = 30000" …/bridge.html` → 执行超时变，约束 3 过期
-- `S4` `grep -q "SEARCH_CONCURRENCY = 20" …/BookshelfActions.ets` → 并发变，超时预算与压测结论失效
-- `S5` `test -f entry/src/main/resources/rawfile/bridge.html` → 执行内核位置变，本条全部数字无出处
-
-**代码触点**：`BookSourceEngine.ets:279-288`（`execute` 与双格式分流）、`SourceParser.ets:11`（`parseSourceCode` 双格式导入）、`SourceFormatCompat.ets:9/34`（`extractArray` / `splitMergedChapters`）、`BookshelfActions.ets:15-17`（并发 20 / 节流 500ms / 上限 100）、`bridge.html:83/99/455/509/550`（超时/JS 执行器/目录上限/正文上限/Legado 执行器）
+- `S1` `grep -q "isJsonText" entry/src/main/ets/common/ArkBookSourceEngine.ets` → 格式分流被改，长篇 JSON 会被当 HTML 解析
+- `S2` `grep -q "MAX_TOC_PAGES = 50" entry/src/main/ets/common/ArkBookSourceEngine.ets` → 目录分页上限变化，死循环风险回归
+- `S3` `grep -q "MAX_CONTENT_PAGES = 50" entry/src/main/ets/common/ArkBookSourceEngine.ets` → 正文分页上限变化
+- `S4` `grep -q "detectLiteralLinkRule" entry/src/main/ets/common/ArkBookSourceEngine.ets` → A 类源短路被删，外链章节会被当正文念
 
 ### BB-05 · 系统文件编码（GBK / BOM / 多字节跨块）
 
@@ -349,7 +347,7 @@ python -c "import socket;socket.socketpair();print('socketpair OK')"   # 本次�
 | E3 | `TTSPlaybackFlow.ets` 存在（`docs/reports/08-架构师审核报告-上架合规.md`） | 不存在（74 个 .ets 中无此文件） | `ls entry/src/main/ets/**/TTSPlaybackFlow.ets` → No such file |
 | E4 | `common/Logger.ets` 存在（`usecases/M09`） | 不存在；统一日志入口是 `common/FileLogger.ets` | `ls entry/src/main/ets/common/Logger.ets` → No such file |
 | E5 | `common/SourceQuality.ets`、`common/SourceRateLimiter.ets`、`scripts/BuildBookSource.ts` 存在（`analysis/27`） | 均不存在（`SourceRateLimiter` 已于 2026-10-27 删除，`analysis/27` 自标） | `ls entry/src/main/ets/common/SourceQuality.ets` → No such file |
-| E6 | `bridge.html` 455 行、`BookSourceEngine.ets` 345 行（`design/12` §1.1） | **563 行 / 346 行** | `wc -l …/rawfile/bridge.html …/BookSourceEngine.ets` |
+| E6 | 旧引擎原文 455 行、`BookSourceEngine.ets` 345 行（`design/12` §1.1） | 旧引擎已移出 rawfile（`docs/reference/bridge-engine.html`），`BookSourceEngine` 现为 55 行门面 | `wc -l docs/reference/bridge-engine.html entry/src/main/ets/common/BookSourceEngine.ets` |
 | E7 | 日志标签 `A09903` = BookSourceEngine / HttpHelper（`AGENTS.md`） | `BookSourceEngine` 实际 `DOMAIN=0x9901`（A09901 口径），只有 `HttpHelper=0x9903`；`0x9900`（EntryAbility/MyAbilityStage）未登记 | `grep -rn "const DOMAIN" entry/src/main/ets/ \| sort`（附录 A） |
 | E8 | `design/16`"仅支持 UTF-8" / `design/11`"741 项测试" / `analysis/06`"pendingComplete 200ms→50ms" | 三者**均已被后续版本推翻**：编码探测+分块在 v2.3.12（BB-05）；测试权威口径 node UT **601**（本次实跑）+ 设备 925；锁屏保护已改为三态机 `STOPPING` + `STOP_SETTLE_MS=300`，代码**已无** 200/50ms 常量 | `grep -n "STOP_SETTLE_MS" …/TTSManager.ets`；`npm run test:node \| tail -1` |
 

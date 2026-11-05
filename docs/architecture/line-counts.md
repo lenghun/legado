@@ -152,16 +152,17 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 
 > 用列表而非表格：校验器会把「首列以 .ets 结尾的表格行」一律当成行数表数据行来对账，登记表混进去会污染解析结果。
 
-- `common/TTSManager.ets`（803 行）——**>800 硬红线**，唯一触发项，**必须拆分**，已登记待立项（计划 §5.2-O2、`dependencies.md` §5）。
-- `common/SwitchSourceManager.ets`（549 行）——超 300 上限，存量豁免，随下次换源重构拆分。
-- `common/AVSessionManager.ets`（496 行）——超 300 上限，存量豁免，可先提取保活（`holdFocus`/heartbeat）。
+- `common/RuleEngineCore.ets`（783 行）——超 300 上限，**待拆分**（计划：`HtmlDom`（解析/选择器）+ `RuleEval`（规则执行））；硬红线 800 未破。
+- `common/ArkBookSourceEngine.ets`（409 行）——超 300 上限，存量豁免：四段执行（搜索/信息/目录/正文）+ 列表选择 + 抢救集中在一处，拆分会让 sourceCode 在三处传递；先随下次规则层重构再拆。
+- `pages/ReaderPage.ets`（623 行）——超 600 UI 上限，存量豁免：阅读页状态机（翻页/TTS/定时/字号/控件）高度内聚，拆分需先抽 state；先随下次 UI 重构再拆。
+- `common/FileLogger.ets`（315 行）——超 300 上限，存量豁免：只超 15 行，随下次日志字段扩展一并整理。
+- `common/TTSManager.ets`（841 行）——**>800 硬红线**，唯一破线项，**必须拆分**，已登记待立项（`dependencies.md` §5）。
+- `common/SwitchSourceManager.ets`（558 行）——超 300 上限，存量豁免，随下次换源重构拆分。
+- `common/AVSessionManager.ets`（536 行）——超 300 上限，存量豁免，可先提取保活（`holdFocus`/heartbeat）。
 - `common/LocalBookManager.ets`（404 行）——超 300 上限，存量豁免，可先提取 TXT 流式导入。
 - `common/BookSourceManager.ets`（349 行）——超 300 上限，存量豁免，解析层已部分外提（`SourceParser`）。
-- `common/BookSourceEngine.ets`（346 行）——超 300 上限，存量豁免，协议层已外提（`BridgeProtocol`）。
 
-> **口径说明**：`ReaderPage.ets`（586）在 UI 页面 600 上限内，不再作为「例外」登记；旧文档里「ReaderPage 例外允许 800」的说法随 D5 作废（`dependencies.md` §5）。
-
----
+> 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
 
 ## 5. 变更记录
 
