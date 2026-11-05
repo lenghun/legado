@@ -1,4 +1,5 @@
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent } from '../../../entry/src/main/ets/common/AVSessionFlow';
+import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../../../entry/src/main/ets/common/ReadingFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AVSessionFlowTest', () => {
     // Test the lockscreen notification fix: pause should NOT stop background
@@ -315,5 +316,24 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       const d = computeFlipRight(2, 5, 1, 10, true);
       expect(false).assertEqual(d.crossChapter);
       expect(true).assertEqual(d.shouldResumeTts);
+    });
+  });
+  describe('EmptyChapterSkipTest', () => {
+    it('hasText_alwaysRead', 0, () => {
+      expect('read').assertEqual(decideEmptyChapterAction(true, true, 3));
+      expect('read').assertEqual(decideEmptyChapterAction(true, false, 99));
+    });
+
+    it('autoContinue_empty_skipsUpToLimit', 0, () => {
+      expect('skip').assertEqual(decideEmptyChapterAction(false, true, 1));
+      expect('skip').assertEqual(decideEmptyChapterAction(false, true, MAX_EMPTY_SKIP));
+    });
+
+    it('autoContinue_empty_stopsOverLimit', 0, () => {
+      expect('stop').assertEqual(decideEmptyChapterAction(false, true, MAX_EMPTY_SKIP + 1));
+    });
+
+    it('manualNav_empty_stopsImmediately', 0, () => {
+      expect('stop').assertEqual(decideEmptyChapterAction(false, false, 1));
     });
   });

@@ -39,3 +39,20 @@ export function shouldAdvanceOnComplete(
 export function clampChapterIndex(idx: number, totalChapters: number): number {
   return Math.max(0, Math.min(idx, Math.max(0, totalChapters - 1)));
 }
+
+/** 连续空章最多自动跳过几章（真机实测：旧行为跳到 63 章才落地，界面 5.6 秒连闪 63 次） */
+export const MAX_EMPTY_SKIP: number = 5;
+
+export type EmptyChapterAction = 'read' | 'skip' | 'stop';
+
+/**
+ * 自动连播遇到空章时的判定（纯函数）：
+ * - 有正文 → 'read'（归零计数）
+ * - 在自动连播 + 空正文 + 未超限 → 'skip'（静默跳到下一章，不置 errorMsg、不渲染空页）
+ * - 超限 → 'stop'（停下来提示换源，不再无限跳）
+ */
+export function decideEmptyChapterAction(hasText: boolean, autoContinue: boolean, emptyCount: number): EmptyChapterAction {
+  if (hasText) return 'read';
+  if (!autoContinue) return 'stop';
+  return emptyCount <= MAX_EMPTY_SKIP ? 'skip' : 'stop';
+}

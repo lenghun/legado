@@ -5,6 +5,7 @@ import { BookshelfManager } from '../common/BookshelfManager';
 import { sanitizeChapterHtml } from '../common/HtmlSanitizer';
 import { emptyContentHint } from '../common/ContentRuleSupport';
 import { validateChapterText, isExternalLinkOnly } from '../common/ContentValidator';
+import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../common/ReadingFlow';
 import { SleepTimerHelper } from '../common/SleepTimerHelper';
 import { ContentCache } from '../common/ContentCache';
 import { AVSessionManager } from '../common/AVSessionManager';
@@ -45,6 +46,10 @@ struct ReaderPage {
   @State statusMsg: string = ''; @State isListening: boolean = false;
   @State speedIdx: number = 0; @State sleepMinutes: number = 0;
   @State sleepRemaining: number = 0; @State showControls: boolean = false;
+  /** 自动跳空章进行中：期间不渲染 loading/空态，避免界面连闪（真机实测 5.6s 闪 63 次） */
+  @State isAutoSkipping: boolean = false;
+  /** 连续空章计数（读到正文即归零） */
+  private emptySkipCount: number = 0;
   @State showSwitchPanel: boolean = false;
   @State sourceOptions: SourceOption[] = [];
   @State switchRefreshing: boolean = false;
@@ -176,8 +181,8 @@ struct ReaderPage {
       BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, clamped, chapterName, 0, 0);
     }
   }
-  private nextChapter(): void { if (this.currentIdx < this.params.totalChapters - 1) { this.setChapter(this.currentIdx + 1); this.loadContent(); } }
-  private prevChapter(): void { if (this.currentIdx > 0) { this.setChapter(this.currentIdx - 1); this.loadContent(); } }
+  private nextChapter(): void { this.emptySkipCount = 0; this.isAutoSkipping = false; if (this.currentIdx < this.params.totalChapters - 1) { this.setChapter(this.currentIdx + 1); this.loadContent(); } }
+  private prevChapter(): void { this.emptySkipCount = 0; this.isAutoSkipping = false; if (this.currentIdx > 0) { this.setChapter(this.currentIdx - 1); this.loadContent(); } }
   onBackPress(): boolean {
     FileLogger.getInstance().log(TAG, `[onBackPress] showSwitchPanel=${this.showSwitchPanel} showControls=${this.showControls} isListening=${this.isListening} ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages}`);
     if (this.showSwitchPanel) { this.showSwitchPanel = false; return true; }
@@ -217,13 +222,43 @@ struct ReaderPage {
         FileLogger.getInstance().logCritical(TAG, `[loadContent] LINK_ONLY ch=${this.currentIdx} url=${text.trim()}`);
         text = '';
       }
+      // 连续空章自动跳过（听书自动连播时）。
+      // 2026-11-05 真机日志实证：某源连续 63 章正文为空，旧逻辑每章都 setChapter→loadContent→置 errorMsg，
+      // 界面 5.6 秒内闪 63 次才落到有内容的章。这里改为：静默跳（不置 errorMsg、不渲染空页），
+      // 连续 MAX_EMPTY_SKIP 章仍空就停下来提示换源，不再无限跳。
+      if (!text.trim()) {
+        this.emptySkipCount++;
+        const skipAction = decideEmptyChapterAction(false, this.autoContinue, this.emptySkipCount);
+        if (skipAction === 'skip') {
+          this.isAutoSkipping = true;
+          this.loading = false;
+          FileLogger.getInstance().logCritical(TAG,
+            `[skipEmpty] #${this.emptySkipCount} ch=${this.currentIdx + 1} 空正文 → 静默跳下一章`);
+          setTimeout(() => { this.handlePageComplete(); }, 0);
+          return;
+        }
+        if (skipAction === 'stop') {
+          this.isAutoSkipping = false;
+          if (this.emptySkipCount > MAX_EMPTY_SKIP) {
+            this.isListening = false;
+            this.autoContinue = false;
+            FileLogger.getInstance().logCritical(TAG,
+              `[skipEmpty] STOP 连续 ${MAX_EMPTY_SKIP} 章无正文，停在 ch=${this.currentIdx + 1}`);
+          }
+        }
+      }
+      if (text.trim()) { this.emptySkipCount = 0; this.isAutoSkipping = false; }
       // 空正文 / 反爬页：不再静默渲染空白，给出可解释的原因
       const verdictNow = validateChapterText(text);
       if (this.errorMsg) {
         // 链接型已在上面给出更贴切的提示，不再被「空正文」文案覆盖
       } else if (!text.trim()) {
-        this.errorMsg = this.params.sourceCode === 'local'
-          ? '本地文件该章为空' : emptyContentHint(this.params.sourceCode);
+        if (this.emptySkipCount > MAX_EMPTY_SKIP) {
+          this.errorMsg = `连续 ${MAX_EMPTY_SKIP} 章都没取到正文（源站可能失效或改版），请换源或重试`;
+        } else {
+          this.errorMsg = this.params.sourceCode === 'local'
+            ? '本地文件该章为空' : emptyContentHint(this.params.sourceCode);
+        }
         FileLogger.getInstance().logCritical(TAG, `[loadContent] EMPTY ch=${this.currentIdx} → ${this.errorMsg}`);
       } else if (!verdictNow.ok) {
         this.errorMsg = `正文疑似反爬/错误页（${verdictNow.reason}），可重试或换源`;
@@ -240,7 +275,7 @@ struct ReaderPage {
       }
       this.updateAVSession();
       if (this.autoContinue && this.content) { this.speakChapter(); this.isListening = true; }
-      else if (this.autoContinue && !this.content) { setTimeout(() => { this.handlePageComplete(); }, 0); }
+      // 空章已在上面的 [skipEmpty] 分支处理（静默跳/超限停止），这里不再无条件翻页
     } catch (e) {
       FileLogger.getInstance().logCritical(TAG, `[loadContent] CATCH ch=${this.currentIdx} url=${this.params.chapterList[this.currentIdx]?.url || ''} err=${(e as Error).message}`);
       // 2026-11-02审计A7：失败不能静默——旧代码把 errorMsg 清空，用户听不到也看不到任何提示，
@@ -426,10 +461,11 @@ struct ReaderPage {
   }
   @Builder ReaderContent() {
     Stack() {
-      ProgressBar({ active: this.listLoading || this.loading })
-      if (this.listLoading || (this.loading && !this.content) ||
+      ProgressBar({ active: !this.isAutoSkipping && (this.listLoading || this.loading) })
+      // 自动跳空章期间不渲染覆盖层（否则每跳一章闪一次 —— 真机实测 5.6 秒闪 63 次）
+      if (!this.isAutoSkipping && (this.listLoading || (this.loading && !this.content) ||
           (this.params.totalChapters === 0 && !this.content) ||
-          (this.params.totalChapters > 0 && !this.content && !this.loading) || this.errorMsg) {
+          (this.params.totalChapters > 0 && !this.content && !this.loading) || this.errorMsg)) {
         ReaderStateView({
           listLoading: this.listLoading, loading: this.loading, content: this.content,
           errorMsg: this.errorMsg, totalChapters: this.params.totalChapters,
