@@ -179,6 +179,7 @@
 | 7 | 行数对账（本文件 §6 摘要 -> `line-counts.md` 唯一） | `scripts/doc-consistency-check.py` `[1/3]` | `bash scripts/consistency-check.sh` | 同上 S13/S14 |
 | 8 | §6 文档行数上限（400 / 200 / 150；豁免读 §6.2 存量超限表） | `scripts/lint-check.py` 的 `check_doc_length` | `PYTHONUTF8=1 python scripts/lint-check.py` | `docs/reports/文档门禁演练记录-2026-11-03.md` §12 |
 | 9 | §5 黑盒条目规范（8 字段 + ≥3 失效信号 + 证据路径可达） | `scripts/doc-blackbox-check.py`（106 条断言） | `bash scripts/doc-blackbox-check.py` | 由 `.expert-plans/T3-证据核验.sh` 演进而来，断言集 1:1 |
+| 10 | 反幻觉：文档声称的数字/路径/用例名 vs 真实仓库 | `scripts/claim-audit.py`（11 组断言） | `python scripts/claim-audit.py` | 2026-11-05 对抗审查新增：把"610 条/881 行/索引路径/UT 用例名"逐条实测 |
 
 **共性约定（防假绿）**：每项检查都统计「解析/核对条数」并在汇总里打印 `解析条数`；任一为 0 即判 **FAIL**（不是 PASS）。
 `pre-commit` 由 `.git/hooks/pre-commit` 串起：dependency-cruiser → 编译 → node UT → slop scan → `consistency-check.sh`。本节 4 类检查随 `lint-check.py` 手动/CI 执行，`consistency-check.sh` 的 `[1/3]` 每次提交必跑。
