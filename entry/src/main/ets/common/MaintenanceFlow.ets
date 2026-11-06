@@ -37,10 +37,10 @@ export function pickLegacyPrefKeys(keys: string[]): string[] {
 
 /**
  * 每本书最多保留多少个"源→书URL"映射。
- * 4 = 当前活跃源 + 最近 3 个备选：换源时够用（真丢了，重新搜一次也能拿回来），
- * 但不至于像实测那样一本书记 94 个源、59KB。
+ * 50 = 活跃源 + 最多 49 个备选：一本书在 194 个启用源里命中几十个是常态，
+ * 裁到 4 会让用户"几十个书源莫名其妙消失"（真机反馈），只保留防爆上限。
  */
-export const MAX_SOURCES_PER_BOOK: number = 4;
+export const MAX_SOURCES_PER_BOOK: number = 50;
 
 /**
  * 算出书架上该保留哪些源（顺序 = 活跃源优先，其后按"最近加入"倒序）。

@@ -223,7 +223,8 @@ export class SwitchSourceManager {
   async refreshAllSources(item: BookshelfItem,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
-    onProgress: ((done: number, removed: number, total: number) => void) | null): Promise<void> {
+    onProgress: ((done: number, removed: number, total: number) => void) | null,
+    onHit: ((url: string, bookUrl: string) => void) | null = null): Promise<void> {
     // ① 进行中任务 attach（不重跑；手动刷新影子任务除外——面板重开显示旧文件结果）
     const live = this.liveTasks.get(item.bookKey);
     if (live && live.record.status === 'running' && !live.isRefresh) {
@@ -286,7 +287,7 @@ export class SwitchSourceManager {
       for (const l of live.listeners) { if (l.onProgress) { l.onProgress(done, removed, total); } }
     };
     try {
-      await this.runRefreshWorker(item, wrappedUpdate, wrappedMiss, wrappedProgress);
+      await this.runRefreshWorker(item, wrappedUpdate, wrappedMiss, wrappedProgress, null);
     } finally {
       // finally：异常也标 done 落盘+清内存任务（防下次attach挂死在running）
       record.status = 'done';
@@ -306,7 +307,8 @@ export class SwitchSourceManager {
   async refreshTaskCache(item: BookshelfItem, onRebuilt: () => void,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
-    onProgress: ((done: number, removed: number, total: number) => void) | null): Promise<boolean> {
+    onProgress: ((done: number, removed: number, total: number) => void) | null,
+    onHit: ((url: string, bookUrl: string) => void) | null = null): Promise<boolean> {
     const live = this.liveTasks.get(item.bookKey);
     if (live && live.record.status === 'running') {
       FileLogger.getInstance().log(TAG, `[refresh.ignore] ${item.bookKey} task in flight`);
@@ -338,7 +340,7 @@ export class SwitchSourceManager {
       if (!record.missedUrls.includes(url)) { record.missedUrls.push(url); }
     };
     try {
-      await this.runRefreshWorker(item, shadowUpdate, shadowMiss, onProgress);
+      await this.runRefreshWorker(item, shadowUpdate, shadowMiss, onProgress, onHit);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'refresh worker error %s: %s', item.bookKey, String(e));
     } finally {
@@ -388,7 +390,8 @@ export class SwitchSourceManager {
   private async runRefreshWorker(item: BookshelfItem,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
-    onProgress: ((done: number, removed: number, total: number) => void) | null): Promise<void> {
+    onProgress: ((done: number, removed: number, total: number) => void) | null,
+    onHit: ((url: string, bookUrl: string) => void) | null = null): Promise<void> {
     const srcMgr = BookSourceManager.getInstance();
     const sources = srcMgr.getSources();
     const total = sources.length;
@@ -457,6 +460,9 @@ export class SwitchSourceManager {
           // 全或无成功：面板行显示章节数+末章；不自动关联书架——点选时才addBook
           this.refreshBookUrls.set(item.bookKey + '|' + hit.url, bookUrl);
           const associated = item.sourceUrls.includes(hit.url) || item.activeSourceUrl === hit.url;
+          // 命中回调：由调用方（ReaderPage）决定是否把「源→书URL」写回书架。
+          // manager 自己不落盘，保持 refreshAllSources 的纯编排语义（UT 断言"探测成功不自动关联"仍成立）。
+          if (onHit) { onHit(hit.url, bookUrl); }
           judged++;
           const rowStatus = probed.contentBlocked ? '正文不可用' : '';
           onUpdate(hit.url, probed.chapterCount, probed.lastChapter, associated, rowStatus);

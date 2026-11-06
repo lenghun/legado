@@ -557,6 +557,10 @@ struct ReaderPage {
         (url: string): void => { this.removeSwitchSource(url); },
         (done: number, removed: number, total: number): void => {
           this.switchProbeDone = done; this.switchProbeTotal = total;
+        },
+        // 命中即回写「源→书URL」：一本书的关联源随刷新自然恢复，不再只有手动切换过的那几个
+        (url: string, bookUrl: string): void => {
+          BookshelfManager.getInstance().associateSource(bookKey, url, bookUrl);
         });
       if (!started) { this.switchRefreshing = false; } // 有任务/刷新在跑被忽略
     } catch (e) {

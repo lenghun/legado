@@ -44,10 +44,11 @@ export class ReaderPageControls {
   async refreshTaskCache(bookKey: string, onRebuilt: () => void,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
-    onProgress: ((done: number, removed: number, total: number) => void) | null): Promise<boolean> {
+    onProgress: ((done: number, removed: number, total: number) => void) | null,
+    onHit: ((url: string, bookUrl: string) => void) | null = null): Promise<boolean> {
     const item = BookshelfManager.getInstance().getItem(bookKey);
     if (!item) { return false; }
-    return this.switchSourceMgr.refreshTaskCache(item, onRebuilt, onUpdate, onMiss, onProgress);
+    return this.switchSourceMgr.refreshTaskCache(item, onRebuilt, onUpdate, onMiss, onProgress, onHit);
   }
 
   async selectSource(opt: SourceOption, bookKey: string, getSourceOptions: () => SourceOption[],

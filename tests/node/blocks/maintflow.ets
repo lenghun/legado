@@ -71,8 +71,9 @@ describe('MaintenanceFlowTest', () => {
     expect(0).assertEqual(keepBookSourceKeys([], 'a', 4).length);
   });
 
-  it('maxSourcesPerBook_isFour', 0, () => {
-    expect(4).assertEqual(MAX_SOURCES_PER_BOOK);
+  it('maxSourcesPerBook_isFifty', 0, () => {
+    // 2026-11-07：4 → 50（用户反馈"几十个书源莫名其妙消失"；4 会把命中几十个的书记成一两个）
+    expect(50).assertEqual(MAX_SOURCES_PER_BOOK);
   });
 
   it('shouldRotateLog_boundaries', 0, () => {

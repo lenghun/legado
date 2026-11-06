@@ -1,5 +1,5 @@
 import { Storage } from './Storage';
-import { keepBookSourceKeys } from './MaintenanceFlow';
+import { keepBookSourceKeys, MAX_SOURCES_PER_BOOK } from './MaintenanceFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfManager';
@@ -7,7 +7,6 @@ const DOMAIN = 0x9904;
 const KEY = 'bookshelf';
 // 2026-11-02 存储审计：实测单本书记了 94 个源的书URL（58966 字符），
 // 而一次只会用到一个活跃源 + 换源时的少量候选，其余纯属历史堆积。
-const MAX_SOURCES_PER_BOOK: number = 4;
 
 export interface BookshelfItem {
   bookKey: string;
@@ -46,14 +45,8 @@ export class BookshelfManager {
       hilog.error(DOMAIN, TAG, 'Load failed: %s', String(e));
       this.items = [];
     }
-    // 存量数据一次性瘦身：老版本存下的 94 源/本 在这里被裁到 4 源，并回写一次
-    let trimmed = false;
-    for (let i = 0; i < this.items.length; i++) {
-      const before = this.items[i].sourceUrls.length;
-      this.trimSources(this.items[i]);
-      if (this.items[i].sourceUrls.length !== before) { trimmed = true; }
-    }
-    if (trimmed) { this.save(); }
+    // 不在 load 时裁剪：那是破坏性迁移（老版本 94 源/本 被静默裁到 4 源，用户会以为"源丢了"）。
+    // 只在新增源时按 MAX_SOURCES_PER_BOOK 兜底。
   }
 
   private save(): void {
@@ -116,6 +109,28 @@ export class BookshelfManager {
     item.sourceUrls = kept;
     item.bookUrls = urls;
     hilog.info(DOMAIN, TAG, 'trimmed sources for %s → %d', item.bookName, kept.length);
+  }
+
+  /**
+   * 换源刷新命中时把「源→书URL」写回书架（不触发保存，调用方批量结束后 save），
+   * 让一本书的关联源随刷新自然恢复，而不是只有手动切换过的那几个。
+   */
+  associateSource(bookKey: string, sourceUrl: string, bookUrl: string): boolean {
+    const item = this.items.find(b => b.bookKey === bookKey);
+    if (!item) { return false; }
+    if (item.sourceUrls.includes(sourceUrl)) {
+      if (item.bookUrls[sourceUrl] !== bookUrl) { item.bookUrls[sourceUrl] = bookUrl; return true; }
+      return false;
+    }
+    item.sourceUrls.push(sourceUrl);
+    item.bookUrls[sourceUrl] = bookUrl;
+    this.trimSources(item);
+    return true;
+  }
+
+  /** 批量关联后一次性落盘（避免每源一次 save 造成 IO 抖动） */
+  saveNow(): void {
+    this.save();
   }
 
   switchSource(bookKey: string, sourceUrl: string): void {
