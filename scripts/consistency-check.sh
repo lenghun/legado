@@ -45,4 +45,23 @@ if [ -z "$PY" ]; then
 fi
 
 echo "[consistency-check] python: $PY ($("$PY" -V 2>&1))"
-exec "$PY" "$SCRIPT" "$@"
+"$PY" "$SCRIPT" "$@"
+RC=$?
+if [ "$RC" -ne 0 ]; then
+  exit "$RC"
+fi
+
+# --- 反幻觉审计（2026-11-05 新增）：文档声称的数字/路径/用例名 vs 仓库实测 ---
+# 为什么并入本入口：doc-consistency 只核对 CLAIM_RULES 白名单内的少数声明，
+# 散落正文里的数字/路径没有机器检查（conventions §9.3-2 已知盲区）。
+if [ -f scripts/claim-audit.py ]; then
+  echo
+  echo "[consistency-check] claim audit (anti-hallucination)..."
+  "$PY" scripts/claim-audit.py
+  RC=$?
+  if [ "$RC" -ne 0 ]; then
+    echo "[consistency-check] FAIL: claim audit 发现文档与实测不符"
+    exit "$RC"
+  fi
+fi
+exit 0

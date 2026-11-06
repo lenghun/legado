@@ -83,13 +83,14 @@ CHECK_FUNCTIONS = [
     "splitTextIntoChunks",
     "hardSplit",
     "parseSourceCode",
-    "classifyBridgeUrl",
-    "parseBridgeId",
-    "parseBridgeData",
     "verifyAndLoadChapters",
     "createAudiobookRenderer",
     "shouldStopBackground",
     "stopButtonAction",
+    "applyRule",
+    "selectNodes",
+    "decideEmptyChapterAction",
+    "fullUrl",
 ]
 
 # 文档测试数声明的解析规则：(文件, 正则, 口径, 说明)

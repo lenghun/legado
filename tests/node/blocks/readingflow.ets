@@ -1,5 +1,6 @@
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent } from '../../../entry/src/main/ets/common/AVSessionFlow';
 import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../../../entry/src/main/ets/common/ReadingFlow';
+import { findChapterHeadings, parseChapters } from '../../../entry/src/main/ets/common/TxtParser';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AVSessionFlowTest', () => {
     // Test the lockscreen notification fix: pause should NOT stop background
@@ -335,5 +336,25 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
     it('manualNav_empty_stopsImmediately', 0, () => {
       expect('stop').assertEqual(decideEmptyChapterAction(false, false, 1));
+    });
+  });
+
+  describe('TxtParserHeadingsTest', () => {
+    it('findChapterHeadings_returnsLineStartIndices', 0, () => {
+      const NL = String.fromCharCode(10);
+      const txt = ['第一章 开局','正文A','第二章 转折','正文B','第三章 收尾','正文C'].join(NL);
+      const idx = findChapterHeadings(txt);
+      expect(3).assertEqual(idx.length);
+      expect(0).assertEqual(idx[0]);
+      expect(txt.indexOf('第二章 转折')).assertEqual(idx[1]);
+    });
+
+    it('parseChapters_splitsByHeadings_withBodyText', 0, () => {
+      const NL = String.fromCharCode(10);
+      const txt = ['第一章 开局','正文A','第二章 转折','正文B'].join(NL);
+      const chs = parseChapters(txt);
+      expect(2).assertEqual(chs.length);
+      expect('第一章 开局').assertEqual(chs[0].name);
+      expect(true).assertEqual(chs[0].content.indexOf('正文A') >= 0);
     });
   });
