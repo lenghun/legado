@@ -18,11 +18,10 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | 改某功能前看验收口径 | `docs/usecases/` 下对应用例 |
 | 跑门禁/提交流程 | `docs/workflow/11-质量门禁.md` |
 
-## 3. 文档清单（51 篇，全部现行）
+## 3. 文档清单（46 篇，全部现行）
 
 | 路径 | 类型 | 编号 | 一句话内容 | 权威/专题 | 状态 |
 |------|------|------|------------|-----------|------|
-| `docs/architecture/README.md` | 架构 | — | 架构文档 · 唯一权威入口 | 权威 | 现行 |
 | `docs/architecture/blackbox-capabilities.md` | 架构 | — | 黑盒能力图谱（Blackbox Capabilities） | 权威 | 现行 |
 | `docs/architecture/constraints.md` | 架构 | — | 架构约束与实现细则（constraints） | 权威 | 现行 |
 | `docs/architecture/conventions.md` | 架构 | — | 文档规范（conventions） | 权威 | 现行 |
@@ -34,7 +33,6 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | `docs/design/02-数据流.md` | 设计 | 02 | 数据流设计 | 专题 | 现行 |
 | `docs/design/03-状态机.md` | 设计 | 03 | 状态机设计 | 专题 | 现行 |
 | `docs/design/04-算法设计.md` | 设计 | 04 | 算法设计 | 专题 | 现行 |
-| `docs/design/06-书架与搜索.md` | 设计 | 06 | 书架与搜索 — 设计手册 | 专题 | 现行 |
 | `docs/design/07-阅读器.md` | 设计 | 07 | 11. 阅读器设计手册 | 专题 | 现行 |
 | `docs/design/08-章节目录.md` | 设计 | 08 | 12. 章节目录设计手册 | 专题 | 现行 |
 | `docs/design/09-书源管理.md` | 设计 | 09 | 13 — 书源管理（SourceView / BookSourceManager | 专题 | 现行 |
@@ -44,13 +42,10 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | `docs/design/14-缓存与预加载.md` | 设计 | 14 | 23 — 缓存与预加载（ContentCache） | 专题 | 现行 |
 | `docs/design/15-媒体会话与后台播放.md` | 设计 | 15 | 24 — AVSession 与后台播放（AVSessionManager /  | 专题 | 现行 |
 | `docs/design/16-本地书籍与TXT解析.md` | 设计 | 16 | 25 — 本地书籍与 TXT 解析（LocalBookManager / Txt | 专题 | 现行 |
-| `docs/design/17-测试体系与对抗式验证.md` | 设计 | 17 | 30 — 测试体系与对抗式验证 | 专题 | 现行 |
+| `docs/design/17-测试体系与对抗式验证.md` | 设计 | 17 | 17 — 测试体系（白盒） | 专题 | 现行 |
 | `docs/design/18-统一日志框架.md` | 设计 | 18 | 18-统一日志框架.md | 专题 | 现行 |
 | `docs/design/20-UI设计规范.md` | 设计 | 20 | 开源听书 UI设计规范 v2.0 | 专题 | 现行 |
-| `docs/design/30-换源当日任务缓存机制.md` | 设计 | 30 | 换源架构 v2：当日任务缓存机制 + 换源按钮bug（设计文档，2026-10- | 专题 | 现行 |
-| `docs/design/31-搜书换源最终架构.md` | 设计 | 31 | 搜书与换源 — 最终架构与流程（用户拍板版，送审 2026-10-24） | 专题 | 现行 |
 | `docs/design/34-规则引擎ArkTS化-L4.md` | 设计 | 34 | 34 · 规则引擎 ArkTS 化（L4：去掉内置浏览器） | 专题 | 现行 |
-| `docs/design/README.md` | 设计 | — | 设计手册索引（本目录说明） | 专题 | 现行 |
 | `docs/usecases/M01-导入搜索.md` | 用例 | M01 | M01 导入与搜索 — 用例文档（A01-A21） | 权威 | 现行 |
 | `docs/usecases/M02-阅读翻页.md` | 用例 | M02 | M02 阅读翻页 — 用例文档（B01-B15） | 权威 | 现行 |
 | `docs/usecases/M03-听书播放.md` | 用例 | M03 | M03 听书播放 — 用例文档（C01-C20） | 权威 | 现行 |

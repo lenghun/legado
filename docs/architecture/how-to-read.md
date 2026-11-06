@@ -1,7 +1,7 @@
 # 怎么读这套文档（how-to-read）
 
 > **给两类读者**：人（30 分钟上手）与 AI（先读哪些、按什么顺序、哪份是权威）。
-> 入口只有两个：**架构事实**看 `docs/architecture/README.md`；**文件在哪**看 `docs/README.md`（主索引）。
+> 入口只有两个：**架构事实**看 `docs/README.md`；**文件在哪**看 `docs/README.md`（主索引）。
 > 本文件只给路径，不复制任何数字（数字唯一入口见 `overview.md` §6 / `line-counts.md`）。
 
 ---
@@ -10,7 +10,7 @@
 
 | 步 | 读什么 | 目的 | 时长 |
 |---|---|---|---|
-| 1 | `docs/architecture/README.md` | 这套文档的分工：哪个事实归哪个文件 | 5 min |
+| 1 | `docs/README.md` | 这套文档的分工：哪个事实归哪个文件 | 5 min |
 | 2 | `docs/architecture/overview.md` §1–§4 | 系统身份、进程边界、分层、启动时序（8 步，顺序不可变） | 10 min |
 | 3 | `docs/architecture/modules.md` §2–§4 | 10 个单例 + 42 个纯函数 + 15 个 UI 文件的职责与 API | 8 min |
 | 4 | `docs/architecture/line-counts.md` | 哪些文件是雷区（>300 行） | 2 min |
@@ -42,11 +42,11 @@
 | 现象 | 先看 | 再看 |
 |---|---|---|
 | 听书断流/杂音/锁屏停 | `docs/architecture/blackbox-capabilities.md` BB-01、BB-03 | `docs/design/11-语音听书引擎.md`、`docs/architecture/blackbox-capabilities.md`、`docs/design/11-语音听书引擎.md` |
-| 搜索空/换源失败 | 图谱 BB-02、BB-04 | `docs/design/34-规则引擎ArkTS化-L4.md`（注意 §4-E6 已勘误）、`docs/design/31-搜书换源最终架构.md` |
+| 搜索空/换源失败 | 图谱 BB-02、BB-04 | `docs/design/34-规则引擎ArkTS化-L4.md`（注意 §4-E6 已勘误）、`docs/design/09-书源管理.md` |
 | 后台被杀/内存涨 | 图谱 BB-03、BB-07 | 、 |
 | TXT 导入乱码 | 图谱 BB-05（含 E8 勘误：§1「仅支持 UTF-8」已被 v2.3.12 推翻） | `docs/design/16-本地书籍与TXT解析.md` |
 | 开发机跑不起来（loopback） | `docs/workflow/04-部署流程.md`（开发环境黑盒 BB-06） | — |
-| 某个决策为什么不可逆 | `docs/architecture/overview.md` §八 ADR-1~6 | `docs/architecture/README.md` §6.4 作废口径登记 |
+| 某个决策为什么不可逆 | `docs/architecture/overview.md` §八 ADR-1~6 | `docs/README.md` §6.4 作废口径登记 |
 | 数字对不上（测试数/用例数/行数） | `docs/architecture/overview.md` §6 | `line-counts.md`（行数）、`modules.md` §5（模块/用例） |
 
 **排障铁律**：先判「App 内 / 系统侧」（`overview.md` §2 进程边界），再查文档；**不要用文档里的旧数字反推现状**，一律现取（`overview.md` §6 的取法列）。
@@ -59,4 +59,4 @@
 2. **文档改了要登记**：新增/删除/改名同 commit 内改 `docs/README.md` 主索引（规则 `conventions.md` §4）。
 3. **机器可读产物**：`docs/architecture/knowledge-map.json`（6 类节点 + 6 种边的 kind，每条边标注 `strength`：`literal`=文档字面列出，`curated`=正文论述或推导）供 AI 走图；人走本文件的 A/B/C 三条路径。
 
-> 依据：三条路径沿用 `docs/architecture/README.md` §2 并补齐「改功能」与「排障」的具体落点；黑盒落点来自 `blackbox-capabilities.md` 的各条 ⑥ 字段。
+> 依据：三条路径沿用 `docs/README.md` §2 并补齐「改功能」与「排障」的具体落点；黑盒落点来自 `blackbox-capabilities.md` 的各条 ⑥ 字段。
