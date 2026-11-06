@@ -21,6 +21,8 @@ const HOOK_PRE = 'tools/pre-execute';
 const HOOK_POST = 'tools/post-execute';
 
 export function apply(ctx, config = {}) {
+  // 宿主 API 版本不确定：任何注册失败都不能拖垮 DSH 启动（宁可钩子不生效）
+  try {
   const contextFile = config.contextFile || 'docs/context.md';
   const guardedDirs = config.guardedDirs || ['entry/src/main/ets', 'tests/node', 'scripts'];
   const writeTools = config.writeTools || ['write', 'edit', 'apply_patch', 'bash'];
@@ -64,4 +66,8 @@ export function apply(ctx, config = {}) {
       at: new Date().toISOString(),
     });
   });
+  } catch (e) {
+    // 记录但不抛：插件加载失败时 DSH 仍能正常启动
+    try { console.warn('[rcl-hooks] disabled:', e && e.message ? e.message : String(e)); } catch (_) {}
+  }
 }
