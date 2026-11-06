@@ -617,169 +617,9 @@
       "path": "SECURITY-AUDIT.md"
     },
     {
-      "id": "_briefs\\10_switchui.md",
-      "kind": "doc",
-      "path": "_briefs\\10_switchui.md"
-    },
-    {
-      "id": "_briefs\\11_stepback.md",
-      "kind": "doc",
-      "path": "_briefs\\11_stepback.md"
-    },
-    {
-      "id": "_briefs\\12_stepback2.md",
-      "kind": "doc",
-      "path": "_briefs\\12_stepback2.md"
-    },
-    {
-      "id": "_briefs\\13_cleanup.md",
-      "kind": "doc",
-      "path": "_briefs\\13_cleanup.md"
-    },
-    {
-      "id": "_briefs\\14_tts_rebuild.md",
-      "kind": "doc",
-      "path": "_briefs\\14_tts_rebuild.md"
-    },
-    {
-      "id": "_briefs\\15_memfix.md",
-      "kind": "doc",
-      "path": "_briefs\\15_memfix.md"
-    },
-    {
-      "id": "_briefs\\16_fontsize.md",
-      "kind": "doc",
-      "path": "_briefs\\16_fontsize.md"
-    },
-    {
-      "id": "_briefs\\17_bgrebuild.md",
-      "kind": "doc",
-      "path": "_briefs\\17_bgrebuild.md"
-    },
-    {
-      "id": "_briefs\\18_fontrow.md",
-      "kind": "doc",
-      "path": "_briefs\\18_fontrow.md"
-    },
-    {
-      "id": "_briefs\\19_fontslider.md",
-      "kind": "doc",
-      "path": "_briefs\\19_fontslider.md"
-    },
-    {
-      "id": "_briefs\\20_fgunload.md",
-      "kind": "doc",
-      "path": "_briefs\\20_fgunload.md"
-    },
-    {
-      "id": "_briefs\\21_crashforensics.md",
-      "kind": "doc",
-      "path": "_briefs\\21_crashforensics.md"
-    },
-    {
-      "id": "_briefs\\22_deep_audit_audio_continuity_bg_mem.md",
-      "kind": "doc",
-      "path": "_briefs\\22_deep_audit_audio_continuity_bg_mem.md"
-    },
-    {
-      "id": "_briefs\\23_audit_closure.md",
-      "kind": "doc",
-      "path": "_briefs\\23_audit_closure.md"
-    },
-    {
-      "id": "_briefs\\24_storage_hygiene.md",
-      "kind": "doc",
-      "path": "_briefs\\24_storage_hygiene.md"
-    },
-    {
-      "id": "_briefs\\25_webview_lazy.md",
-      "kind": "doc",
-      "path": "_briefs\\25_webview_lazy.md"
-    },
-    {
-      "id": "_briefs\\5_checkclean.md",
-      "kind": "doc",
-      "path": "_briefs\\5_checkclean.md"
-    },
-    {
-      "id": "_briefs\\6_searchflow.md",
-      "kind": "doc",
-      "path": "_briefs\\6_searchflow.md"
-    },
-    {
-      "id": "_briefs\\7_switchsource.md",
-      "kind": "doc",
-      "path": "_briefs\\7_switchsource.md"
-    },
-    {
-      "id": "_briefs\\8_switchtask.md",
-      "kind": "doc",
-      "path": "_briefs\\8_switchtask.md"
-    },
-    {
-      "id": "_briefs\\9_switchtask2.md",
-      "kind": "doc",
-      "path": "_briefs\\9_switchtask2.md"
-    },
-    {
       "id": "docs/README.md",
       "kind": "doc",
       "path": "docs/README.md"
-    },
-    {
-      "id": "docs/analysis/01-需求分析.md",
-      "kind": "doc",
-      "path": "docs/analysis/01-需求分析.md"
-    },
-    {
-      "id": "docs/analysis/02-架构约束.md",
-      "kind": "doc",
-      "path": "docs/analysis/02-架构约束.md"
-    },
-    {
-      "id": "docs/analysis/03-踩坑笔记.md",
-      "kind": "doc",
-      "path": "docs/analysis/03-踩坑笔记.md"
-    },
-    {
-      "id": "docs/analysis/04-错题记录.md",
-      "kind": "doc",
-      "path": "docs/analysis/04-错题记录.md"
-    },
-    {
-      "id": "docs/analysis/05-模块特性矩阵.md",
-      "kind": "doc",
-      "path": "docs/analysis/05-模块特性矩阵.md"
-    },
-    {
-      "id": "docs/analysis/06-TTS锁屏问题架构分析.md",
-      "kind": "doc",
-      "path": "docs/analysis/06-TTS锁屏问题架构分析.md"
-    },
-    {
-      "id": "docs/analysis/07-业界对比分析.md",
-      "kind": "doc",
-      "path": "docs/analysis/07-业界对比分析.md"
-    },
-    {
-      "id": "docs/analysis/08-loopback被VPN驱动阻断.md",
-      "kind": "doc",
-      "path": "docs/analysis/08-loopback被VPN驱动阻断.md"
-    },
-    {
-      "id": "docs/analysis/09-harmonyos音频知识归档.md",
-      "kind": "doc",
-      "path": "docs/analysis/09-harmonyos音频知识归档.md"
-    },
-    {
-      "id": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "doc",
-      "path": "docs/analysis/27-书源系统摸底报告.md"
-    },
-    {
-      "id": "docs/analysis/README.md",
-      "kind": "doc",
-      "path": "docs/analysis/README.md"
     },
     {
       "id": "docs/architecture/README.md",
@@ -807,11 +647,6 @@
       "path": "docs/architecture/how-to-read.md"
     },
     {
-      "id": "docs/architecture/invariants.md",
-      "kind": "doc",
-      "path": "docs/architecture/invariants.md"
-    },
-    {
       "id": "docs/architecture/line-counts.md",
       "kind": "doc",
       "path": "docs/architecture/line-counts.md"
@@ -825,26 +660,6 @@
       "id": "docs/architecture/overview.md",
       "kind": "doc",
       "path": "docs/architecture/overview.md"
-    },
-    {
-      "id": "docs/archive/opencode-audio-focus.md",
-      "kind": "doc",
-      "path": "docs/archive/opencode-audio-focus.md"
-    },
-    {
-      "id": "docs/archive/opencode-setchapter-task.md",
-      "kind": "doc",
-      "path": "docs/archive/opencode-setchapter-task.md"
-    },
-    {
-      "id": "docs/archive/opencode-ssot-task.md",
-      "kind": "doc",
-      "path": "docs/archive/opencode-ssot-task.md"
-    },
-    {
-      "id": "docs/archive/opencode-tasks.md",
-      "kind": "doc",
-      "path": "docs/archive/opencode-tasks.md"
     },
     {
       "id": "docs/design/00-系统总览.md",
@@ -902,11 +717,6 @@
       "path": "docs/design/11-语音听书引擎.md"
     },
     {
-      "id": "docs/design/12-书源引擎.md",
-      "kind": "doc",
-      "path": "docs/design/12-书源引擎.md"
-    },
-    {
       "id": "docs/design/13-书架与位置管理.md",
       "kind": "doc",
       "path": "docs/design/13-书架与位置管理.md"
@@ -935,11 +745,6 @@
       "id": "docs/design/18-统一日志框架.md",
       "kind": "doc",
       "path": "docs/design/18-统一日志框架.md"
-    },
-    {
-      "id": "docs/design/19-设计审计清单.md",
-      "kind": "doc",
-      "path": "docs/design/19-设计审计清单.md"
     },
     {
       "id": "docs/design/20-UI设计规范.md",
@@ -977,11 +782,6 @@
       "path": "docs/design/26-TTS引擎哑死自动重建设计.md"
     },
     {
-      "id": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "doc",
-      "path": "docs/design/27-字号调节设计-2026-10-26.md"
-    },
-    {
       "id": "docs/design/28-跨页后退数段-架构审核-2026-10-27.md",
       "kind": "doc",
       "path": "docs/design/28-跨页后退数段-架构审核-2026-10-27.md"
@@ -1002,114 +802,9 @@
       "path": "docs/design/31-搜书换源最终架构.md"
     },
     {
-      "id": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "doc",
-      "path": "docs/design/32-播放状态机与事件溯源日志设计.md"
-    },
-    {
-      "id": "docs/design/33-音频架构审核报告.md",
-      "kind": "doc",
-      "path": "docs/design/33-音频架构审核报告.md"
-    },
-    {
-      "id": "docs/design/DESIGN.md",
-      "kind": "doc",
-      "path": "docs/design/DESIGN.md"
-    },
-    {
       "id": "docs/design/README.md",
       "kind": "doc",
       "path": "docs/design/README.md"
-    },
-    {
-      "id": "docs/reports/01-功能验证报告.md",
-      "kind": "doc",
-      "path": "docs/reports/01-功能验证报告.md"
-    },
-    {
-      "id": "docs/reports/02-对抗测试报告.md",
-      "kind": "doc",
-      "path": "docs/reports/02-对抗测试报告.md"
-    },
-    {
-      "id": "docs/reports/03-测试覆盖率.md",
-      "kind": "doc",
-      "path": "docs/reports/03-测试覆盖率.md"
-    },
-    {
-      "id": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "doc",
-      "path": "docs/reports/04-功能用例UT矩阵.md"
-    },
-    {
-      "id": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "doc",
-      "path": "docs/reports/05-对抗式诊断报告-20轮.md"
-    },
-    {
-      "id": "docs/reports/06-上架修复清单.md",
-      "kind": "doc",
-      "path": "docs/reports/06-上架修复清单.md"
-    },
-    {
-      "id": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "doc",
-      "path": "docs/reports/07-代码与设计文档对应关系审核报告.md"
-    },
-    {
-      "id": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "doc",
-      "path": "docs/reports/08-架构师审核报告-上架合规.md"
-    },
-    {
-      "id": "docs/reports/09-v1.3.2-用例验证报告.md",
-      "kind": "doc",
-      "path": "docs/reports/09-v1.3.2-用例验证报告.md"
-    },
-    {
-      "id": "docs/reports/10-v1.3.3-RCA回溯报告.md",
-      "kind": "doc",
-      "path": "docs/reports/10-v1.3.3-RCA回溯报告.md"
-    },
-    {
-      "id": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "doc",
-      "path": "docs/reports/11-v1.3.3-风格审核报告.md"
-    },
-    {
-      "id": "docs/reports/12-v2.3.0装机复盘与书源清除bug分析.md",
-      "kind": "doc",
-      "path": "docs/reports/12-v2.3.0装机复盘与书源清除bug分析.md"
-    },
-    {
-      "id": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "doc",
-      "path": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md"
-    },
-    {
-      "id": "docs/reports/14-搜索脏数据取证.md",
-      "kind": "doc",
-      "path": "docs/reports/14-搜索脏数据取证.md"
-    },
-    {
-      "id": "docs/reports/README.md",
-      "kind": "doc",
-      "path": "docs/reports/README.md"
-    },
-    {
-      "id": "docs/reports/密钥泄漏排查-2026-11-03.md",
-      "kind": "doc",
-      "path": "docs/reports/密钥泄漏排查-2026-11-03.md"
-    },
-    {
-      "id": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "doc",
-      "path": "docs/reports/文档治理基线盘点-2026-11-03.md"
-    },
-    {
-      "id": "docs/reports/文档门禁演练记录-2026-11-03.md",
-      "kind": "doc",
-      "path": "docs/reports/文档门禁演练记录-2026-11-03.md"
     },
     {
       "id": "docs/usecases/M01-导入搜索.md",
@@ -1192,11 +887,6 @@
       "path": "docs/workflow/05-文档优先流程.md"
     },
     {
-      "id": "docs/workflow/06-代码图谱规则.md",
-      "kind": "doc",
-      "path": "docs/workflow/06-代码图谱规则.md"
-    },
-    {
       "id": "docs/workflow/07-测试约束.md",
       "kind": "doc",
       "path": "docs/workflow/07-测试约束.md"
@@ -1212,64 +902,14 @@
       "path": "docs/workflow/09-性能审计.md"
     },
     {
-      "id": "docs/workflow/10-人工智能代码质量检查.md",
-      "kind": "doc",
-      "path": "docs/workflow/10-人工智能代码质量检查.md"
-    },
-    {
       "id": "docs/workflow/11-质量门禁.md",
       "kind": "doc",
       "path": "docs/workflow/11-质量门禁.md"
     },
     {
-      "id": "docs/workflow/12-SkillHub技能与代码审核流程.md",
-      "kind": "doc",
-      "path": "docs/workflow/12-SkillHub技能与代码审核流程.md"
-    },
-    {
-      "id": "docs/workflow/13-自动化检查与验证流程.md",
-      "kind": "doc",
-      "path": "docs/workflow/13-自动化检查与验证流程.md"
-    },
-    {
-      "id": "docs/workflow/14-技能体系与研发流程.md",
-      "kind": "doc",
-      "path": "docs/workflow/14-技能体系与研发流程.md"
-    },
-    {
-      "id": "docs/workflow/15-研发流程提示词.md",
-      "kind": "doc",
-      "path": "docs/workflow/15-研发流程提示词.md"
-    },
-    {
-      "id": "docs/workflow/16-看门狗设计经验最终版.md",
-      "kind": "doc",
-      "path": "docs/workflow/16-看门狗设计经验最终版.md"
-    },
-    {
       "id": "docs/workflow/17-代码修改检查清单.md",
       "kind": "doc",
       "path": "docs/workflow/17-代码修改检查清单.md"
-    },
-    {
-      "id": "docs/workflow/18-代码质量规则-精炼版.md",
-      "kind": "doc",
-      "path": "docs/workflow/18-代码质量规则-精炼版.md"
-    },
-    {
-      "id": "docs/workflow/19-虚拟架构师-精简索引.md",
-      "kind": "doc",
-      "path": "docs/workflow/19-虚拟架构师-精简索引.md"
-    },
-    {
-      "id": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "doc",
-      "path": "docs/workflow/20-虚拟架构师知识库.md"
-    },
-    {
-      "id": "docs/workflow/README.md",
-      "kind": "doc",
-      "path": "docs/workflow/README.md"
     },
     {
       "id": "openspec\\specs\\architecture-guard\\spec.md",
@@ -1370,11 +1010,6 @@
       "id": "tests/node/pagination.test.mjs",
       "kind": "test",
       "path": "tests/node/pagination.test.mjs"
-    },
-    {
-      "id": "tests/node/protocol.test.mjs",
-      "kind": "test",
-      "path": "tests/node/protocol.test.mjs"
     },
     {
       "id": "tests/node/readingflow.test.mjs",
@@ -2630,12 +2265,6 @@
       "strength": "literal"
     },
     {
-      "from": "entry/src/main/ets/abilitystage/MyAbilityStage.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/AVSessionBg.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -2664,30 +2293,6 @@
       "to": "docs/architecture/overview.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionBg.ets",
-      "to": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionBg.ets",
-      "to": "docs/design/33-音频架构审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionFlow.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionFlow.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/common/AVSessionFlow.ets",
@@ -2720,66 +2325,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/AVSessionFlow.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionFlow.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionFlow.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionFlow.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionFlow.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionFlow.ets",
-      "to": "docs/workflow/15-研发流程提示词.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/analysis/06-TTS锁屏问题架构分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/analysis/07-业界对比分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/common/AVSessionManager.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -2806,12 +2351,6 @@
     {
       "from": "entry/src/main/ets/common/AVSessionManager.ets",
       "to": "docs/architecture/overview.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/archive/opencode-audio-focus.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -2853,60 +2392,6 @@
     },
     {
       "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/design/33-音频架构审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
       "to": "docs/usecases/M03-听书播放.md",
       "kind": "code-design",
       "strength": "literal"
@@ -2916,12 +2401,6 @@
       "to": "docs/usecases/M09-异常边界.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AVSessionManager.ets",
-      "to": "docs/workflow/15-研发流程提示词.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/AlertDialogHelper.ets",
@@ -2946,36 +2425,6 @@
       "to": "docs/design/10-设置与自测.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AlertDialogHelper.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AlertDialogHelper.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AlertDialogHelper.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AudioInterruptHandler.ets",
-      "to": "docs/analysis/06-TTS锁屏问题架构分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AudioInterruptHandler.ets",
-      "to": "docs/analysis/07-业界对比分析.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/AudioInterruptHandler.ets",
@@ -3014,24 +2463,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/AudioInterruptHandler.ets",
-      "to": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/AudioInterruptHandler.ets",
-      "to": "docs/design/33-音频架构审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/AudioInterruptHandler.ets",
-      "to": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/common/BatchEdit.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
@@ -3040,36 +2471,6 @@
     {
       "from": "entry/src/main/ets/common/BatchEdit.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/analysis/07-业界对比分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -3087,12 +2488,6 @@
     },
     {
       "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/architecture/invariants.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
       "strength": "literal"
@@ -3106,12 +2501,6 @@
     {
       "from": "entry/src/main/ets/common/BookSourceEngine.ets",
       "to": "docs/architecture/overview.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/archive/opencode-tasks.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -3165,12 +2554,6 @@
     },
     {
       "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
       "to": "docs/design/14-缓存与预加载.md",
       "kind": "code-design",
       "strength": "curated"
@@ -3201,54 +2584,6 @@
     },
     {
       "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/reports/09-v1.3.2-用例验证报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
-      "to": "docs/reports/文档门禁演练记录-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceEngine.ets",
       "to": "docs/usecases/M01-导入搜索.md",
       "kind": "code-design",
       "strength": "literal"
@@ -3262,18 +2597,6 @@
     {
       "from": "entry/src/main/ets/common/BookSourceEngine.ets",
       "to": "docs/usecases/M09-异常边界.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -3345,12 +2668,6 @@
     },
     {
       "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
       "to": "docs/design/13-书架与位置管理.md",
       "kind": "code-design",
       "strength": "curated"
@@ -3375,54 +2692,6 @@
     },
     {
       "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/reports/09-v1.3.2-用例验证报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/reports/12-v2.3.0装机复盘与书源清除bug分析.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceManager.ets",
       "to": "docs/usecases/M01-导入搜索.md",
       "kind": "code-design",
       "strength": "literal"
@@ -3441,12 +2710,6 @@
     },
     {
       "from": "entry/src/main/ets/common/BookSourceTypes.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceTypes.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
       "strength": "literal"
@@ -3460,24 +2723,6 @@
     {
       "from": "entry/src/main/ets/common/BookSourceTypes.ets",
       "to": "docs/design/29-书源检测清除卡死根因与方案.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookSourceTypes.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -3576,42 +2821,6 @@
       "to": "docs/design/18-统一日志框架.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/BookshelfManager.ets",
@@ -3656,12 +2865,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/BookshelfManager.ets",
-      "to": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/common/BookshelfNavHelper.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
@@ -3670,18 +2873,6 @@
     {
       "from": "entry/src/main/ets/common/BookshelfNavHelper.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfNavHelper.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/BookshelfNavHelper.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -3702,24 +2893,6 @@
       "to": "docs/architecture/modules.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/CacheTrimFlow.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterListLoader.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterListLoader.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/ChapterListLoader.ets",
@@ -3777,12 +2950,6 @@
     },
     {
       "from": "entry/src/main/ets/common/ChapterListLoader.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterListLoader.ets",
       "to": "docs/design/13-书架与位置管理.md",
       "kind": "code-design",
       "strength": "curated"
@@ -3792,30 +2959,6 @@
       "to": "docs/design/14-缓存与预加载.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterListLoader.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterListLoader.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterListLoader.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterListLoader.ets",
-      "to": "docs/reports/10-v1.3.3-RCA回溯报告.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/common/ChapterListLoader.ets",
@@ -3834,12 +2977,6 @@
       "to": "docs/usecases/M09-异常边界.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterLoader.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/ChapterLoader.ets",
@@ -3867,12 +3004,6 @@
     },
     {
       "from": "entry/src/main/ets/common/ChapterLoader.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterLoader.ets",
       "to": "docs/design/16-本地书籍与TXT解析.md",
       "kind": "code-design",
       "strength": "curated"
@@ -3885,45 +3016,9 @@
     },
     {
       "from": "entry/src/main/ets/common/ChapterLoader.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterLoader.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterLoader.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterLoader.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterLoader.ets",
       "to": "docs/workflow/09-性能审计.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterMatch.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterMatch.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/ChapterMatch.ets",
@@ -3957,73 +3052,7 @@
     },
     {
       "from": "entry/src/main/ets/common/ChapterMatch.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterMatch.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterMatch.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterMatch.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterMatch.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterMatch.ets",
       "to": "docs/usecases/M05-换源.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/analysis/05-模块特性矩阵.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -4036,12 +3065,6 @@
     {
       "from": "entry/src/main/ets/common/ContentCache.ets",
       "to": "docs/architecture/dependencies.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/architecture/invariants.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -4125,54 +3148,6 @@
     },
     {
       "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/design/33-音频架构审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
       "to": "docs/usecases/M02-阅读翻页.md",
       "kind": "code-design",
       "strength": "curated"
@@ -4202,18 +3177,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/ContentCache.ets",
-      "to": "docs/workflow/15-研发流程提示词.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ContentValidator.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/ContentValidator.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
@@ -4252,30 +3215,6 @@
     {
       "from": "entry/src/main/ets/common/FileLogger.ets",
       "to": "docs/architecture/overview.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/FileLogger.ets",
-      "to": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/FileLogger.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/FileLogger.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/FileLogger.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -4334,36 +3273,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/HtmlSanitizer.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/HtmlSanitizer.ets",
-      "to": "docs/reports/10-v1.3.3-RCA回溯报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/HttpHelper.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/HttpHelper.ets",
-      "to": "docs/analysis/07-业界对比分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/HttpHelper.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/HttpHelper.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -4372,12 +3281,6 @@
     {
       "from": "entry/src/main/ets/common/HttpHelper.ets",
       "to": "docs/architecture/dependencies.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/HttpHelper.ets",
-      "to": "docs/architecture/invariants.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -4400,36 +3303,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/HttpHelper.ets",
-      "to": "docs/archive/opencode-tasks.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/HttpHelper.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/HttpHelper.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/HttpHelper.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/IBookSourceEngine.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/IBookSourceEngine.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
@@ -4440,12 +3313,6 @@
       "to": "docs/architecture/modules.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/IBookSourceEngine.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/LocalBookImport.ets",
@@ -4462,36 +3329,6 @@
     {
       "from": "entry/src/main/ets/common/LocalBookImport.ets",
       "to": "docs/design/10-设置与自测.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookImport.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookImport.ets",
-      "to": "docs/workflow/15-研发流程提示词.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/analysis/05-模块特性矩阵.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -4581,54 +3418,6 @@
     },
     {
       "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "docs/reports/文档门禁演练记录-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
       "to": "docs/usecases/M01-导入搜索.md",
       "kind": "code-design",
       "strength": "curated"
@@ -4664,18 +3453,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/LogExporter.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LogExporter.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/common/MaintenanceFlow.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -4722,18 +3499,6 @@
       "to": "docs/architecture/modules.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/MockBookSourceEngine.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/common/Pagination.ets",
@@ -4773,48 +3538,6 @@
     },
     {
       "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Pagination.ets",
       "to": "docs/usecases/M02-阅读翻页.md",
       "kind": "code-design",
       "strength": "literal"
@@ -4845,12 +3568,6 @@
     },
     {
       "from": "entry/src/main/ets/common/ReaderPageControls.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReaderPageControls.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
       "strength": "literal"
@@ -4868,18 +3585,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/ReaderPageControls.ets",
-      "to": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReaderPageControls.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/ReaderPageHelper.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -4894,30 +3599,6 @@
     {
       "from": "entry/src/main/ets/common/ReaderPageHelper.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReaderPageHelper.ets",
-      "to": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReaderPageHelper.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/analysis/02-架构约束.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -4971,69 +3652,9 @@
     },
     {
       "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
       "to": "docs/usecases/M10-睡眠定时.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "docs/workflow/15-研发流程提示词.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/SearchSort.ets",
@@ -5097,81 +3718,9 @@
     },
     {
       "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/14-搜索脏数据取证.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/密钥泄漏排查-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "docs/reports/文档门禁演练记录-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
       "to": "docs/usecases/M01-导入搜索.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/common/SelfTest.ets",
@@ -5206,60 +3755,6 @@
     {
       "from": "entry/src/main/ets/common/SelfTest.ets",
       "to": "docs/design/17-测试体系与对抗式验证.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/10-v1.3.3-RCA回溯报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -5288,18 +3783,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/workflow/19-虚拟架构师-精简索引.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SelfTest.ets",
-      "to": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/common/SelfTestHelper.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -5342,12 +3825,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/SleepTimerHelper.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/SourceFormatCompat.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -5364,24 +3841,6 @@
       "to": "docs/architecture/modules.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceFormatCompat.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/common/SourceParser.ets",
@@ -5392,12 +3851,6 @@
     {
       "from": "entry/src/main/ets/common/SourceParser.ets",
       "to": "docs/architecture/dependencies.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/architecture/invariants.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -5444,54 +3897,6 @@
       "strength": "literal"
     },
     {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceParser.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceSort.ets",
-      "to": "docs/analysis/07-业界对比分析.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SourceSort.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/SourceSort.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
@@ -5500,30 +3905,6 @@
     {
       "from": "entry/src/main/ets/common/SourceSort.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/analysis/04-错题记录.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -5607,54 +3988,6 @@
     },
     {
       "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/reports/文档门禁演练记录-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
       "to": "docs/usecases/M04-断点续读.md",
       "kind": "code-design",
       "strength": "literal"
@@ -5696,32 +4029,8 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/workflow/15-研发流程提示词.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/Storage.ets",
-      "to": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/StyleSpec.ets",
       "to": "docs/architecture/dependencies.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/architecture/invariants.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -5740,54 +4049,6 @@
     {
       "from": "entry/src/main/ets/common/StyleSpec.ets",
       "to": "docs/design/10-设置与自测.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/design/19-设计审计清单.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/design/DESIGN.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/StyleSpec.ets",
-      "to": "docs/reports/密钥泄漏排查-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -5823,12 +4084,6 @@
     },
     {
       "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
       "to": "docs/design/13-书架与位置管理.md",
       "kind": "code-design",
       "strength": "curated"
@@ -5842,36 +4097,6 @@
     {
       "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
       "to": "docs/design/30-换源当日任务缓存机制.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SwitchSourceManager.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -5932,42 +4157,6 @@
     {
       "from": "entry/src/main/ets/common/TTSAudioHelper.ets",
       "to": "docs/design/11-语音听书引擎.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSAudioHelper.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSAudioHelper.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSAudioHelper.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSAudioHelper.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "docs/analysis/02-架构约束.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -6038,72 +4227,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/analysis/07-业界对比分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/common/TTSManager.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -6123,12 +4246,6 @@
     },
     {
       "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/architecture/invariants.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
       "strength": "literal"
@@ -6142,18 +4259,6 @@
     {
       "from": "entry/src/main/ets/common/TTSManager.ets",
       "to": "docs/architecture/overview.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/archive/opencode-audio-focus.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/archive/opencode-tasks.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -6231,90 +4336,6 @@
     },
     {
       "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/design/33-音频架构审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/密钥泄漏排查-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/reports/文档门禁演练记录-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
       "to": "docs/usecases/M02-阅读翻页.md",
       "kind": "code-design",
       "strength": "curated"
@@ -6338,26 +4359,8 @@
       "strength": "literal"
     },
     {
-      "from": "entry/src/main/ets/common/TTSManager.ets",
-      "to": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSStateMachineFlow.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/common/TTSStateMachineFlow.ets",
       "to": "docs/architecture/dependencies.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSStateMachineFlow.ets",
-      "to": "docs/architecture/invariants.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -6378,18 +4381,6 @@
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSTypes.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/common/TxtParser.ets",
@@ -6441,48 +4432,6 @@
     },
     {
       "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
       "to": "docs/usecases/M01-导入搜索.md",
       "kind": "code-design",
       "strength": "curated"
@@ -6506,12 +4455,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/common/TxtStreamFlow.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/UiVisibility.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
@@ -6520,18 +4463,6 @@
     {
       "from": "entry/src/main/ets/common/UiVisibility.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/common/UiVisibility.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/entryability/EntryAbility.ets",
-      "to": "docs/analysis/08-loopback被VPN驱动阻断.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -6591,36 +4522,6 @@
     },
     {
       "from": "entry/src/main/ets/entryability/EntryAbility.ets",
-      "to": "docs/design/32-播放状态机与事件溯源日志设计.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/entryability/EntryAbility.ets",
-      "to": "docs/design/33-音频架构审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/entryability/EntryAbility.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/entryability/EntryAbility.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/entryability/EntryAbility.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/entryability/EntryAbility.ets",
       "to": "docs/usecases/M03-听书播放.md",
       "kind": "code-design",
       "strength": "curated"
@@ -6636,18 +4537,6 @@
       "to": "docs/usecases/M09-异常边界.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfActions.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfActions.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/pages/BookshelfActions.ets",
@@ -6687,12 +4576,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/BookshelfActions.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfActions.ets",
       "to": "docs/usecases/M01-导入搜索.md",
       "kind": "code-design",
       "strength": "literal"
@@ -6702,36 +4585,6 @@
       "to": "docs/usecases/M09-异常边界.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/pages/BookshelfView.ets",
@@ -6748,12 +4601,6 @@
     {
       "from": "entry/src/main/ets/pages/BookshelfView.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/archive/opencode-tasks.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -6795,12 +4642,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
       "to": "docs/design/13-书架与位置管理.md",
       "kind": "code-design",
       "strength": "curated"
@@ -6825,61 +4666,7 @@
     },
     {
       "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/design/19-设计审计清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
       "to": "docs/design/20-UI设计规范.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/reports/09-v1.3.2-用例验证报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/reports/10-v1.3.3-RCA回溯报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/BookshelfView.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -6921,24 +4708,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
       "to": "docs/architecture/dependencies.md",
       "kind": "code-design",
       "strength": "curated"
@@ -6952,12 +4721,6 @@
     {
       "from": "entry/src/main/ets/pages/ChapterListPage.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/archive/opencode-tasks.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -6978,12 +4741,6 @@
       "to": "docs/design/08-章节目录.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/pages/ChapterListPage.ets",
@@ -7023,30 +4780,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
       "to": "docs/usecases/M02-阅读翻页.md",
       "kind": "code-design",
       "strength": "literal"
@@ -7070,42 +4803,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/pages/ChapterListPage.ets",
-      "to": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/analysis/02-架构约束.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/analysis/05-模块特性矩阵.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/pages/MainPage.ets",
       "to": "docs/architecture/blackbox-capabilities.md",
       "kind": "code-design",
@@ -7116,12 +4813,6 @@
       "to": "docs/architecture/dependencies.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/architecture/invariants.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/pages/MainPage.ets",
@@ -7138,12 +4829,6 @@
     {
       "from": "entry/src/main/ets/pages/MainPage.ets",
       "to": "docs/architecture/overview.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/archive/opencode-tasks.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -7179,12 +4864,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
       "to": "docs/design/13-书架与位置管理.md",
       "kind": "code-design",
       "strength": "curated"
@@ -7215,30 +4894,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
       "to": "docs/usecases/M01-导入搜索.md",
       "kind": "code-design",
       "strength": "curated"
@@ -7262,36 +4917,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/pages/MainPage.ets",
-      "to": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/analysis/01-需求分析.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/analysis/03-踩坑笔记.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/pages/ReaderPage.ets",
       "to": "docs/architecture/conventions.md",
       "kind": "code-design",
@@ -7305,12 +4930,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/architecture/invariants.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
       "strength": "literal"
@@ -7318,24 +4937,6 @@
     {
       "from": "entry/src/main/ets/pages/ReaderPage.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/archive/opencode-setchapter-task.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/archive/opencode-ssot-task.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/archive/opencode-tasks.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -7389,12 +4990,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/design/12-书源引擎.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
       "to": "docs/design/13-书架与位置管理.md",
       "kind": "code-design",
       "strength": "literal"
@@ -7431,12 +5026,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/design/19-设计审计清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
       "to": "docs/design/20-UI设计规范.md",
       "kind": "code-design",
       "strength": "curated"
@@ -7446,96 +5035,6 @@
       "to": "docs/design/23-TTS调用路径清单.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/01-功能验证报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/02-对抗测试报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/03-测试覆盖率.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/09-v1.3.2-用例验证报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/密钥泄漏排查-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/reports/文档门禁演练记录-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/pages/ReaderPage.ets",
@@ -7592,24 +5091,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/workflow/15-研发流程提示词.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/ReaderPage.ets",
-      "to": "docs/workflow/20-虚拟架构师知识库.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/pages/SettingsView.ets",
       "to": "docs/architecture/dependencies.md",
       "kind": "code-design",
@@ -7624,12 +5105,6 @@
     {
       "from": "entry/src/main/ets/pages/SettingsView.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/archive/opencode-tasks.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -7659,81 +5134,15 @@
     },
     {
       "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/design/19-设计审计清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
       "to": "docs/design/20-UI设计规范.md",
       "kind": "code-design",
       "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/reports/10-v1.3.3-RCA回溯报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/reports/密钥泄漏排查-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
       "to": "docs/usecases/M08-设置缓存.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SettingsView.ets",
-      "to": "docs/workflow/13-自动化检查与验证流程.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/pages/SourceActions.ets",
@@ -7754,18 +5163,6 @@
       "strength": "curated"
     },
     {
-      "from": "entry/src/main/ets/pages/SourceActions.ets",
-      "to": "docs/reports/12-v2.3.0装机复盘与书源清除bug分析.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/analysis/04-错题记录.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
       "from": "entry/src/main/ets/pages/SourceView.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
@@ -7774,12 +5171,6 @@
     {
       "from": "entry/src/main/ets/pages/SourceView.ets",
       "to": "docs/architecture/modules.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/archive/opencode-tasks.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -7803,12 +5194,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/design/19-设计审计清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
       "to": "docs/design/20-UI设计规范.md",
       "kind": "code-design",
       "strength": "curated"
@@ -7816,66 +5201,6 @@
     {
       "from": "entry/src/main/ets/pages/SourceView.ets",
       "to": "docs/design/29-书源检测清除卡死根因与方案.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/design/DESIGN.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/06-上架修复清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/09-v1.3.2-用例验证报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/10-v1.3.3-RCA回溯报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/SourceView.ets",
-      "to": "docs/reports/12-v2.3.0装机复盘与书源清除bug分析.md",
       "kind": "code-design",
       "strength": "literal"
     },
@@ -7911,45 +5236,9 @@
     },
     {
       "from": "entry/src/main/ets/pages/components/ChapterListItems.ets",
-      "to": "docs/archive/opencode-tasks.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ChapterListItems.ets",
       "to": "docs/design/08-章节目录.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ChapterListItems.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ChapterListItems.ets",
-      "to": "docs/reports/05-对抗式诊断报告-20轮.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ChapterListItems.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ChapterListItems.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ChapterListItems.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/pages/components/ChapterListItems.ets",
@@ -7968,12 +5257,6 @@
       "to": "docs/architecture/modules.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ProgressBar.ets",
-      "to": "docs/archive/opencode-tasks.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/pages/components/ProgressBar.ets",
@@ -8001,24 +5284,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/components/ProgressBar.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ProgressBar.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ProgressBar.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ProgressBar.ets",
       "to": "docs/usecases/M02-阅读翻页.md",
       "kind": "code-design",
       "strength": "curated"
@@ -8040,30 +5305,6 @@
       "to": "docs/architecture/modules.md",
       "kind": "code-design",
       "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ReaderControls.ets",
-      "to": "docs/design/27-字号调节设计-2026-10-26.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ReaderControls.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ReaderControls.ets",
-      "to": "docs/reports/文档门禁演练记录-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/ReaderStateView.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "curated"
     },
     {
       "from": "entry/src/main/ets/pages/components/ReaderStateView.ets",
@@ -8097,12 +5338,6 @@
     },
     {
       "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
       "to": "docs/architecture/line-counts.md",
       "kind": "code-design",
       "strength": "literal"
@@ -8112,12 +5347,6 @@
       "to": "docs/architecture/modules.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
-      "to": "docs/archive/opencode-tasks.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
@@ -8139,51 +5368,9 @@
     },
     {
       "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
-      "to": "docs/reports/07-代码与设计文档对应关系审核报告.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
-      "to": "docs/reports/14-搜索脏数据取证.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
-      "to": "docs/reports/文档治理基线盘点-2026-11-03.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SearchResultsList.ets",
       "to": "docs/usecases/M05-换源.md",
       "kind": "code-design",
       "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SwitchSourcePanel.ets",
-      "to": "docs/analysis/27-书源系统摸底报告.md",
-      "kind": "code-design",
-      "strength": "literal"
     },
     {
       "from": "entry/src/main/ets/pages/components/SwitchSourcePanel.ets",
@@ -8205,31 +5392,7 @@
     },
     {
       "from": "entry/src/main/ets/pages/components/SwitchSourcePanel.ets",
-      "to": "docs/design/19-设计审计清单.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SwitchSourcePanel.ets",
       "to": "docs/design/20-UI设计规范.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SwitchSourcePanel.ets",
-      "to": "docs/reports/04-功能用例UT矩阵.md",
-      "kind": "code-design",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SwitchSourcePanel.ets",
-      "to": "docs/reports/08-架构师审核报告-上架合规.md",
-      "kind": "code-design",
-      "strength": "curated"
-    },
-    {
-      "from": "entry/src/main/ets/pages/components/SwitchSourcePanel.ets",
-      "to": "docs/reports/11-v1.3.3-风格审核报告.md",
       "kind": "code-design",
       "strength": "curated"
     },
@@ -8367,19 +5530,7 @@
     },
     {
       "from": "entry/src/main/ets/common/ChapterLoader.ets",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterLoader.ets",
       "to": "tests/node/validation.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ChapterMatch.ets",
-      "to": "tests/node/protocol.test.mjs",
       "kind": "code-test",
       "strength": "literal"
     },
@@ -8456,18 +5607,6 @@
       "strength": "literal"
     },
     {
-      "from": "entry/src/main/ets/common/LocalBookImport.ets",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/LocalBookManager.ets",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/LogExporter.ets",
       "to": "tests/node/misc.test.mjs",
       "kind": "code-test",
@@ -8498,18 +5637,6 @@
       "strength": "literal"
     },
     {
-      "from": "entry/src/main/ets/common/Pagination.ets",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/QRImport.ets",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/ReaderPageHelper.ets",
       "to": "tests/node/pagination.test.mjs",
       "kind": "code-test",
@@ -8529,12 +5656,6 @@
     },
     {
       "from": "entry/src/main/ets/common/ReadingFlow.ets",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/ReadingFlow.ets",
       "to": "tests/node/readingflow.test.mjs",
       "kind": "code-test",
       "strength": "literal"
@@ -8542,12 +5663,6 @@
     {
       "from": "entry/src/main/ets/common/ReadingFlow.ets",
       "to": "tests/node/ttsmanager.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/SearchSort.ets",
-      "to": "tests/node/protocol.test.mjs",
       "kind": "code-test",
       "strength": "literal"
     },
@@ -8607,12 +5722,6 @@
     },
     {
       "from": "entry/src/main/ets/common/TTSChunker.ets",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
-      "from": "entry/src/main/ets/common/TTSChunker.ets",
       "to": "tests/node/ttsmanager.test.mjs",
       "kind": "code-test",
       "strength": "literal"
@@ -8648,12 +5757,6 @@
       "strength": "literal"
     },
     {
-      "from": "entry/src/main/ets/common/TxtParser.ets",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "code-test",
-      "strength": "literal"
-    },
-    {
       "from": "entry/src/main/ets/common/UiVisibility.ets",
       "to": "tests/node/misc.test.mjs",
       "kind": "code-test",
@@ -8672,128 +5775,8 @@
       "strength": "literal"
     },
     {
-      "from": "_briefs/14_tts_rebuild.md",
-      "to": "BB-01",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/17_bgrebuild.md",
-      "to": "BB-01",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/17_bgrebuild.md",
-      "to": "BB-03",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/21_crashforensics.md",
-      "to": "BB-07",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/22_deep_audit_audio_continuity_bg_mem.md",
-      "to": "BB-01",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/22_deep_audit_audio_continuity_bg_mem.md",
-      "to": "BB-03",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/22_deep_audit_audio_continuity_bg_mem.md",
-      "to": "BB-05",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/22_deep_audit_audio_continuity_bg_mem.md",
-      "to": "BB-07",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/24_storage_hygiene.md",
-      "to": "BB-02",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/24_storage_hygiene.md",
-      "to": "BB-03",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/24_storage_hygiene.md",
-      "to": "BB-07",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/25_webview_lazy.md",
-      "to": "BB-02",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/6_searchflow.md",
-      "to": "BB-04",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "_briefs/7_switchsource.md",
-      "to": "BB-04",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
       "from": "docs/README.md",
       "to": "BB-06",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/analysis/06-TTS锁屏问题架构分析.md",
-      "to": "BB-01",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/analysis/06-TTS锁屏问题架构分析.md",
-      "to": "BB-03",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/analysis/06-TTS锁屏问题架构分析.md",
-      "to": "BB-07",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/analysis/08-loopback被VPN驱动阻断.md",
-      "to": "BB-06",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/analysis/09-harmonyos音频知识归档.md",
-      "to": "BB-03",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/analysis/27-书源系统摸底报告.md",
-      "to": "BB-04",
       "kind": "doc-blackbox",
       "strength": "literal"
     },
@@ -8806,18 +5789,6 @@
     {
       "from": "docs/design/11-语音听书引擎.md",
       "to": "BB-01",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/design/12-书源引擎.md",
-      "to": "BB-02",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/design/12-书源引擎.md",
-      "to": "BB-04",
       "kind": "doc-blackbox",
       "strength": "literal"
     },
@@ -8848,30 +5819,6 @@
     {
       "from": "docs/design/26-TTS引擎哑死自动重建设计.md",
       "to": "BB-01",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "to": "BB-01",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "to": "BB-03",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "to": "BB-05",
-      "kind": "doc-blackbox",
-      "strength": "literal"
-    },
-    {
-      "from": "docs/reports/13-v2.3.12-四类问题审计与加固报告.md",
-      "to": "BB-07",
       "kind": "doc-blackbox",
       "strength": "literal"
     },
@@ -10269,43 +7216,13 @@
     },
     {
       "from": "A16",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
-      "from": "A16",
       "to": "tests/node/stateful.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
-      "from": "A18",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
-      "from": "A19",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
-      "from": "A20",
-      "to": "tests/node/protocol.test.mjs",
       "kind": "usecase-test",
       "strength": "curated"
     },
     {
       "from": "A20",
       "to": "tests/node/stateful.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
-      "from": "A21",
-      "to": "tests/node/protocol.test.mjs",
       "kind": "usecase-test",
       "strength": "curated"
     },
@@ -10364,12 +7281,6 @@
       "strength": "curated"
     },
     {
-      "from": "B10",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
       "from": "B11",
       "to": "tests/node/e2eflow.test.mjs",
       "kind": "usecase-test",
@@ -10378,12 +7289,6 @@
     {
       "from": "B11",
       "to": "tests/node/pagination.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
-      "from": "B11",
-      "to": "tests/node/protocol.test.mjs",
       "kind": "usecase-test",
       "strength": "curated"
     },
@@ -10773,12 +7678,6 @@
     },
     {
       "from": "E03",
-      "to": "tests/node/protocol.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
-      "from": "E03",
       "to": "tests/node/stateful.test.mjs",
       "kind": "usecase-test",
       "strength": "curated"
@@ -11122,12 +8021,6 @@
     {
       "from": "J03",
       "to": "tests/node/pagination.test.mjs",
-      "kind": "usecase-test",
-      "strength": "curated"
-    },
-    {
-      "from": "J03",
-      "to": "tests/node/protocol.test.mjs",
       "kind": "usecase-test",
       "strength": "curated"
     },

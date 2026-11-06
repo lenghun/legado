@@ -12,7 +12,7 @@
 
 ## 当前版本状态（**只写指针，不写具体值**）
 
-> 版本号 / HEAD / 测试数一律现取，禁止在本文件抄写数字（写了就会腐烂，历史教训见 `docs/reports/文档治理基线盘点-2026-11-03.md` L01/L05）。
+> 版本号 / HEAD / 测试数一律现取，禁止在本文件抄写数字（写了就会腐烂，历史教训见  L01/L05）。
 
 - **版本号**：`grep -E "versionName|versionCode" AppScope/app.json5`（版本历史见根 `README.md` 版本表）
 - **当前 HEAD**：`git rev-parse --short HEAD`
@@ -108,7 +108,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 | currentPage | setPage(page) | updatePageParas + applyHighlight |
 | currentIdx | setChapter(idx) | savedPage=0 |
 
-## TTS 架构（要点；细则见 `docs/analysis/02-架构约束.md` §七）
+## TTS 架构（要点；细则见 `docs/architecture/constraints.md` §七）
 
 - **引擎创建**：`textToSpeech.createEngine(initParams)`（`common/TTSManager.ets:166`），`person=0`、`playType:1` 系统播放
 - **分块**：`TTSChunker` — 每段一个 chunk（`MAX_CHUNK_LENGTH = 8000`）
@@ -128,7 +128,7 @@ ohpm            = E:\soft\DevEco Studio\tools\ohpm\bin\ohpm.bat
 
 ## 技能体系索引
 
-> 完整文档: `docs/workflow/14-技能体系与研发流程.md`
+> 完整文档: `docs/workflow/01-研发流程.md`
 
 ### 12步研发流程与skill对应
 

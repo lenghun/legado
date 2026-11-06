@@ -1,22 +1,20 @@
-# 代码架构约束（analysis/02）
+# 架构约束与实现细则（constraints）
 
-> **AI Agent 修改代码前必读。违反任何约束 = 代码不合格。**
-> **本文件只放「约束细则」**：分层/进程边界 → `docs/architecture/overview.md`；行数上限 → `docs/architecture/dependencies.md` §5；逐文件行数 → `docs/architecture/line-counts.md`；不变量 → `docs/architecture/dependencies.md` §3。
-> 原文（393 行）可用 `git show 5fcca35:docs/analysis/02-架构约束.md` 取回；迁移对照见 `docs/architecture/README.md` §6。
+> **读者**：改代码前必读。**不写**：行数上限（`line-counts.md`）、模块职责（`modules.md`）、
+> 启动顺序（`overview.md`）、依赖不变量（`dependencies.md` §3）。
+> **最后核验**：2026-11-06
 
 ---
 
-## 一、分层与文件职责
+## 一、分层与依赖方向
 
 ```
-UI 层(pages/) → 业务层(common/*Manager.ets 10 单例) → 纯函数层(*Flow/*Parser/*Sort) → 基础设施层(Storage/BookSourceEngine/bridge.html)
+UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → 基础设施(Storage/HttpHelper/FileLogger)
 ```
 
-**禁止反向依赖**：Manager 不 import page；Storage 不 import Manager；纯函数不 import Manager。
-**UI 不得直连引擎实现**（`BookSourceEngine`/`HttpHelper`/`ContentCache`/`SourceParser`）——INV-01，机器拦。
-
-- 分层图解、四条禁则与存量豁免 → `docs/architecture/overview.md` §3、`docs/architecture/dependencies.md` §1–§2
-- 各文件的行数上限与实测值 → `docs/architecture/line-counts.md`（**唯一来源，本文件不再维护第二份**）
+- 禁止反向依赖：Manager 不 import page；Storage 不 import Manager；纯函数不 import Manager
+- UI 不得直连引擎实现（`BookSourceEngine`/`HttpHelper`/`ContentCache`/`SourceParser`）→ INV-01，depcruise 机器拦
+- 规则引擎调用只经 `BookSourceEngine`（门面）→ `ArkBookSourceEngine`
 
 ---
 
@@ -38,7 +36,7 @@ UI 层(pages/) → 业务层(common/*Manager.ets 10 单例) → 纯函数层(*Fl
 
 ---
 
-## 三、单例模式与初始化顺序（已迁出）
+## 三、单例与初始化顺序
 
 - 10 个 `getInstance()` 单例清单与单例原因 → `docs/architecture/modules.md` §2
 - 「5 步同步 + 3 步异步」启动时序与每步理由 → `docs/architecture/overview.md` §4
@@ -75,20 +73,6 @@ UI 层(pages/) → 业务层(common/*Manager.ets 10 单例) → 纯函数层(*Fl
 | 父组件 `aboutToAppear` 中的 `await` 不阻塞子组件首屏 | 子组件在 await 期间就创建了 |
 
 **违反症状**：App 启动后书架/书源/设置页空白，等数秒后数据才出现。
-
----
-
-## 六、规则引擎约束（原 WebView Bridge，2026-11-05 L4 后已移除）
-
-| 约束 | 说明 |
-|------|------|
-| ~~WebView 1×1 像素~~ | L4 后不再存在：规则引擎为纯 ArkTS 实现 |
-| URL 拦截通信 | `bridge://` 协议；`javaScriptProxy` 不可用、`onConsole` 不稳定 |
-| `bridge.html` | 已移出 rawfile → `docs/reference/bridge-engine.html`（仅作 parity 基线，运行时不加载） |
-| HTTP 头过滤 | `Origin`/`Referer`/`Host` 必须过滤（HarmonyOS HTTP 模块拒绝这些头） |
-| 请求 ID | bridge 返回结果必须带请求 ID 匹配 |
-| Engine init 超时 10s | bridge 加载需 ~2–3s，3s 超时会误判失败 |
-| ~~空闲可释放~~ | L4 后不存在：无 WebView、无挂载状态机 |
 
 ---
 
@@ -193,29 +177,8 @@ UI 层(pages/) → 业务层(common/*Manager.ets 10 单例) → 纯函数层(*Fl
 
 ---
 
-## 十三、StyleSpec 常量登记表（2026-10-11 审计，结论摘要）
+## 十二、StyleSpec 常量
 
-**判定标准**：除 `StyleSpec.ets` 自身外全工程零引用 = 死常量 → 删除；有引用（含 UT 断言/审计函数内部引用）→ 保留登记。
-**结果**：删 **31** 个死常量，留 **63** 个（`common/StyleSpec.ets`）。
-
-- 删除项（31）：`TEXT_PRIMARY_HEX`、`CARD_RADIUS`、`SETTING_ROW_HEIGHT`、`TAB_BAR_RADIUS`、`SMALL_BUTTON_HEIGHT` 等交互/间距死常量。
-- 保留项按用途分 12 组：按钮统一规范、搜索框规范、顶栏、Tab 栏、章节列表、空态、字重/行高、交互态透明度、背景 token、语义色、页面内边距、字号层级。
-- 完整 63 项「常量 → 用途 → 使用处」清单与 31 项删除名单：`git show 5fcca35:docs/analysis/02-架构约束.md` §十三（本文件不再维护第二份，避免与 `StyleSpec.ets` 漂移）。
-- **新常量规则**：新增 token 先加进 `StyleSpec.ets` 并在本表登记分组；删除前必须 `grep` 全工程（含 `entry/src/ohosTest`）。
-
-**同批登记：H3 搜索缓存秒开 UT（设备层）**——`BookshelfActions.doSearch` 读缓存秒铺 + `writeSearchCache` 写快照（LRU30）；已在 `Ability.test.ets` 加 `SearchCacheTest` 三用例（写入↔读回、LRU 逐出、key 归一化）。三用例依赖真实 `UIAbilityContext` + preferences，属**设备层**用例，须真机/模拟器执行。
-
----
-
-## 十四、AI 可读性约束
-
-| 约束 | 说明 |
-|------|------|
-| 每个 Manager 有顶部注释 | 说明职责和用法 |
-| 每个 public 方法有注释 | 说明参数、返回值、副作用 |
-| 复杂逻辑有行内注释 | 解释 why，不是 what |
-| 常量用 const 声明 | 大写命名：`MAX_CHUNK_LENGTH` |
-| 接口名以行为命名 | `BookshelfItem` 非 `IBookshelfItem` |
-| 日志标签统一 | A09901–A09905 对应各模块 |
-| 避免超过 3 层嵌套 | 提取子方法 |
-| `ponytail:` 注释 | 标记有意简化，解释 ceiling 和升级路径 |
+- 唯一色彩/尺寸常量入口：`common/StyleSpec.ets`（63 个在用常量）
+- 禁止在组件里写字面颜色/尺寸；需要新值时先加进 StyleSpec 再引用
+- 死常量判定：除 StyleSpec 自身外全工程零引用 → 删除

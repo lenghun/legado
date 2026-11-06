@@ -1,7 +1,7 @@
 # 架构总览（overview）
 
 > 一页看懂：这是什么 App、跑在哪几个进程里、代码分几层、启动什么顺序、关键数据流在哪、规模与测试事实是多少。
-> **本文件是版本/规模/测试数三个事实的唯一写入口**（`docs/architecture/README.md` §3）。细则不在这里：数据流→`docs/design/02`，状态机→`docs/design/03`，算法→`docs/design/04`，约束→`docs/analysis/02`。
+> **本文件是版本/规模/测试数三个事实的唯一写入口**（`docs/architecture/README.md` §3）。细则不在这里：数据流→`docs/design/02`，状态机→`docs/design/03`，算法→`docs/design/04`，约束→。
 
 ---
 
@@ -11,7 +11,7 @@
 |----|----|------|
 | App 名 / Bundle | 开源听书 / `com.opensource.audiobook` | `AppScope/app.json5`（bundleName） |
 | 平台 | HarmonyOS NEXT，API 24 | `entry/src/main/module.json5`（deviceTypes + compileSdkVersion） |
-| 语言 | ArkTS 严格模式（禁 any/unknown/delete/Set） | `docs/analysis/02-架构约束.md` §二 |
+| 语言 | ArkTS 严格模式（禁 any/unknown/delete/Set） | `docs/architecture/constraints.md` §二 |
 | 版本号 | **2.3.15 / versionCode 1002125** | `grep -E "versionName\|versionCode" AppScope/app.json5` |
 | 当前 HEAD | **5fcca35** | `git rev-parse --short HEAD` |
 | 工程根 | 仓库根 = DevEco 工程根（`build-profile.json5`、`hvigorfile.ts`、`AppScope/`、`entry/`） | `ls` 根目录 |
@@ -31,8 +31,8 @@ App 的 7 类关键行为里有 4 类发生在**本进程之外**；跨进程行
 | B3 | **ArkWeb 渲染进程**（书源 JS 执行内核） | 通过 1×1 隐藏 `Web` + `bridge://` URL 拦截通信；渲染进程被回收/冻结时搜索与抓正文全挂 | `entry/src/main/ets/pages/MainPage.ets:97`、`:104`（`onUrlLoadIntercept`） |
 | B4 | **系统媒体会话服务**（AVSession） | 声明会话、发布 metadata/playbackState、收 5 类控制回调；锁屏/通知栏展示不由 App 控制 | `entry/src/main/ets/common/AVSessionManager.ets:53` |
 | B5 | **后台任务管理**（continuous task） | 申请 `audioPlayback` 长时任务；是否被系统挂起由系统判定 | `entry/src/main/module.json5:35`、`common/AVSessionBg.ets:25` |
-| B6 | **音频焦点仲裁** | 只能被动接收 `audioInterrupt`；DUCK/UNDUCK 频率不受我们控制（实测 6 秒 57 次 → handler 必须幂等） | `common/AudioInterruptHandler.ets`、`docs/analysis/09-harmonyos音频知识归档.md` |
-| B7 | **用户书源脚本运行时**（Legado JSON/.js 兼容层） | 用户自带规则，语义与异常形态不受控，解析必须容错 | `common/BookSourceEngine.ets`、`docs/design/12-书源引擎.md` |
+| B6 | **音频焦点仲裁** | 只能被动接收 `audioInterrupt`；DUCK/UNDUCK 频率不受我们控制（实测 6 秒 57 次 → handler 必须幂等） | `common/AudioInterruptHandler.ets`、`docs/architecture/blackbox-capabilities.md` |
+| B7 | **用户书源脚本运行时**（Legado JSON/.js 兼容层） | 用户自带规则，语义与异常形态不受控，解析必须容错 | `common/BookSourceEngine.ets`、`docs/design/34-规则引擎ArkTS化-L4.md` |
 
 **保活事实（易被误读，单列）**：后台播放依赖「AVSession + 长时任务 + 心跳 + focusRenderer 以 0.001 音量真实播放非零样本」四件套，缺一即被系统判「无有效播放」而挂起。
 依据：`common/AVSessionManager.ets:164-190`（`holdFocus`：`createAudioRenderer` → `setSilentModeAndMixWithOthers(true)` → `setVolume(0.001)` → 写非零波形）、`common/AVSessionBg.ets:25`。
@@ -60,7 +60,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | Storage 不得 import Manager | 同上 |
 | `pages/` 不得直接 import 引擎实现（BookSourceEngine/HttpHelper/ContentCache/SourceParser） | **机器守护**：depcruiser `pages-not-import-engines`（INV-01） |
 
-依据：分层形态与禁则条文来自原 `docs/design/01-架构设计.md` §二 / `docs/analysis/02-架构约束.md` §一（原文保留在 `git show 5fcca35:docs/design/01-架构设计.md`）；`pages/` 共 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets \| wc -l`）。文件级归属见 `modules.md`，行数见 `line-counts.md`。
+依据：分层形态与禁则条文来自原 `docs/design/01-架构设计.md` §二 / `docs/architecture/constraints.md` §一（原文保留在 `git show 5fcca35:docs/design/01-架构设计.md`）；`pages/` 共 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets \| wc -l`）。文件级归属见 `modules.md`，行数见 `line-counts.md`。
 
 ---
 
@@ -88,7 +88,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | 7 | `AVSessionManager.init(ctx)` | 建会话 + 注册回调 |
 | 8 | `TTSManager.init()` | 引擎初始化（秒级，错过则首句无声） |
 
-**关键约束**：子组件首屏数据不能依赖父组件 `@Prop @Watch`（`refreshTrigger` 只用于后续刷新）；见 `docs/analysis/02-架构约束.md` §五。
+**关键约束**：子组件首屏数据不能依赖父组件 `@Prop @Watch`（`refreshTrigger` 只用于后续刷新）；见 `docs/architecture/constraints.md` §五。
 
 ---
 
@@ -129,6 +129,6 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | TTS 播放模式 | `playType:0` + AudioRenderer 自播（design/01 ADR-3、analysis/02 §七） | **`playType:1` 系统播放**，`onComplete type=1` = 朗读完成 | `common/TTSChunker.ets:58`、`common/TTSManager.ets:412` |
 | TTS 单次上限 | 10,000 字符（原 design/00 §7） | **8000** 字符（`MAX_CHUNK_LENGTH`） | `common/TTSManager.ets:15` |
 | `TTSAudioHelper` / `estimatePcmDurationMs` | 视为在用的纯函数（design/01 §四、analysis/02 §十二） | **全工程零引用**（`playType:1` 后不再自播 PCM），待清理 | `grep -rn "TTSAudioHelper\|createAudiobookRenderer\|estimatePcmDurationMs" entry/src/main/ets --include=*.ets` |
-| INV-01 违例数 | 「当前有 10 条存量违例」（`invariants.md` 末段） | **实测 0 条违例**，但 `pages-not-import-engines` 用 `pathNot` 豁免了 7 个文件；豁免即存量债 | `npx dependency-cruiser …` → `✔ no dependency violations found (74 modules)`；`.dependency-cruiser.cjs:12` |
+| INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | **实测 0 条违例**，但 `pages-not-import-engines` 用 `pathNot` 豁免了 7 个文件；豁免即存量债 | `npx dependency-cruiser …` → `✔ no dependency violations found (74 modules)`；`.dependency-cruiser.cjs:12` |
 
 > 结论：文档里的「实测确认」四个字不构成免检理由。凡是涉及系统边界或播放链路的结论，必须能在 `entry/src/main/ets/**` 找到当前代码行号，否则按「待核」处理并写进本节。

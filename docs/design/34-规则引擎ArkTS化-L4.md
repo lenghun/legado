@@ -10,8 +10,8 @@
 
 | 口径 | 数值 | 来源 |
 |---|---|---|
-| 主进程 Pss + render | 115MB + 48MB | `_briefs/25` |
-| render + arkweb | 56MB + 13MB | `_briefs/24` |
+| 主进程 Pss + render | 115MB + 48MB |  |
+| render + arkweb | 56MB + 13MB |  |
 
 方案B（懒挂载 + 空闲 60s 释放）只是"少挂一会儿"，render 进程仍在；L4 是**把它整个拿掉**。
 

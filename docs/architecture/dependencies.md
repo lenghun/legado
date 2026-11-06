@@ -1,7 +1,7 @@
 # 依赖规则与不变量（dependencies）
 
 > 谁能 import 谁、什么被机器拦、行数红线到底是多少。
-> **本文件是不变量 INV-01~07 与行数红线口径的唯一写入口**；原 `invariants.md`（2026-09-27 建）内容已**整体合并**到本文件 §3/§6，原文件保留为历史锚点（不再维护）。
+> **本文件是不变量 INV-01~07 与行数红线口径的唯一写入口**；原 `dependencies.md` §3（2026-09-27 建）内容已**整体合并**到本文件 §3/§6，原文件保留为历史锚点（不再维护）。
 > 逐文件行数见 `line-counts.md`；模块职责见 `modules.md`。
 
 ---
@@ -21,7 +21,7 @@
 | `pages/` | `BookSourceEngine` / `HttpHelper` / `ContentCache` / `SourceParser` | ❌（**INV-01，机器拦**） | 引擎实现只经 Manager 暴露 |
 
 **违反症状**：循环依赖、测试无法独立跑、`codegraph explore` 的 blast radius 爆炸。
-依据：条文源自原 `docs/design/01-架构设计.md` §二 与 `docs/analysis/02-架构约束.md` §一（原文可用 `git show 5fcca35:docs/design/01-架构设计.md` 取回）；`pages/` 现共有 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets | wc -l`）。
+依据：条文源自原 `docs/design/01-架构设计.md` §二 与 `docs/architecture/constraints.md` §一（原文可用 `git show 5fcca35:docs/design/01-架构设计.md` 取回）；`pages/` 现共有 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets | wc -l`）。
 
 ---
 
@@ -50,7 +50,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 ---
 
-## 3. 架构不变量 INV-01~07（合并自 `invariants.md`）
+## 3. 架构不变量 INV-01~07（合并自 `dependencies.md` §3）
 
 > 每条不变量 = 一条可执行的守护，不靠自觉。新增不变量：**先在本表登记 → 再实现守护 → 与守护同 commit 提交**。
 
@@ -106,15 +106,15 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 |------|-----:|------|
 | 常规文档 | **≤400 行/篇** | 超限须拆分或标「历史长文豁免」并写明理由 |
 | `AGENTS.md`、各 `README.md` | **≤200 行** | 索引类只放指针，不复制表格 |
-| `_briefs/*.md` | **≤150 行** | 唯一超限者 `_briefs/22_…md`（633 行）建议拆分或豁免 |
-| `docs/archive/**`（历史归档） | 豁免 | 历史证据，不改写 |
+|  | **≤150 行** | 唯一超限者 （633 行）建议拆分或豁免 |
+| （历史归档） | 豁免 | 历史证据，不改写 |
 
 **存量超限登记**：全部逐文件数值、超限标记与豁免理由见 `line-counts.md` §4。**不得**把「已达标」写在超限文件上。
 复跑：`find docs -name "*.md" -exec wc -l {} + | awk '$1>400' | wc -l`；代码侧见 `line-counts.md` §3。
 
 ---
 
-## 6. 变更规则（原 `invariants.md` §变更规则，保留）
+## 6. 变更规则（原 `dependencies.md` §3 §变更规则，保留）
 
 1. 新增不变量：先在本文件 §3 表登记 → 再实现守护（depcruiser 规则 / UT）→ 与守护同 commit 提交。
 2. 违例处理：error 级不许绕过；确需豁免在 `.dependency-cruiser.cjs` 注释说明原因，并同步 §2 豁免清单。

@@ -15,7 +15,7 @@
 | 3 | `docs/architecture/modules.md` §2–§4 | 10 个单例 + 42 个纯函数 + 15 个 UI 文件的职责与 API | 8 min |
 | 4 | `docs/architecture/line-counts.md` | 哪些文件是雷区（>300 行） | 2 min |
 | 5 | `docs/architecture/how-to-read.md`（本文件）§C | 黑盒在哪（7 条外部依赖边界） | 3 min |
-| 6 | 需要写代码时：`AGENTS.md`「核心约束」+ `docs/analysis/02-架构约束.md` | ArkTS 严格模式 / 回调 / 持久化细则 | 按需 |
+| 6 | 需要写代码时：`AGENTS.md`「核心约束」+ `docs/architecture/constraints.md` | ArkTS 严格模式 / 回调 / 持久化细则 | 按需 |
 
 **一句话版本**：`architecture/README.md` → `overview.md` → `modules.md` → `line-counts.md`。
 
@@ -41,11 +41,11 @@
 
 | 现象 | 先看 | 再看 |
 |---|---|---|
-| 听书断流/杂音/锁屏停 | `docs/architecture/blackbox-capabilities.md` BB-01、BB-03 | `docs/design/23-TTS调用路径清单.md`、`docs/analysis/06-TTS锁屏问题架构分析.md`、`docs/design/22-TTS播放状态机设计.md` |
-| 搜索空/换源失败 | 图谱 BB-02、BB-04 | `docs/design/12-书源引擎.md`（注意 §4-E6 已勘误）、`docs/design/31-搜书换源最终架构.md` |
-| 后台被杀/内存涨 | 图谱 BB-03、BB-07 | `_briefs/24_storage_hygiene.md`、`_briefs/21_crashforensics.md` |
+| 听书断流/杂音/锁屏停 | `docs/architecture/blackbox-capabilities.md` BB-01、BB-03 | `docs/design/23-TTS调用路径清单.md`、`docs/architecture/blackbox-capabilities.md`、`docs/design/22-TTS播放状态机设计.md` |
+| 搜索空/换源失败 | 图谱 BB-02、BB-04 | `docs/design/34-规则引擎ArkTS化-L4.md`（注意 §4-E6 已勘误）、`docs/design/31-搜书换源最终架构.md` |
+| 后台被杀/内存涨 | 图谱 BB-03、BB-07 | 、 |
 | TXT 导入乱码 | 图谱 BB-05（含 E8 勘误：§1「仅支持 UTF-8」已被 v2.3.12 推翻） | `docs/design/16-本地书籍与TXT解析.md` |
-| 开发机跑不起来（loopback） | `docs/analysis/08-loopback被VPN驱动阻断.md`（开发环境黑盒 BB-06） | — |
+| 开发机跑不起来（loopback） | `docs/workflow/04-部署流程.md`（开发环境黑盒 BB-06） | — |
 | 某个决策为什么不可逆 | `docs/design/01-架构设计.md` §八 ADR-1~6 | `docs/architecture/README.md` §6.4 作废口径登记 |
 | 数字对不上（测试数/用例数/行数） | `docs/architecture/overview.md` §6 | `line-counts.md`（行数）、`modules.md` §5（模块/用例） |
 

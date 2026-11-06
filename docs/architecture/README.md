@@ -1,8 +1,8 @@
 # 架构文档 · 唯一权威入口
 
-> **本目录是「架构如何组织」这组事实的唯一写入口。** 其余文档（`AGENTS.md`、`docs/design/00`、`docs/design/01`、`docs/analysis/02`、`docs/README.md`、各专题目录子索引）**只允许写一行指针**，不得复制本目录的表格与数字。
-> **为什么**：腐化的根因不是文档缺失，而是同一事实有多个写入口（计划 `.expert-plans/26-doc-cleanup-plan.md` §0 结论 1；台账 `docs/reports/文档治理基线盘点-2026-11-03.md` §4 事实源登记表）。
-> **读者**：人 + AI（`docs/reports/文档治理基线盘点-2026-11-03.md` §9 D8 裁决）。
+> **本目录是「架构如何组织」这组事实的唯一写入口。** 其余文档（`AGENTS.md`、`docs/design/00`、`docs/design/01`、`docs/architecture/02`、`docs/README.md`、各专题目录子索引）**只允许写一行指针**，不得复制本目录的表格与数字。
+> **为什么**：腐化的根因不是文档缺失，而是同一事实有多个写入口（计划 `.expert-plans/26-doc-cleanup-plan.md` §0 结论 1；台账  §4 事实源登记表）。
+> **读者**：人 + AI（ §9 D8 裁决）。
 > **维护**：本目录文件 ≤400 行/篇（D5 裁决，见 `dependencies.md` §5）。
 
 ---
@@ -16,7 +16,7 @@
 | `modules.md` | 有哪些模块、在哪个层、是否单例、关键 API、对应哪个 .ets | 人工（改代码时同步） |
 | `dependencies.md` | 依赖规则、INV-01~07 不变量与守护命令、行数红线口径、外部依赖隔离 | 人工（不变量变更时） |
 | `line-counts.md` | 每个 .ets 的职责/上限/实测行数 | **脚本生成，禁止手工维护** |
-| `invariants.md` | INV-01~07 原始登记（2026-09-27 建）；正文已并入 `dependencies.md` | 冻结，仅作历史锚点 |
+| `dependencies.md` §3 | INV-01~07 原始登记（2026-09-27 建）；正文已并入 `dependencies.md` | 冻结，仅作历史锚点 |
 | `blackbox-capabilities.md` | 7 条黑盒（TTS 引擎 / WebView 内核 / AVSession 焦点 / Legado 运行时 / 文件编码 / 后台内存 + 开发环境 loopback）的边界行为、硬约束、取证命令、失效信号 | 人工（黑盒行为变化或证据文档改名时） |
 | `conventions.md` | 文档怎么编号 / 命名 / 登记 / 建黑盒条目 / 判行数超限 / 处理凭据（白名单 12 条） | 人工（规则变更时） |
 | `how-to-read.md` | 三条阅读路径（新 Agent 上手 / 改功能 / 排障） | 人工（低频） |
@@ -33,10 +33,10 @@
 `README.md`（本文件，5 分钟）→ `overview.md` §1–§4（系统身份/进程边界/分层/启动时序）→ `modules.md` §2（模块清单）→ `line-counts.md`（看清哪里是雷区）→ 需要看实现细节时再跳 `docs/design/`。
 
 **B. 改代码前（硬要求，AGENTS.md 已引用）**
-`dependencies.md` §3（INV-01~07：违反哪条会被拦）→ `docs/analysis/02-架构约束.md`（ArkTS 严格模式/颜色/回调/持久化细则）→ `modules.md` §2（要动的模块职责与 API）→ `codegraph explore <file>`（blast radius）。
+`dependencies.md` §3（INV-01~07：违反哪条会被拦）→ `docs/architecture/constraints.md`（ArkTS 严格模式/颜色/回调/持久化细则）→ `modules.md` §2（要动的模块职责与 API）→ `codegraph explore <file>`（blast radius）。
 
 **C. 排障 / 查历史决策**
-`overview.md` §2（进程边界：先判断是 App 内还是系统侧）→ `docs/design/23-TTS调用路径清单.md` / `docs/analysis/06-TTS锁屏问题架构分析.md`（现象级）→ `docs/design/01-架构设计.md` §八（ADR-1~6：哪些决策不可逆）→ `docs/analysis/04-错题记录.md`。
+`overview.md` §2（进程边界：先判断是 App 内还是系统侧）→ `docs/design/23-TTS调用路径清单.md` / `docs/architecture/blackbox-capabilities.md`（现象级）→ `docs/design/01-架构设计.md` §八（ADR-1~6：哪些决策不可逆）→ `docs/architecture/constraints.md`。
 
 ---
 
@@ -68,10 +68,10 @@
 | 端到端数据流 F1–F7（搜索/导入/阅读/TTS/换源/后台/页码） | `docs/design/02-数据流.md` §四 |
 | 状态机（TTS 三态 / ReaderPage / 搜索 / 睡眠定时） | `docs/design/03-状态机.md` |
 | 算法（分页/排序/解析/分块/LRU…） | `docs/design/04-算法设计.md` |
-| ArkTS 严格模式、颜色、组件加载、TTS 回调、AVSession、持久化、搜索、书源导入细则 | `docs/analysis/02-架构约束.md` |
+| ArkTS 严格模式、颜色、组件加载、TTS 回调、AVSession、持久化、搜索、书源导入细则 | `docs/architecture/constraints.md` |
 | 外部黑盒的边界行为与取证方法 | `docs/architecture/blackbox-capabilities.md`（T3 交付） |
 | 功能用例（做什么） | `docs/usecases/`（10 模块 163 项） |
-| 为什么这么做（需求/风险/决策） | `docs/analysis/`（01/05/06/07/08/09/27） |
+| 为什么这么做（需求/风险/决策） | `docs/architecture/`（01/05/06/07/08/09/27） |
 | 文档编号与登记规范 | `docs/architecture/conventions.md`（T4 交付） |
 
 ---
@@ -109,7 +109,7 @@ git show 5fcca35:AGENTS.md > AGENTS.md
 |----------|---------|--------------------|----------------|
 | `docs/design/00-系统总览.md` | 251 → 90（-64%） | 架构图/文件结构/通信机制 → `overview.md` §2–§3、`modules.md`；技术约束 → `analysis/02`；行数 → `line-counts.md` | 使用指南、历史 Phase A–D 里程碑、已知问题（历史） |
 | `docs/design/01-架构设计.md` | 477 → 199（-58%） | 四层/禁则 → `overview.md` §3；依赖图 → `codegraph`；模块职责矩阵 → `modules.md`；行数表 → `line-counts.md`；初始化时序 → `overview.md` §4；单例约定 → `modules.md` §2；外部依赖表 → `dependencies.md` §4；MainPage 契约 → `modules.md` §4 | 设计目标、4 条结构观察、3 条初始化硬约束、扩展点 §七、**ADR-1~6**（含 ADR-3 废弃标注） |
-| `docs/analysis/02-架构约束.md` | 393 → 221（-44%） | **行数表（40 行）→ `line-counts.md`（74 行全覆盖）**；分层 → `overview.md`；初始化顺序 → `overview.md` §4；纯函数提取表 → `modules.md` §3；StyleSpec 63 项明细 → 仅存 `git show 5fcca35:` 副本 | ArkTS 严格模式、颜色、组件加载、**TTS 回调（按 playType:1 重写）**、AVSession、持久化、搜索、书源导入、StyleSpec 结论摘要、AI 可读性 |
+| `docs/architecture/constraints.md` | 393 → 221（-44%） | **行数表（40 行）→ `line-counts.md`（74 行全覆盖）**；分层 → `overview.md`；初始化顺序 → `overview.md` §4；纯函数提取表 → `modules.md` §3；StyleSpec 63 项明细 → 仅存 `git show 5fcca35:` 副本 | ArkTS 严格模式、颜色、组件加载、**TTS 回调（按 playType:1 重写）**、AVSession、持久化、搜索、书源导入、StyleSpec 结论摘要、AI 可读性 |
 | `AGENTS.md`（文档体系/项目文档索引/架构原则/SSOT/TTS 架构 5 节） | 211 → 见 `wc -l AGENTS.md` | 索引与架构事实全部改为**一行指针**指向本目录 | 环境/编译/日志标签/技能体系/核心约束（保留，均为项目特有） |
 
 ### 6.3 删除清单（D1 裁决：直接删除，不归档）
@@ -122,8 +122,8 @@ git show 5fcca35:AGENTS.md > AGENTS.md
 | 2 | `findings.md` | 106 | 打磨发现 → `git log`；数字 → `overview.md` §6 | `git show 5fcca35:findings.md > findings.md` |
 | 3 | `task_plan.md` | 45 | 状态机重构结论 → `docs/design/25-状态机驱动架构v2.md` | `git show 5fcca35:task_plan.md > task_plan.md` |
 | 4 | `docs/design/05-对抗审核.md` | 148 | 对抗方法论 → `docs/design/17-测试体系与对抗式验证.md`；其「纯函数死代码」等审核发现 → 本目录 `modules.md` §7（零引用清单）；完整审核记录以 git 历史为唯一副本 | `git show 5fcca35:docs/design/05-对抗审核.md > "docs/design/05-对抗审核.md"` |
-| 5 | `docs/reports/搜索乱象诊断-2026-10-24.md`（合并删） | 18 | **已并入** `docs/reports/14-搜索脏数据取证.md` 的「合并归档」节（4 条病象 + 3 条修复策略） | `git show 5fcca35:docs/reports/搜索乱象诊断-2026-10-24.md > …` |
-| 6 | `docs/design/搜索结果页架构审视与优化方案-2026-10-24.md`（合并删） | 95 | **已并入** `docs/reports/14-搜索脏数据取证.md`「合并归档」节（根因 + 三层责任 + 落地核验）；实现落点 `entry/src/main/ets/pages/components/SearchResultsList.ets:43` | `git show 5fcca35:docs/design/搜索结果页架构审视与优化方案-2026-10-24.md > …` |
+| 5 | `docs/architecture/搜索乱象诊断-2026-10-24.md`（合并删） | 18 | **已并入** `docs/architecture/14-搜索脏数据取证.md` 的「合并归档」节（4 条病象 + 3 条修复策略） | `git show 5fcca35:docs/reports/搜索乱象诊断-2026-10-24.md > …` |
+| 6 | `docs/design/搜索结果页架构审视与优化方案-2026-10-24.md`（合并删） | 95 | **已并入** `docs/architecture/14-搜索脏数据取证.md`「合并归档」节（根因 + 三层责任 + 落地核验）；实现落点 `entry/src/main/ets/pages/components/SearchResultsList.ets:43` | `git show 5fcca35:docs/design/搜索结果页架构审视与优化方案-2026-10-24.md > …` |
 
 ### 6.4 作废口径登记（新旧对照，禁止再写旧值）
 

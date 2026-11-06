@@ -19,7 +19,7 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 | v2.3.14 | 审计收尾 | 保活音真40Hz(按采样率反推)；字号变更后按新版式重锚朗读；暂停10分钟释放长时任务配额（_briefs/24 §6） |
 | v2.3.15 | WebView按需挂载 | 空闲60s释放 Web 组件(-约60MB)，请求到来再懒挂载并等桥就绪；在飞请求禁释+失败熔断回退常驻（_briefs/25） |
 
-**背景连续播报/后台保活核心结论**：TTS流在系统TTS服务进程（app进程无真实音频流），保活靠AVSession+长时任务双保护+心跳15秒。深度分析见 `docs/analysis/06-TTS锁屏问题架构分析.md`。
+**背景连续播报/后台保活核心结论**：TTS流在系统TTS服务进程（app进程无真实音频流），保活靠AVSession+长时任务双保护+心跳15秒。深度分析见 `docs/architecture/blackbox-capabilities.md`。
 
 ## 审阅路线图（从始至终）
 
