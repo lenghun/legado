@@ -5,6 +5,7 @@ import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
 import { TTSState, TTSStateCallback } from './TTSTypes';
 import { FileLogger } from './FileLogger';
+import { describeProgress as describeProgressPure, progressBudgetMs as progressBudgetMsPure, ProgressReport } from './TTSProgressFlow';
 import { TtsState, dispatchCallback, shouldEnterStopping } from './TTSStateMachineFlow';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
@@ -19,9 +20,7 @@ const STOP_SETTLE_MS = 300;
 // （2026-11-05 真机实测：87 字 495ms 报完成 → 跳段），先让它就绪。
 const REBUILD_SETTLE_MS = 200;
 const START_WATCHDOG_MS = 4000; // doSpeak→onStart正常<200ms，4秒=30倍余量（_briefs/14）
-const MS_PER_CHAR = 300; // 1x语速每字约300ms（与AVSession进度估算同源），推进看门狗时长预算的单位
 const PROGRESS_CHECK_MS = 5000; // 推进看门狗巡检周期
-const PROGRESS_MIN_BUDGET_MS = 60000; // 预算下限：短段也至少给60s，防正常长段朗读被误判
 const MAX_ERROR_RETRY = 2; // 单段合成失败重试上限（错误≠读完）
 
 /**
@@ -394,16 +393,13 @@ export class TTSManager {
    */
   private describeProgress(reqId: string): string {
     const chunkText = (this.targetChunk >= 0 && this.targetChunk < this.chunks.length) ? this.chunks[this.targetChunk] : '';
-    const chars = chunkText.length;
-    const head = chunkText.substring(0, 16).replace(/\s+/g, '');
     const elapsed = this.lastChunkStartTs > 0 ? (Date.now() - this.lastChunkStartTs) : -1;
-    // 预算必须按当前语速折算，否则 2 倍速下"完整读完"的 ratio 只有 ~50%，
-    // SUSPECT_SHORT 会全部误报（真机实测：62 字播 7012ms 被标 38%）
-    const safeSpeed: number = this.speed > 0 ? this.speed : 1;
-    const expect = Math.round(chars * MS_PER_CHAR / safeSpeed);
-    const ratio = (elapsed >= 0 && expect > 0) ? Math.round(elapsed * 100 / expect) : -1;
-    const verdict = (elapsed >= 0 && expect > 0 && elapsed * 100 / expect < 40) ? 'SUSPECT_SHORT' : 'ok';
-    return `reqId=${reqId} chunk=${this.targetChunk}/${this.chunks.length} chars=${chars} elapsed=${elapsed}ms expect=${expect}ms ratio=${ratio}% ${verdict} head="${head}"`;
+    const report: ProgressReport = describeProgressPure({
+      reqId: reqId, chunk: this.targetChunk, totalChunks: this.chunks.length,
+      chars: chunkText.length, elapsedMs: elapsed, speed: this.speed,
+    });
+    const head: string = chunkText.substring(0, 16).replace(/\s+/g, '');
+    return `${report.line} head="${head}"`;
   }
 
   private createListener(): textToSpeech.SpeakListener {
@@ -737,9 +733,7 @@ export class TTSManager {
 
   /** 时长预算 = 字数 × 每字毫秒 ÷ 语速 × 2（安全系数）；下限 60s，保证慢速/长段不被误杀 */
   private progressBudgetMs(): number {
-    const safeSpeed: number = this.speed > 0 ? this.speed : 1;
-    const raw: number = this.lastChunkChars * MS_PER_CHAR / safeSpeed * 2;
-    return raw > PROGRESS_MIN_BUDGET_MS ? raw : PROGRESS_MIN_BUDGET_MS;
+    return progressBudgetMsPure(this.lastChunkChars, this.speed);
   }
 
   private checkProgress(): void {

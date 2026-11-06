@@ -39,7 +39,7 @@
 | `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 62 ✅ |
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
-| `common/TTSManager.ets` | TTS 引擎 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 哑死看门狗 | 300 | 840 ⚠ |
+| `common/TTSManager.ets` | TTS 引擎 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 哑死看门狗 | 300 | 834 ⚠ |
 | `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 557 ⚠ |
 | `common/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001) | 300 | 535 ⚠ |
 | `common/LocalBookManager.ets` | TXT 导入调度 + 按章文件存储 + 缓存裁剪 | 300 | 404 ⚠ |
@@ -100,9 +100,10 @@
 | `common/ContentRuleSupport.ets` | 正文规则支持性判定（脚本类/空规则/链接型提示） | 300 | 88 ✅ |
 | `common/MemorySlimmer.ets` | 内存预警处置：清 ContentCache/章节缓存/预读队列 | 300 | 50 ✅ |
 | `common/RuleEngineCore.ets` | 规则引擎核心：HTML 解析/选择器/JSONPath/模板/正则链（纯函数） | 300 | 783 ⚠ |
+| `common/TTSProgressFlow.ets` | TTS 进度与预算纯函数（可离线单测） | 250 | 62 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：76 个 `.ets` / 10706 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：77 个 `.ets` / 10917 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 
@@ -163,3 +164,4 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/BookSourceManager.ets`（349 行）——超 300 上限，存量豁免，解析层已部分外提（`SourceParser`）。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
