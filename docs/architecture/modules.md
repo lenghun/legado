@@ -80,7 +80,7 @@
 | `pages/BookshelfActions.ets`、`pages/SourceActions.ets` | 从页面抽出的动作纯函数（`pickLocalFile`/`doSearch`、`doNetworkImport`/`scanQRCode`） | 同名文件顶部注释 |
 | `pages/components/`：`ReaderControls`、`ReaderTopBar`、`ReaderStateView`、`SwitchSourcePanel`、`SearchResultsList`、`ChapterListItems`、`ProgressBar` | 阅读页控件（含字号 A± 内联实现）、顶栏、状态视图、换源面板、搜索结果、章节项、顶部进度条 | `grep -rn "stepFontSize" pages/components/ReaderControls.ets` |
 
-> **接口契约**：页面与 Manager 的契约由代码顶部注释 + 本表维护；原 `docs/design/01-架构设计.md` 末尾的「MainPage.ets 接口契约」已并入本表（`MainPage`：`@State refreshTrigger`、`@State currentTab`、3×`TabContent`、1×1 `Web`）。
+> **接口契约**：页面与 Manager 的契约由代码顶部注释 + 本表维护；原 `docs/architecture/overview.md` 末尾的「MainPage.ets 接口契约」已并入本表（`MainPage`：`@State refreshTrigger`、`@State currentTab`、3×`TabContent`、1×1 `Web`）。
 
 ---
 

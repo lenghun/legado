@@ -36,7 +36,7 @@
 `dependencies.md` §3（INV-01~07：违反哪条会被拦）→ `docs/architecture/constraints.md`（ArkTS 严格模式/颜色/回调/持久化细则）→ `modules.md` §2（要动的模块职责与 API）→ `codegraph explore <file>`（blast radius）。
 
 **C. 排障 / 查历史决策**
-`overview.md` §2（进程边界：先判断是 App 内还是系统侧）→ `docs/design/11-语音听书引擎.md` / `docs/architecture/blackbox-capabilities.md`（现象级）→ `docs/design/01-架构设计.md` §八（ADR-1~6：哪些决策不可逆）→ `docs/architecture/constraints.md`。
+`overview.md` §2（进程边界：先判断是 App 内还是系统侧）→ `docs/design/11-语音听书引擎.md` / `docs/architecture/blackbox-capabilities.md`（现象级）→ `docs/architecture/overview.md` §八（ADR-1~6：哪些决策不可逆）→ `docs/architecture/constraints.md`。
 
 ---
 
@@ -107,8 +107,8 @@ git show 5fcca35:AGENTS.md > AGENTS.md
 
 | 旧写入口 | 行数变化 | 迁出的架构内容去向 | 保留的领域内容 |
 |----------|---------|--------------------|----------------|
-| `docs/design/00-系统总览.md` | 251 → 90（-64%） | 架构图/文件结构/通信机制 → `overview.md` §2–§3、`modules.md`；技术约束 → `analysis/02`；行数 → `line-counts.md` | 使用指南、历史 Phase A–D 里程碑、已知问题（历史） |
-| `docs/design/01-架构设计.md` | 477 → 199（-58%） | 四层/禁则 → `overview.md` §3；依赖图 → `codegraph`；模块职责矩阵 → `modules.md`；行数表 → `line-counts.md`；初始化时序 → `overview.md` §4；单例约定 → `modules.md` §2；外部依赖表 → `dependencies.md` §4；MainPage 契约 → `modules.md` §4 | 设计目标、4 条结构观察、3 条初始化硬约束、扩展点 §七、**ADR-1~6**（含 ADR-3 废弃标注） |
+| `docs/README.md` | 251 → 90（-64%） | 架构图/文件结构/通信机制 → `overview.md` §2–§3、`modules.md`；技术约束 → `analysis/02`；行数 → `line-counts.md` | 使用指南、历史 Phase A–D 里程碑、已知问题（历史） |
+| `docs/architecture/overview.md` | 477 → 199（-58%） | 四层/禁则 → `overview.md` §3；依赖图 → `codegraph`；模块职责矩阵 → `modules.md`；行数表 → `line-counts.md`；初始化时序 → `overview.md` §4；单例约定 → `modules.md` §2；外部依赖表 → `dependencies.md` §4；MainPage 契约 → `modules.md` §4 | 设计目标、4 条结构观察、3 条初始化硬约束、扩展点 §七、**ADR-1~6**（含 ADR-3 废弃标注） |
 | `docs/architecture/constraints.md` | 393 → 221（-44%） | **行数表（40 行）→ `line-counts.md`（74 行全覆盖）**；分层 → `overview.md`；初始化顺序 → `overview.md` §4；纯函数提取表 → `modules.md` §3；StyleSpec 63 项明细 → 仅存 `git show 5fcca35:` 副本 | ArkTS 严格模式、颜色、组件加载、**TTS 回调（按 playType:1 重写）**、AVSession、持久化、搜索、书源导入、StyleSpec 结论摘要、AI 可读性 |
 | `AGENTS.md`（文档体系/项目文档索引/架构原则/SSOT/TTS 架构 5 节） | 211 → 见 `wc -l AGENTS.md` | 索引与架构事实全部改为**一行指针**指向本目录 | 环境/编译/日志标签/技能体系/核心约束（保留，均为项目特有） |
 
@@ -120,7 +120,7 @@ git show 5fcca35:AGENTS.md > AGENTS.md
 |---|------|-------:|--------------|----------|
 | 1 | `PROGRESS.md` | 95 | 进度 → `git log --oneline`；数字 → `overview.md` §6 | `git show 5fcca35:PROGRESS.md > PROGRESS.md` |
 | 2 | `findings.md` | 106 | 打磨发现 → `git log`；数字 → `overview.md` §6 | `git show 5fcca35:findings.md > findings.md` |
-| 3 | `task_plan.md` | 45 | 状态机重构结论 → `docs/design/25-状态机驱动架构v2.md` | `git show 5fcca35:task_plan.md > task_plan.md` |
+| 3 | `task_plan.md` | 45 | 状态机重构结论 → `docs/design/11-语音听书引擎.md` | `git show 5fcca35:task_plan.md > task_plan.md` |
 | 4 | `docs/design/05-对抗审核.md` | 148 | 对抗方法论 → `docs/design/17-测试体系与对抗式验证.md`；其「纯函数死代码」等审核发现 → 本目录 `modules.md` §7（零引用清单）；完整审核记录以 git 历史为唯一副本 | `git show 5fcca35:docs/design/05-对抗审核.md > "docs/design/05-对抗审核.md"` |
 | 5 | `docs/architecture/搜索乱象诊断-2026-10-24.md`（合并删） | 18 | **已并入** `docs/architecture/14-搜索脏数据取证.md` 的「合并归档」节（4 条病象 + 3 条修复策略） | `git show 5fcca35:docs/reports/搜索乱象诊断-2026-10-24.md > …` |
 | 6 | `docs/design/搜索结果页架构审视与优化方案-2026-10-24.md`（合并删） | 95 | **已并入** `docs/architecture/14-搜索脏数据取证.md`「合并归档」节（根因 + 三层责任 + 落地核验）；实现落点 `entry/src/main/ets/pages/components/SearchResultsList.ets:43` | `git show 5fcca35:docs/design/搜索结果页架构审视与优化方案-2026-10-24.md > …` |

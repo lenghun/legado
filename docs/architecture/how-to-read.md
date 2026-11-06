@@ -46,7 +46,7 @@
 | 后台被杀/内存涨 | 图谱 BB-03、BB-07 | 、 |
 | TXT 导入乱码 | 图谱 BB-05（含 E8 勘误：§1「仅支持 UTF-8」已被 v2.3.12 推翻） | `docs/design/16-本地书籍与TXT解析.md` |
 | 开发机跑不起来（loopback） | `docs/workflow/04-部署流程.md`（开发环境黑盒 BB-06） | — |
-| 某个决策为什么不可逆 | `docs/design/01-架构设计.md` §八 ADR-1~6 | `docs/architecture/README.md` §6.4 作废口径登记 |
+| 某个决策为什么不可逆 | `docs/architecture/overview.md` §八 ADR-1~6 | `docs/architecture/README.md` §6.4 作废口径登记 |
 | 数字对不上（测试数/用例数/行数） | `docs/architecture/overview.md` §6 | `line-counts.md`（行数）、`modules.md` §5（模块/用例） |
 
 **排障铁律**：先判「App 内 / 系统侧」（`overview.md` §2 进程边界），再查文档；**不要用文档里的旧数字反推现状**，一律现取（`overview.md` §6 的取法列）。

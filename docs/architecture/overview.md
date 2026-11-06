@@ -60,7 +60,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | Storage 不得 import Manager | 同上 |
 | `pages/` 不得直接 import 引擎实现（BookSourceEngine/HttpHelper/ContentCache/SourceParser） | **机器守护**：depcruiser `pages-not-import-engines`（INV-01） |
 
-依据：分层形态与禁则条文来自原 `docs/design/01-架构设计.md` §二 / `docs/architecture/constraints.md` §一（原文保留在 `git show 5fcca35:docs/design/01-架构设计.md`）；`pages/` 共 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets \| wc -l`）。文件级归属见 `modules.md`，行数见 `line-counts.md`。
+依据：分层形态与禁则条文来自原 `docs/architecture/overview.md` §二 / `docs/architecture/constraints.md` §一（原文保留在 `git show 5fcca35:docs/design/01-架构设计.md`）；`pages/` 共 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets \| wc -l`）。文件级归属见 `modules.md`，行数见 `line-counts.md`。
 
 ---
 

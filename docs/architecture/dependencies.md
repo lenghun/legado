@@ -21,7 +21,7 @@
 | `pages/` | `BookSourceEngine` / `HttpHelper` / `ContentCache` / `SourceParser` | ❌（**INV-01，机器拦**） | 引擎实现只经 Manager 暴露 |
 
 **违反症状**：循环依赖、测试无法独立跑、`codegraph explore` 的 blast radius 爆炸。
-依据：条文源自原 `docs/design/01-架构设计.md` §二 与 `docs/architecture/constraints.md` §一（原文可用 `git show 5fcca35:docs/design/01-架构设计.md` 取回）；`pages/` 现共有 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets | wc -l`）。
+依据：条文源自原 `docs/architecture/overview.md` §二 与 `docs/architecture/constraints.md` §一（原文可用 `git show 5fcca35:docs/design/01-架构设计.md` 取回）；`pages/` 现共有 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets | wc -l`）。
 
 ---
 
@@ -82,7 +82,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | ~~WebView~~ | 已移除（L4, 2026-11-05） | — | — | `docs/design/34-规则引擎ArkTS化-L4.md` |
 | 测试 | `@ohos/hypium`（设备）+ 自建 node runner | `entry/src/ohosTest/ets/`、`tests/node/` | — | `npm run test:node` |
 
-**隔离原则**：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import `ohos.*`（类型除外）。依据：原 `docs/design/01-架构设计.md` §六（同表迁移），已按当前代码校正（`playType:1`）。
+**隔离原则**：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import `ohos.*`（类型除外）。依据：原 `docs/architecture/overview.md` §六（同表迁移），已按当前代码校正（`playType:1`）。
 
 ---
 
