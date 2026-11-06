@@ -17,3 +17,4 @@
 |---|---|---|
 | [ADR-001](ADR-001-rule-engine-arkts.md) | 书源规则引擎改为纯 ArkTS，不执行源脚本 | accepted |
 | [ADR-002](ADR-002-docs-strategy.md) | 文档分层：少量人读 + 机器可读（图谱/上下文/ADR） | accepted |
+| [ADR-003](ADR-003-code-graph-arkts.md) | 代码图谱接入 GitNexus，并为 ArkTS(.ets) 打扩展补丁 | accepted |

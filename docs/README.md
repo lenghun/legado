@@ -1,7 +1,7 @@
 # 开源听书 · 文档（L0）
 
 > **读者**：先读这里。**人读层只有 8 篇**；「代码怎么实现/谁调用谁」去查代码图谱（GitNexus），不写在文档里。
-> **最后核验**：2026-11-07 ｜ 代码：77 个 .ets / ~11k 行 ｜ 文档：27 篇 / 约 4.5k 行
+> **最后核验**：2026-11-07 ｜ 代码图谱：3,861 节点 / 12,275 边（见 ADR-003）｜ 文档：28 篇
 
 ## 1. 这是什么（30 秒）
 
@@ -14,21 +14,20 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 |---|---|
 | 动代码前先知道什么不能违反 | [`context.md`](context.md) → [`architecture/constraints.md`](architecture/constraints.md) |
 | 搞懂整体怎么跑 | [`architecture/overview.md`](architecture/overview.md) |
-| 查某个函数的调用者/影响面 | **代码图谱**（GitNexus：`context` / `impact` / 调用链） |
+| 查某个函数的调用者/影响面 | **代码图谱**：`gitnexus` MCP（`context` / `impact`），见 ADR-003 |
 | 查外部依赖（TTS/AVSession/内存/编码）的坑 | [`architecture/blackbox-capabilities.md`](architecture/blackbox-capabilities.md) |
 | 查“为什么这么设计” | [`adr/`](adr/README.md) |
-| 查验收口径 | [`usecases/`](usecases/M11-规则引擎.md) + 测试代码 |
+| 查验收口径 | `usecases/` + 测试代码 |
 | 跑门禁/提交 | [`workflow/11-质量门禁.md`](workflow/11-质量门禁.md) |
 
-## 3. 文档清单（27 篇）
-
-> 标注「自动生成」的由脚本产出，不作为人读材料维护。
+## 3. 文档清单（28 篇）
 
 | 路径 | 类型 | 一句话内容 |
 |------|------|------------|
 | `docs/context.md` | ? | Context：read-listen（开源听书） |
 | `docs/adr/ADR-001-rule-engine-arkts.md` | ADR | ADR-001：书源规则引擎改为纯 ArkTS，不执行源脚本 |
 | `docs/adr/ADR-002-docs-strategy.md` | ADR | ADR-002：文档分层——少量人读 + 机器可读 |
+| `docs/adr/ADR-003-code-graph-arkts.md` | ADR | ADR-003：代码图谱接入 GitNexus，并为 ArkTS(.ets) 打扩展补丁 |
 | `docs/adr/README.md` | ADR | ADR（架构决策记录） |
 | `docs/architecture/blackbox-capabilities.md` | 架构 | 黑盒能力图谱（Blackbox Capabilities） |
 | `docs/architecture/constraints.md` | 架构 | 架构约束与实现细则（constraints） |

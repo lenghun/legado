@@ -24,7 +24,7 @@
 ## 3. 改代码前的三件事
 
 1. 读本文件 + `architecture/constraints.md`（ArkTS 严格模式/颜色/持久化等细则）
-2. 用代码图谱查影响面：`gitnexus` MCP 的 `context` / `impact`（或 `gitnexus status` 确认索引是本 commit）
+2. 用代码图谱查影响面：`gitnexus` MCP 的 `context` / `impact`；先 `gitnexus status` 确认索引没落后 HEAD
 3. 明确改动属于哪条链路：搜索/阅读/TTS/后台/书源引擎（见 `architecture/overview.md`）
 
 ## 4. 提交前必须全绿
@@ -46,7 +46,7 @@ pre-commit 钩子会依次跑这些；**不要用 --no-verify 绕过**。
 |---|---|
 | 系统是什么、边界在哪 | `docs/README.md` → `architecture/overview.md` |
 | 外部依赖（TTS/AVSession/内存/编码）的行为与坑 | `architecture/blackbox-capabilities.md` |
-| 代码怎么实现、谁调用谁、改这里影响谁 | **代码图谱**（GitNexus），不是文档 |
+| 代码怎么实现、谁调用谁、改这里影响谁 | **代码图谱**：GitNexus MCP（`mcp__gitnexus__context/impact`）；.ets 支持靠 `python tools/patch-gitnexus-ets.py`，索引过期先 `gitnexus analyze . --no-parse-cache`（ADR-003） |
 | 为什么这么设计（已拍板的决策） | `docs/adr/` |
 | 验收口径 | `usecases/` + 测试代码 |
 | 不能违反的规则 | 本文件 §2 + `architecture/constraints.md` |
