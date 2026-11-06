@@ -32,6 +32,9 @@ docs/
 | design | 27 | 字号调节设计一次性文档，实现已并入 `design/07-阅读器.md` | 不补 |
 | design | 32 | 播放状态机设计并入 `design/22-TTS播放状态机设计.md` 后删除 | 不补 |
 | design | 33 | 音频架构审核为过程性报告，结论已进 `blackbox-capabilities.md` BB-01 | 不补 |
+| design | 22 | 播放状态机并入 `design/11-语音听书引擎.md` §3（白盒单篇） | 不补 |
+| design | 23 | TTS 调用路径清单并入 `design/11-语音听书引擎.md` §11 检查清单 | 不补 |
+| design | 26 | 哑死重建并入 `design/11-语音听书引擎.md` §5（恢复路径） | 不补 |
 | workflow | 06 | 代码图谱规则已由 `dependencies.md` 与 depcruise 配置承接 | 不补 |
 | workflow | 10 | AI 代码质量检查规则并入 `workflow/11-质量门禁.md` | 不补 |
 | workflow | 12 | SkillHub 流程为外部工具约定，仓库不再维护 | 不补 |

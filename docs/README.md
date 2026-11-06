@@ -13,12 +13,12 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | 我要… | 读 |
 |---|---|
 | 改代码前知道不能违反什么 | `docs/architecture/constraints.md` |
-| 搞懂整体怎么跑 | `docs/architecture/overview.md` → `modules.md` |
+| 搞懂整体怎么跑 | `docs/architecture/overview.md` → `docs/architecture/modules.md` |
 | 查外部依赖为什么这样 | `docs/architecture/blackbox-capabilities.md` |
-| 改某功能前看验收口径 | `docs/usecases/MNN-*.md` |
+| 改某功能前看验收口径 | `docs/usecases/` 下对应用例 |
 | 跑门禁/提交流程 | `docs/workflow/11-质量门禁.md` |
 
-## 3. 文档清单（61 篇，全部现行）
+## 3. 文档清单（58 篇，全部现行）
 
 | 路径 | 类型 | 编号 | 一句话内容 | 权威/专题 | 状态 |
 |------|------|------|------------|-----------|------|
@@ -41,7 +41,7 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | `docs/design/08-章节目录.md` | 设计 | 08 | 12. 章节目录设计手册 | 专题 | 现行 |
 | `docs/design/09-书源管理.md` | 设计 | 09 | 13 — 书源管理（SourceView / BookSourceManager | 专题 | 现行 |
 | `docs/design/10-设置与自测.md` | 设计 | 10 | 14 — 设置与自测（SettingsView / SelfTest / oho | 专题 | 现行 |
-| `docs/design/11-语音听书引擎.md` | 设计 | 11 | TTS 听书引擎架构分析 | 专题 | 现行 |
+| `docs/design/11-语音听书引擎.md` | 设计 | 11 | 11 — 语音听书引擎（白盒） | 专题 | 现行 |
 | `docs/design/13-书架与位置管理.md` | 设计 | 13 | 书架与位置管理 — 设计手册 | 专题 | 现行 |
 | `docs/design/14-缓存与预加载.md` | 设计 | 14 | 23 — 缓存与预加载（ContentCache） | 专题 | 现行 |
 | `docs/design/15-媒体会话与后台播放.md` | 设计 | 15 | 24 — AVSession 与后台播放（AVSessionManager /  | 专题 | 现行 |
@@ -50,11 +50,8 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | `docs/design/18-统一日志框架.md` | 设计 | 18 | 18-统一日志框架.md | 专题 | 现行 |
 | `docs/design/20-UI设计规范.md` | 设计 | 20 | 开源听书 UI设计规范 v2.0 | 专题 | 现行 |
 | `docs/design/21-听书交互规则.md` | 设计 | 21 | 听书交互规则 | 专题 | 现行 |
-| `docs/design/22-TTS播放状态机设计.md` | 设计 | 22 | TTS播放状态机设计 | 专题 | 现行 |
-| `docs/design/23-TTS调用路径清单.md` | 设计 | 23 | TTS调用路径清单 | 专题 | 现行 |
 | `docs/design/24-内容标识驱动架构.md` | 设计 | 24 | 内容标识驱动架构设计 | 专题 | 现行 |
 | `docs/design/25-状态机驱动架构v2.md` | 设计 | 25 | 状态机驱动架构（v2.0） | 专题 | 现行 |
-| `docs/design/26-TTS引擎哑死自动重建设计.md` | 设计 | 26 | 26 - TTS引擎哑死自动重建设计（startWatchdog） | 专题 | 现行 |
 | `docs/design/28-跨页后退数段-架构审核-2026-10-27.md` | 设计 | 28 | 跨页后退数段 — 架构审核报告（2026-10-27） | 专题 | 现行 |
 | `docs/design/29-书源检测清除卡死根因与方案.md` | 设计 | 29 | 书源检测清除卡死+全删 — 根因定性与修复方案（2026-10-24） | 专题 | 现行 |
 | `docs/design/30-换源当日任务缓存机制.md` | 设计 | 30 | 换源架构 v2：当日任务缓存机制 + 换源按钮bug（设计文档，2026-10- | 专题 | 现行 |

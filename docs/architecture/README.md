@@ -36,7 +36,7 @@
 `dependencies.md` §3（INV-01~07：违反哪条会被拦）→ `docs/architecture/constraints.md`（ArkTS 严格模式/颜色/回调/持久化细则）→ `modules.md` §2（要动的模块职责与 API）→ `codegraph explore <file>`（blast radius）。
 
 **C. 排障 / 查历史决策**
-`overview.md` §2（进程边界：先判断是 App 内还是系统侧）→ `docs/design/23-TTS调用路径清单.md` / `docs/architecture/blackbox-capabilities.md`（现象级）→ `docs/design/01-架构设计.md` §八（ADR-1~6：哪些决策不可逆）→ `docs/architecture/constraints.md`。
+`overview.md` §2（进程边界：先判断是 App 内还是系统侧）→ `docs/design/11-语音听书引擎.md` / `docs/architecture/blackbox-capabilities.md`（现象级）→ `docs/design/01-架构设计.md` §八（ADR-1~6：哪些决策不可逆）→ `docs/architecture/constraints.md`。
 
 ---
 

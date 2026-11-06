@@ -61,7 +61,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 ```
 日志通道：DOMAIN `0x9902`（`TTSManager.ets:14`）；结构化行 `[ST] HH:MM:SS.mmm | FROM→TO | src=SYSTEM cause=... | ctx`、`[EV] ... | 事件名 | ctx`（`FileLogger.ets:12-22`；DUCK/UNDUCK 在 `AudioInterruptHandler.ets:101/115`）。设备原始日志**不入库**，事故后须现场 hdc 抓。
 
-**⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/design/11-语音听书引擎.md`｜`docs/design/22-TTS播放状态机设计.md`｜`docs/design/23-TTS调用路径清单.md`｜`docs/design/26-TTS引擎哑死自动重建设计.md`｜｜｜｜｜`tests/node/ttsmanager.test.mjs` → `tests/node/blocks/ttsmanager.ets`
+**⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/design/11-语音听书引擎.md`｜`docs/design/11-语音听书引擎.md`｜`docs/design/11-语音听书引擎.md`｜`docs/design/11-语音听书引擎.md`｜｜｜｜｜`tests/node/ttsmanager.test.mjs` → `tests/node/blocks/ttsmanager.ets`
 
 **⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（常量/回调/两级看门狗接线全部命中）+ 文档交叉；**未真机复测引擎时序**（设备依赖，属测试执行范围）。
 
