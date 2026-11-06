@@ -56,7 +56,7 @@ export struct SwitchSourcePanel {
 
       // 探测进度行：任务进行中显示"探测中 x/N"（x=已判定源数，N=总源数），全部完成即隐藏
       if (this.probeTotal > 0 && this.probeDone < this.probeTotal) {
-        Text(`探测中 ${this.probeDone}/${this.probeTotal}`)
+        Text(`刷新中 ${this.probeDone}/${this.probeTotal}`)
           .fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
           .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, bottom: 4 })
       }

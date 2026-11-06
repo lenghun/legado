@@ -10,8 +10,13 @@ import { SwitchTaskStore, SwitchTaskRecord, SwitchTaskSourceEntry } from './Swit
 
 const TAG = 'SwitchSourceManager';
 const DOMAIN = 0x9901;
-const REFRESH_CONCURRENCY = 20; // 阶段1搜索并发（worker池上限=在途engine调用≤20，分发≈webview实际执行起算）
-const PROBE_CONCURRENCY = 20; // 阶段2探测并发（worker池）
+// 阶段1搜索并发。L4 后引擎是纯 ArkTS + 独立 HTTP 请求，不再有 WebView 单线程瓶颈；
+// 20 → 40：194 个源的最坏耗时从 ~150s 降到 ~75s（单源仍受 httpFetch 15s 超时约束）。
+const REFRESH_CONCURRENCY = 40;
+// 阶段2探测并发（同上，无 WebView 串行瓶颈）
+const PROBE_CONCURRENCY = 40;
+/** 单源整体上限：搜索/探测任一挂起都不能长期占住 worker（httpFetch 自身 15s 超时之外的第二道保险） */
+export const SOURCE_TIMEOUT_MS = 20000;
 export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发档位（生产代码不使用）
 // 历史：超时兜底曾在 bridge WebView 内（L4 已移除），
 // app 侧不再有 Promise.race+setTimeout 超时。
@@ -125,6 +130,33 @@ export function sortSourceOptionsFlocked(options: SourceOption[]): SourceOption[
  */
 export function isStrictNameMatch(resultName: string, targetName: string): boolean {
   return resultName.trim() === targetName.trim();
+}
+
+/**
+ * 给 Promise 套硬超时：到点返回 fallback（原 Promise 继续跑但结果被丢弃）。
+ * 为什么需要：worker 池里若某个源卡住（DNS 挂起/解析超大页面），整个池会少一个 worker，
+ * 进度条停在中途不再前进（真机看到过 100/194 长时间不动）。
+ */
+export function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve: (v: T) => void): void => {
+    let done = false;
+    const timer = setTimeout((): void => {
+      if (done) { return; }
+      done = true;
+      resolve(fallback);
+    }, ms);
+    p.then((v: T): void => {
+      if (done) { return; }
+      done = true;
+      clearTimeout(timer);
+      resolve(v);
+    }).catch((): void => {
+      if (done) { return; }
+      done = true;
+      clearTimeout(timer);
+      resolve(fallback);
+    });
+  });
 }
 
 export class SwitchSourceManager {
@@ -375,8 +407,9 @@ export class SwitchSourceManager {
         let hit = false;
         let hitBookUrl = '';
         try {
-          // 超时兜底在 webview 内（30s 实际执行起算）：超时 reject → 外层 catch → onMiss
-          const items: BookItem[] = await this.engine.search(source.code, item.bookName, 1);
+          // 两道超时：httpFetch 单请求 15s + 这里按源整体 20s（防解析大页面/多次重定向把 worker 占死）
+          const items: BookItem[] = await withTimeout<BookItem[]>(
+            this.engine.search(source.code, item.bookName, 1), SOURCE_TIMEOUT_MS, []);
           const v = judgeRefreshSearch(items, item.bookName, item.author);
           FileLogger.getInstance().log(TAG, `[refresh.search] ${source.name} verdict=${v.verdict} items=${items.length}`);
           if (v.verdict === 'hit') { hit = true; hitBookUrl = v.bookUrl; }
@@ -415,8 +448,10 @@ export class SwitchSourceManager {
         // 已关联源沿用书架存储的 bookUrl（避免与旧映射错位），未关联用搜索命中的
         const stored = BookshelfManager.getInstance().getBookUrl(item.bookKey, hit.url);
         const bookUrl = stored || hit.bookUrl;
-        // probeSourceChapterInfo 内部 try/catch 永不 reject：失败/超时（webview 内 30s）返回 fallback
-        const probed = await this.probeSourceChapterInfo(srcMgr, hit.url, bookUrl);
+        // probeSourceChapterInfo 内部 try/catch 永不 reject；再套 20s 整体上限防挂起
+        const probed = await withTimeout<ProbeResult>(
+          this.probeSourceChapterInfo(srcMgr, hit.url, bookUrl), SOURCE_TIMEOUT_MS,
+          { chapterCount: -1, lastChapter: '', contentBlocked: false });
         FileLogger.getInstance().log(TAG, `[refresh.probe] ${hit.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
         if (probed.chapterCount >= 0 && probed.lastChapter.trim() !== '') {
           // 全或无成功：面板行显示章节数+末章；不自动关联书架——点选时才addBook

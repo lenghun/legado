@@ -91,7 +91,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 // ================= v2.3.0: 换源全或无制（node 镜像UT，与 ohosTest SwitchSourceQualityTest 同源逻辑） =================
 // 拍板：书名+作者双trim全等命中；无作者=异常数据同miss；搜索/探测任一步失败→移除；
 // 探测成功不自动关联（点选才addBook）；无bookUrl例外现场搜一次仅取bookUrl不校验。
-import { SwitchSourceManager, SourceOption, judgeRefreshSearch, REFRESH_CONCURRENCY_FOR_TEST } from '../../../entry/src/main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, judgeRefreshSearch, REFRESH_CONCURRENCY_FOR_TEST, withTimeout, SOURCE_TIMEOUT_MS } from '../../../entry/src/main/ets/common/SwitchSourceManager';
 import { BookshelfManager, BookshelfItem } from '../../../entry/src/main/ets/common/BookshelfManager';
 import { BookSourceManager, BookSource } from '../../../entry/src/main/ets/common/BookSourceManager';
 import { BookItem, BookInfo, ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
@@ -259,7 +259,7 @@ describe('SwitchSourceRefreshTest', () => {
   });
 
   it('refreshConcurrency_is20', 0, () => {
-    expect(REFRESH_CONCURRENCY_FOR_TEST).assertEqual(20);
+    expect(REFRESH_CONCURRENCY_FOR_TEST).assertEqual(40);
   });
 
   // ---- refreshAllSources 全或无：搜索/探测任一步失败（含webview内30s超时reject）→ onMiss 移除 ----
@@ -1081,5 +1081,28 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect('advance').assertEqual(d.action);
       const d2 = dispatchCallback(TtsState.SPEAKING, 'onComplete', false);
       expect('ignore').assertEqual(d2.action);
+    });
+  });
+
+  describe('SwitchSourceTimeoutTest', () => {
+    it('withTimeout_returnsValueWhenFast', 0, async () => {
+      const v = await withTimeout<number>(Promise.resolve(7), 1000, -1);
+      expect(7).assertEqual(v);
+    });
+
+    it('withTimeout_returnsFallbackWhenSlow', 0, async () => {
+      const slow = new Promise<number>((resolve: (n: number) => void): void => { setTimeout((): void => resolve(9), 200); });
+      const v = await withTimeout<number>(slow, 20, -1);
+      expect(-1).assertEqual(v);
+    });
+
+    it('withTimeout_returnsFallbackOnReject', 0, async () => {
+      const bad = Promise.reject<number>(new Error('boom'));
+      const v = await withTimeout<number>(bad, 1000, -1);
+      expect(-1).assertEqual(v);
+    });
+
+    it('sourceTimeout_isTwentySeconds', 0, () => {
+      expect(20000).assertEqual(SOURCE_TIMEOUT_MS);
     });
   });

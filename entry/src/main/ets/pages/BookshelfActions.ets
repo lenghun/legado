@@ -12,7 +12,8 @@ import { ChunkedTextDecoder, looksLikeGbk } from '../common/TxtStreamFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfActions';
-const SEARCH_CONCURRENCY = 20; // 搜索worker池并发（ArkTS 引擎，单请求超时由 httpFetch 控制）
+// 搜索并发：L4 后为纯 ArkTS + 独立 HTTP，20 → 40（源多时耗时减半；单请求仍由 httpFetch 15s 超时兜底）
+const SEARCH_CONCURRENCY = 40;
 const SEARCH_REFRESH_MS = 500; // 界面刷新节流：500ms 合并一次 setResults
 const SEARCH_RESULT_MAX = 100; // 结果上限：排序后最多取前100条，超出丢弃
 

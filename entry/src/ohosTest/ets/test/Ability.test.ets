@@ -8388,7 +8388,7 @@ export default function abilityTest() {
     // 并发参数回归：搜索20并发+探测20并发（拍板#2/#4）；超时兜底在 bridge.html
     // （EXEC_TIMEOUT_MS=30s 实际执行起算，A0 语义），app 侧无超时常量
     it('refreshTuning_concurrency20', 0, () => {
-      expect(20).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
+      expect(40).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
     });
 
     // 末章名公告过滤：镜像站把VIP上架公告挂在目录尾，显示层不展示（数据不动）
