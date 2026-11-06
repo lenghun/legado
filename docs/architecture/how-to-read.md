@@ -44,7 +44,7 @@
 | 听书断流/杂音/锁屏停 | `docs/architecture/blackbox-capabilities.md` BB-01、BB-03 | `docs/design/11-语音听书引擎.md`、`docs/architecture/blackbox-capabilities.md`、`docs/design/11-语音听书引擎.md` |
 | 搜索空/换源失败 | 图谱 BB-02、BB-04 | `docs/design/34-规则引擎ArkTS化-L4.md`（注意 §4-E6 已勘误）、`docs/design/09-书源管理.md` |
 | 后台被杀/内存涨 | 图谱 BB-03、BB-07 | 、 |
-| TXT 导入乱码 | 图谱 BB-05（含 E8 勘误：§1「仅支持 UTF-8」已被 v2.3.12 推翻） | `docs/design/16-本地书籍与TXT解析.md` |
+| TXT 导入乱码 | 图谱 BB-05 | `docs/design/16-本地书籍与TXT解析.md` |
 | 开发机跑不起来（loopback） | `docs/workflow/04-部署流程.md`（开发环境黑盒 BB-06） | — |
 | 某个决策为什么不可逆 | `docs/architecture/overview.md` §八 ADR-1~6 | `docs/README.md` §6.4 作废口径登记 |
 | 数字对不上（测试数/用例数/行数） | `docs/architecture/overview.md` §6 | `line-counts.md`（行数）、`modules.md` §5（模块/用例） |

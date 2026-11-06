@@ -1,7 +1,7 @@
 # 黑盒能力图谱（Blackbox Capabilities）
 
 > **依据**：`.expert-plans/26-doc-cleanup-plan.md` §1.2（BB-01~07 口径）+ §2 T3 + M0-D8（口径成立，读者 = 人 + AI）
-> **核验基线**：v2.3.15 / HEAD `5fcca35`｜**全部结论于 2026-11-03 只读复核**（命令见每条 ⑤；一键复跑 `.expert-plans/T3-证据核验.sh`）
+> **核验**：2026-11-06 只读复核（命令见每条 ⑤；`python scripts/doc-blackbox-check.py` 一键复跑）
 > **性质**：只读图谱。不改代码、不改既有文档；引用一律 `文件:行`，**以代码为真相、以文档为证据**。
 > **证据强度标记**：`【代码实测】` = 当次 grep/读码确认；`【文档二手】` = 数字取自转述设备日志的文档（原始日志未入库）；`半核实` = 仓库内无该数字的直接证据。
 > **行数合规**：本文件 391 行（`wc -l`），未超 M0-D5「文档 ≤400 行/篇」；若后续扩条目逼近 400 行，按 T1 §7 口径登记或拆分，不得悄悄超标。
@@ -23,7 +23,7 @@
 | BB-03 | AVSession / 音频焦点 / 长时任务 | 运行时 | `AVSessionManager.ets`、`AudioInterruptHandler.ets`、`AVSessionBg.ets` | `analysis/09`、`design/15`、 | 6 条 |
 | BB-04 | Legado 书源规则运行时（声明式，不执行脚本） | 运行时 | `RuleEngineCore.ets`、`ArkBookSourceEngine.ets`、`SourceParser.ets` | `design/34`、`usecases/M11` | 5 条 |
 | BB-05 | 系统文件编码（GBK / BOM / 多字节跨块） | 运行时 | `TxtStreamFlow.ets`、`TxtParser.ets`、`BookshelfActions.ets` | `design/16`、、`tests/node/txtstream.test.mjs` | 5 条 |
-| BB-07 | HarmonyOS 后台管理 / 内存回收 | 运行时 | `MyAbilityStage.ets`、`MemWatermark.ets`、`EntryAbility.ets` | 、`reports/v2.3.12` | 5 条 |
+| BB-07 | HarmonyOS 后台管理 / 内存回收 | 运行时 | `MyAbilityStage.ets`、`MemWatermark.ets`、`EntryAbility.ets` |  | 5 条 |
 | BB-06 | 本机 loopback 被 VPN 驱动阻断 | **开发环境** | 无项目源码触点；`install.ps1`、`scripts/emulator-verify.py` | `analysis/08` | 4 条 |
 
 ---
@@ -137,7 +137,6 @@ grep -n "isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP" entry/src/main/ets/c
 | 保活音频率 | **40Hz**（`KEEPALIVE_TONE_HZ=40`，半周期 = round(44100/40/2) = 551 样本） | 【代码实测】`MaintenanceFlow.ets:63/70` + `AVSessionManager.ets:183` |
 | 保活音幅度/音量 | ±1/32767 ≈ **-90.3 dBFS**（不可闻）+ `setVolume(0.001)` + `silent-mix` | 【代码实测】`:172-174/186` |
 | 暂停后释放配额 | **10 分钟**（`BG_RELEASE_IDLE_MS = 10*60*1000`） | 【代码实测】`AVSessionManager.ets:38`、`MaintenanceFlow.ets:77` |
-| 历史缺陷（已修） | 旧实现 `i % 400` 在 44.1kHz 下实为 **110.25Hz**（注释却写 40Hz） | 【文档二手】`reports/v2.3.12` §5-3；现已被 `keepaliveHalfPeriod` 替换 |
 
 **④ 对 App 的硬约束**：1) **DUCK/UNDUCK 处理器必须幂等且无副作用**，UNDUCK 只准记日志、严禁 `tts.resume()`（v2.2.7 挂 resume 导致 6 秒 57 次打断，commit `3190dd0` 回滚）；2) 保活必须是系统能看到的"有效播放"：AVSession 活跃 + 长时任务 + 15s 心跳 + 0.001 音量真实播放**四件套**，缺一即挂起→取消；3) 保活流必须写非零样本且频率与采样率自洽（写死周期会与实际采样率脱钩）；4) `startBackground` 失败必须回滚显示态；5) 暂停可不停任务（防抖动），但超 10 分钟必须释放配额。不满足 → 锁屏后被挂起/杀掉、音量锯齿、段间杂音、通知卡卡死。
 
@@ -235,7 +234,7 @@ node tests/node/run.mjs 2>&1 | grep -iE "txt|gbk|编码" | head -20
 ```
 **实测**：`npm run test:node` 全量 **601 PASS / 0 FAIL**（2026-11-03 本次实跑），`tests/node/txtstream.test.mjs`（21KB）覆盖跨块/GBK/尾部目录的主要断言。
 
-**⑥ 证据文档位置**：`docs/design/16-本地书籍与TXT解析.md`（其 §1"仅支持 UTF-8、不处理编码转换"是 **v2.3.11 前**状态，见 §4-E8）｜ §D1｜ §3-C2｜`tests/node/txtstream.test.mjs`｜`tests/node/blocks/cachetrim.ets`
+**⑥ 证据文档位置**：`docs/design/16-本地书籍与TXT解析.md`｜ §D1｜ §3-C2｜`tests/node/txtstream.test.mjs`｜`tests/node/blocks/cachetrim.ets`
 
 **⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（五个常量与探测阈值全部命中）+ **实跑 601 项 node UT 全绿**；未做真机 GBK 大文件导入（设备依赖）。
 
@@ -336,24 +335,7 @@ python -c "import socket;socket.socketpair();print('socketpair OK')"   # 本次�
 
 ---
 
-## 4. 实现落点勘误（图谱内引用自查）
-
-凡"某功能在 X 文件"的陈述一律按代码实测校验。以下 8 处已核实为**文档与代码不一致**（本图谱一律取右列的代码实测值）：
-
-| # | 文档原陈述 | 代码实测（2026-11-03） | 复跑命令 |
-|---|---|---|---|
-| E1 | `FontSizePanel.ets` 为字号面板实现落点（`design/27`） | **该文件不存在**（零命中）；字号 UI 内联于 `pages/components/ReaderControls.ets:32-56`（A−/Slider/A+，步进函数 `ReaderPageHelper.ets:114` `stepFontSize`） | `grep -rn FontSizePanel --include=*.ets . \| wc -l` → 0 |
-| E2 | `run-tests.ps1` 为测试入口（**文档原陈述：62 处 md 命中**，2026-11-03 基线，历史事实） | 根目录只有 `build.ps1 / install.ps1 / release.ps1 / run-all-tests.ps1`；**复跑现值 28**（T2 已把 14 份文档替换为 `run-all-tests.ps1`，剩余命中＝历史报告 12 + 编排区 10 + 本地 test-reports 4 + 反例登记 2） | `ls *.ps1`；`grep -rn "run-tests.ps1" --include=*.md . \| wc -l` → 28 |
-| E3 | `TTSPlaybackFlow.ets` 存在（） | 不存在（74 个 .ets 中无此文件） | `ls entry/src/main/ets/**/TTSPlaybackFlow.ets` → No such file |
-| E4 | `common/Logger.ets` 存在（`usecases/M09`） | 不存在；统一日志入口是 `common/FileLogger.ets` | `ls entry/src/main/ets/common/Logger.ets` → No such file |
-| E5 | `common/SourceQuality.ets`、`common/SourceRateLimiter.ets`、`scripts/BuildBookSource.ts` 存在（`analysis/27`） | 均不存在（`SourceRateLimiter` 已于 2026-10-27 删除，`analysis/27` 自标） | `ls entry/src/main/ets/common/SourceQuality.ets` → No such file |
-| E6 | 旧引擎原文 455 行、`BookSourceEngine.ets` 345 行（`design/12` §1.1） | 旧引擎已移出 rawfile（`docs/reference/bridge-engine.html`），`BookSourceEngine` 现为 55 行门面 | `wc -l docs/reference/bridge-engine.html entry/src/main/ets/common/BookSourceEngine.ets` |
-| E7 | 日志标签 `A09903` = BookSourceEngine / HttpHelper（`AGENTS.md`） | `BookSourceEngine` 实际 `DOMAIN=0x9901`（A09901 口径），只有 `HttpHelper=0x9903`；`0x9900`（EntryAbility/MyAbilityStage）未登记 | `grep -rn "const DOMAIN" entry/src/main/ets/ \| sort`（附录 A） |
-| E8 | `design/16`"仅支持 UTF-8" / `design/11`"741 项测试" / `analysis/06`"pendingComplete 200ms→50ms" | 三者**均已被后续版本推翻**：编码探测+分块在 v2.3.12（BB-05）；测试权威口径 node UT **601**（本次实跑）+ 设备 925；锁屏保护已改为三态机 `STOPPING` + `STOP_SETTLE_MS=300`，代码**已无** 200/50ms 常量 | `grep -n "STOP_SETTLE_MS" …/TTSManager.ets`；`npm run test:node \| tail -1` |
-
-> 处置：本图谱内以实测值为准并登记；**原文档由 T2/T4 的 owner 修**（本任务白名单不含这些文件）。
-
-## 5. 交叉索引与巡检接入
+## 4. 交叉索引与巡检接入
 
 - **索引需求**：`docs/README.md`、、`docs/README.md` 需增补的索引行，以及  反向登记（哪份简报是哪个黑盒的原始证据）**不在本任务改动范围**，已写成需求清单交 Lead：`.expert-plans/T3-索引需求.md`。
 - **T5 巡检接入**：把 §2/§3 每条 ⑧ 的断言原样搬进 `scripts/lint-check.py`（或独立 `scripts/doc-blackbox-check.py`），任一条失败即报警——**报警语义是"结论可能过期、需人工复核"，不是"文档写错了"**。可复跑基线：`.expert-plans/T3-证据核验.sh`（本次全绿）。
