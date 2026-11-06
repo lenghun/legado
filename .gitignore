@@ -47,3 +47,7 @@ decrypt_pwd_debug.js
 .expert-plans/
 .expert-taskboards/
 .expert-lessons.md
+
+# Python 缓存
+__pycache__/
+*.pyc
