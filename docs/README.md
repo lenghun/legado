@@ -30,8 +30,8 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | `docs/architecture/line-counts.md` | 架构 | — | 行数表（line-counts） | 权威 | 现行 |
 | `docs/architecture/modules.md` | 架构 | — | 模块清单（modules） | 权威 | 现行 |
 | `docs/architecture/overview.md` | 架构 | — | 架构总览（overview） | 权威 | 现行 |
-| `docs/design/02-数据流.md` | 设计 | 02 | 数据流设计 | 专题 | 现行 |
-| `docs/design/03-状态机.md` | 设计 | 03 | 状态机设计 | 专题 | 现行 |
+| `docs/design/02-数据流.md` | 设计 | 02 | 02 — 关键数据流（白盒） | 专题 | 现行 |
+| `docs/design/03-状态机.md` | 设计 | 03 | 03 — 状态机总览（白盒） | 专题 | 现行 |
 | `docs/design/04-算法设计.md` | 设计 | 04 | 算法设计 | 专题 | 现行 |
 | `docs/design/07-阅读器.md` | 设计 | 07 | 11. 阅读器设计手册 | 专题 | 现行 |
 | `docs/design/08-章节目录.md` | 设计 | 08 | 12. 章节目录设计手册 | 专题 | 现行 |
