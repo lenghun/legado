@@ -87,8 +87,8 @@ bogus = [n for n in cited if "_" in n and n not in tests]
 ok("M11 引用的用例名都存在", not bogus, ",".join(bogus))
 
 # 6) 不夸大：逐字节 parity 不得写 100%
-d34 = read("docs/design/34-规则引擎ArkTS化-L4.md")
-ok("design/34 未把逐字节 parity 写成 100%", "逐字节 **100.0%**" not in d34)
+d34 = read("docs/adr/ADR-001-rule-engine-arkts.md")
+ok("ADR-001 未把逐字节 parity 写成 100%", "逐字节 **100.0%**" not in d34)
 
 # 7) 旧引擎原文行数（黑盒 E6 断言锚点）
 bridge = lines("docs/reference/bridge-engine.html")

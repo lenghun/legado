@@ -1,0 +1,19 @@
+# ADR（架构决策记录）
+
+> **读者**：想知道“为什么现在是这样”的人/Agent。**不写**：实现细节（看代码图谱）、过程推演。
+> 每个 ADR：Status / Context / Decision / Consequences / Agent constraint（可执行的 MUST/MUST NOT）。
+
+## 状态约定
+
+| 状态 | 含义 |
+|---|---|
+| `candidate` | 自动捕获或人工新提，待审 |
+| `accepted` | 已拍板，约束对 Agent 生效 |
+| `superseded` | 被新 ADR 取代（保留原文件，链接到新的） |
+
+## 索引
+
+| 编号 | 标题 | 状态 |
+|---|---|---|
+| [ADR-001](ADR-001-rule-engine-arkts.md) | 书源规则引擎改为纯 ArkTS，不执行源脚本 | accepted |
+| [ADR-002](ADR-002-docs-strategy.md) | 文档分层：少量人读 + 机器可读（图谱/上下文/ADR） | accepted |

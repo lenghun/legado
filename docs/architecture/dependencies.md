@@ -2,7 +2,7 @@
 
 > 谁能 import 谁、什么被机器拦、行数红线到底是多少。
 > **本文件是不变量 INV-01~07 与行数红线口径的唯一写入口**；原 `dependencies.md` §3（2026-09-27 建）内容已**整体合并**到本文件 §3/§6，原文件保留为历史锚点（不再维护）。
-> 逐文件行数见 `line-counts.md`；模块职责见 `modules.md`。
+> 逐文件行数见 `line-counts.md`；模块职责见 代码图谱（GitNexus）。
 
 ---
 
@@ -79,7 +79,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | 存储 | `@ohos.data.preferences` + `@ohos.file.fs` | `Storage` | 低（统一接口） | `common/Storage.ets:26` |
 | 后台播放 | `backgroundModes: audioPlayback` + 长时任务 | `module.json5` + `AVSessionBg` | 中 | `entry/src/main/module.json5:35` |
 | 锁屏/通知栏 | AVSession | `AVSessionManager` + `AVSessionFlow` | 中 | `common/AVSessionManager.ets:53` |
-| ~~WebView~~ | 已移除（L4, 2026-11-05） | — | — | `docs/design/34-规则引擎ArkTS化-L4.md` |
+| ~~WebView~~ | 已移除（L4, 2026-11-05） | — | — | `docs/adr/ADR-001-rule-engine-arkts.md` |
 | 测试 | `@ohos/hypium`（设备）+ 自建 node runner | `entry/src/ohosTest/ets/`、`tests/node/` | — | `npm run test:node` |
 
 **隔离原则**：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import `ohos.*`（类型除外）。依据：原 `docs/architecture/overview.md` §六（同表迁移），已按当前代码校正（`playType:1`）。

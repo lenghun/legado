@@ -384,7 +384,7 @@ docs/usecases/M01-导入搜索.md:21: | **输入** | URL: `https://www.yckceo.co
 
 ## 附：2026-11-03 密钥泄漏排查（T8 追加）
 
-- **发现**：`docs/workflow/04-部署流程.md` 的「附录：API Key归档」含 **2 处明文凭据**——DeepSeek API Key（`sk-753c****`）与火山引擎 AI Gateway Key（`177db942-****`），均由 commit `ea3d5ff`（2026-08-27）随「API key归档」写入。
+- **发现**：`docs/workflow/01-研发流程.md` 的「附录：API Key归档」含 **2 处明文凭据**——DeepSeek API Key（`sk-753c****`）与火山引擎 AI Gateway Key（`177db942-****`），均由 commit `ea3d5ff`（2026-08-27）随「API key归档」写入。
 - **泄漏面**：该 commit 已是 `origin/master` 祖先，**已推送到远端仓库**，自 `ea3d5ff` 起 132 个 commit 均携带该明文（路径唯一，未扩散到代码）。`entry/src/**` 业务代码零命中、无服务端使用点，故无需发版。
 - **处置**：两处已于 2026-11-03 脱敏为 `****` 占位（全仓 `sk-[a-zA-Z0-9]{16,}` 现为 0）。**脱敏不回收凭证，两枚 key 必须轮换作废**（P0，待 Owner 执行）。
 - **P2 遗留**：`build-profile.json5` 签名口令（DevEco 加密串）+ `decrypt_pwd_v2.js` 解密脚本同仓，建议迁出仓库。

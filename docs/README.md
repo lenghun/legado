@@ -1,77 +1,55 @@
-# 开源听书 · 文档索引（L0）
+# 开源听书 · 文档（L0）
 
-> **读者**：先读这里，再按路由进专题。**不写**：细节（进 L2）、历史（已删除）。
-> **最后核验**：2026-11-06
+> **读者**：先读这里。**人读层只有 8 篇**；「代码怎么实现/谁调用谁」去查代码图谱（GitNexus），不写在文档里。
+> **最后核验**：2026-11-07 ｜ 代码：77 个 .ets / ~11k 行 ｜ 文档：27 篇 / 约 4.5k 行
 
-## 1. 这是什么（30 秒版）
+## 1. 这是什么（30 秒）
 
-HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 听书（后台/锁屏可播）→ 本地 TXT 也支持。
-核心链：`BookSourceEngine`(门面) → `ArkBookSourceEngine`(规则引擎，纯 ArkTS) → `TTSManager`(朗读) → `AVSessionManager`(后台/通知栏)。
+HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 听书（后台/锁屏可播）→ 本地 TXT。
+核心链：`BookSourceEngine`(门面) → `ArkBookSourceEngine`(纯 ArkTS 规则引擎) → `TTSManager`(朗读) → `AVSessionManager`(后台/通知栏)。
 
 ## 2. 三条阅读路径
 
 | 我要… | 读 |
 |---|---|
-| 改代码前知道不能违反什么 | `docs/architecture/constraints.md` |
-| 搞懂整体怎么跑 | `docs/architecture/overview.md` → `docs/architecture/modules.md` |
-| 查外部依赖为什么这样 | `docs/architecture/blackbox-capabilities.md` |
-| 改某功能前看验收口径 | `docs/usecases/` 下对应用例 |
-| 跑门禁/提交流程 | `docs/workflow/11-质量门禁.md` |
+| 动代码前先知道什么不能违反 | [`context.md`](context.md) → [`architecture/constraints.md`](architecture/constraints.md) |
+| 搞懂整体怎么跑 | [`architecture/overview.md`](architecture/overview.md) |
+| 查某个函数的调用者/影响面 | **代码图谱**（GitNexus：`context` / `impact` / 调用链） |
+| 查外部依赖（TTS/AVSession/内存/编码）的坑 | [`architecture/blackbox-capabilities.md`](architecture/blackbox-capabilities.md) |
+| 查“为什么这么设计” | [`adr/`](adr/README.md) |
+| 查验收口径 | [`usecases/`](usecases/M11-规则引擎.md) + 测试代码 |
+| 跑门禁/提交 | [`workflow/11-质量门禁.md`](workflow/11-质量门禁.md) |
 
-## 3. 文档清单（53 篇，全部现行）
+## 3. 文档清单（27 篇）
 
-| 路径 | 类型 | 编号 | 一句话内容 | 权威/专题 | 状态 |
-|------|------|------|------------|-----------|------|
-| `docs/architecture/blackbox-capabilities.md` | 架构 | — | 黑盒能力图谱（Blackbox Capabilities） | 权威 | 现行 |
-| `docs/architecture/constraints.md` | 架构 | — | 架构约束与实现细则（constraints） | 权威 | 现行 |
-| `docs/architecture/conventions.md` | 架构 | — | 文档规范（conventions） | 权威 | 现行 |
-| `docs/architecture/dependencies.md` | 架构 | — | 依赖规则与不变量（dependencies） | 权威 | 现行 |
-| `docs/architecture/how-to-read.md` | 架构 | — | 怎么读这套文档（how-to-read） | 权威 | 现行 |
-| `docs/architecture/line-counts.md` | 架构 | — | 行数表（line-counts） | 权威 | 现行 |
-| `docs/architecture/modules.md` | 架构 | — | 模块清单（modules） | 权威 | 现行 |
-| `docs/architecture/overview.md` | 架构 | — | 架构总览（overview） | 权威 | 现行 |
-| `docs/design/02-数据流.md` | 设计 | 02 | 02 — 关键数据流（白盒） | 专题 | 现行 |
-| `docs/design/03-状态机.md` | 设计 | 03 | 03 — 状态机总览（白盒） | 专题 | 现行 |
-| `docs/design/04-算法设计.md` | 设计 | 04 | 算法设计 | 专题 | 现行 |
-| `docs/design/07-阅读器.md` | 设计 | 07 | 11. 阅读器设计手册 | 专题 | 现行 |
-| `docs/design/08-章节目录.md` | 设计 | 08 | 12. 章节目录设计手册 | 专题 | 现行 |
-| `docs/design/09-书源管理.md` | 设计 | 09 | 13 — 书源管理（SourceView / BookSourceManager | 专题 | 现行 |
-| `docs/design/10-设置与自测.md` | 设计 | 10 | 14 — 设置与自测（SettingsView / SelfTest / oho | 专题 | 现行 |
-| `docs/design/11-语音听书引擎.md` | 设计 | 11 | 11 — 语音听书引擎（白盒） | 专题 | 现行 |
-| `docs/design/13-书架与位置管理.md` | 设计 | 13 | 书架与位置管理 — 设计手册 | 专题 | 现行 |
-| `docs/design/14-缓存与预加载.md` | 设计 | 14 | 23 — 缓存与预加载（ContentCache） | 专题 | 现行 |
-| `docs/design/15-媒体会话与后台播放.md` | 设计 | 15 | 24 — AVSession 与后台播放（AVSessionManager /  | 专题 | 现行 |
-| `docs/design/16-本地书籍与TXT解析.md` | 设计 | 16 | 25 — 本地书籍与 TXT 解析（LocalBookManager / Txt | 专题 | 现行 |
-| `docs/design/17-测试体系与对抗式验证.md` | 设计 | 17 | 17 — 测试体系（白盒） | 专题 | 现行 |
-| `docs/design/18-统一日志框架.md` | 设计 | 18 | 18-统一日志框架.md | 专题 | 现行 |
-| `docs/design/20-UI设计规范.md` | 设计 | 20 | 开源听书 UI设计规范 v2.0 | 专题 | 现行 |
-| `docs/design/34-规则引擎ArkTS化-L4.md` | 设计 | 34 | 34 · 规则引擎 ArkTS 化（L4：去掉内置浏览器） | 专题 | 现行 |
-| `docs/design/35-书源管理实现与三链路.md` | 设计 | 35 | 35 — 书源管理：实现与三链路（白盒） | 专题 | 现行 |
-| `docs/design/36-设置与自测实现.md` | 设计 | 36 | 36 — 设置与自测：实现（白盒） | 专题 | 现行 |
-| `docs/design/37-书架位置实现.md` | 设计 | 37 | 37 — 书架与位置：实现（白盒） | 专题 | 现行 |
-| `docs/design/38-算法实现.md` | 设计 | 38 | 38 — 算法：实现（白盒） | 专题 | 现行 |
-| `docs/design/39-媒体会话实现.md` | 设计 | 39 | 39 — 媒体会话：实现（白盒） | 专题 | 现行 |
-| `docs/design/40-TXT解析实现.md` | 设计 | 40 | 40 — 本地书与 TXT：实现（白盒） | 专题 | 现行 |
-| `docs/design/41-缓存实现.md` | 设计 | 41 | 41 — 缓存：实现（白盒） | 专题 | 现行 |
-| `docs/usecases/M01-导入搜索.md` | 用例 | M01 | M01 导入与搜索 — 用例文档（A01-A21） | 权威 | 现行 |
-| `docs/usecases/M02-阅读翻页.md` | 用例 | M02 | M02 阅读翻页 — 用例文档（B01-B15） | 权威 | 现行 |
-| `docs/usecases/M03-听书播放.md` | 用例 | M03 | M03 听书播放 — 用例文档（C01-C20） | 权威 | 现行 |
-| `docs/usecases/M04-断点续读.md` | 用例 | M04 | M04 断点续读 — 用例文档（D01-D10） | 权威 | 现行 |
-| `docs/usecases/M05-换源.md` | 用例 | M05 | M05 换源 — 用例文档（E01-E10） | 权威 | 现行 |
-| `docs/usecases/M06-书源管理.md` | 用例 | M06 | M06 书源管理 — 用例文档（F01-F10） | 权威 | 现行 |
-| `docs/usecases/M07-书架管理.md` | 用例 | M07 | M07 书架管理 — 用例文档（G01-G10） | 权威 | 现行 |
-| `docs/usecases/M08-设置缓存.md` | 用例 | M08 | M08 设置与缓存 — 用例文档（H01-H08） | 权威 | 现行 |
-| `docs/usecases/M09-异常边界.md` | 用例 | M09 | M09 异常与边界 — 用例文档（I01-I15） | 权威 | 现行 |
-| `docs/usecases/M10-睡眠定时.md` | 用例 | M10 | M10 睡眠定时 — 用例文档（J01-J05） | 权威 | 现行 |
-| `docs/usecases/M11-规则引擎.md` | 用例 | M11 | M11 规则引擎与正文抓取 — 用例文档（R01-R12） | 权威 | 现行 |
-| `docs/usecases/README.md` | 用例 | — | 用例文档索引（本目录说明） | 权威 | 现行 |
-| `docs/workflow/01-研发流程.md` | 流程 | 01 | 开发工作流 | 专题 | 现行 |
-| `docs/workflow/02-设计评审.md` | 流程 | 02 | 设计评审流程 | 专题 | 现行 |
-| `docs/workflow/03-代码评审.md` | 流程 | 03 | 代码评审流程 | 专题 | 现行 |
-| `docs/workflow/04-部署流程.md` | 流程 | 04 | 部署流程 | 专题 | 现行 |
-| `docs/workflow/05-文档优先流程.md` | 流程 | 05 | 05 文档优先流程 — 先文档后编码硬约束 | 专题 | 现行 |
-| `docs/workflow/07-测试约束.md` | 流程 | 07 | 测试约束 | 专题 | 现行 |
-| `docs/workflow/08-缺陷修复流程.md` | 流程 | 08 | Bug 修复流程 | 专题 | 现行 |
-| `docs/workflow/09-性能审计.md` | 流程 | 09 | 性能审计流程 | 专题 | 现行 |
-| `docs/workflow/11-质量门禁.md` | 流程 | 11 | 质量门禁 | 专题 | 现行 |
-| `docs/workflow/17-代码修改检查清单.md` | 流程 | 17 | 代码修改检查清单 | 专题 | 现行 |
+> 标注「自动生成」的由脚本产出，不作为人读材料维护。
+
+| 路径 | 类型 | 一句话内容 |
+|------|------|------------|
+| `docs/context.md` | ? | Context：read-listen（开源听书） |
+| `docs/adr/ADR-001-rule-engine-arkts.md` | ADR | ADR-001：书源规则引擎改为纯 ArkTS，不执行源脚本 |
+| `docs/adr/ADR-002-docs-strategy.md` | ADR | ADR-002：文档分层——少量人读 + 机器可读 |
+| `docs/adr/README.md` | ADR | ADR（架构决策记录） |
+| `docs/architecture/blackbox-capabilities.md` | 架构 | 黑盒能力图谱（Blackbox Capabilities） |
+| `docs/architecture/constraints.md` | 架构 | 架构约束与实现细则（constraints） |
+| `docs/architecture/conventions.md` | 架构 | 文档规范（conventions） |
+| `docs/architecture/dependencies.md` | 架构 | 依赖规则与不变量（dependencies） |
+| `docs/architecture/line-counts.md` | 架构 | 行数表（line-counts） |
+| `docs/architecture/overview.md` | 架构 | 架构总览（overview） |
+| `docs/design/02-数据流.md` | 设计(过渡) | 02 — 关键数据流（白盒） |
+| `docs/design/03-状态机.md` | 设计(过渡) | 03 — 状态机总览（白盒） |
+| `docs/design/11-语音听书引擎.md` | 设计(过渡) | 11 — 语音听书引擎（白盒） |
+| `docs/usecases/M01-导入搜索.md` | 验收 | M01 导入与搜索 — 用例文档（A01-A21） |
+| `docs/usecases/M02-阅读翻页.md` | 验收 | M02 阅读翻页 — 用例文档（B01-B15） |
+| `docs/usecases/M03-听书播放.md` | 验收 | M03 听书播放 — 用例文档（C01-C20） |
+| `docs/usecases/M04-断点续读.md` | 验收 | M04 断点续读 — 用例文档（D01-D10） |
+| `docs/usecases/M05-换源.md` | 验收 | M05 换源 — 用例文档（E01-E10） |
+| `docs/usecases/M06-书源管理.md` | 验收 | M06 书源管理 — 用例文档（F01-F10） |
+| `docs/usecases/M07-书架管理.md` | 验收 | M07 书架管理 — 用例文档（G01-G10） |
+| `docs/usecases/M08-设置缓存.md` | 验收 | M08 设置与缓存 — 用例文档（H01-H08） |
+| `docs/usecases/M09-异常边界.md` | 验收 | M09 异常与边界 — 用例文档（I01-I15） |
+| `docs/usecases/M10-睡眠定时.md` | 验收 | M10 睡眠定时 — 用例文档（J01-J05） |
+| `docs/usecases/M11-规则引擎.md` | 验收 | M11 规则引擎与正文抓取 — 用例文档（R01-R12） |
+| `docs/usecases/README.md` | 验收 | 用例文档索引（本目录说明） |
+| `docs/workflow/01-研发流程.md` | 流程 | 开发工作流 |
+| `docs/workflow/11-质量门禁.md` | 流程 | 质量门禁 |

@@ -51,3 +51,9 @@ decrypt_pwd_debug.js
 # Python 缓存
 __pycache__/
 *.pyc
+
+# GitNexus 本地索引（22MB，重建：gitnexus analyze .）
+.gitnexus/
+
+# gitnexus setup 生成的编辑器技能副本（本仓用 DSH，不需要）
+.claude/skills/gitnexus-*/

@@ -1,0 +1,8 @@
+{
+  "name": "rcl-hooks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "read-listen RCL hooks: 编辑前必读 docs/context.md + ADR 候选捕获（DSH 原生钩子，最小 host 插件）",
+  "main": "index.js"
+}

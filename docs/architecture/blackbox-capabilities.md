@@ -79,7 +79,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 
 > **2026-11-05 更新**：规则引擎已迁到 ArkTS（`ArkBookSourceEngine` + `RuleEngineCore`），
 > `MainPage` 不再挂载 WebView，render 进程随之消失。本节保留为**历史黑盒记录**与回退参考，
-> 现行架构见 `docs/design/34-规则引擎ArkTS化-L4.md`。
+> 现行架构见 `docs/adr/ADR-001-rule-engine-arkts.md`。
 
 **① 黑盒名**：~~ArkWeb（`Web` 组件 / Chromium）~~ —— **2026-11-05 已移除（L4）**。
 规则引擎改为纯 ArkTS（`RuleEngineCore` + `ArkBookSourceEngine`），App 内不再有 WebView、render 子进程与 `bridge://` 桥。
@@ -87,7 +87,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 
 **② 为什么曾是黑盒**：`Web({src:$rawfile('bridge.html')})` + `onUrlLoadIntercept` 跑规则引擎，
 Chromium 在独立 render 进程，内存/启动/崩溃不由 App 决定（历史见 `docs/design/12`）。
-移除理由与替代方案见 `docs/design/34-规则引擎ArkTS化-L4.md`。
+移除理由与替代方案见 `docs/adr/ADR-001-rule-engine-arkts.md`。
 
 **③ 可观测边界行为（现状）**
 
@@ -110,7 +110,7 @@ grep -n "isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP" entry/src/main/ets/c
 ```
 日志通道：TAG `ArkBookSourceEngine`；关键行 `[skipEmpty]`（空章跳过）、`parseSource failed`。
 
-**⑥ 证据文档位置**：`docs/design/34-规则引擎ArkTS化-L4.md`（架构/parity/缺口）｜`docs/usecases/M11-规则引擎.md`（12 项用例）｜`docs/reference/bridge-engine.html`（旧引擎原文）｜`tests/node/ruleengine.test.mjs`、`tests/node/arksource.test.mjs`
+**⑥ 证据文档位置**：`docs/adr/ADR-001-rule-engine-arkts.md`（架构/parity/缺口）｜`docs/usecases/M11-规则引擎.md`（12 项用例）｜`docs/reference/bridge-engine.html`（旧引擎原文）｜`tests/node/ruleengine.test.mjs`、`tests/node/arksource.test.mjs`
 
 **⑦ 最近核验日期**：2026-11-05｜方式：node UT（610 条）+ 新旧 parity（11930 条规则，忽略空白 100.0%）+ PC 侧真实网络 E2E（64 源）；真机待验。
 
@@ -150,7 +150,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDU
 ```
 日志通道：DOMAIN `0x9902`（`AVSessionManager.ets:17`、`AudioInterruptHandler.ets:15`、`AVSessionBg.ets:8`）；事件行 `[ST] ... | PLAYING→DUCKED | src=SYSTEM cause=interrupt_Duck`（`AudioInterruptHandler.ets:104/118`）、`[ST] ANY→SUSPENDED`（`AVSessionBg.ets:69`）。
 
-**⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/design/15-媒体会话与后台播放.md`｜`docs/architecture/blackbox-capabilities.md` §7｜｜｜ §2｜
+**⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/architecture/blackbox-capabilities.md`｜`docs/architecture/blackbox-capabilities.md` §7｜｜｜ §2｜
 
 **⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（阈值、40Hz 反推实现、DUCK 分支行为、10 分钟释放全部命中）；DUCK 频率为**二手**数字，本次未真机采集。
 
@@ -195,7 +195,7 @@ grep -n "export function extractArray\|export function splitMergedChapters" entr
 grep -n "SEARCH_CONCURRENCY\|SEARCH_REFRESH_MS\|SEARCH_RESULT_MAX" entry/src/main/ets/pages/BookshelfActions.ets
 ```
 
-**⑥ 证据文档位置**：`docs/design/34-规则引擎ArkTS化-L4.md`｜`docs/usecases/M11-规则引擎.md`｜`docs/design/34-规则引擎ArkTS化-L4.md`（历史）｜`tests/node/ruleengine.test.mjs`、`tests/node/arksource.test.mjs`
+**⑥ 证据文档位置**：`docs/adr/ADR-001-rule-engine-arkts.md`｜`docs/usecases/M11-规则引擎.md`｜`docs/adr/ADR-001-rule-engine-arkts.md`（历史）｜`tests/node/ruleengine.test.mjs`、`tests/node/arksource.test.mjs`
 
 **⑦ 最近核验日期**：2026-11-05｜方式：node UT + parity + 真实网络 E2E；未做真机书源回归（依赖外部站点）。
 
@@ -234,7 +234,7 @@ node tests/node/run.mjs 2>&1 | grep -iE "txt|gbk|编码" | head -20
 ```
 **实测**：`npm run test:node` 全量 **601 PASS / 0 FAIL**（2026-11-03 本次实跑），`tests/node/txtstream.test.mjs`（21KB）覆盖跨块/GBK/尾部目录的主要断言。
 
-**⑥ 证据文档位置**：`docs/design/16-本地书籍与TXT解析.md`｜ §D1｜ §3-C2｜`tests/node/txtstream.test.mjs`｜`tests/node/blocks/cachetrim.ets`
+**⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜ §D1｜ §3-C2｜`tests/node/txtstream.test.mjs`｜`tests/node/blocks/cachetrim.ets`
 
 **⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（五个常量与探测阈值全部命中）+ **实跑 601 项 node UT 全绿**；未做真机 GBK 大文件导入（设备依赖）。
 

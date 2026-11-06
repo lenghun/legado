@@ -1,6 +1,6 @@
 # 架构约束与实现细则（constraints）
 
-> **读者**：改代码前必读。**不写**：行数上限（`line-counts.md`）、模块职责（`modules.md`）、
+> **读者**：改代码前必读。**不写**：行数上限（`line-counts.md`）、模块职责（代码图谱（GitNexus））、
 > 启动顺序（`overview.md`）、依赖不变量（`dependencies.md` §3）。
 > **最后核验**：2026-11-06
 
@@ -38,7 +38,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 ## 三、单例与初始化顺序
 
-- 10 个 `getInstance()` 单例清单与单例原因 → `docs/architecture/modules.md` §2
+- 10 个 `getInstance()` 单例清单与单例原因 → 代码图谱（GitNexus） §2
 - 「5 步同步 + 3 步异步」启动时序与每步理由 → `docs/architecture/overview.md` §4
 
 **唯一必须记住的一条**：`Storage.init()` 必须最先完成，其他 Manager 全部依赖它。
@@ -173,7 +173,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 **规则**：private 逻辑要测 → 提取为纯函数 → 测试调纯函数 → Manager 调纯函数（ADR-2）。
 已提取的 23 个纯函数（`paginate`/`shouldAdvanceOnComplete`/`splitTextIntoChunks`/`classifyBridgeUrl`…）及其来源与落点：
-→ `docs/architecture/modules.md` §3（按职责分组的完整清单）。
+→ 代码图谱（GitNexus） §3（按职责分组的完整清单）。
 
 ---
 

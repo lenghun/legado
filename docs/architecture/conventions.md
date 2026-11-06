@@ -9,16 +9,19 @@
 
 ```
 docs/
-├── README.md             L0：一页纸 + 路由（唯一索引）
-├── architecture/         白盒 L1：overview / modules / constraints / dependencies /
-│                         line-counts / blackbox-capabilities / conventions / how-to-read
-├── design/               白盒 L2：单模块/单机制手册（NN-中文名.md）
-├── usecases/             用例：MNN-模块名.md（每个模块一篇）
-├── workflow/             研发流程：NN-中文名.md（与产品内容分开）
-└── reference/            L3 证据：外部引擎原文、抓包样本等只读资料（不维护）
+├── README.md              L0：一页纸 + 路由（唯一索引）
+├── context.md             RCL：受管目录 + 五条铁律 + 改前必读（门禁依据）
+├── adr/                   架构决策记录（accepted 生效；candidates/ 待审）
+├── architecture/          人读契约层：overview / blackbox-capabilities / constraints /
+│                          conventions / dependencies+line-counts（后两者为脚本生成的现状快照）
+├── design/                过渡期白盒：02 数据流 / 03 状态机 / 11 TTS（图谱成熟后删）
+├── usecases/              验收口径（M01–M11 + README）
+└── workflow/              研发流程（01 研发流程 / 11 质量门禁）
+tools/rcl-hooks/           DSH 原生钩子插件（编辑前必读 context.md + ADR 候选捕获）
 ```
 
-**判据**：写「我们自己代码怎么搭」→ `architecture/` 或 `design/`；写「外部世界怎么动」→ `architecture/blackbox-capabilities.md`；写「怎么验证」→ `usecases/`。
+**判据**：代码结构/调用关系 → **查代码图谱（GitNexus）**，不写文档；外部依赖行为 → `architecture/blackbox-capabilities.md`；
+为什么这么定 → `adr/`；怎么验收 → `usecases/`；改前须知 → `context.md`。
 
 ## 2. 编号缺口登记（**只登记，不补号**）
 
@@ -52,6 +55,10 @@ docs/
 | workflow | 14 | 技能体系与研发流程合并进 `workflow/01-研发流程.md` | 不补 |
 | workflow | 15 | 研发流程提示词为一次性产物 | 不补 |
 | workflow | 16 | 看门狗设计经验并入 `blackbox-capabilities.md` BB-01 与 `constraints.md` §六 | 不补 |
+| design | 04,07,08,09,10,13,14,15,16,17,18,20 | 模块实现手册按 ADR-002 退役（改由图谱回答） | 不补 |
+| design | 34 | L4 规则引擎迁移记录改写为 `docs/adr/ADR-001-rule-engine-arkts.md` | 不补 |
+| design | 35,36,37,38,39,40,41 | 拆页产物随模块手册一并退役 | 不补 |
+| workflow | 02,03,04,05,07,08,09,17 | 流程细节并入 `workflow/01-研发流程.md` 与 `workflow/11-质量门禁.md` | 不补 |
 
 ## 3. 命名白名单（**豁免孤岛/命名检查**）
 

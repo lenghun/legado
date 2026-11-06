@@ -32,7 +32,7 @@ App 的 7 类关键行为里有 4 类发生在**本进程之外**；跨进程行
 | B4 | **系统媒体会话服务**（AVSession） | 声明会话、发布 metadata/playbackState、收 5 类控制回调；锁屏/通知栏展示不由 App 控制 | `entry/src/main/ets/common/AVSessionManager.ets:53` |
 | B5 | **后台任务管理**（continuous task） | 申请 `audioPlayback` 长时任务；是否被系统挂起由系统判定 | `entry/src/main/module.json5:35`、`common/AVSessionBg.ets:25` |
 | B6 | **音频焦点仲裁** | 只能被动接收 `audioInterrupt`；DUCK/UNDUCK 频率不受我们控制（实测 6 秒 57 次 → handler 必须幂等） | `common/AudioInterruptHandler.ets`、`docs/architecture/blackbox-capabilities.md` |
-| B7 | **用户书源脚本运行时**（Legado JSON/.js 兼容层） | 用户自带规则，语义与异常形态不受控，解析必须容错 | `common/BookSourceEngine.ets`、`docs/design/34-规则引擎ArkTS化-L4.md` |
+| B7 | **用户书源脚本运行时**（Legado JSON/.js 兼容层） | 用户自带规则，语义与异常形态不受控，解析必须容错 | `common/BookSourceEngine.ets`、`docs/adr/ADR-001-rule-engine-arkts.md` |
 
 **保活事实（易被误读，单列）**：后台播放依赖「AVSession + 长时任务 + 心跳 + focusRenderer 以 0.001 音量真实播放非零样本」四件套，缺一即被系统判「无有效播放」而挂起。
 依据：`common/AVSessionManager.ets:164-190`（`holdFocus`：`createAudioRenderer` → `setSilentModeAndMixWithOthers(true)` → `setVolume(0.001)` → 写非零波形）、`common/AVSessionBg.ets:25`。
@@ -60,7 +60,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | Storage 不得 import Manager | 同上 |
 | `pages/` 不得直接 import 引擎实现（BookSourceEngine/HttpHelper/ContentCache/SourceParser） | **机器守护**：depcruiser `pages-not-import-engines`（INV-01） |
 
-依据：分层形态与禁则条文来自原 `docs/architecture/overview.md` §二 / `docs/architecture/constraints.md` §一（原文保留在 `git show 5fcca35:docs/design/01-架构设计.md`）；`pages/` 共 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets \| wc -l`）。文件级归属见 `modules.md`，行数见 `line-counts.md`。
+依据：分层形态与禁则条文来自原 `docs/architecture/overview.md` §二 / `docs/architecture/constraints.md` §一（原文保留在 `git show 5fcca35:docs/design/01-架构设计.md`）；`pages/` 共 56 处 import 指向 `common/`（`grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets \| wc -l`）。文件级归属见 代码图谱（GitNexus），行数见 `line-counts.md`。
 
 ---
 
