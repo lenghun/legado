@@ -2,6 +2,7 @@
 import { BookSourceManager } from './BookSourceManager';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
+import { BookSource } from './BookSourceTypes';
 import type { IBookSourceEngine } from './IBookSourceEngine';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from './FileLogger';
@@ -137,6 +138,30 @@ export function isStrictNameMatch(resultName: string, targetName: string): boole
  * 为什么需要：worker 池里若某个源卡住（DNS 挂起/解析超大页面），整个池会少一个 worker，
  * 进度条停在中途不再前进（真机看到过 100/194 长时间不动）。
  */
+/**
+ * 取 URL 的主机名（去掉 #分组标签）。同主机并发会触发站点限流——
+ * 实测 82 个源分布在 48 个主机上（77dushu 一家占 9 个），并发打过去容易回空被判 miss。
+ */
+export function hostOf(url: string): string {
+  const noHash: string = url.split('#')[0];
+  const m = noHash.match(/^https?:\/\/([^\/]+)/i);
+  return m ? m[1].toLowerCase() : noHash.toLowerCase();
+}
+
+/** 按主机分组：同主机的源放同一组（组内串行），组间并行 */
+export function groupByHost<T>(items: T[], urlOf: (x: T) => string): T[][] {
+  const order: string[] = [];
+  const map: Record<string, T[]> = {};
+  for (const it of items) {
+    const h: string = hostOf(urlOf(it));
+    if (!map[h]) { map[h] = []; order.push(h); }
+    map[h].push(it);
+  }
+  const out: T[][] = [];
+  for (const h of order) { out.push(map[h]); }
+  return out;
+}
+
 export function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return new Promise<T>((resolve: (v: T) => void): void => {
     let done = false;
@@ -401,12 +426,15 @@ export class SwitchSourceManager {
 
     // 阶段1：搜索命中判定（全或无：超时/异常/空结果/不匹配/无作者异常条目→一律onMiss移除）
     const hits: RefreshHit[] = [];
-    let nextIndex = 0;
+    // 同主机串行、异主机并行：防止对同一站点发起并发搜索被限流（回空 → 误判 miss）
+    const buckets: BookSource[][] = groupByHost<BookSource>(sources, (x: BookSource): string => x.url);
+    let bucketIdx = 0;
     const searchWorker = async (): Promise<void> => {
       while (true) {
-        if (nextIndex >= total) return;
-        const source = sources[nextIndex];
-        nextIndex++;
+        if (bucketIdx >= buckets.length) return;
+        const bucket = buckets[bucketIdx];
+        bucketIdx++;
+        for (const source of bucket) {
         let hit = false;
         let hitBookUrl = '';
         try {
@@ -432,6 +460,7 @@ export class SwitchSourceManager {
         if (hit) {
           const hitRecord: RefreshHit = { url: source.url, bookUrl: hitBookUrl };
           hits.push(hitRecord);
+        }
         }
       }
     };

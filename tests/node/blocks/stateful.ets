@@ -91,7 +91,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 // ================= v2.3.0: 换源全或无制（node 镜像UT，与 ohosTest SwitchSourceQualityTest 同源逻辑） =================
 // 拍板：书名+作者双trim全等命中；无作者=异常数据同miss；搜索/探测任一步失败→移除；
 // 探测成功不自动关联（点选才addBook）；无bookUrl例外现场搜一次仅取bookUrl不校验。
-import { SwitchSourceManager, SourceOption, judgeRefreshSearch, REFRESH_CONCURRENCY_FOR_TEST, withTimeout, SOURCE_TIMEOUT_MS } from '../../../entry/src/main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, SourceOption, judgeRefreshSearch, REFRESH_CONCURRENCY_FOR_TEST, withTimeout, SOURCE_TIMEOUT_MS, hostOf, groupByHost } from '../../../entry/src/main/ets/common/SwitchSourceManager';
 import { BookshelfManager, BookshelfItem } from '../../../entry/src/main/ets/common/BookshelfManager';
 import { BookSourceManager, BookSource } from '../../../entry/src/main/ets/common/BookSourceManager';
 import { BookItem, BookInfo, ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
@@ -1104,5 +1104,29 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
     it('sourceTimeout_isTwentySeconds', 0, () => {
       expect(20000).assertEqual(SOURCE_TIMEOUT_MS);
+    });
+  });
+
+  describe('SwitchSourceHostBucketingTest', () => {
+    it('hostOf_stripsHashAndLowercases', 0, () => {
+      expect('www.a.com').assertEqual(hostOf('http://WWW.A.com/x'));
+      expect('www.a.com').assertEqual(hostOf('http://www.a.com/#分组标签'));
+      expect('a.com:8080').assertEqual(hostOf('https://a.com:8080/p?q=1')); // 端口保留：不同端口视为不同站点
+    });
+
+    it('groupByHost_sameHostDetailSerializedInOneBucket', 0, () => {
+      const urls = [
+        'http://a.com/1', 'http://b.com/1', 'http://a.com/2', 'http://a.com/#tag', 'http://c.com/1',
+      ];
+      const buckets = groupByHost<string>(urls, (u: string): string => u);
+      expect(3).assertEqual(buckets.length);            // a / b / c 三个主机
+      expect(3).assertEqual(buckets[0].length);         // a.com 三条（含 #tag）同桶
+      expect(1).assertEqual(buckets[1].length);
+    });
+
+    it('groupByHost_preservesFirstSeenOrder', 0, () => {
+      const urls = ['http://b.com/1', 'http://a.com/1'];
+      const buckets = groupByHost<string>(urls, (u: string): string => u);
+      expect('http://b.com/1').assertEqual(buckets[0][0]);
     });
   });
