@@ -163,10 +163,3 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/BookSourceManager.ets`（349 行）——超 300 上限，存量豁免，解析层已部分外提（`SourceParser`）。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
-
-## 5. 变更记录
-
-| 日期 | 变更 | 依据 |
-|------|------|------|
-| 2026-11-03 | T2 建立本表，从 `docs/architecture/constraints.md` §一 迁移并修复损坏行（`TTSManager` 缺列；`LocalBookManager`/`Storage` 曾因基线脚本 `grep -v 文件` 被整行丢弃） | 台账 L18/L19；`docs/README.md` §6.3 |
-| 2026-11-03 | 覆盖范围从 40 行扩到 **74** 个 `.ets` 全覆盖（旧表漏 34 个文件，含全部 `pages/components/` 与 `abilitystage/`） | `find entry/src/main/ets -name "*.ets" \| wc -l` = 74 |

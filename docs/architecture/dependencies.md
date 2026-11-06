@@ -114,15 +114,6 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 ---
 
-## 6. 变更规则（原 `dependencies.md` §3 §变更规则，保留）
-
-1. 新增不变量：先在本文件 §3 表登记 → 再实现守护（depcruiser 规则 / UT）→ 与守护同 commit 提交。
-2. 违例处理：error 级不许绕过；确需豁免在 `.dependency-cruiser.cjs` 注释说明原因，并同步 §2 豁免清单。
-3. 行数红线变更：只改本文件 §5 一处，并同步跑 `line-counts.md` 的生成命令（不允许各文档各写一套上限）。
-4. 新外部依赖：先登记 §4，说明隔离点与替换难度，再写代码。
-
----
-
 ## 7. 开工前自检（改代码前 30 秒）
 
 ```bash
