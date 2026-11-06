@@ -532,7 +532,7 @@ struct ReaderPage {
       (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
         this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
       },
-      (url: string): void => { this.removeSwitchSource(url); },
+      (url: string): void => { this.markSwitchMiss(url); },
       (done: number, removed: number, total: number): void => {
         this.switchProbeDone = done; this.switchProbeTotal = total;
       });
@@ -554,7 +554,7 @@ struct ReaderPage {
         (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
           this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
         },
-        (url: string): void => { this.removeSwitchSource(url); },
+        (url: string): void => { this.markSwitchMiss(url); },
         (done: number, removed: number, total: number): void => {
           this.switchProbeDone = done; this.switchProbeTotal = total;
         },
@@ -578,9 +578,16 @@ struct ReaderPage {
     this.sourceOptions = updated;
   }
 
-  private removeSwitchSource(url: string): void {
-    // 纯函数返回新数组，必须重新赋值 @State 才触发 UI 重渲染（哑弹修复，简报10-A）
-    this.sourceOptions = SwitchSourceManager.removeSourceOption(this.sourceOptions, url);
+  /**
+   * 刷新未命中的源：**保留在列表**、只把状态标成「本书未命中」（2026-11-07 用户反馈：
+   * 原来直接删行，面板里几十个源瞬间消失，用户以为"书源丢了"）。纯函数返回新数组，必须重新赋值触发重渲染。
+   */
+  private markSwitchMiss(url: string): void {
+    const idx = this.sourceOptions.findIndex((o: SourceOption) => o.url === url);
+    if (idx < 0) { return; }
+    let updated = SwitchSourceManager.updateSourceStatus(this.sourceOptions, idx, '本书未命中');
+    updated = sortSourceOptionsFlocked(updated);
+    this.sourceOptions = updated;
   }
   private async selectSource(opt: SourceOption): Promise<void> {
     await this.controls.selectSource(opt, this.params.bookKey, () => this.sourceOptions,

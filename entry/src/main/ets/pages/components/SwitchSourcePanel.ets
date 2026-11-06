@@ -74,7 +74,7 @@ export struct SwitchSourcePanel {
                 if (opt.isCurrent) {
                   Text('当前书源').fontSize(META_FONT_SIZE).fontColor($r('app.color.accent_blue'))
                 } else if (opt.status) {
-                  Text(opt.status).fontSize(META_FONT_SIZE).fontColor(opt.status === '未找到' ? $r('app.color.danger_red') : $r('app.color.accent_blue'))
+                  Text(opt.status).fontSize(META_FONT_SIZE).fontColor((opt.status === '未找到' || opt.status === '本书未命中') ? $r('app.color.text_hint') : $r('app.color.accent_blue'))
                 }
               }
               .alignItems(HorizontalAlign.Start).layoutWeight(1)
