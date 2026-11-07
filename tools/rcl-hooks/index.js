@@ -34,7 +34,10 @@ export function apply(ctx, config = {}) {
     const argsOf = (exec) => (exec && exec.arguments) || {};
     const targetOf = (exec) => {
       const a = argsOf(exec);
-      return a.file_path || a.path || a.target || '';
+      if (a.file_path || a.path || a.target) return a.file_path || a.path || a.target;
+      // ops_read_files 用 files:[{path}]；拼接后用于 contains 判断
+      if (Array.isArray(a.files)) return a.files.map((f) => (f && (f.path || f.file_path)) || '').join(',');
+      return '';
     };
     const inGuarded = (p) => {
       const s = norm(p);
@@ -45,7 +48,7 @@ export function apply(ctx, config = {}) {
       try {
         const name = (exec && exec.name) || '';
         const target = targetOf(exec);
-        if (READ_TOOLS.includes(name) && norm(target).endsWith(norm(contextFile))) {
+        if (READ_TOOLS.includes(name) && norm(target).includes(norm(contextFile))) {
           seen.add(keyOf(exec));
         }
         if (WRITE_TOOLS.includes(name) && inGuarded(target) && !seen.has(keyOf(exec))) {
