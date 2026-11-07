@@ -10,6 +10,7 @@ import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON, ICON_BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
   STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, TAG_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
   PAGE_PADDING, DIVIDER_COLOR } from '../common/StyleSpec';
+import { SourceHelpDialog } from './components/SourceHelpDialog';
 
 @Component
 export struct SourceView {
@@ -21,6 +22,13 @@ export struct SourceView {
   @State checkStatus: string = ''; @State importStatus: string = '';
   @State importing: boolean = false; @State statusBarInset: number = 36;
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
+  /** 帮助弹窗（结构化说明，替代原文的一坨纯文本 Alert） */
+  private helpDialog: CustomDialogController = new CustomDialogController({
+    builder: SourceHelpDialog(),
+    autoCancel: true,
+    alignment: DialogAlignment.Center,
+    customStyle: true,
+  });
 
   onRefresh(): void { this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); }
 
@@ -117,11 +125,9 @@ export struct SourceView {
           Button('批量编辑', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.batchMode = true; this.selectedUrls = []; })
-          Button('帮助 ⓘ', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BTN_UNIFORM_RADIUS)
-            .onClick(() => { this.showMoreActions = false; showAlert('书源管理说明',
-              '本应用支持开源书源格式，可导入第三方书源脚本（JSON 格式）。\n\n导入方式：\n• 网络导入：粘贴书源 JSON 链接\n• 二维码导入：扫描书源二维码\n\n功能说明：\n• 搜索框：实时过滤已有书源\n• 检测清除：检测并删除无效书源\n• 开关：启用/禁用书源\n• 长按书源：删除单个\n• 批量编辑：勾选删除',
-              '知道了', () => {}); })
+          Button('帮助', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
+            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_hint')).borderRadius(BTN_UNIFORM_RADIUS)
+            .onClick(() => { this.showMoreActions = false; this.helpDialog.open(); })
         }.width('100%').padding({ left: 4, right: 4, bottom: 4 })
       }
 

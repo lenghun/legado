@@ -92,6 +92,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 // 拍板：书名+作者双trim全等命中；无作者=异常数据同miss；搜索/探测任一步失败→移除；
 // 探测成功不自动关联（点选才addBook）；无bookUrl例外现场搜一次仅取bookUrl不校验。
 import { SwitchSourceManager, SourceOption, judgeRefreshSearch, REFRESH_CONCURRENCY_FOR_TEST, withTimeout, SOURCE_TIMEOUT_MS, hostOf, groupByHost } from '../../../entry/src/main/ets/common/SwitchSourceManager';
+import { splitPanelRows, STATUS_MISS, STATUS_PENDING } from '../../../entry/src/main/ets/common/SwitchPanelFlow';
 import { BookshelfManager, BookshelfItem } from '../../../entry/src/main/ets/common/BookshelfManager';
 import { BookSourceManager, BookSource } from '../../../entry/src/main/ets/common/BookSourceManager';
 import { BookItem, BookInfo, ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
@@ -1129,4 +1130,41 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       const buckets = groupByHost<string>(urls, (u: string): string => u);
       expect('http://b.com/1').assertEqual(buckets[0][0]);
     });
+  
+
+  describe('SwitchPanelFlowTest', () => {
+    function opt(url: string, st: string, cur: boolean, assoc: boolean): SourceOption {
+      return { url: url, name: url, isCurrent: cur, isAssociated: assoc,
+        status: st, chapterCount: -1, lastChapter: '' };
+    }
+
+    it('split_pending_rows_hidden_from_main_list', 0, () => {
+      const rows = splitPanelRows([opt('a', STATUS_PENDING, false, false), opt('b', '', false, false)]);
+      expect(1).assertEqual(rows.visible.length);   // 只显示已判定的 b
+      expect('b').assertEqual(rows.visible[0].url);
+    });
+
+    it('split_missed_rows_collapsed_by_default', 0, () => {
+      // 事故回归：190 个"本书未命中"不得糊满面板
+      const opts: SourceOption[] = [];
+      for (let i = 0; i < 190; i++) { opts.push(opt('m' + i, STATUS_MISS, false, false)); }
+      opts.push(opt('cur', '', true, true));
+      const rows = splitPanelRows(opts);
+      expect(1).assertEqual(rows.visible.length);   // 主列表只有当前源
+      expect(190).assertEqual(rows.missed.length);  // 未命中全进折叠区
+    });
+
+    it('split_includeMiss_expands_when_requested', 0, () => {
+      const opts = [opt('m1', STATUS_MISS, false, false), opt('h1', '', false, false)];
+      const rows = splitPanelRows(opts, true);
+      expect(2).assertEqual(rows.visible.length);
+      expect(0).assertEqual(rows.missed.length);
+    });
+
+    it('split_associated_rows_always_visible_even_if_missed', 0, () => {
+      const rows = splitPanelRows([opt('assoc', STATUS_MISS, false, true)]);
+      expect(1).assertEqual(rows.visible.length);
+      expect(0).assertEqual(rows.missed.length);
+    });
   });
+});
