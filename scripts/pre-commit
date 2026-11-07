@@ -31,24 +31,18 @@ fi
 # 与代码无关。因此编译检查失败时自动重试一次，重试仍失败才判死——避免把工程噪声当成代码错误。
 # 超时也放宽到 240s：冷缓存全量构建会明显超过 120s。
 build_once() {
-  # 2026-11-07：改用 bash 直调（与开发者手动构建完全一致）。
-  # 旧版走 PowerShell 拼 PATH（'E:\...;' + MSYS $PATH）偶发挑到别的 java → 签名报
-  # "keystore was created by a newer JDK version / Incorrect keystore password"，实测手动
-  # bash 构建 100% 成功、PowerShell 构建间歇失败，故统一为 bash。
+  # 2026-11-07（第二版）：编译校验**不做签名**。
+  # 根因实测：hvigor 的 SignHap 阶段在 stdin 不是 TTY 时（git hook / 代理调用 / 重定向）会报
+  #   "Init keystore failed / Incorrect keystore password"，即使密码与 JDK 都正确；
+  #   同一条命令在终端里手动跑 100% 成功。预提交只需要"能编译"，签名包由开发者本地出。
+  # 做法：跑 default@CompileArkTS（只编译 ArkTS，跳过打包与签名）。
   (
     export JAVA_HOME="E:/soft/DevEco Studio/jbr"
     export DEVECO_SDK_HOME="E:/soft/DevEco Studio/sdk"
     export PATH="$JAVA_HOME/bin:$PATH"
-    "$HVIGORW" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
-  ) > "$HVIGOR_LOG" 2>&1 &
-  local build_pid=$!
-  ( sleep "$TIMEOUT_SEC" && kill "$build_pid" 2>/dev/null && echo "[pre-commit] TIMEOUT: build exceeded ${TIMEOUT_SEC}s" ) &
-  local timer_pid=$!
-  wait "$build_pid"
-  local rc=$?
-  kill "$timer_pid" 2>/dev/null
-  wait "$timer_pid" 2>/dev/null
-  return $rc
+    "$HVIGORW" --mode module -p product=default -p buildMode=debug default@CompileArkTS --no-daemon
+  ) > "$HVIGOR_LOG" 2>&1
+  return $?
 }
 
 
@@ -90,7 +84,10 @@ fi
 # --- Slop scan ---
 # 2026-11-05：改用 pwd -W 拿 Windows 原生路径。此前 `pwd` 返回 /e/... 形式，
 # 传给原生 python.exe 会被拼成 E:\e\workspace\... 直接找不到脚本（实测门禁假失败）。
-REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+if [ -z "$REPO_ROOT" ]; then
+  REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+fi
 SCRIPT_DIR="$REPO_ROOT/scripts"
 case "$SCRIPT_DIR" in /*) SCRIPT_DIR="$(cd "$SCRIPT_DIR" && { pwd -W 2>/dev/null || pwd; })";; esac
 SLOP_SCAN="$SCRIPT_DIR/slop-scan.sh"

@@ -57,3 +57,6 @@ __pycache__/
 
 # gitnexus setup 生成的编辑器技能副本（本仓用 DSH，不需要）
 .claude/skills/gitnexus-*/
+
+# 旧版图工具缓存（graphify），已废弃
+/docs/graphify-out/
