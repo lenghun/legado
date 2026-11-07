@@ -283,7 +283,7 @@ class Compound {
   pseudos: string[] = []; // :nth-of-type(...) / :not(...) / :contains(...)
 }
 
-const SUPPORTED_PSEUDOS: string[] = ['nth-of-type', 'not', 'contains', 'first-child'];
+const SUPPORTED_PSEUDOS: string[] = ['nth-of-type', 'nth-child', 'not', 'contains', 'first-child', 'last-child', 'first-of-type', 'last-of-type'];
 
 function isSupportedSelector(sel: string): boolean {
   // 选择器不能以 '-' / 数字开头（旧引擎 querySelectorAll 会抛错 → 0 个匹配）
@@ -385,21 +385,27 @@ function typeIndex(node: DomNode): number {
   return idx;
 }
 
+
+/** an+b 形式匹配（n / 2n / 2n+1 / odd / even / 纯数字） */
+function matchAnPlusB(idx: number, arg: string): boolean {
+  const a0 = arg.replace(/\s+/g, '').toLowerCase();
+  if (a0 === 'odd') { return idx % 2 === 1; }
+  if (a0 === 'even') { return idx % 2 === 0; }
+  if (/^\d+$/.test(a0)) { return idx === parseInt(a0, 10); }
+  const m = a0.match(/^(-?\d*)n([+-]\d+)?$/);
+  if (m === null) { return false; }
+  const a = m[1] === '' || m[1] === '+' ? 1 : (m[1] === '-' ? -1 : parseInt(m[1], 10));
+  const b = m[2] === undefined ? 0 : parseInt(m[2], 10);
+  if (a === 0) { return idx === b; }
+  return idx >= b && (idx - b) % a === 0;
+}
+
 function matchPseudo(node: DomNode, pseudo: string): boolean {
   const open = pseudo.indexOf('(');
   const name = open < 0 ? pseudo : pseudo.substring(0, open);
   const arg = open < 0 ? '' : pseudo.substring(open + 1, pseudo.length - 1).trim();
   if (name === 'nth-of-type') {
-    const idx = typeIndex(node);
-    if (/^\d+$/.test(arg)) { return idx === parseInt(arg, 10); }
-    const m = arg.match(/^(\d*)n(?:\+\s*(\d+))?$/);
-    if (m !== null) {
-      const a = m[1] === '' ? 1 : parseInt(m[1], 10);
-      const b = m[2] === undefined ? 0 : parseInt(m[2], 10);
-      if (a === 0) { return idx === b; }
-      return idx >= b && (idx - b) % a === 0;
-    }
-    return false;
+    return matchAnPlusB(typeIndex(node), arg);
   }
   if (name === 'not') {
     const inner = parseCompound(arg);
@@ -408,9 +414,24 @@ function matchPseudo(node: DomNode, pseudo: string): boolean {
   if (name === 'contains') {
     return textContent(node).indexOf(arg) >= 0;
   }
-  if (name === 'first-child') {
+  if (name === 'first-child' || name === 'last-child') {
     const p = node.parent;
-    return p !== null && p.children.length > 0 && p.children[0] === node;
+    if (p === null || p.children.length === 0) { return false; }
+    return name === 'first-child' ? p.children[0] === node : p.children[p.children.length - 1] === node;
+  }
+  if (name === 'first-of-type' || name === 'last-of-type') {
+    const p = node.parent;
+    if (p === null) { return false; }
+    const same = p.children.filter((c: DomNode): boolean => c.tag === node.tag);
+    if (same.length === 0) { return false; }
+    return name === 'first-of-type' ? same[0] === node : same[same.length - 1] === node;
+  }
+  if (name === 'nth-child') {
+    // 2026-11-08：Legado 3.x 源大量使用 :nth-child(n)，旧实现直接判 0 命中 → 整条规则失败
+    const p = node.parent;
+    if (p === null) { return false; }
+    const idx = p.children.indexOf(node) + 1; // 1 基
+    return matchAnPlusB(idx, arg);
   }
   return false; // 未支持的伪类：与 querySelectorAll 抛错同效（匹配 0 个）
 }
@@ -701,6 +722,9 @@ export function applyRule(root: RuleRoot, ruleRaw: string): string {
 
   const segs = splitRegex(rule);
   let selector = segs[0];
+  // Legado 3.x 显式选择器前缀：@css: / @json: / @XPath: —— 我们只支持 css 与 json，剥掉前缀即可
+  if (selector.startsWith('@css:')) { selector = selector.substring(5).trim(); }
+  else if (selector.startsWith('@json:')) { selector = selector.substring(6).trim(); }
   let result = '';
 
   if (selector.indexOf('@css:') === 0) { selector = selector.substring(5).trim(); }
@@ -760,23 +784,129 @@ export function fullUrl(base: string, relative: string): string {
   return origin + '/' + relative;
 }
 
+
+/**
+ * 解析 searchUrl 的请求选项（Legado 里这一段经常不是严格 JSON）：
+ *   实测样例：`{"method":"POST","body":'keyword={{key}}&page={{page}}&size=10'}`
+ *   ——body 用单引号包裹，JSON.parse 直接抛错，旧实现回退成 GET+空 body，请求必然拿不到结果。
+ * 处理顺序：严格 JSON → 单引号/尾逗号归一后再试 → 正则兜底提取 method/body/charset。
+ */
+export function parseUrlOptions(text: string): Record<string, string> {
+  const raw: string = text.trim();
+  try {
+    const o = JSON.parse(raw) as Record<string, string>;
+    return o === null ? {} : o;
+  } catch (e) {
+    // 归一：单引号→双引号、去尾逗号
+    let fixed: string = raw.replace(/'/g, '"').replace(/,\s*([}\]])/g, '$1');
+    try {
+      const o2 = JSON.parse(fixed) as Record<string, string>;
+      return o2 === null ? {} : o2;
+    } catch (e2) {
+      // 正则兜底：只取我们真正要用的几个字段
+      const out: Record<string, string> = {};
+      const method = raw.match(/["']?method["']?\s*:\s*["']([A-Za-z]+)["']/);
+      if (method) { out['method'] = method[1]; }
+      const body = raw.match(/["']?body["']?\s*:\s*['"]([\s\S]*?)['"]\s*[,}]/);
+      if (body) { out['body'] = body[1]; }
+      const charset = raw.match(/["']?charset["']?\s*:\s*["']([\w-]+)["']/);
+      if (charset) { out['charset'] = charset[1]; }
+      return out;
+    }
+  }
+}
+
+/** 逐条 JSON 模板：{{$.field}} → 当前条目字段（Legado JSON 源的常见写法） */
+export function applyItemTemplate(text: string, item: Object): string {
+  if (!text || text.indexOf('{{$.') < 0) { return text; }
+  const obj = item as Record<string, Object>;
+  return text.replace(/\{\{\$\.([\w.]+)\}\}/g, (whole: string, path: string): string => {
+    let cur: Object = obj;
+    for (const seg of path.split('.')) {
+      if (cur === null || cur === undefined) { return whole; }
+      cur = (cur as Record<string, Object>)[seg];
+    }
+    return cur === null || cur === undefined ? whole : String(cur);
+  });
+}
+
 export interface SearchUrlParts {
   url: string;
   options: Record<string, string>;
 }
 
-/** 解析 searchUrl："url,{json}" 或纯 url；替换 {{key}}/{{page}} */
+/** 模板变量上下文（声明式替换用，不做 JS 求值） */
+export interface TemplateCtx {
+  key: string;
+  page: number;
+  baseUrl: string;
+}
+
+/** 取 host（含端口） */
+function hostOfUrl(u: string): string {
+  const m = u.match(/^https?:\/\/([^\/]+)/i);
+  return m ? m[1] : '';
+}
+
+/**
+ * 声明式模板替换：{{key}} / {{page}} / {{baseUrl}} / {{host}} / 常见转义函数 / page±N。
+ *
+ * 为什么必须有（2026-11-08 实测）：用户 522 源合集里 29.9% 只用 {{}} 模板（不写 JS），
+ * 但旧实现只认 `{{key}}` 与 `{{page}}` 两个字面量，`{{java.encodeURI(key)}}`、`{{page+1}}`、
+ * `{{baseUrl}}` 全部原样留在 URL 里 → 请求必然拿不到结果，源被判"不可用"。
+ * 这与"别的软件能搜出来"的差距高度相关（他们的 Legado 引擎求值这些模板）。
+ *
+ * 边界：只做声明式替换（字符串/整数运算/白名单转义函数），绝不 eval 任意 JS；
+ * 未识别的表达式原样保留，避免静默变成错误 URL。
+ */
+export function applyUrlTemplate(input: string, ctx: TemplateCtx, encodeKey: boolean = true): string {
+  if (!input || input.indexOf('{{') < 0) { return input; }
+  const host = hostOfUrl(ctx.baseUrl);
+  return input.replace(/\{\{([^{}]+)\}\}/g, (whole: string, exprRaw: string): string => {
+    const expr: string = exprRaw.trim();
+    if (expr === 'key') { return encodeKey ? encodeURIComponent(ctx.key) : ctx.key; }
+    if (expr === 'page') { return String(ctx.page); }
+    if (expr === 'baseUrl' || expr === 'baseURL') { return ctx.baseUrl; }
+    if (expr === 'host') { return host; }
+    if (expr === 'title' || expr === 'author' || expr === 'book.name' || expr === 'book.author') {
+      return encodeURIComponent(ctx.key); // 搜索阶段只有关键词可用
+    }
+    // page 算术：page+1 / page-1 / page*2
+    const arith = expr.match(/^page\s*([+\-*])\s*(\d+)$/);
+    if (arith) {
+      const n = parseInt(arith[2]);
+      const v = arith[1] === '+' ? ctx.page + n : (arith[1] === '-' ? ctx.page - n : ctx.page * n);
+      return String(v);
+    }
+    // 白名单转义函数（Legado 最常见写法）
+    const fn = expr.match(/^java\.(encodeURI|encodeURIComponent|base64Encode|base64Decode)\s*\(\s*(key|page|baseUrl)\s*\)$/);
+    if (fn) {
+      const arg: string = fn[2] === 'key' ? ctx.key : (fn[2] === 'page' ? String(ctx.page) : ctx.baseUrl);
+      if (fn[1] === 'encodeURI') { return encodeURI(arg); }
+      if (fn[1] === 'encodeURIComponent') { return encodeURIComponent(arg); }
+      // base64：ArkTS 无同步内置，保留原样（宁可失败也不猜）
+      return whole;
+    }
+    return whole; // 未识别：原样保留
+  });
+}
+
+/** 解析 searchUrl："url,{json}" 或纯 url；按 TemplateCtx 做声明式替换 */
 export function parseSearchUrl(searchUrl: string, key: string, page: number, baseUrl: string): SearchUrlParts {
   let url = searchUrl;
   let options: Record<string, string> = {};
   const commaIdx = searchUrl.indexOf(',{');
   if (commaIdx >= 0) {
     url = searchUrl.substring(0, commaIdx);
-    try { options = JSON.parse(searchUrl.substring(commaIdx + 1)) as Record<string, string>; } catch (e) { options = {}; }
+    options = parseUrlOptions(searchUrl.substring(commaIdx + 1));
   }
-  url = url.replace(/\{\{key\}\}/g, encodeURIComponent(key)).replace(/\{\{page\}\}/g, String(page));
+  const ctx: TemplateCtx = { key: key, page: page, baseUrl: baseUrl };
+  url = applyUrlTemplate(url, ctx, true);
   if (options['body'] !== undefined) {
-    options['body'] = options['body'].replace(/\{\{key\}\}/g, key).replace(/\{\{page\}\}/g, String(page));
+    options['body'] = applyUrlTemplate(options['body'], ctx, false);
+  }
+  if (options['headers'] !== undefined) {
+    options['headers'] = applyUrlTemplate(options['headers'], ctx, false);
   }
   if (!url.startsWith('http')) { url = fullUrl(baseUrl, url); }
   return { url: url, options: options };

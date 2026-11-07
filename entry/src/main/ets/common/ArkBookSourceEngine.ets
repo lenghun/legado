@@ -1,6 +1,6 @@
 import { BookItem, BookInfo, ChapterItem } from './BookSourceTypes';
 import {
-  DomNode, RuleRoot, applyRule, parseHtml, queryAll, fullUrl, parseSearchUrl, textContent, innerHtml, docTitle,
+  DomNode, RuleRoot, applyRule, parseHtml, queryAll, fullUrl, parseSearchUrl, applyItemTemplate, textContent, innerHtml, docTitle,
 } from './RuleEngineCore';
 import { httpFetch } from './HttpHelper';
 import { FileLogger } from './FileLogger';
@@ -144,8 +144,13 @@ export class ArkBookSourceEngine {
   }
 
   /** 按 bookList 规则选出条目（DOM 返回节点数组；JSON 返回对象数组） */
-  private selectItems(root: RuleRoot, listRule: string): RuleRoot[] {
-    if (listRule === undefined || listRule.length === 0) { return []; }
+  private selectItems(root: RuleRoot, listRuleRaw: string): RuleRoot[] {
+    if (listRuleRaw === undefined || listRuleRaw.length === 0) { return []; }
+    // Legado 3.x 列表规则可能带 @css:/@json: 前缀
+    let listRule: string = listRuleRaw.trim();
+    if (listRule.startsWith('@css:')) { listRule = listRule.substring(5).trim(); }
+    else if (listRule.startsWith('@json:')) { listRule = listRule.substring(6).trim(); }
+    if (listRule.length === 0) { return []; }
     if (root instanceof DomNode) {
       return this.selectNodes(root as DomNode, listRule) as RuleRoot[];
     }
@@ -235,7 +240,32 @@ export class ArkBookSourceEngine {
       const rec = node as Record<string, Object>;
       return walk(rec[t], idx + 1);
     };
-    if (deep) { return []; } // 深扫在条目选择上用不到（正文/字段才用）
+    if (deep) {
+      // 递归下降：$..list[*] —— 在整棵 JSON 里搜索任意层级的同名键，再按剩余 token 继续
+      const key: string = tokens.length > 0 ? tokens[0] : '';
+      const found: Object[] = [];
+      const scan = (node: Object): void => {
+        if (node === null || node === undefined) { return; }
+        if (Array.isArray(node)) {
+          for (const v of node as Object[]) { scan(v); }
+          return;
+        }
+        const rec = node as Record<string, Object>;
+        for (const k of Object.keys(rec)) {
+          const v = rec[k];
+          if (k === key) {
+            // 命中后把剩余 token 走完
+            let acc: Object[] = walk(v, 1);
+            for (const r of acc) {
+              if (Array.isArray(r)) { for (const x of r as Object[]) { found.push(x); } } else { found.push(r); }
+            }
+          }
+          scan(v);
+        }
+      };
+      scan(obj);
+      return found;
+    }
     // 命中的若是数组，展开成一批条目（bookList/chapterList 的常见形态）
     const res = walk(obj, 0);
     let out: Object[] = [];
@@ -262,13 +292,14 @@ export class ArkBookSourceEngine {
     const books: BookItem[] = [];
     for (const item of items) {
       const name = applyRule(item, rs.name === undefined ? '' : rs.name);
-      const href = applyRule(item, rs.bookUrl === undefined ? '' : rs.bookUrl);
+      // {{$.field}}：JSON 源常见写法（bookUrl="/api-info-{{$.tid}}-{{$.siteid}}"）
+      const href = applyItemTemplate(applyRule(item, rs.bookUrl === undefined ? '' : rs.bookUrl), item as Object);
       if (name.length === 0 || href.length === 0) { continue; }
       books.push({
         name: name,
         author: applyRule(item, rs.author === undefined ? '' : rs.author),
         bookUrl: fullUrl(base, href),
-        coverUrl: fullUrl(base, applyRule(item, rs.coverUrl === undefined ? '' : rs.coverUrl)),
+        coverUrl: fullUrl(base, applyItemTemplate(applyRule(item, rs.coverUrl === undefined ? '' : rs.coverUrl), item as Object)),
         intro: applyRule(item, rs.intro === undefined ? '' : rs.intro),
         lastChapter: applyRule(item, rs.lastChapter === undefined ? '' : rs.lastChapter),
         kind: applyRule(item, rs.kind === undefined ? '' : rs.kind),

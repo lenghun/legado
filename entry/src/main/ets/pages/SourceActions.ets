@@ -83,6 +83,7 @@ export async function doFileImport(
   setImportStatus: (s: string) => void,
   refreshSources: () => void,
   srcMgr: BookSourceManager,
+  onProgress: ((done: number, total: number) => void) | null = null,
 ): Promise<void> {
   try {
     const pickerOpt = new picker.DocumentSelectOptions();
@@ -118,7 +119,8 @@ export async function doFileImport(
     }
     setImportStatus(`正在校验 ${importedTotal} 个书源...`);
     srcMgr.checkSources(importedUrls, (done: number, removed: number, total: number) => {
-      setImportStatus(`正在校验 ${done}/${total}（已清除 ${removed}）`);
+      setImportStatus(`正在校验，已清除 ${removed} 个`);
+      if (onProgress) { onProgress(done, total); }
     }).then(() => {
       refreshSources();
       setImportStatus('');

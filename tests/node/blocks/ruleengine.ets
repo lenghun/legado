@@ -1,4 +1,4 @@
-import { parseHtml, applyRule, applyJsonPath, fullUrl, parseSearchUrl, textContent, innerHtml, queryAll, DomNode } from '../../../entry/src/main/ets/common/RuleEngineCore';
+import { parseHtml, applyRule, applyJsonPath, fullUrl, parseSearchUrl, applyUrlTemplate, textContent, innerHtml, queryAll, DomNode } from '../../../entry/src/main/ets/common/RuleEngineCore';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
 const HTML = '<html><body>'
@@ -111,4 +111,21 @@ describe('RuleEngineCore', () => {
     expect('POST').assertEqual(r.options['method']);
     expect('k=斗破').assertEqual(r.options['body']);
   });
+
+  it('apply_template_supports_encodeURI_baseUrl_pageArithmetic', 0, () => {
+    const ctx = { key: '斗破', page: 3, baseUrl: 'https://a.com' };
+    expect('https://a.com/s?k=' + encodeURIComponent('斗破')).assertEqual(applyUrlTemplate('https://a.com/s?k={{key}}', ctx));
+    expect('https://a.com/b?k=' + encodeURI('斗破') + '&h=a.com').assertEqual(applyUrlTemplate('https://a.com/b?k={{java.encodeURI(key)}}&h={{host}}', ctx));
+    expect('p=4').assertEqual(applyUrlTemplate('p={{page+1}}', ctx));
+    expect('{{unknown}}').assertEqual(applyUrlTemplate('{{unknown}}', ctx));
+  });
+
+  it('parse_search_url_tolerates_single_quoted_options', 0, () => {
+    const q = String.fromCharCode(39); // 单引号：Legado 源里常见的非严格 JSON 写法
+    const raw = 'https://a.com/api,{"method":"POST","body":' + q + 'keyword={{key}}&page={{page}}' + q + '}';
+    const r = parseSearchUrl(raw, '斗破', 2, 'https://a.com');
+    expect('POST').assertEqual(r.options['method']);
+    expect('keyword=斗破&page=2').assertEqual(r.options['body']);
+  });
+
 });

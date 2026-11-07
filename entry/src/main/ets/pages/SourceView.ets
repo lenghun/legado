@@ -20,6 +20,7 @@ export struct SourceView {
   @State batchMode: boolean = false; @State selectedUrls: string[] = [];
   @State networkImportUrl: string = ''; @State showImportInput: boolean = false;
   @State checkStatus: string = ''; @State importStatus: string = '';
+  @State importDone: number = 0; @State importTotal: number = 0;
   @State importing: boolean = false; @State statusBarInset: number = 36;
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
   /** 帮助弹窗（结构化说明，替代原文的一坨纯文本 Alert） */
@@ -55,7 +56,9 @@ export struct SourceView {
       (st: string): void => { this.importStatus = st; },
       (): void => { this.refreshSources(); },
       BookSourceManager.getInstance(),
+      (done: number, total: number): void => { this.importDone = done; this.importTotal = total; },
     );
+    this.importDone = 0; this.importTotal = 0;
   }
 
   private startNetworkImport(): void {
@@ -153,9 +156,20 @@ export struct SourceView {
         }.width('100%').padding(PAGE_PADDING)
       }
       if (this.importStatus) {
-        Row({ space: 8 }) { LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
-          Text(this.importStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
-        }.width('100%').padding(PAGE_PADDING)
+        Column({ space: 6 }) {
+          Row({ space: 8 }) {
+            LoadingProgress().width(18).height(18).color($r('app.color.accent_blue'))
+            Text(this.importStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.accent_blue')).layoutWeight(1)
+            if (this.importTotal > 0) {
+              Text(`${this.importDone}/${this.importTotal}`)
+                .fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_hint'))
+            }
+          }.width('100%').alignItems(VerticalAlign.Center)
+          if (this.importTotal > 0) {
+            Progress({ value: this.importDone, total: this.importTotal, type: ProgressType.Linear })
+              .width('100%').height(4).color($r('app.color.accent_blue'))
+          }
+        }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 6, bottom: 6 })
       }
 
       if (this.batchMode) {

@@ -337,7 +337,7 @@ export class BookSourceManager {
     onProgress?: (done: number, removed: number, total: number) => void): Promise<void> {
     if (urls.length === 0) { return; }
     const checkFn = (url: string): Promise<boolean> => this.checkSourceNoSave(url);
-    await this.checkAllSourcesWithPool(urls, CHECK_CONCURRENCY, checkFn,
+    await this.checkAllSourcesWithPool(urls, CHECK_CONCURRENCY * 2, checkFn,
       onProgress === undefined ? null : onProgress);
     this.saveNow();
     hilog.info(DOMAIN, TAG, 'Subset checked: %d urls', urls.length);
