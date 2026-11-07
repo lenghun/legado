@@ -56,12 +56,24 @@ export function makeSearchKey(name: string, author: string): string {
 export function sortResults(results: SearchResult[], keyword: string): SearchResult[] {
   logDiag(TAG, `[sort] keyword=${JSON.stringify(keyword)} in=${results.length}`);
   const arr = [...results];
-  // 两级排序：matchType升序（EQUAL>TAGS>CONTAINS>OTHER）→ sourceCount降序。
-  // JS sort为稳定排序：同matchType同sourceCount保持入参顺序。
+  const k: string = keyword.trim();
+  // 两级排序（2026-11-08 用户拍板）：
+  //   1) 书名 trim 后与搜索词**完全一致**的置顶（唯一的特权档）
+  //   2) 其余一律按 sourceCount 降序 —— TAGS/CONTAINS 不再享有中间优先级
+  //   3) 本地书不参与排名（恒后置且保序）：本地书只在书架，不进网络搜书结果
+  // JS sort 稳定：同档同源数保持入参顺序。
   arr.sort((a: SearchResult, b: SearchResult) => {
-    const ta = getMatchType(a.name, keyword);
-    const tb = getMatchType(b.name, keyword);
-    if (ta !== tb) return ta - tb;
+    if (a.isLocal !== b.isLocal) {
+      return a.isLocal ? 1 : -1;
+    }
+    if (a.isLocal && b.isLocal) {
+      return 0; // 两条本地书之间不比较（保序）
+    }
+    const ea: boolean = k.length > 0 && a.name.trim() === k;
+    const eb: boolean = k.length > 0 && b.name.trim() === k;
+    if (ea !== eb) {
+      return ea ? -1 : 1;
+    }
     return b.sourceCount - a.sourceCount;
   });
   // 诊断日志：排序出口前3条快照（ArkTS禁无类型字面量，逐条拼接）

@@ -63,7 +63,7 @@
 | `common/MemWatermark.ets` | 内存水位判定（纯函数） | 300 | 82 ✅ |
 | `common/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart） | 300 | 62 ✅ |
 | `common/TTSChunker.ets` | 分块 + speak 参数构建 + PCM 时长估算 | 300 | 62 ✅ |
-| `common/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 300 | 74 ✅ |
+| `common/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 300 | 86 ✅ |
 | `common/SourceParser.ets` | 书源代码解析（纯函数） | 300 | 64 ✅ |
 | `common/ChapterListLoader.ets` | 章节列表加载 + 自动换源回退 | 300 | 122 ✅ |
 | `common/ChapterLoader.ets` | 章节加载验证逻辑 | 300 | 44 ✅ |
@@ -101,7 +101,7 @@
 | `common/TTSListenerFactory.ets` | TTS 回调监听器装配（reqId 闸门 + 分派） | 300 | 123 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：78 个 `.ets` / 11101 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：78 个 `.ets` / 11113 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 
@@ -162,6 +162,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/BookSourceManager.ets`（349 行）——超 300 上限，存量豁免，解析层已部分外提（`SourceParser`）。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 

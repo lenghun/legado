@@ -54,17 +54,41 @@ describe('SearchSortTest', () => {
     expect(MatchType.TAGS).assertEqual(getMatchType('Harry Potter', 'Harry'));
   });
 
-  // 排序：equal 优先于 tags 优先于 contains，同级按 sourceCount 降序
-  it('sort_equal_before_tags_before_contains', 0, () => {
+  // 2026-11-08 新排序：只有"完全同名"置顶，其余一律按书源数降序（TAGS/CONTAINS 不再特权）
+  it('sort_exact_name_first_then_by_sourceCount', 0, () => {
     const results = [
-      { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
-      { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
-      { name: '斗破苍穹 外传', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
+      { name: '斗破苍穹全集', author: '', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
+      { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+      { name: '斗破苍穹 外传', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
     ];
     const sorted = sortResults(results, '斗破苍穹');
-    expect('斗破苍穹').assertEqual(sorted[0].name);
-    expect('斗破苍穹 外传').assertEqual(sorted[1].name);
-    expect('斗破苍穹全集').assertEqual(sorted[2].name);
+    expect('斗破苍穹').assertEqual(sorted[0].name);      // 完全同名 → 第 1，即使只有 1 个源
+    expect('斗破苍穹全集').assertEqual(sorted[1].name);   // 其余按源数：5 > 3
+    expect('斗破苍穹 外传').assertEqual(sorted[2].name);
+  });
+
+  it('sort_contains_not_privileged_over_sourceCount', 0, () => {
+    // CONTAINS（1 源）不得压过 OTHER（9 源）——旧逻辑会把它排前面
+    const results = [
+      { name: '我的斗破苍穹日记', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+      { name: '诸天万界', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 9, isLocal: false, chapterCount: -1 },
+    ];
+    const sorted = sortResults(results, '斗破苍穹');
+    expect('诸天万界').assertEqual(sorted[0].name);
+    expect('我的斗破苍穹日记').assertEqual(sorted[1].name);
+  });
+
+  it('sort_local_books_excluded_from_ranking', 0, () => {
+    // 本地书不参与排名：恒后置且保序（即便名字完全一致、源数更高也不抢位）
+    const results = [
+      { name: '斗破苍穹', author: '本地', bookUrl: 'local1', coverUrl: '', lastChapter: '', sourceCount: 99, isLocal: true, chapterCount: -1 },
+      { name: '斗破苍穹', author: '网文', bookUrl: 'net1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
+      { name: '斗破苍穹', author: '本地2', bookUrl: 'local2', coverUrl: '', lastChapter: '', sourceCount: 88, isLocal: true, chapterCount: -1 },
+    ];
+    const sorted = sortResults(results, '斗破苍穹');
+    expect('net1').assertEqual(sorted[0].bookUrl);   // 网络结果先
+    expect('local1').assertEqual(sorted[1].bookUrl); // 两条本地书保持入参顺序
+    expect('local2').assertEqual(sorted[2].bookUrl);
   });
 
   it('sort_same_matchType_by_sourceCount_desc', 0, () => {
