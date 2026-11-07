@@ -1,17 +1,17 @@
 # RCL hooks（最小 host 插件）
 
-> 只写 `apply`，不发布 bundle。启用后由 DSH 原生钩子执行，不新增任何自定义工具。
+> 与 DSH 真实契约对齐版（`tools/pre-execute(exec, next)` / `tools/post-execute(exec, result, next)`）。
+> **所有路径必须显式 `return next()`** —— 上一版 post-execute 忘了 return，导致每个工具调用都抛
+> `Cannot read properties of undefined (reading 'kind')`，把工具层锁死（2026-11-07 事故）。
 
 ## 作用
 
 | 钩子 | 行为 |
 |---|---|
-| `tools/pre-execute` | 改受管目录（`entry/src/main/ets`、`tests/node`、`scripts`）前，若本会话未读 `docs/context.md` → **deny**，提示先读 |
-| `tools/post-execute` | 结果里出现 `MUST NOT` / `禁止` / `回滚` / `事故` 等信号 → 发出 `rcl:adr-candidate` 事件（供上层落 `docs/adr/candidates/`） |
+| `tools/pre-execute` | 改受管目录（`entry/src/main/ets`、`tests/node`、`scripts`）前，若本会话未读 `docs/context.md` → `{kind:'deny'}`；其余一律 `next()` |
+| `tools/post-execute` | 结果含 `MUST NOT`/`禁止`/`回滚`/`事故` → emit `rcl:adr-candidate`（默认关闭，`captureAdr: true` 才注册） |
 
-## 启用（重启 DSH 生效）
-
-在 `~/.dsh/profiles/<profile>/cordis.patch.yml` 追加：
+## 启用（profile 追加后**重启 DSH**）
 
 ```yaml
 - insert:
@@ -20,6 +20,7 @@
       config:
         contextFile: 'docs/context.md'
         guardedDirs: ['entry/src/main/ets', 'tests/node', 'scripts']
+        captureAdr: false
 ```
 
 ## 验证
@@ -28,7 +29,13 @@
 2. `read` 一次 `docs/context.md`
 3. 再改同一文件 → 应放行
 
-## 备注
+## 干跑（不启动 DSH 就能验证）
 
-- 钩子名以你的 DSH 版本为准；不一致时只改 `index.js` 顶部的 `HOOK_PRE` / `HOOK_POST`
-- 纯文本降级：即使插件未启用，`docs/context.md` + `AGENTS.md` 铁律仍对 Agent 生效
+```bash
+node --check tools/rcl-hooks/index.js
+node /tmp/rcl_hooks_test2.mjs   # 8 项断言：deny/allow/会话隔离/post 返回/ADR 事件/空参数
+```
+
+## 回退
+
+profile 里删掉上面那段（或加 `disabled: true`）→ 重启。等效于"门禁不存在"，其余功能不受影响。
