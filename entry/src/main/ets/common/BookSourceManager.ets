@@ -332,6 +332,17 @@ export class BookSourceManager {
     hilog.info(DOMAIN, TAG, 'Pool check done: %d/%d, removed %d', doneCount, total, removedCount);
   }
 
+  /** 只检测指定 URL 集合（导入后只校验本次导入的源，不全量重扫 698 个） */
+  async checkSources(urls: string[],
+    onProgress?: (done: number, removed: number, total: number) => void): Promise<void> {
+    if (urls.length === 0) { return; }
+    const checkFn = (url: string): Promise<boolean> => this.checkSourceNoSave(url);
+    await this.checkAllSourcesWithPool(urls, CHECK_CONCURRENCY, checkFn,
+      onProgress === undefined ? null : onProgress);
+    this.saveNow();
+    hilog.info(DOMAIN, TAG, 'Subset checked: %d urls', urls.length);
+  }
+
   // 默认检测：20 并发全量源；无效源由 worker 内即时删除（见池注释）。
   async checkAllSources(onProgress?: (done: number, removed: number, total: number) => void): Promise<void> {
     const urls: string[] = [];

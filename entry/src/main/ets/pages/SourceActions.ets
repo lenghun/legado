@@ -93,6 +93,7 @@ export async function doFileImport(
     if (!uris || uris.length === 0) { return; }
     setImporting(true);
     let importedTotal = 0;
+    const importedUrls: string[] = [];
     for (const uri of uris) {
       setImportStatus(`读取文件 ${uri.split('/').pop() || ''} ...`);
       const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
@@ -104,6 +105,7 @@ export async function doFileImport(
       const result = await srcMgr.importFromText(text);
       if (result.sources.length > 0) {
         importedTotal += result.sources.length;
+        for (const ss of result.sources) { importedUrls.push(ss.url); }
         setImportStatus(`已导入 ${importedTotal} 个，正在校验...`);
       }
     }
@@ -115,7 +117,9 @@ export async function doFileImport(
       return;
     }
     setImportStatus(`正在校验 ${importedTotal} 个书源...`);
-    srcMgr.checkAllSources().then(() => {
+    srcMgr.checkSources(importedUrls, (done: number, removed: number, total: number) => {
+      setImportStatus(`正在校验 ${done}/${total}（已清除 ${removed}）`);
+    }).then(() => {
       refreshSources();
       setImportStatus('');
       showAlert('导入成功', `已从文件导入 ${importedTotal} 个书源`, '知道了', () => {});

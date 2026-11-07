@@ -103,8 +103,9 @@ export struct SourceView {
           .placeholderColor($r('app.color.text_hint'))
           .onChange((v: string) => { this.filterKeyword = v; this.applyFilter(); })
         Button('⋮', { type: ButtonType.Normal })
-          .width(MORE_BUTTON_WIDTH).height(BTN_UNIFORM_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
-          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+          .width(SEARCH_UNIFORM_HEIGHT).height(SEARCH_UNIFORM_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
+          .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary'))
+          .borderRadius(SEARCH_UNIFORM_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
 
@@ -177,7 +178,7 @@ export struct SourceView {
       }
 
       if (!this.batchMode) {
-        Text(`${this.allSources.length}个书源 · ${this.srcMgr.getEnabledCount()}个可用 · 长按删除`)
+        Text(`${this.allSources.length} 个书源 · 已启用 ${this.srcMgr.getEnabledCount()} 个 · 长按删除`)
           .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
           .padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
       }
@@ -209,15 +210,20 @@ export struct SourceView {
                       if (checked && !exists) { this.selectedUrls = [...this.selectedUrls, source.url]; }
                       else if (!checked && exists) { this.selectedUrls = this.selectedUrls.filter((u: string) => u !== source.url); }
                     }).margin({ right: 8 })
-                } else {
-                  // 状态点：三级文字层次，白色书源名→灰色地址→状态点
-                  Text(source.available ? '●' : '○').fontSize(TAG_FONT_SIZE)
-                    .fontColor(source.available ? $r('app.color.text_secondary') : $r('app.color.text_hint')).width(12)
                 }
-                Text(source.name).fontSize(SOURCE_NAME_FONT_SIZE).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+                Column({ space: 2 }) {
+                  Text(source.name).fontSize(SOURCE_NAME_FONT_SIZE)
+                    .fontColor(source.available ? $r('app.color.text_primary') : $r('app.color.text_hint'))
+                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  if (!source.available) {
+                    Text('失效').fontSize(TAG_SMALL_FONT_SIZE).fontColor($r('app.color.danger_red'))
+                  }
+                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+
                 if (!this.batchMode) {
                   Toggle({ type: ToggleType.Switch, isOn: source.enabled })
                     .onChange((on: boolean) => { this.srcMgr.toggleSource(source.url); this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); })
+                    .margin({ right: 0 })
                 }
               }
               .width('100%').height(52).padding({ left: PAGE_PADDING, right: PAGE_PADDING })
