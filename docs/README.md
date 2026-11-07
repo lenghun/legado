@@ -1,14 +1,14 @@
 # 开源听书 · 文档（L0）
 
-> **读者**：先读这里。**人读层只有 8 篇**；「代码怎么实现/谁调用谁」去查代码图谱（GitNexus），不写在文档里。
-> **最后核验**：2026-11-07 ｜ 代码图谱：3,861 节点 / 12,275 边（ADR-003）｜ 文档：29 篇
+> **读者**：先读这里。人读层 8 篇；「代码怎么实现/谁调用谁」查代码图谱（GitNexus），不写进文档。
+> **最后核验**：2026-11-07 ｜ 代码图谱 3,861 节点 / 12,275 边（ADR-003）｜ 文档 29 篇 / 约 4.6k 行
 
 ## 1. 这是什么（30 秒）
 
 HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 听书（后台/锁屏可播）→ 本地 TXT。
 核心链：`BookSourceEngine`(门面) → `ArkBookSourceEngine`(纯 ArkTS 规则引擎) → `TTSManager`(朗读) → `AVSessionManager`(后台/通知栏)。
 
-## 2. 三条阅读路径
+## 2. 阅读路径
 
 | 我要… | 读 |
 |---|---|
@@ -24,7 +24,7 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 
 | 路径 | 类型 | 一句话内容 |
 |------|------|------------|
-| `docs/context.md` | ? | Context：read-listen（开源听书） |
+| `docs/context.md` | 核心 | Context：read-listen（开源听书） |
 | `docs/adr/ADR-001-rule-engine-arkts.md` | ADR | ADR-001：书源规则引擎改为纯 ArkTS，不执行源脚本 |
 | `docs/adr/ADR-002-docs-strategy.md` | ADR | ADR-002：文档分层——少量人读 + 机器可读 |
 | `docs/adr/ADR-003-code-graph-arkts.md` | ADR | ADR-003：代码图谱接入 GitNexus，并为 ArkTS(.ets) 打扩展补丁 |
