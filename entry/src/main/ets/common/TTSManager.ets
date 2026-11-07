@@ -6,7 +6,8 @@ import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChu
 import { TTSState, TTSStateCallback } from './TTSTypes';
 import { FileLogger } from './FileLogger';
 import { describeProgress as describeProgressPure, progressBudgetMs as progressBudgetMsPure, ProgressReport } from './TTSProgressFlow';
-import { TtsState, dispatchCallback, shouldEnterStopping } from './TTSStateMachineFlow';
+import { TtsState, shouldEnterStopping } from './TTSStateMachineFlow';
+import { createTTSListener, ListenerHost } from './TTSListenerFactory';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
 export { TtsState as TtsMachineState } from './TTSStateMachineFlow';
@@ -32,38 +33,13 @@ const BG_PROACTIVE_REBUILD = false;
  // 单段合成失败重试上限（错误≠读完）
 
 /**
- * TTS播放状态机 v2.0.5 — 三状态机（IDLE/SPEAKING/STOPPING）+ 停稳协议。
+ * TTS 播放状态机：IDLE / SPEAKING / STOPPING + 停稳协议（设计见 docs/architecture/constraints.md §六）。
  *
- * 所有历史bug根因：新speak落在旧stop的余波窗口（日志实测11~50ms），
- * 余波里的假onComplete/假onStop打到新请求上 → 读两遍/读错段/跨章跳章。
- *
- * v2.0.5 方案：状态机吸收余波——
- * ```
- * IDLE      没在读。任何回调→忽略（天然免疫余波和引擎抽风）
- * SPEAKING  正在读。onComplete→推进读下一段；onStop→系统中断，重读targetChunk
- * STOPPING  刚发engine.stop()，余波窗口（STOP_SETTLE_MS超时守卫）。
- *           任何回调→忽略；onStop到达或超时→停稳→执行pendingAction→按需转SPEAKING
- * ```
- *
- * 停稳协议：所有"停+读"场景（翻页/跨章/锁屏恢复/暂停后恢复）统一走：
- *   1. state=STOPPING + 记pendingAction + engine.stop() + 起stopSettleTimer
- *   2. 余波回调全部忽略
- *   3. 停稳（onStop到或300ms超时）→ 执行pendingAction → pendingAction里有speak则转SPEAKING
- *
- * 状态:
- * - machineState: 状态机状态（IDLE/SPEAKING/STOPPING）
- * - isListening: 用户是否想听
- * - targetChunk: 当前该读哪段（-1为哨兵=待重读第0段）
- * - pendingAction: 停稳后要执行的动作（null=纯停）
- *
- * v2.0.4的readChunk内容标识对比和SPEAK_GUARD_MS时间戳守卫已被状态机取代，删除。
- * reqId检查保留为日志辅助（不再做跳过决策——状态机说了算）。
- *
- * startWatchdog引擎哑死守护（2026-10-26事故, _briefs/14_tts_rebuild.md）：
- * doSpeak后4秒无onStart（引擎回调链冻结）→ recreateEngine销毁重建 → 重读targetChunk；
- * 每段只重建1次，重建后仍哑则放弃自动恢复。独立旁路，不改3状态机转换。
- */
-export class TTSManager {
+ * 核心约束：
+ *  - 所有「停 +（可选）读」走 requestStopThen；余波在 STOPPING 窗口被吸收
+ *  - reqId 闸门：陈旧回调一律丢弃（监听器在 TTSListenerFactory）
+ *  - startWatchdog 4s 无 onStart → 重建引擎；每条恢复路径共用 rebuildThenReread
+ */export class TTSManager {
   private static instance: TTSManager | null = null;
   private engine: textToSpeech.TextToSpeechEngine | null = null;
   private chunks: string[] = [];
@@ -404,90 +380,53 @@ export class TTSManager {
    * 只用于日志取证（后台回来是否被误报为完成），不参与任何决策。
    */
   private describeProgress(reqId: string): string {
-    const chunkText = (this.targetChunk >= 0 && this.targetChunk < this.chunks.length) ? this.chunks[this.targetChunk] : '';
+    const txt = (this.targetChunk >= 0 && this.targetChunk < this.chunks.length) ? this.chunks[this.targetChunk] : '';
     const elapsed = this.lastChunkStartTs > 0 ? (Date.now() - this.lastChunkStartTs) : -1;
-    const report: ProgressReport = describeProgressPure({
-      reqId: reqId, chunk: this.targetChunk, totalChunks: this.chunks.length,
-      chars: chunkText.length, elapsedMs: elapsed, speed: this.speed,
-    });
-    const head: string = chunkText.substring(0, 16).replace(/\s+/g, '');
-    return `${report.line} head="${head}"`;
+    const r: ProgressReport = describeProgressPure({ reqId: reqId, chunk: this.targetChunk,
+      totalChunks: this.chunks.length, chars: txt.length, elapsedMs: elapsed, speed: this.speed });
+    return `${r.line} head="${txt.substring(0, 16).replace(/\s+/g, '')}"`;
   }
 
   private createListener(): textToSpeech.SpeakListener {
-    return {
-      onStart: (reqId: string, response: textToSpeech.StartResponse) => {
-        if (this.requestId !== '' && reqId !== this.requestId) {
-          // 旧请求的迟到 onStart 不能撤当前段看门狗/重置起算点
-          FileLogger.getInstance().log(TAG, `onStart ignored (stale reqId=${reqId} current=${this.requestId})`);
-          return;
-        }
-        this.disarmStartWatchdog(); // 引擎真活信号到达 → 撤除哑死守护
-        this.lastChunkStartTs = Date.now(); // 推进看门狗起算点：此刻起按字数预算判超时
-        FileLogger.getInstance().log(TAG, `onStart sr=${response.sampleRate} ${this.describeProgress(reqId)}`);
-        this.notifyState();
-      },
-      onComplete: (reqId: string, response: textToSpeech.CompleteResponse) => {
-        if (response.type === 0) { return; } // 合成完成，忽略
-        // 重建窗口内 requestId 为空 → 旧回调自然落到下面这道 ID 闸（不再单独判 rebuilding）
-        if (reqId !== this.requestId) {
-          // 2026-11-05 审计：旧请求的迟到完成不能算到当前段头上（此前只有 onError 有这层校验）
-          FileLogger.getInstance().log(TAG, `onComplete ignored (stale reqId=${reqId} current=${this.requestId})`);
-          return;
-        }
-        FileLogger.getInstance().logCritical(TAG, `onComplete type=1 state=${this.machineState} isListening=${this.isListening} ${this.describeProgress(reqId)}`);
-        const d = dispatchCallback(this.machineState, 'onComplete', this.isListening);
-        FileLogger.getInstance().logCritical(TAG, `onComplete → ${d.action} (${d.reason})`);
-        if (d.action === 'advance') {
-          // 事件溯源: 段落真读完推进（EV行，非状态变迁）
-          FileLogger.getInstance().logEvent('EV', 'advance', '', 'SYSTEM', 'advance',
-            `chunk=${this.targetChunk}/${this.chunks.length} reqId=${reqId}`);
-          this.onChunkComplete();
-        }
-        // ignore / settle(onComplete不触停稳——只有onStop或超时停稳)
-      },
-      onStop: (reqId: string, response: textToSpeech.StopResponse) => {
-        if (reqId !== this.requestId) {
-          // 2026-11-05 审计：旧请求的 onStop 不能打断当前段（真机实测会出现 -1 的 stop 打在 -2 的请求上）
-          FileLogger.getInstance().log(TAG, `onStop ignored (stale reqId=${reqId} current=${this.requestId})`);
-          return;
-        }
-        FileLogger.getInstance().logCritical(TAG, `onStop type=${response.type} state=${this.machineState} isListening=${this.isListening} currentReqId=${this.requestId} ${this.describeProgress(reqId)}`);
-        const d = dispatchCallback(this.machineState, 'onStop', this.isListening);
-        FileLogger.getInstance().logCritical(TAG, `onStop → ${d.action} (${d.reason})`);
-        if (d.action === 'replay') {
-          // SPEAKING态系统中断（锁屏/音频抢占）→ 停稳引擎再重读targetChunk，防重入
-          this.requestStopThen((): void => { this.speakTargetChunk(); }, `replay@${this.targetChunk}`);
-        } else if (d.action === 'settle') {
-          // STOPPING余波窗口收到onStop → 停稳，执行pendingAction
-          this.settleFromStopping('onStop');
-        }
-        // ignore（IDLE态）→ 不做任何事
-      },
-      onData: (_reqId: string, _audioData: ArrayBuffer, _response: textToSpeech.SynthesisResponse) => {},
-      onError: (reqId: string, errorCode: number, errorMessage: string) => {
-        FileLogger.getInstance().logCritical(TAG, `onError code=${errorCode} msg=${errorMessage} reqId=${reqId} state=${this.machineState}`);
-        if (this.machineState !== TtsState.SPEAKING) return; // 余波/空闲态的错误忽略
-        if (!this.isListening) return;
-        if (reqId !== this.requestId) {
-          // 2026-11-02审计A3：旧请求的迟到错误不能算到当前段头上
-          FileLogger.getInstance().log(TAG, `onError ignored (stale reqId=${reqId} current=${this.requestId})`);
-          return;
-        }
-        this.errorRetryCount++;
-        if (this.errorRetryCount <= MAX_ERROR_RETRY) {
-          // 2026-11-02审计A3：错误≠读完——旧行为直接 targetChunk++ 会把整段内容静默吞掉
-          FileLogger.getInstance().logCritical(TAG, `[onError] retry ${this.errorRetryCount}/${MAX_ERROR_RETRY} chunk=${this.targetChunk}/${this.chunks.length}`);
-          this.requestStopThen((): void => { this.speakTargetChunk(); }, `onErrorRetry@${this.targetChunk}`);
-          return;
-        }
-        // 连续失败：停稳+暂停+通知上层收尾，不再谎报播放中
-        FileLogger.getInstance().logCritical(TAG, `[onError] give up after ${MAX_ERROR_RETRY} retries chunk=${this.targetChunk}/${this.chunks.length} code=${errorCode}`);
-        this.errorRetryCount = 0;
-        this.pause();
-        if (this.abortCallback) { this.abortCallback(`合成失败 code=${errorCode}`); }
-      },
+    const host = new ListenerHost();
+    host.fRequestId = (): string => this.requestId;
+    host.fState = (): TtsState => this.machineState;
+    host.fIsListening = (): boolean => this.isListening;
+    host.fTargetChunk = (): number => this.targetChunk;
+    host.fTotalChunks = (): number => this.chunks.length;
+    host.fDescribe = (reqId: string): string => this.describeProgress(reqId);
+    host.fStartArrived = (): void => {
+      this.disarmStartWatchdog();          // 引擎真活信号到达 → 撤哑死守护
+      this.lastChunkStartTs = Date.now();  // 推进看门狗起算点
     };
+    host.fNotify = (): void => this.notifyState();
+    host.fAdvance = (reqId: string): void => {
+      FileLogger.getInstance().logEvent('EV', 'advance', '', 'SYSTEM', 'advance',
+        `chunk=${this.targetChunk}/${this.chunks.length} reqId=${reqId}`);
+      this.onChunkComplete();
+    };
+    host.fReplay = (): void => {
+      this.requestStopThen((): void => { this.speakTargetChunk(); }, `replay@${this.targetChunk}`);
+    };
+    host.fSettle = (trigger: string): void => this.settleFromStopping(trigger);
+    host.fSynthError = (reqId: string, code: number): void => this.handleSynthError(reqId, code);
+    return createTTSListener(host);
+  }
+
+  /** 合成失败：重试 ≤ MAX_ERROR_RETRY 次；超限则暂停并上报（错误 ≠ 读完，绝不静默跳段） */
+  private handleSynthError(reqId: string, code: number): void {
+    this.errorRetryCount++;
+    if (this.errorRetryCount <= MAX_ERROR_RETRY) {
+      FileLogger.getInstance().logCritical(TAG,
+        `[onError] retry ${this.errorRetryCount}/${MAX_ERROR_RETRY} chunk=${this.targetChunk}/${this.chunks.length}`);
+      this.requestStopThen((): void => { this.speakTargetChunk(); }, `onErrorRetry@${this.targetChunk}`);
+      return;
+    }
+    FileLogger.getInstance().logCritical(TAG,
+      `[onError] give up after ${MAX_ERROR_RETRY} retries chunk=${this.targetChunk}/${this.chunks.length} code=${code}`);
+    this.errorRetryCount = 0;
+    this.pause();
+    if (this.abortCallback) { this.abortCallback(`合成失败 code=${code}`); }
   }
 
   /**
@@ -594,14 +533,6 @@ export class TTSManager {
 
   /**
    * rebuildThenReread: 三条恢复路径（退后台 / 引擎哑死 / 推进看门狗二级）共用的
-   * 「重建引擎 → 等引擎就绪 → 重读当前段」实现，避免三份逻辑各自漂移。
-   *
-   * 单一判据：进入重建窗口时把 requestId 置空 —— 旧引擎的任何回调都因 ID 不匹配被丢弃，
-   * 不再依赖 rebuilding 标志做二次拦截（该标志只保留「重建期间推迟 speak」的职责）。
-   *
-   * @param reason  日志标识
-   * @param keepWatchdogReread 重读时是否置 isWatchdogReread（哑死路径要，避免重置重建预算）
-   * @returns 'reread' 已发起重读 / 'aborted' 用户已暂停或已翻段 / 'failed' 引擎没起来
    */
   private async rebuildThenReread(reason: string, keepWatchdogReread: boolean): Promise<string> {
     const reqIdBefore: string = this.requestId;
@@ -645,13 +576,8 @@ export class TTSManager {
   }
 
   /**
-   * onAppBackground: 退后台销毁重建TTS引擎并重读当前段（2026-10-28, _briefs/17_bgrebuild.md, 用户拍板）。
-   * 根治三病: 锁屏提前报完成(reqId正常但假complete)/迟到余波/引擎哑死 — 旧引擎连同其回调链整体废弃。
-   * 锚点=targetChunk不动: 重读当前段, 不跳段不重读整页; 旧v2.0.2"后退一格"补丁连根删除。
-   * isListening语义: 重建期间用户感知短暂静默, 引擎就绪后立即重读当前段。
-   * chunks/nextChunks/targetChunk/预读队列全不动 — 引擎只是喇叭, 内容SSOT不变。
-   */
-  async onAppBackground(): Promise<void> {
+   * onAppBackground：默认不重建引擎（ADR-004）；legacy 开关打开时才走"销毁重建+重读"。
+   */  async onAppBackground(): Promise<void> {
     const tStart: number = Date.now();
     if (!this.bgProactiveRebuild) {
       // 新策略：不动引擎，让系统 TTS 继续播（切后台不该有静默空档）

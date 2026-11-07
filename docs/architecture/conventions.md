@@ -14,7 +14,6 @@ docs/
 ├── adr/                   架构决策记录（accepted 生效；candidates/ 待审）
 ├── architecture/          人读契约层：overview / blackbox-capabilities / constraints /
 │                          conventions / dependencies+line-counts（后两者为脚本生成的现状快照）
-├── design/                过渡期白盒：02 数据流 / 03 状态机 / 11 TTS（图谱成熟后删）
 ├── usecases/              验收口径（M01–M11 + README）
 └── workflow/              研发流程（01 研发流程 / 11 质量门禁）
 tools/rcl-hooks/           DSH 原生钩子插件（编辑前必读 context.md + ADR 候选捕获）
@@ -37,17 +36,17 @@ tools/rcl-hooks/           DSH 原生钩子插件（编辑前必读 context.md +
 | design | 33 | 音频架构审核为过程性报告，结论已进 `blackbox-capabilities.md` BB-01 | 不补 |
 | design | 00 | 系统总览与里程碑属过程性内容，现状由 `architecture/overview.md` + `docs/README.md` 承担 | 不补 |
 | design | 01 | 架构设计各节均已迁入 `architecture/`，原文件只剩指针 | 不补 |
-| design | 24 | 内容标识驱动（targetChunk 单真相）并入 `design/11-语音听书引擎.md` §12 | 不补 |
-| design | 25 | 状态机 v2 并入 `design/11-语音听书引擎.md` §3 | 不补 |
-| design | 28 | 跨页后退审计为过程性报告，结论已并入 `design/11` §5 | 不补 |
-| design | 21 | 听书交互规则并入 `design/11-语音听书引擎.md` §13 | 不补 |
+| design | 24 | 内容标识驱动（targetChunk 单真相）并入 `architecture/constraints.md` §六 §12 | 不补 |
+| design | 25 | 状态机 v2 并入 `architecture/constraints.md` §六 §3 | 不补 |
+| design | 28 | 跨页后退审计为过程性报告，结论已并入 `architecture/constraints.md` §六 §5 | 不补 |
+| design | 21 | 听书交互规则并入 `architecture/constraints.md` §六 §13 | 不补 |
 | design | 29 | 书源检测清除方案为提案（已实施），现行为见 `design/09-书源管理.md` | 不补 |
 | design | 30 | 换源当日任务缓存并入 `design/09-书源管理.md` 三链路一节 | 不补 |
 | design | 31 | 搜书换源最终架构并入 `design/09-书源管理.md` 三链路一节 | 不补 |
 | design | 06 | 书架与搜索：搜书管线见 `design/09`，书架/位置见 `design/13-书架与位置管理.md` | 不补 |
-| design | 22 | 播放状态机并入 `design/11-语音听书引擎.md` §3（白盒单篇） | 不补 |
-| design | 23 | TTS 调用路径清单并入 `design/11-语音听书引擎.md` §11 检查清单 | 不补 |
-| design | 26 | 哑死重建并入 `design/11-语音听书引擎.md` §5（恢复路径） | 不补 |
+| design | 22 | 播放状态机并入 `architecture/constraints.md` §六 §3（白盒单篇） | 不补 |
+| design | 23 | TTS 调用路径清单并入 `architecture/constraints.md` §六 §11 检查清单 | 不补 |
+| design | 26 | 哑死重建并入 `architecture/constraints.md` §六 §5（恢复路径） | 不补 |
 | workflow | 06 | 代码图谱规则已由 `dependencies.md` 与 depcruise 配置承接 | 不补 |
 | workflow | 10 | AI 代码质量检查规则并入 `workflow/11-质量门禁.md` | 不补 |
 | workflow | 12 | SkillHub 流程为外部工具约定，仓库不再维护 | 不补 |
@@ -58,6 +57,7 @@ tools/rcl-hooks/           DSH 原生钩子插件（编辑前必读 context.md +
 | design | 04,07,08,09,10,13,14,15,16,17,18,20 | 模块实现手册按 ADR-002 退役（改由图谱回答） | 不补 |
 | design | 34 | L4 规则引擎迁移记录改写为 `docs/adr/ADR-001-rule-engine-arkts.md` | 不补 |
 | design | 35,36,37,38,39,40,41 | 拆页产物随模块手册一并退役 | 不补 |
+| design | 02,03,11 | 数据流/状态机/TTS 白盒并入 `architecture/overview.md` §8/§9 与 `constraints.md` §六，`docs/design/` 目录整体退役 | 不补 |
 | workflow | 02,03,04,05,07,08,09,17 | 流程细节并入 `workflow/01-研发流程.md` 与 `workflow/11-质量门禁.md` | 不补 |
 
 ## 3. 命名白名单（**豁免孤岛/命名检查**）

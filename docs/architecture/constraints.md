@@ -182,3 +182,24 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 - 唯一色彩/尺寸常量入口：`common/StyleSpec.ets`（63 个在用常量）
 - 禁止在组件里写字面颜色/尺寸；需要新值时先加进 StyleSpec 再引用
 - 死常量判定：除 StyleSpec 自身外全工程零引用 → 删除
+
+### 六点五、TTS 恢复路径与常量
+
+| 触发 | 处理 | 代码 |
+|---|---|---|
+| 退后台（默认） | **不重建**，系统 TTS 继续播；只置 `bgSuspended`（ADR-004） | `onAppBackground` |
+| 回前台 | 仅当“该播没播”时补一次续读；SPEAKING 不打扰 | `onAppForeground` |
+| 引擎哑死（doSpeak 后 4s 无 onStart） | 重建引擎 → 重读当前段，每段最多 1 次 | `startWatchdog` |
+| 进度停滞（5s 巡检无推进） | 分级：先重读，再重建，最后放弃并上报 | `checkProgress` |
+
+| 常量 | 值 | 含义 |
+|---|---|---|
+| `MAX_CHUNK_LENGTH` | 8000 | 单 chunk 字符上限 |
+| `STOP_SETTLE_MS` | 300 | 停稳窗口 |
+| `REBUILD_SETTLE_MS` | 200 | 重建后等待余波 |
+| `START_WATCHDOG_MS` | 4000 | 哑死判定 |
+| `PROGRESS_CHECK_MS` | 5000 | 推进巡检周期 |
+| `PROGRESS_MIN_BUDGET_MS` | 60000 | 推进预算下限 |
+| `MAX_ERROR_RETRY` | 2 | 单段合成失败重试上限 |
+
+监听器实现已外提到 `TTSListenerFactory.ets`（reqId 闸门 + 回调分派），`TTSManager` 只保留状态机/重建/看门狗。

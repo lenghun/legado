@@ -42,9 +42,9 @@
 |---|---|---|
 | `onStart` 到达耗时（正常） | < 200ms（4s 哑死守护 = 30 倍余量） | 【文档二手】「日志全量佐证」 |
 | `onComplete` 语义 | `type=0` 合成完成（忽略）／`type=1` 朗读完成（推进） | 【代码实测】`TTSManager.ets:409-410` + SDK d.ts |
-| 段间间隙 | ~80ms（`onComplete(type=1)` → 下一 `onStart`） | 【文档二手】`design/11` §3.1 |
-| `onComplete(type=1)` 偶发早触发 | 13ms（应为数秒） | 【文档二手】`design/11` §4-3 |
-| 锁屏冻结时 `onStop` 到达 | `onComplete` 之后 < 5ms | 【文档二手】`design/11` §4.1 |
+| 段间间隙 | ~80ms（`onComplete(type=1)` → 下一 `onStart`） | 【文档二手】`architecture/constraints.md` §六 §3.1 |
+| `onComplete(type=1)` 偶发早触发 | 13ms（应为数秒） | 【文档二手】`architecture/constraints.md` §六 §4-3 |
+| 锁屏冻结时 `onStop` 到达 | `onComplete` 之后 < 5ms | 【文档二手】`architecture/constraints.md` §六 §4.1 |
 | 停稳余波窗口（假回调落点） | 11~50ms | 【代码实测】`TTSManager.ets:28`（RCA 结论） |
 | 引擎哑死（回调链冻结） | 死寂 **14 秒**，重发 `speak` 连 `onStart` 都没有 | 【文档二手】（22:19:15.775→22:19:26） |
 | 单 chunk 上限 | 8000 字 | 【代码实测】`TTSManager.ets:15` |
@@ -61,7 +61,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 ```
 日志通道：DOMAIN `0x9902`（`TTSManager.ets:14`）；结构化行 `[ST] HH:MM:SS.mmm | FROM→TO | src=SYSTEM cause=... | ctx`、`[EV] ... | 事件名 | ctx`（`FileLogger.ets:12-22`；DUCK/UNDUCK 在 `AudioInterruptHandler.ets:101/115`）。设备原始日志**不入库**，事故后须现场 hdc 抓。
 
-**⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/design/11-语音听书引擎.md`｜`docs/design/11-语音听书引擎.md`｜`docs/design/11-语音听书引擎.md`｜`docs/design/11-语音听书引擎.md`｜｜｜｜｜`tests/node/ttsmanager.test.mjs` → `tests/node/blocks/ttsmanager.ets`
+**⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜｜｜｜｜`tests/node/ttsmanager.test.mjs` → `tests/node/blocks/ttsmanager.ets`
 
 **⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（常量/回调/两级看门狗接线全部命中）+ 文档交叉；**未真机复测引擎时序**（设备依赖，属测试执行范围）。
 

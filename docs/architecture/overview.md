@@ -132,3 +132,26 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | **实测 0 条违例**，但 `pages-not-import-engines` 用 `pathNot` 豁免了 7 个文件；豁免即存量债 | `npx dependency-cruiser …` → `✔ no dependency violations found (74 modules)`；`.dependency-cruiser.cjs:12` |
 
 > 结论：文档里的「实测确认」四个字不构成免检理由。凡是涉及系统边界或播放链路的结论，必须能在 `entry/src/main/ets/**` 找到当前代码行号，否则按「待核」处理并写进本节。
+
+## 8. 七条主链路（用户动作 → 模块协作）
+
+| 编号 | 链路 | 入口 | 出口 | 涉及模块 |
+|---|---|---|---|---|
+| F1 | 搜索 | `BookshelfActions.doSearch` | 结果列表 | `BookSourceEngine`→`ArkBookSourceEngine`、`SearchSort`、`BookshelfManager` |
+| F2 | 导入本地 TXT | `BookshelfActions` 选文件 | 书架出现新书 | `TxtParser`、`LocalBookManager`、`BookshelfManager` |
+| F3 | 阅读加载 | `ReaderPage.aboutToAppear`/翻章 | 页面渲染 | `BookSourceEngine`、`ContentCache`、`Pagination` |
+| F4 | TTS 播放 | `ReaderPage.togglePlay` | 系统 TTS 出声 | `TTSManager`、`TTSChunker`、`AVSessionManager` |
+| F5 | 换源 | `ReaderPage` 换源面板 | 新源内容 | `SwitchSourceManager`、`BookSourceEngine`、`BookshelfManager` |
+| F6 | 后台播放 | `AVSessionManager.setPlaying(true)` | 通知栏 + 后台 | `AVSessionManager`、`AVSessionBg`、`TTSManager` |
+| F7 | 位置保存/恢复 | `aboutToAppear`/`aboutToDisappear` | `BookshelfManager` 持久化 | `BookshelfManager`、`Storage` |
+
+## 9. 四台状态机
+
+| 编号 | 状态机 | 宿主 | 状态集 | 关键迁移 |
+|---|---|---|---|---|
+| S1 | TTS 引擎 | `TTSManager` | `IDLE / SPEAKING / STOPPING` | `speak`/`pause`/`stopOnly`/停稳协议（细则见 `constraints.md` §六） |
+| S2 | 阅读页 | `ReaderPage` | `loading → ready → playing → flipping` | `loadContent`/`togglePlay`/`handlePageComplete` |
+| S3 | 搜索 | `BookshelfView` | `idle → searching → done` | `doSearch`/批次完成/flush |
+| S4 | 睡眠定时 | `ReaderPage` | `0→30→60→90→120→-1→0` | `toggleSleepTimer`（纯函数 `sleepTimerNextState`） |
+
+协作：S3 开书 → S2 主控；S2 `togglePlay` → S1（回调回报，不反向调用）；S2 `loadContent` → S4 影响自动连播。

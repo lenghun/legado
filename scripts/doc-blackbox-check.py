@@ -146,7 +146,7 @@ def main():
     evidence = [
         "docs/architecture/blackbox-capabilities.md",
         "docs/architecture/constraints.md",
-        "docs/design/11-语音听书引擎.md",
+        "docs/architecture/constraints.md",
         "docs/adr/ADR-001-rule-engine-arkts.md",
         "docs/adr/ADR-001-rule-engine-arkts.md",
         "docs/reference/bridge-engine.html",
@@ -168,7 +168,7 @@ def main():
     grep_q("S1 playType:1", "'playType': 1", f"{ETS}/common/TTSChunker.ets")
     grep_q("S2 哑死守护 4000ms", "START_WATCHDOG_MS = 4000", f"{ETS}/common/TTSManager.ets")
     grep_q("S3 停稳窗口 300ms", "STOP_SETTLE_MS = 300", f"{ETS}/common/TTSManager.ets")
-    grep_q("S4 onComplete type=0 语义", "response.type === 0", f"{ETS}/common/TTSManager.ets")
+    grep_q("S4 onComplete type=0 语义", "response.type === 0", f"{ETS}/common/TTSListenerFactory.ets")
     grep_q("S6 推进看门狗", "this.checkProgress()", f"{ETS}/common/TTSManager.ets")
     grep_q("触点 createSystemEngine(online:1)", "online: 1", f"{ETS}/common/TTSManager.ets")
     grep_q("触点 两级看门狗 arm", "armProgressWatchdog()", f"{ETS}/common/TTSManager.ets")

@@ -1,7 +1,7 @@
 # 开源听书 · 文档（L0）
 
 > **读者**：先读这里。人读层 8 篇；「代码怎么实现/谁调用谁」查代码图谱（GitNexus），不写进文档。
-> **最后核验**：2026-11-07 ｜ 代码图谱 3,861 节点 / 12,275 边（ADR-003）｜ 文档 29 篇 / 约 4.6k 行
+> **最后核验**：2026-11-07 ｜ 代码图谱 3,861 节点 / 12,275 边（ADR-003）｜ 文档 26 篇
 
 ## 1. 这是什么（30 秒）
 
@@ -13,14 +13,14 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | 我要… | 读 |
 |---|---|
 | 动代码前先知道什么不能违反 | [`context.md`](context.md) → [`architecture/constraints.md`](architecture/constraints.md) |
-| 搞懂整体怎么跑 | [`architecture/overview.md`](architecture/overview.md) |
+| 搞懂整体怎么跑（含 7 条主链路 / 4 台状态机） | [`architecture/overview.md`](architecture/overview.md) |
 | 查某个函数的调用者/影响面 | **代码图谱**：`gitnexus` MCP（`context` / `impact`），见 ADR-003 |
 | 查外部依赖（TTS/AVSession/内存/编码）的坑 | [`architecture/blackbox-capabilities.md`](architecture/blackbox-capabilities.md) |
 | 查“为什么这么设计” | [`adr/`](adr/README.md) |
 | 查验收口径 | `usecases/` + 测试代码 |
 | 跑门禁/提交 | [`workflow/11-质量门禁.md`](workflow/11-质量门禁.md) |
 
-## 3. 文档清单（29 篇）
+## 3. 文档清单（26 篇）
 
 | 路径 | 类型 | 一句话内容 |
 |------|------|------------|
@@ -36,9 +36,6 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | `docs/architecture/dependencies.md` | 架构 | 依赖规则与不变量（dependencies） |
 | `docs/architecture/line-counts.md` | 架构 | 行数表（line-counts） |
 | `docs/architecture/overview.md` | 架构 | 架构总览（overview） |
-| `docs/design/02-数据流.md` | 设计(过渡) | 02 — 关键数据流（白盒） |
-| `docs/design/03-状态机.md` | 设计(过渡) | 03 — 状态机总览（白盒） |
-| `docs/design/11-语音听书引擎.md` | 设计(过渡) | 11 — 语音听书引擎（白盒） |
 | `docs/usecases/M01-导入搜索.md` | 验收 | M01 导入与搜索 — 用例文档（A01-A21） |
 | `docs/usecases/M02-阅读翻页.md` | 验收 | M02 阅读翻页 — 用例文档（B01-B15） |
 | `docs/usecases/M03-听书播放.md` | 验收 | M03 听书播放 — 用例文档（C01-C20） |
