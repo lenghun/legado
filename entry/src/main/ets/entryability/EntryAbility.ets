@@ -120,9 +120,11 @@ export default class EntryAbility extends UIAbility {
     // 注意: 当前无"回前台自动恢复播放"逻辑（不改播放流程），实际恢复路径是焦点RESUME→interrupt_Resume(ST已接线)；
     // 故此处只记EV不记PAUSED_*→PLAYING，防止时间线出现无真实迁移的ST行。fg维度由本EV推算。
     const fgTts = TTSManager.getInstance();
+    // 2026-11-07：退后台不再主动重建引擎（BG_PROACTIVE_REBUILD=false），回前台只需在"该播没播"时续读一次
+    fgTts.onAppForeground();
     FileLogger.getInstance().logEvent('EV', 'onForeground', '', 'LIFECYCLE', 'onForeground',
       `isListening=${fgTts.isCurrentlyListening()} chunk=${fgTts.getCurrentChunk()}/${fgTts.getTotalChunks()}`);
-    // 回前台健康检查已删（20号, 2026-10-30用户拍板）：退后台已销毁重建引擎(17号)，回前台无需再检；引擎真哑由 startWatchdog(14号) 兜底
+    // 回前台续读：新增 onAppForeground（退后台不重建后，仅在"该播没播"时补一次；引擎真哑仍由 startWatchdog 兜底）
   }
 
   onBackground(): void {

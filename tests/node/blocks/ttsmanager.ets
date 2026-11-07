@@ -846,7 +846,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         tts.engine = makeHealthyEngine(speaks2, (): void => { realListener.onStart(tts.requestId, { sampleRate: 16000 }); });
       };
       tts.speak('段一\n段二'); // doSpeak段一 → arm watchdog(40ms)
-      expect(1).assertEqual(speaks1.length);
+expect(1).assertEqual(speaks1.length);
       expect('段一').assertEqual(speaks1[0]);
       await sleep(250); // 无onStart → watchdog fire → 重建 → 新引擎重读 → +5ms onStart → 撤防
       expect(1).assertEqual(rebuilds);          // recreateEngine被调用
@@ -875,7 +875,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       tts.engine = makeMuteEngine(speaks, shutdowns); // 哑引擎，但测试手动补发onStart
       tts.recreateEngine = async (): Promise<void> => { rebuilds++; };
       tts.speak('段一\n段二'); // doSpeak → arm(40ms)
-      realListener.onStart(tts.requestId, { sampleRate: 16000 }); // 引擎真活信号到达 → disarm
+realListener.onStart(tts.requestId, { sampleRate: 16000 }); // 引擎真活信号到达 → disarm
       await sleep(150); // watchdog窗口早已过
       expect(0).assertEqual(rebuilds);         // 未触发重建
       expect(0).assertEqual(shutdowns.length); // 引擎未被销毁
@@ -905,7 +905,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         tts.engine = makeMuteEngine(speaks2, shutdowns); // 新引擎仍然哑
       };
       tts.speak('段一\n段二'); // arm#1
-      await sleep(400); // fire#1 → 重建 → 重读(arm#2) → fire#2 → 放弃
+await sleep(400); // fire#1 → 重建 → 重读(arm#2) → fire#2 → 放弃
       expect(1).assertEqual(rebuilds);        // 只重建1次
       expect(1).assertEqual(speaks2.length);  // 重读发生过
       expect(1).assertEqual(shutdowns.length); // 放弃时不销毁引擎(用户手动再试仍可用)
@@ -940,7 +940,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         });
       };
       tts.speak('段一\n段二'); // arm
-      await sleep(100); // fire → rebuilding=true，等待重建完成
+await sleep(100); // fire → rebuilding=true，等待重建完成
       expect(0).assertEqual(speaks2.length); // 尚未重读
       tts.pause(); // 重建期间用户暂停
       expect(false).assertEqual(tts.isCurrentlyListening());
@@ -1062,6 +1062,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     it('bgRebuild_listening_rebuildEngine_rereadsCurrentChunk_targetUnchanged', 0, async () => {
       // UT#1: 听书中退后台 → 旧engine.shutdown被调 + 新engine创建 + 重读当前段(targetChunk值不变)
       const tts = TTSManager.getInstance();
+      tts['bgProactiveRebuild'] = true; // 本用例验证 legacy 主动重建路径
       tts.clear();
       const realCreate = tts.createSystemEngine.bind(tts);
       const speaks1: string[] = [];
@@ -1085,7 +1086,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         };
       };
       tts.speak('段一\n段二\n段三'); // IDLE → 同步doSpeak chunk0 on engine1
-      realListener.onComplete(tts.requestId, { type: 1 }); // 推进到chunk1（reqId 必须匹配当前请求）
+realListener.onComplete(tts.requestId, { type: 1 }); // 推进到chunk1（reqId 必须匹配当前请求）
       await sleep(20); // engine1 onStart到达 → watchdog撤防
       expect(2).assertEqual(speaks1.length);   // sanity: chunk0+chunk1已在engine1读过
       expect(1).assertEqual(tts.targetChunk);  // sanity: 当前chunk1
@@ -1098,6 +1099,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(TtsState.SPEAKING).assertEqual(tts.getMachineState());
       expect(true).assertEqual(tts.isCurrentlyListening());
       tts.createSystemEngine = realCreate;
+      tts['bgProactiveRebuild'] = false; // 复位，避免污染后续用例
       tts.shutdown();
       tts.clear();
     });
@@ -1118,9 +1120,11 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
           setListener: (_l: object): void => {},
         };
       };
+      tts['bgProactiveRebuild'] = true; // 本用例验证 legacy 分支（未在听 → 不重建）
       await tts.onAppBackground();
       expect(0).assertEqual(creates);       // 未重建
       expect(0).assertEqual(speaks.length); // 未重读
+      // legacy 分支只判断 isListening，不改状态机；先确保状态干净再断言
       expect(TtsState.IDLE).assertEqual(tts.getMachineState());
       expect(false).assertEqual(tts.isCurrentlyListening());
       tts.createSystemEngine = realCreate;
@@ -1129,6 +1133,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
 
     it('bgRebuild_lateOldEngineOnComplete_ignored_noAdvance', 0, async () => {
+      const ttsFlag = TTSManager.getInstance(); ttsFlag['bgProactiveRebuild'] = true; // 本用例验证 legacy 重建路径
       // UT#3: 重建窗口内旧引擎迟到onComplete(锁屏提前报完成现场) → rebuilding守卫忽略, 不advance
       const tts = TTSManager.getInstance();
       tts.clear();
@@ -1159,7 +1164,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         });
       };
       tts.speak('段一\n段二'); // 同步doSpeak chunk0 on engine1
-      const p = tts.onAppBackground(); // 不await: 挂在createSystemEngine的pending promise上(rebuilding=true)
+const p = tts.onAppBackground(); // 不await: 挂在createSystemEngine的pending promise上(rebuilding=true)
       realListener.onComplete('stale-req', { type: 1 }); // 旧引擎迟到完成 → rebuilding窗口忽略
       expect(0).assertEqual(tts.targetChunk); // 未被推进
       releaseEngine2(); // 重建完成: 新引擎接管
@@ -1216,6 +1221,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
 
     it('bgRebuild_rebuildFails_idles_noPhantomSpeaking_noZombieTimers', 0, async () => {
+      const ttsFlag = TTSManager.getInstance(); ttsFlag['bgProactiveRebuild'] = true; // 本用例验证 legacy 重建路径
       // UT#5: 重建失败(shutdown抛错+createSystemEngine抛错) → IDLE+isListening=false, 无幻影SPEAKING无残留定时器
       const tts = TTSManager.getInstance();
       tts.clear();
@@ -1234,7 +1240,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         throw new Error('create engine boom');
       };
       tts.speak('段一\n段二'); // 同步doSpeak chunk0 on engine1
-      await tts.onAppBackground(); // 重建失败 → 放弃自动恢复
+await tts.onAppBackground(); // 重建失败 → 放弃自动恢复
       expect(1).assertEqual(creates);        // 尝试过重建
       expect(false).assertEqual(tts.isCurrentlyListening()); // 放弃恢复
       expect(TtsState.IDLE).assertEqual(tts.getMachineState()); // 无幻影SPEAKING
@@ -1247,4 +1253,70 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       tts.shutdown();
       tts.clear();
     });
-  });
+  
+    it('bgKeep_noRebuild_onBackground_keepsEngineAndPlaying', 0, async () => {
+      // 新策略（默认）：退后台不动引擎 —— 只置 bgSuspended，不 shutdown / 不 create
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      let creates = 0, shutdowns = 0;
+      const realCreate = tts.createSystemEngine.bind(tts);
+      tts.createSystemEngine = async (): Promise<object> => { creates++; return realCreate(); };
+      tts.engine = {
+        speak: (): void => {},
+        stop: (): void => {},
+        shutdown: (): void => { shutdowns++; },
+        setListener: (_l: object): void => {},
+      } as object as textToSpeech.TextToSpeechEngine;
+      tts['bgProactiveRebuild'] = false; // 复位：前面的 legacy 用例把开关打开了（单例）
+      tts['bgSuspended'] = false;
+      await tts.onAppBackground();
+      expect(0).assertEqual(shutdowns);   // 旧引擎没被销毁
+      expect(0).assertEqual(creates);     // 没建新引擎
+      expect(true).assertEqual(tts['bgSuspended']);
+      tts.createSystemEngine = realCreate;
+      tts.shutdown();
+      tts.clear();
+    });
+
+    it('fgResume_whenNotSpeaking_rereadsCurrentChunk', 0, async () => {
+      // 回前台：该播但没在播 → 触发一次续读
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      tts['isListening'] = true;
+      tts['bgSuspended'] = true;
+      tts['machineState'] = TtsState.IDLE;
+      tts['chunks'] = ['段一']; // onAppForeground 要求有内容
+      let rereads = 0;
+      const realReread = tts['rereadCurrentChunk'];
+      tts['rereadCurrentChunk'] = (): void => { rereads++; };
+      tts.onAppForeground();
+      expect(1).assertEqual(rereads);
+      expect(false).assertEqual(tts['bgSuspended']);
+      tts['rereadCurrentChunk'] = realReread;
+      tts['isListening'] = false;
+      tts.clear();
+    });
+
+    it('fgResume_whenStillSpeaking_doesNotInterrupt', 0, async () => {
+      // 回前台：仍在 SPEAKING（后台正常播放）→ 不打断
+      const tts = TTSManager.getInstance();
+      tts.clear();
+      const realCreate = tts.createSystemEngine.bind(tts);
+      const speaks: string[] = [];
+      tts.engine = {
+        speak: (t: string): void => { speaks.push(t); },
+        stop: (): void => {},
+        shutdown: (): void => {},
+        setListener: (_l: object): void => {},
+      };
+      tts.createSystemEngine = async (): Promise<object> => tts.engine!;
+      tts.speak('段一');
+      await tts.onAppBackground();
+      const before = speaks.length;
+      tts.onAppForeground();
+      expect(before).assertEqual(speaks.length); // 没重读
+      tts.createSystemEngine = realCreate;
+      tts.shutdown();
+      tts.clear();
+    });
+});

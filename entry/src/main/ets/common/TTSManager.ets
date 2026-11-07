@@ -21,7 +21,15 @@ const STOP_SETTLE_MS = 300;
 const REBUILD_SETTLE_MS = 200;
 const START_WATCHDOG_MS = 4000; // doSpeak→onStart正常<200ms，4秒=30倍余量（_briefs/14）
 const PROGRESS_CHECK_MS = 5000; // 推进看门狗巡检周期
-const MAX_ERROR_RETRY = 2; // 单段合成失败重试上限（错误≠读完）
+const MAX_ERROR_RETRY = 2;
+/**
+ * 退后台是否主动销毁重建引擎。
+ * true  = 旧策略（2026-10-28 拍板）：退后台就重建，代价是重建引擎 1~3s + settle 200ms 的静默空档；
+ * false = 新策略：退后台不重建、保持播放；回前台只在"确实没在播"时补一次续读，
+ *         引擎真哑由 startWatchdog(4s) / 推进看门狗(5s) 兜底（它们才是失效判据）。
+ */
+const BG_PROACTIVE_REBUILD = false;
+ // 单段合成失败重试上限（错误≠读完）
 
 /**
  * TTS播放状态机 v2.0.5 — 三状态机（IDLE/SPEAKING/STOPPING）+ 停稳协议。
@@ -68,6 +76,10 @@ export class TTSManager {
   private requestId: string = '';
   /** 重建引擎后到下发 speak 的等待（生产 500ms；UT 置 0 便于同步断言） */
   private rebuildSettleMs: number = REBUILD_SETTLE_MS;
+  /** 退后台标记：回前台时判断是否需要补续读 */
+  private bgSuspended: boolean = false;
+  /** 测试可覆写：退后台是否主动重建引擎（生产默认 BG_PROACTIVE_REBUILD） */
+  private bgProactiveRebuild: boolean = BG_PROACTIVE_REBUILD;
   /** init 单飞（D7）：并发的 createEngine 只会有一个真正执行 */
   private initPromise: Promise<void> | null = null;
   private pendingText: string = '';
@@ -640,6 +652,14 @@ export class TTSManager {
    * chunks/nextChunks/targetChunk/预读队列全不动 — 引擎只是喇叭, 内容SSOT不变。
    */
   async onAppBackground(): Promise<void> {
+    const tStart: number = Date.now();
+    if (!this.bgProactiveRebuild) {
+      // 新策略：不动引擎，让系统 TTS 继续播（切后台不该有静默空档）
+      this.bgSuspended = true;
+      FileLogger.getInstance().logCritical(TAG,
+        `[onAppBackground] keep engine (no rebuild) listening=${this.isCurrentlyListening()} chunk=${this.targetChunk}/${this.chunks.length} state=${this.machineState}`);
+      return;
+    }
     if (!this.isCurrentlyListening()) {
       // 未在听: 无需重建 — 只留EV快照(与EntryAbility旧版行为一致), 不动引擎
       FileLogger.getInstance().logCritical(TAG, `[onAppBackground] not listening — skip rebuild`);
@@ -652,7 +672,10 @@ export class TTSManager {
     FileLogger.getInstance().logEvent('EV', 'onBackground_snapshot', '', 'LIFECYCLE', 'onBackground',
       `isListening=true chunk=${this.getCurrentChunk()}/${this.getTotalChunks()}`);
     this.disarmStartWatchdog(); // 撤掉旧引擎speak挂着的哑死定时器, 防重建窗口内双重建竞态; 重读的doSpeak会重新武装
+    const tRebuild0: number = Date.now();
     const r: string = await this.rebuildThenReread('onAppBackground', false);
+    FileLogger.getInstance().logCritical(TAG,
+      `[bgTiming] rebuild+reread=${Date.now() - tRebuild0}ms total=${Date.now() - tStart}ms result=${r}`);
     if (r === 'failed') {
       FileLogger.getInstance().logCritical(TAG, `[onAppBackground] rebuild FAILED — give up auto recovery`);
       this.isListening = false;
@@ -664,6 +687,18 @@ export class TTSManager {
     FileLogger.getInstance().logCritical(TAG, `[onAppBackground] rebuild done — reread chunk ${chunkBefore} → ${this.targetChunk}`);
     FileLogger.getInstance().logEvent('EV', 'onBackground_rebuild', '', 'LIFECYCLE', 'onBackground',
       `chunkBefore=${chunkBefore} chunkAfter=${this.targetChunk}`);
+  }
+
+  /** 回前台：不重建；仅当"应该在播但没在播"时补一次续读（引擎真哑由看门狗兜底） */
+  onAppForeground(): void {
+    const wasBg: boolean = this.bgSuspended;
+    this.bgSuspended = false;
+    FileLogger.getInstance().log(TAG,
+      `[onAppForeground] wasBg=${wasBg} listening=${this.isListening} state=${this.machineState} chunk=${this.targetChunk}/${this.chunks.length}`);
+    if (!wasBg) { return; }
+    if (!this.isListening || this.chunks.length === 0) { return; }
+    if (this.machineState === TtsState.SPEAKING) { return; } // 还在播，不打扰
+    this.rereadCurrentChunk();
   }
 
   /**
