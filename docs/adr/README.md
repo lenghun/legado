@@ -19,3 +19,4 @@
 | [ADR-002](ADR-002-docs-strategy.md) | 文档分层：少量人读 + 机器可读（图谱/上下文/ADR） | accepted |
 | [ADR-003](ADR-003-code-graph-arkts.md) | 代码图谱接入 GitNexus，并为 ArkTS(.ets) 打扩展补丁 | accepted |
 | [ADR-004](ADR-004-bg-no-rebuild.md) | 退后台不再销毁重建 TTS 引擎（消除 1~3s 静默） | accepted |
+| [ADR-005](ADR-005-js-subset-evaluator.md) | 用受限表达式求值器替代「一律不执行脚本」 | accepted |

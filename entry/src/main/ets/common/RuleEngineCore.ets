@@ -1,3 +1,4 @@
+import { evalJs, JsCtx } from './JsExprFlow';
 /**
  * RuleEngineCore.ets — 书源规则引擎的 ArkTS 实现（L4：去掉 ArkWeb 依赖）
  *
@@ -735,7 +736,28 @@ export function applyRule(root: RuleRoot, ruleRaw: string): string {
   }
 
   if (selector.startsWith('@js:')) {
-    return ''; // 架构铁律：不执行源脚本
+    // 2026-11-08：改为"受限表达式求值"——只走 JsExprFlow 的白名单解释器（无 eval/网络/文件），
+    // 仍坚持铁律 R1：不执行任意源脚本；解释器不支持的写法（函数定义/循环/JavaImporter 等）抛错后回落空串。
+    const code = selector.substring(4);
+    const resVal: string = (root as Object) instanceof DomNode ? textContent(root as DomNode) : '';
+    const jsCtx: JsCtx = { result: resVal, baseUrl: '', key: '', page: 0,
+      book: {}, source: {}, vars: new Map<string, string>() };
+    try {
+      return evalJs(code, jsCtx);
+    } catch (e) {
+      return ''; // 不支持的写法（函数定义/循环/eval 等）一律回落空串，等价旧行为
+    }
+  } else if (selector.startsWith('<js>')) {
+    const end = selector.lastIndexOf('</js>');
+    const code = end > 4 ? selector.substring(4, end) : selector.substring(4);
+    const resVal2: string = (root as Object) instanceof DomNode ? textContent(root as DomNode) : '';
+    const jsCtx2: JsCtx = { result: resVal2, baseUrl: '', key: '', page: 0,
+      book: {}, source: {}, vars: new Map<string, string>() };
+    try {
+      return evalJs(code, jsCtx2);
+    } catch (e2) {
+      return '';
+    }
   } else if (selector.startsWith('{{') && selector.endsWith('}}')) {
     result = applyTemplate(root, selector);
   } else if (selector.startsWith('$')) {
@@ -911,3 +933,4 @@ export function parseSearchUrl(searchUrl: string, key: string, page: number, bas
   if (!url.startsWith('http')) { url = fullUrl(baseUrl, url); }
   return { url: url, options: options };
 }
+

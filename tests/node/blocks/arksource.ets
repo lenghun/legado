@@ -125,12 +125,14 @@ describe('ArkBookSourceEngine', () => {
     expect(0).assertEqual(http.calls.length);
   });
 
-  it('script_rules_never_execute', 0, async () => {
+  it('js_content_rule_whitelisted_subset', 0, async () => {
+    // ADR-005：<js> 走受限表达式求值（此处 1+1=2），危险能力仍拒绝
     const src = JSON.stringify({ 'bookSourceUrl': 'https://s.com', 'ruleContent': { 'content': '<js>1+1</js>' } });
     const http = new FakeHttp().add('https://s.com/c/1', '<html><body>no match</body></html>');
     const eng = new ArkBookSourceEngine(http.fetch);
-    const out = await eng.chapterContent(src, 'https://s.com/c/1');
-    expect('').assertEqual(out);
+    expect('2').assertEqual(await eng.chapterContent(src, 'https://s.com/c/1'));
+    const bad = JSON.stringify({ 'bookSourceUrl': 'https://s.com', 'ruleContent': { 'content': "<js>eval('x')</js>" } });
+    expect('').assertEqual(await eng.chapterContent(bad, 'https://s.com/c/1'));
   });
 
   it('replaceRegex_applied_after_extract', 0, async () => {

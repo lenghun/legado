@@ -15,7 +15,7 @@
 
 | # | 约束 | 守护 |
 |---|---|---|
-| R1 | **不执行用户书源脚本**：`@js:` / `<js>` / `java.*` 一律返回空 | `RuleEngineCore.applyRule` 首部分支 + UT `script_rules_never_execute` |
+| R1 | **不执行任意脚本**：`@js:`/`<js>` 只走 `JsExprFlow` 受限求值（无 eval/网络/文件/反射），不支持即空串（ADR-005） | UT `js_rules_whitelisted_subset_only` |
 | R2 | **UI 不直连引擎**：pages 只能经 `BookSourceEngine` 门面 | depcruise `pages-not-import-engines`（INV-01） |
 | R3 | **TTS 停走统一入口**：所有「停 +（可选）读」走 `requestStopThen`，禁止裸调 `engine.stop()` 后直接 speak | UT `ttsmanager.ets` + code review |
 | R4 | **内存告警要处置**：CRITICAL/rss>80% 必须走 `MemorySlimmer.slimMemory()`，不能只写日志 | UT `cachetrim.ets` |

@@ -90,9 +90,16 @@ describe('RuleEngineCore', () => {
     expect(3).assertEqual(queryAll(d2, 'ul>li').length);
   });
 
-  it('js_rules_never_execute', 0, () => {
-    expect('').assertEqual(applyRule(doc, '@js:1+1'));
-    expect('').assertEqual(applyRule(doc, '<js>1+1</js>'));
+  it('js_rules_whitelisted_subset_only', 0, () => {
+    // 2026-11-08 契约变更（ADR-005）：允许**受限表达式**，禁止任意脚本能力
+    expect('2').assertEqual(applyRule(doc, '@js:1+1'));
+    expect('2').assertEqual(applyRule(doc, '<js>1+1</js>'));
+    expect('a-b').assertEqual(applyRule(doc, "@js:'a-'+'b'"));
+    // 危险/不支持能力必须拒绝（返回空串）
+    expect('').assertEqual(applyRule(doc, "@js:eval('1+1')"));
+    expect('').assertEqual(applyRule(doc, "@js:require('fs')"));
+    expect('').assertEqual(applyRule(doc, '@js:function(){return 1}'));
+    expect('').assertEqual(applyRule(doc, '@js:java.lang.Runtime.getRuntime()'));
   });
 
   it('full_url_resolution', 0, () => {
