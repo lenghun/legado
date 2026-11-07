@@ -1,4 +1,4 @@
-import { parseHtml, applyRule, applyJsonPath, fullUrl, parseSearchUrl, applyUrlTemplate, textContent, innerHtml, queryAll, DomNode } from '../../../entry/src/main/ets/common/RuleEngineCore';
+import { parseHtml, applyRule, applyJsonPath, fullUrl, parseSearchUrl, applyUrlTemplate, normalizeSelector, textContent, innerHtml, queryAll, DomNode } from '../../../entry/src/main/ets/common/RuleEngineCore';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
 const HTML = '<html><body>'
@@ -133,6 +133,19 @@ describe('RuleEngineCore', () => {
     const r = parseSearchUrl(raw, '斗破', 2, 'https://a.com');
     expect('POST').assertEqual(r.options['method']);
     expect('keyword=斗破&page=2').assertEqual(r.options['body']);
+  });
+  it('normalize_selector_legado_dialect', 0, () => {
+    // class.a b → .a.b（Legado 的 class. 前缀里可以带多个类名）
+    expect('.a.b').assertEqual(normalizeSelector('class.a b'));
+    expect('.a').assertEqual(normalizeSelector('class.a'));
+    expect('#x').assertEqual(normalizeSelector('id.x'));
+    expect('div').assertEqual(normalizeSelector('tag.div'));
+  });
+
+  it('json_bare_key_path_on_object_root', 0, () => {
+    const obj = { data: { list: [{ name: 'A' }] }, title: 'X' };
+    expect('X').assertEqual(applyRule(obj as Object, 'title'));            // 裸键
+    expect('A').assertEqual(applyRule(obj as Object, 'data.list[0].name')); // 裸路径
   });
 
 });

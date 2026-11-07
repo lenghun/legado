@@ -2,7 +2,7 @@
 
 HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TTS 朗读 → 后台连续听书。
 
-## 当前版本：v2.3.16（2026-11-08）
+## 当前版本：v2.3.19（2026-11-08）
 
 **版本历史**（完整链见 `git log --oneline`）：
 
@@ -19,6 +19,7 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 | v2.3.14 | 审计收尾 | 保活音真40Hz(按采样率反推)；字号变更后按新版式重锚朗读；暂停10分钟释放长时任务配额（_briefs/24 §6） |
 | v2.3.15 | WebView按需挂载 | 空闲60s释放 Web 组件(-约60MB)，请求到来再懒挂载并等桥就绪；在飞请求禁释+失败熔断回退常驻（_briefs/25） |
 | v2.3.16 | 搜书边搜边显示(5s)+离开即中断；换源首次批量5s/非首次整表替换；换源未命中折叠(190行糊屏修复)；书源文件导入；面板/书源页视觉重做 |
+| v2.3.19 | 规则引擎兼容性扩展 | JSON 裸路径/选择器方言/字段兜底/CookieJar/java.ajax 预取/base64 响应/最小 XPath；《道门见闻》522 源实测可用 73→138（ADR-006） |
 
 **背景连续播报/后台保活核心结论**：TTS流在系统TTS服务进程（app进程无真实音频流），保活靠AVSession+长时任务双保护+心跳15秒。深度分析见 `docs/architecture/blackbox-capabilities.md`。
 
@@ -34,7 +35,7 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 6. **docs/analysis/02-架构约束.md** —— 行数红线+委托边界
 7. **docs/analysis/06（锁屏/保活）+ 09（音频知识）** —— 最难的音频架构专题
 8. **docs/analysis/03踩坑 + 04错题** —— 历史教训（别再踩）
-9. **tests/node/** —— node UT **637** 全绿；设备 ohosTest **889**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
+9. **tests/node/** —— node UT **641** 全绿；设备 ohosTest **889**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
 10. **entry/src/main/ets/** —— 代码本体（common/纯逻辑 → pages/薄UI）
 
 ## 功能
@@ -76,7 +77,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
 │   ├── reports/          ← 验证报告（覆盖率/验证结果）
 │   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
-├── tests/                ← node UT **637** 全绿（npm run test:node）；设备 UT **889**（权威见 docs/architecture/overview.md §6）
+├── tests/                ← node UT **641** 全绿（npm run test:node）；设备 UT **889**（权威见 docs/architecture/overview.md §6）
 │   └── node/blocks/      ← 测试块（stateful/ttsmanager/ruleengine/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 └── README.md             ← 本文件

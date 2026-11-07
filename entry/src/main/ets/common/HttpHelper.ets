@@ -6,6 +6,47 @@ const TAG = 'HttpHelper';
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 
+/** 极简 Cookie 罐：host → "k=v; k2=v2"（进程内，重启失效；够用于"登录态/反爬首包"场景） */
+const cookieJar: Map<string, Map<string, string>> = new Map<string, Map<string, string>>();
+
+function hostKey(url: string): string {
+  const m = url.match(/^https?:\/\/([^\/]+)/);
+  return m === null ? '' : m[1].toLowerCase();
+}
+
+function cookieHeaderFor(host: string): string {
+  const jar = cookieJar.get(host);
+  if (jar === undefined || jar.size === 0) { return ''; }
+  const parts: string[] = [];
+  jar.forEach((v: string, k: string): void => { parts.push(`${k}=${v}`); });
+  return parts.join('; ');
+}
+
+/** 解析 Set-Cookie（只取 name=value 与 Max-Age=0 删除语义） */
+function storeSetCookie(host: string, raw: string): void {
+  if (!host || !raw) { return; }
+  let jar = cookieJar.get(host);
+  if (jar === undefined) { jar = new Map<string, string>(); cookieJar.set(host, jar); }
+  const items: string[] = raw.split(/,(?=[^;]+?=)/); // 粗略切分多 cookie
+  for (const item of items) {
+    const segs: string[] = item.split(';');
+    const kv: string = segs[0].trim();
+    const eq: number = kv.indexOf('=');
+    if (eq <= 0) { continue; }
+    const k: string = kv.substring(0, eq).trim();
+    const v: string = kv.substring(eq + 1).trim();
+    let expired: boolean = false;
+    for (let i = 1; i < segs.length; i++) {
+      if (/max-age=0/i.test(segs[i].trim())) { expired = true; }
+    }
+    if (expired) { jar.delete(k); } else { jar.set(k, v); }
+  }
+}
+
+export function clearCookieJar(): void {
+  cookieJar.clear();
+}
+
 export async function httpFetch(url: string, method: string, body: string, headersStr: string): Promise<string> {
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
     hilog.warn(DOMAIN, TAG, 'httpFetch blocked: non-http protocol, url=%s', url.substring(0, 30));
@@ -26,6 +67,12 @@ export async function httpFetch(url: string, method: string, body: string, heade
       } catch (e) { hilog.error(DOMAIN, TAG, 'httpFetch headers parse failed: %s', String(e)); }
     }
     if (!headers['User-Agent'] && !headers['user-agent']) headers['User-Agent'] = DEFAULT_UA;
+    // P4：带上本域已有 cookie（源里显式声明了 Cookie 头时不覆盖）
+    const host = hostKey(url);
+    if (!headers['Cookie'] && !headers['cookie']) {
+      const ck = cookieHeaderFor(host);
+      if (ck.length > 0) { headers['Cookie'] = ck; }
+    }
     const options: http.HttpRequestOptions = {
       method: method === 'POST' ? http.RequestMethod.POST : http.RequestMethod.GET,
       header: headers,
@@ -39,6 +86,17 @@ export async function httpFetch(url: string, method: string, body: string, heade
       options.extraData = body;
     }
     const response = await httpRequest.request(url, options);
+    // P4：收集响应里的 Set-Cookie
+    try {
+      const rh = response.header as Record<string, Object>;
+      if (rh) {
+        const sc = rh['set-cookie'] ?? rh['Set-Cookie'];
+        if (sc !== undefined && sc !== null) {
+          const raw = Array.isArray(sc) ? (sc as Object[]).map((x: Object): string => String(x)).join(',') : String(sc);
+          storeSetCookie(host, raw);
+        }
+      }
+    } catch (e) { /* 头部结构异常不影响主流程 */ }
     const result = response.result as string;
     hilog.info(DOMAIN, TAG, 'httpFetch OK: %s, len=%d', url, result.length);
     return result;

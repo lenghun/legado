@@ -284,7 +284,7 @@ class Compound {
   pseudos: string[] = []; // :nth-of-type(...) / :not(...) / :contains(...)
 }
 
-const SUPPORTED_PSEUDOS: string[] = ['nth-of-type', 'nth-child', 'not', 'contains', 'first-child', 'last-child', 'first-of-type', 'last-of-type'];
+const SUPPORTED_PSEUDOS: string[] = ['nth-of-type', 'nth-child', 'not', 'contains', 'first-child', 'last-child', 'first-of-type', 'last-of-type', 'has'];
 
 function isSupportedSelector(sel: string): boolean {
   // 选择器不能以 '-' / 数字开头（旧引擎 querySelectorAll 会抛错 → 0 个匹配）
@@ -411,6 +411,10 @@ function matchPseudo(node: DomNode, pseudo: string): boolean {
   if (name === 'not') {
     const inner = parseCompound(arg);
     return !matchCompound(node, inner);
+  }
+  if (name === 'has') {
+    // :has(x)：后代里存在匹配 x 的元素
+    return queryAll(node, arg).length > 0;
   }
   if (name === 'contains') {
     return textContent(node).indexOf(arg) >= 0;
@@ -582,7 +586,24 @@ function selectEls(root: DomNode, cssRaw: string): DomNode[] {
   return queryAll(root, css);
 }
 
+/** Legado 方言归一：class.a b → .a.b；tag.x → x；id.x → #x */
+export function normalizeSelector(sel: string): string {
+  let s = sel.trim();
+  if (s.startsWith('class.')) {
+    const rest = s.substring(6).trim();
+    const parts = rest.split(/\s+/).filter((x: string) => x.length > 0);
+    s = parts.map((x: string): string => '.' + x).join('');
+  } else if (s.startsWith('id.')) {
+    s = '#' + s.substring(3).trim();
+  } else if (s.startsWith('tag.')) {
+    s = s.substring(4).trim();
+  }
+  return s;
+}
+
 function applyCssRule(root: DomNode, rule: string): string {
+  rule = normalizeSelector(rule);
+
   const steps = rule.split('@');
   let current: DomNode[] = [root];
   for (let s = 0; s < steps.length; s++) {
@@ -724,7 +745,17 @@ export function applyRule(root: RuleRoot, ruleRaw: string): string {
   const segs = splitRegex(rule);
   let selector = segs[0];
   // Legado 3.x 显式选择器前缀：@css: / @json: / @XPath: —— 我们只支持 css 与 json，剥掉前缀即可
-  if (selector.startsWith('@css:')) { selector = selector.substring(5).trim(); }
+  if (/^@xpath:/i.test(selector)) {
+    // 最小 XPath 子集：//tag[@attr='v'] / //tag[@class='a b'] / /html/body/div  → 近似 CSS
+    let xp = selector.substring(7).trim();
+    xp = xp.replace(/^\/html\/body/, '');
+    xp = xp.replace(/\/\//g, ' ');
+    xp = xp.replace(/\[@class=['"]([^'"]+)['"]\]/g, (_m: string, cls: string): string =>
+      cls.trim().split(/\s+/).map((c: string): string => '.' + c).join(''));
+    xp = xp.replace(/\[@([\w-]+)=['"]([^'"]+)['"]\]/g, '[$1="$2"]');
+    xp = xp.replace(/\/+/g, ' ');
+    selector = xp.trim();
+  } else if (selector.startsWith('@css:')) { selector = selector.substring(5).trim(); }
   else if (selector.startsWith('@json:')) { selector = selector.substring(6).trim(); }
   let result = '';
 
@@ -774,7 +805,9 @@ export function applyRule(root: RuleRoot, ruleRaw: string): string {
   } else if (root instanceof DomNode) {
     result = applyCssRule(root, selector);
   } else {
-    result = '';
+    // JSON 根：裸键 / 点路径（内置 data.datas.list、title）也当 JSONPath 处理（P1，2026-11-08）
+    const jp = selector.charAt(0) === '$' ? selector : ('$.' + selector.replace(/^\./, ''));
+    result = applyJsonPath(root as Object, jp);
   }
 
   for (let i = 1; i < segs.length; i += 2) {

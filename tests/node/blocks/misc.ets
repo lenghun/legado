@@ -513,7 +513,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_3_16', 0, () => {
-          expect('2.3.16').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_3_19', 0, () => {
+          expect('2.3.19').assertEqual(APP_VERSION);
     });
   });

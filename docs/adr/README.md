@@ -20,3 +20,4 @@
 | [ADR-003](ADR-003-code-graph-arkts.md) | 代码图谱接入 GitNexus，并为 ArkTS(.ets) 打扩展补丁 | accepted |
 | [ADR-004](ADR-004-bg-no-rebuild.md) | 退后台不再销毁重建 TTS 引擎（消除 1~3s 静默） | accepted |
 | [ADR-005](ADR-005-js-subset-evaluator.md) | 用受限表达式求值器替代「一律不执行脚本」 | accepted |
+| [ADR-006](ADR-006-engine-compat-expansion.md) | 规则引擎兼容性扩展（模板/选择器/JSON/兜底/Cookie/base64/XPath/ajax） | accepted |

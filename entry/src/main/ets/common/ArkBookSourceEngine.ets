@@ -4,6 +4,8 @@ import {
 } from './RuleEngineCore';
 import { httpFetch } from './HttpHelper';
 import { FileLogger } from './FileLogger';
+import { util } from '@kit.ArkTS';
+import { primeAjaxCache, clearAjaxCache } from './JsExprFlow';
 
 const TAG = 'ArkBookSourceEngine';
 
@@ -106,6 +108,49 @@ export function pickLongestText(obj: Object, depth: number = 0): string {
   return best;
 }
 
+
+/** 纯实现 base64 → UTF-8 文本（不依赖 util，单测与 PC 侧也能跑） */
+export function decodeBase64ToUtf8(b64: string): string {
+  const table = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = b64.replace(/[\r\n\s]/g, '');
+  const bytes: number[] = [];
+  let buffer = 0;
+  let bits = 0;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean.charAt(i);
+    if (ch === '=') { break; }
+    const v = table.indexOf(ch);
+    if (v < 0) { continue; }
+    buffer = (buffer << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((buffer >> bits) & 0xff);
+    }
+  }
+  // UTF-8 解码
+  let out = '';
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i];
+    if (b0 < 0x80) { out += String.fromCharCode(b0); i += 1; continue; }
+    if (b0 < 0xE0 && i + 1 < bytes.length) {
+      out += String.fromCharCode(((b0 & 0x1f) << 6) | (bytes[i + 1] & 0x3f)); i += 2; continue;
+    }
+    if (b0 < 0xF0 && i + 2 < bytes.length) {
+      out += String.fromCharCode(((b0 & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f));
+      i += 3; continue;
+    }
+    if (i + 3 < bytes.length) {
+      const cp = ((b0 & 0x07) << 18) | ((bytes[i + 1] & 0x3f) << 12) | ((bytes[i + 2] & 0x3f) << 6) | (bytes[i + 3] & 0x3f);
+      out += String.fromCharCode(0xD800 + ((cp - 0x10000) >> 10), 0xDC00 + ((cp - 0x10000) & 0x3ff));
+      i += 4; continue;
+    }
+    i += 1;
+  }
+  return out;
+}
+
 export class ArkBookSourceEngine {
   private fetchFn: SourceFetch;
 
@@ -132,7 +177,33 @@ export class ArkBookSourceEngine {
     return t.startsWith('{') || t.startsWith('[');
   }
 
+
+  /** 响应是 base64(JSON) 时解出明文（P6，2026-11-08；实测有 API 源这么返回） */
+  private tryDecodeBase64(raw: string): string {
+    const t = raw.trim();
+    if (t.length < 40) { return ''; }
+    if (!/^[A-Za-z0-9+/=\r\n]+$/.test(t)) { return ''; }
+    let text = '';
+    try {
+      const helper = new util.Base64Helper();
+      const bytes = helper.decodeSync(t);
+      const dec = new util.TextDecoder('utf-8').decodeToString(bytes);
+      // 单测 stub 环境下 decodeToString 会返回非字符串对象，必须校验类型
+      text = typeof dec === 'string' ? dec as string : '';
+    } catch (e) {
+      text = '';
+    }
+    if (text.length === 0) {
+      text = decodeBase64ToUtf8(t); // 无 util（Node/单测）或宿主异常：纯实现兜底
+    }
+    if (text.length === 0) { return ''; }
+    const head = text.trimStart();
+    return (head.charAt(0) === '{' || head.charAt(0) === '[') ? text : '';
+  }
+
   private parseRoot(raw: string): RuleRoot {
+    const decoded = this.tryDecodeBase64(raw);
+    if (decoded.length > 0) { raw = decoded; }
     if (this.isJsonText(raw)) {
       try {
         return JSON.parse(raw) as Object;
@@ -146,15 +217,19 @@ export class ArkBookSourceEngine {
   /** 按 bookList 规则选出条目（DOM 返回节点数组；JSON 返回对象数组） */
   private selectItems(root: RuleRoot, listRuleRaw: string): RuleRoot[] {
     if (listRuleRaw === undefined || listRuleRaw.length === 0) { return []; }
-    // Legado 3.x 列表规则可能带 @css:/@json: 前缀
-    let listRule: string = listRuleRaw.trim();
-    if (listRule.startsWith('@css:')) { listRule = listRule.substring(5).trim(); }
-    else if (listRule.startsWith('@json:')) { listRule = listRule.substring(6).trim(); }
-    if (listRule.length === 0) { return []; }
-    if (root instanceof DomNode) {
-      return this.selectNodes(root as DomNode, listRule) as RuleRoot[];
+    // 列表规则可能有多候选（`a||b`）与 @css:/@json: 前缀：逐个试，取第一个非空
+    const alternatives: string[] = listRuleRaw.split('||');
+    for (const altRaw of alternatives) {
+      let listRule: string = altRaw.trim();
+      if (listRule.startsWith('@css:')) { listRule = listRule.substring(5).trim(); }
+      else if (listRule.startsWith('@json:')) { listRule = listRule.substring(6).trim(); }
+      if (listRule.length === 0) { continue; }
+      const got = root instanceof DomNode
+        ? this.selectNodes(root as DomNode, listRule) as RuleRoot[]
+        : this.jsonSelect(root as Object, listRule);
+      if (got.length > 0) { return got; }
     }
-    return this.jsonSelect(root as Object, listRule);
+    return [];
   }
 
   /**
@@ -275,10 +350,69 @@ export class ArkBookSourceEngine {
     return out;
   }
 
+
+  /** 字段兜底：规则取不到时用 <a> 文本/href/title 或 JSON 常见键（P3，2026-11-08） */
+  private fallbackField(item: RuleRoot, wantHref: boolean): string {
+    if (item instanceof DomNode) {
+      const dom = item as DomNode;
+      const anchors = queryAll(dom, 'a');
+      if (anchors.length > 0) {
+        if (wantHref) { const h = anchors[0].attr('href'); return h === null ? '' : h; }
+        const tx = textContent(anchors[0]).trim();
+        if (tx.length > 0) { return tx; }
+      }
+      if (!wantHref) {
+        const t = dom.attr('title');
+        if (t !== null && t.trim().length > 0) { return t.trim(); }
+      }
+      return '';
+    }
+    const obj = item as Record<string, Object>;
+    const keys: string[] = wantHref
+      ? ['bookUrl', 'url', 'link', 'href', 'bookurl', 'novelUrl']
+      : ['name', 'bookName', 'title', 'bookname', 'articlename', 'novelName'];
+    for (const k of keys) {
+      const v = obj[k];
+      if (v !== null && v !== undefined && String(v).trim().length > 0) { return String(v); }
+    }
+    return '';
+  }
+
+
+  /** 扫描源里的字面量 java.ajax('...') 并预取（最多 2 个，失败忽略） */
+  private async prefetchAjax(sourceCode: string): Promise<void> {
+    clearAjaxCache();
+    const marker = 'java.ajax(';
+    const urls: string[] = [];
+    let from = 0;
+    while (urls.length < 2) {
+      const at = sourceCode.indexOf(marker, from);
+      if (at < 0) { break; }
+      from = at + marker.length;
+      // 取第一个引号参数
+      let i = from;
+      while (i < sourceCode.length && (sourceCode.charAt(i) === ' ' || sourceCode.charAt(i) === '	')) { i++; }
+      const quote = sourceCode.charAt(i);
+      if (quote !== '\'' && quote !== "") { continue; }
+      const close = sourceCode.indexOf(quote, i + 1);
+      if (close < 0) { continue; }
+      const u = sourceCode.substring(i + 1, close);
+      if (u.indexOf('http') === 0) { urls.push(u); }
+    }
+    for (const u of urls) {
+      try {
+        const body = await this.fetchFn(u, 'GET', '', '{}');
+        if (body.length > 0) { primeAjaxCache(u, body); }
+      } catch (e) { /* 缓存缺失时求值器回落空串 */ }
+    }
+  }
+
   async search(sourceCode: string, keyword: string, page: number = 1): Promise<BookItem[]> {
     const src = this.parseSource(sourceCode);
     const searchUrl = src.searchUrl === undefined ? '' : src.searchUrl;
     if (searchUrl.length === 0) { return []; }
+    // P5：求值前预取 `java.ajax('字面量URL')` 的响应（求值器只读缓存，不发网络）
+    await this.prefetchAjax(sourceCode);
     const parsed = parseSearchUrl(searchUrl, keyword, page, src.bookSourceUrl === undefined ? '' : src.bookSourceUrl);
     const method = parsed.options['method'] === 'POST' ? 'POST' : 'GET';
     const body = parsed.options['body'] === undefined ? '' : parsed.options['body'];
@@ -291,9 +425,12 @@ export class ArkBookSourceEngine {
     const base = src.bookSourceUrl === undefined ? '' : src.bookSourceUrl;
     const books: BookItem[] = [];
     for (const item of items) {
-      const name = applyRule(item, rs.name === undefined ? '' : rs.name);
+      let name = applyRule(item, rs.name === undefined ? '' : rs.name);
       // {{$.field}}：JSON 源常见写法（bookUrl="/api-info-{{$.tid}}-{{$.siteid}}"）
-      const href = applyItemTemplate(applyRule(item, rs.bookUrl === undefined ? '' : rs.bookUrl), item as Object);
+      let href = applyItemTemplate(applyRule(item, rs.bookUrl === undefined ? '' : rs.bookUrl), item as Object);
+      // 兜底：规则空时从 <a>/title/JSON 常见键取（避免整条被丢弃）
+      if (name.trim().length === 0) { name = this.fallbackField(item, false); }
+      if (href.trim().length === 0) { href = this.fallbackField(item, true); }
       if (name.length === 0 || href.length === 0) { continue; }
       books.push({
         name: name,

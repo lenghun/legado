@@ -175,4 +175,36 @@ describe('ArkBookSourceEngine', () => {
     expect('书名').assertEqual(info.name);
     expect('https://b.com/toc').assertEqual(info.tocUrl);
   });
+  it('search_decodes_base64_json_response', 0, async () => {
+    // P6：有 API 源直接返回 base64(JSON)
+    const payload = JSON.stringify({ data: { list: [{ title: '道门见闻', url: '/b/1' }] } });
+    const b64 = Buffer.from(payload, 'utf8').toString('base64');
+    const src = JSON.stringify({
+      'bookSourceUrl': 'https://b64.com',
+      'searchUrl': '/api?q={{key}}',
+      'ruleSearch': { 'bookList': '$.data.list', 'name': '$.title', 'bookUrl': '$.url' }
+    });
+    const http = new FakeHttp().add('https://b64.com/api?q=' + encodeURIComponent('道门见闻'), b64);
+    const eng = new ArkBookSourceEngine(http.fetch);
+    const out = await eng.search(src, '道门见闻', 1);
+    expect(1).assertEqual(out.length);
+    expect('道门见闻').assertEqual(out[0].name);
+  });
+
+  it('search_falls_back_to_anchor_when_rules_empty', 0, async () => {
+    // P3：name/bookUrl 规则空时，回退到条目里的 <a> 文本与 href
+    const html = '<ul><li><a href="/book/9">道门见闻</a></li></ul>';
+    const src = JSON.stringify({
+      'bookSourceUrl': 'https://fb.com',
+      'searchUrl': '/s?q={{key}}',
+      'ruleSearch': { 'bookList': 'li', 'name': '.not-exist@text', 'bookUrl': '.not-exist@href' }
+    });
+    const http = new FakeHttp().add('https://fb.com/s?q=' + encodeURIComponent('道门见闻'), html);
+    const eng = new ArkBookSourceEngine(http.fetch);
+    const out = await eng.search(src, '道门见闻', 1);
+    expect(1).assertEqual(out.length);
+    expect('道门见闻').assertEqual(out[0].name);
+    expect('https://fb.com/book/9').assertEqual(out[0].bookUrl);
+  });
+
 });

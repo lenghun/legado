@@ -28,6 +28,17 @@ export interface JsCtx {
   vars: Map<string, string>;
 }
 
+/** java.ajax 预取缓存：URL → 响应正文（由引擎在求值前填充；求值器只读，不发网络） */
+const ajaxCache: Map<string, string> = new Map<string, string>();
+
+export function primeAjaxCache(url: string, body: string): void {
+  ajaxCache.set(url, body);
+}
+
+export function clearAjaxCache(): void {
+  ajaxCache.clear();
+}
+
 export class JsUnsupported extends Error {
   constructor(msg: string) {
     super(msg);
@@ -557,6 +568,12 @@ function javaFn(name: string, args: Val[], env: Env): Val {
   }
   if (name === 'log') {
     return '';
+  }
+  if (name === 'ajax') {
+    const u = toStr(args[0]);
+    const hit = ajaxCache.get(u);
+    if (hit === undefined) { throw new JsUnsupported('java.ajax(cache-miss)'); }
+    return hit;
   }
   throw new JsUnsupported(`java.${name}`);
 }
