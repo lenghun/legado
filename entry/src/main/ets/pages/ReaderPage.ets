@@ -29,6 +29,8 @@ import { PAGE_INDICATOR_FONT_SIZE,
   BTN_UNIFORM_RADIUS, PAGE_PADDING, READER_FONT_DEFAULT } from '../common/StyleSpec';
 
 const TAG = 'ReaderPage';
+/** 换源面板批量刷新间隔（首开逐源结果每 5s 合并刷一次） */
+const SWITCH_REFRESH_BATCH_MS = 5000;
 const SPEEDS: number[] = [1.0, 1.5, 2.0];
 const FONT_COMMIT_DEBOUNCE_MS: number = 200; // 松手静默期：拖动中只预览，静默后一次落盘+重排（简报19 B4）
 
@@ -526,8 +528,19 @@ struct ReaderPage {
     this.switchProbeDone = 0; this.switchProbeTotal = 0; // 进度行每次打开重置（完成即隐藏）
     if (!item) { return; }
     this.showSwitchPanel = true;
-    // 后台全量刷新（全或无，20并发）：搜索命中+探测成功才显示，任一步失败/超时即移除
-    // （有缓存文件时零检索直接复用；进行中任务 attach——详见 SwitchSourceManager.refreshAllSources）
+    // 首次/非首次分流（2026-11-08 用户拍板）：
+    //   · 首次（无缓存）：后台全量刷新，**每 5s 批量刷新一次**面板
+    //   · 非首次（有缓存）：先显示上期结果，不逐条刷新；新结果跑完整表替换
+    const hasCache = this.controls.hasSwitchCache(bookKey);
+    if (hasCache) {
+      this.controls.replaySwitchCache(bookKey,
+        (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
+          this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+        },
+        (url: string): void => { this.markSwitchMiss(url); });
+      FileLogger.getInstance().log(TAG, `[openSwitchPanel] reuse cached (no live refresh) bookKey=${bookKey}`);
+      return;
+    }
     this.controls.refreshAllSources(bookKey,
       (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
         this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
@@ -535,6 +548,16 @@ struct ReaderPage {
       (url: string): void => { this.markSwitchMiss(url); },
       (done: number, removed: number, total: number): void => {
         this.switchProbeDone = done; this.switchProbeTotal = total;
+      },
+      SWITCH_REFRESH_BATCH_MS,
+      (): void => {
+        // 后台任务跑完（例如面板打开时已有 attach 的任务）：整表重置 + 回放新结果
+        this.sourceOptions = this.controls.buildOptions(bookKey);
+        this.controls.replaySwitchCache(bookKey,
+          (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
+            this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+          },
+          (url: string): void => { this.markSwitchMiss(url); });
       });
   }
 

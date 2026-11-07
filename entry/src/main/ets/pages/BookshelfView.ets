@@ -9,7 +9,8 @@ import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/UiVisibi
 import { SearchResultsList } from './components/SearchResultsList';
 import { inputMethod } from '@kit.IMEKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { pickLocalFile, doSearch } from './BookshelfActions';
+import { FileLogger } from '../common/FileLogger';
+import { pickLocalFile, doSearch, SearchSession } from './BookshelfActions';
 import { BACK_BUTTON_TEXT,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
@@ -58,21 +59,39 @@ export struct BookshelfView {
   }
 
   onSearchOverlayChanged(): void {
-    if (!this.hasSearchOverlay && this.searchResults.length > 0) {
-      this.searchResults = [];
-      this.searching = false;
+    if (!this.hasSearchOverlay) {
+      this.cancelSearch(); // 离开搜索界面：后台搜索线程立即中断
+      if (this.searchResults.length > 0) {
+        this.searchResults = [];
+        this.searching = false;
+      }
     }
   }
 
   onBackPress(): boolean {
     if (this.searchResults.length > 0) {
+      this.cancelSearch();
       this.searchResults = []; this.keyword = ''; this.hasSearchOverlay = false; return true;
     }
     if (this.showMoreActions) { this.showMoreActions = false; return true; }
     return false;
   }
 
+  /** 当前搜索会话：新搜索/离开界面时把旧会话置 cancelled，worker 下一源即退出 */
+  private searchSession: SearchSession = new SearchSession();
+
+  private cancelSearch(): void {
+    if (!this.searchSession.cancelled) {
+      this.searchSession.cancelled = true;
+      FileLogger.getInstance().log('BookshelfView', '[search] cancelled (leave search UI)');
+    }
+  }
+
   private async doSearchAction(): Promise<void> {
+    // 新搜索：先取消上一次（防两个会话并发刷同一列表）
+    this.cancelSearch();
+    const session = new SearchSession();
+    this.searchSession = session;
     doSearch(
       this.keyword,
       this.sources,
@@ -84,6 +103,7 @@ export struct BookshelfView {
       (): number => this.searchRefreshTimer,
       (id: number): void => { this.searchRefreshTimer = id; },
       this.engine,
+      session,
     );
   }
 

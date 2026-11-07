@@ -90,6 +90,55 @@ interface SwitchTaskLive {
   listeners: SwitchTaskListener[];
   isRefresh: boolean;
   total: number; // 起跑时启用源总数（attach 面板回放当前进度用）
+  doneCallbacks: (() => void)[]; // 任务跑完（落盘后）回调：非首次换源用于"整表替换"
+}
+
+/**
+ * 批量监听器：把逐源结果按固定间隔合并上报（首开换源 5s 刷一次），
+ * 避免 194 个源逐个 setState 造成面板狂刷。
+ */
+export class BatchTaskListener implements SwitchTaskListener {
+  private updates: string[][] = [];
+  private misses: string[] = [];
+  private timer: number = -1;
+  private readonly batchMs: number;
+  private readonly inner: SwitchTaskListener;
+
+  constructor(inner: SwitchTaskListener, batchMs: number) {
+    this.inner = inner;
+    this.batchMs = batchMs;
+    this.timer = setInterval((): void => { this.flush(); }, batchMs) as number;
+  }
+
+  onUpdate(url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void {
+    this.updates.push([url, String(chapterCount), lastChapter, isAssociated ? '1' : '0', status]);
+  }
+
+  onMiss(url: string): void {
+    this.misses.push(url);
+  }
+
+  onProgress(done: number, removed: number, total: number): void {
+    if (this.inner.onProgress) { this.inner.onProgress(done, removed, total); }
+  }
+
+  flush(): void {
+    if (this.updates.length > 0) {
+      for (const u of this.updates) {
+        this.inner.onUpdate(u[0], Number(u[1]), u[2], u[3] === '1', u[4]);
+      }
+      this.updates = [];
+    }
+    if (this.misses.length > 0) {
+      for (const m of this.misses) { this.inner.onMiss(m); }
+      this.misses = [];
+    }
+  }
+
+  dispose(): void {
+    if (this.timer !== -1) { clearInterval(this.timer); this.timer = -1; }
+    this.flush();
+  }
 }
 
 /**
@@ -249,13 +298,22 @@ export class SwitchSourceManager {
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
     onProgress: ((done: number, removed: number, total: number) => void) | null,
-    onHit: ((url: string, bookUrl: string) => void) | null = null): Promise<void> {
+    onHit: ((url: string, bookUrl: string) => void) | null = null,
+    batchMs: number = 0,
+    onRebuilt: (() => void) | null = null): Promise<void> {
     // ① 进行中任务 attach（不重跑；手动刷新影子任务除外——面板重开显示旧文件结果）
     const live = this.liveTasks.get(item.bookKey);
     if (live && live.record.status === 'running' && !live.isRefresh) {
       FileLogger.getInstance().log(TAG, `[task.attach] ${item.bookKey} sources=${live.record.sources.length}`);
       this.replayTaskRecord(item, live.record, onUpdate, onMiss);
-      const listener: SwitchTaskListener = { onUpdate: onUpdate, onMiss: onMiss, onProgress: onProgress };
+      if (onRebuilt !== null) {
+        // 非首次换源：面板保持旧结果不逐条刷；任务跑完后由 onRebuilt 整表替换
+        live.doneCallbacks.push(onRebuilt);
+        FileLogger.getInstance().log(TAG, `[task.attach.silent] ${item.bookKey}`);
+        return;
+      }
+      const listener: SwitchTaskListener = new BatchTaskListener(
+        { onUpdate: onUpdate, onMiss: onMiss, onProgress: onProgress }, batchMs);
       live.listeners.push(listener);
       // 回放当前进度（已判定/已移除/起跑总数），后续由 worker 逐源广播
       if (onProgress) {
@@ -271,8 +329,26 @@ export class SwitchSourceManager {
       return;
     }
     // ③ 起新任务（含重启残留running文件：无内存任务在跑，无旧结果可保，行为同无文件）
-    const listener: SwitchTaskListener = { onUpdate: onUpdate, onMiss: onMiss, onProgress: onProgress };
+    const baseListener: SwitchTaskListener = { onUpdate: onUpdate, onMiss: onMiss, onProgress: onProgress };
+    const listener: SwitchTaskListener = batchMs > 0
+      ? new BatchTaskListener(baseListener, batchMs) : baseListener;
     await this.startTaskAndPersist(item, listener);
+  }
+
+  /** 是否已有 done 任务缓存（决定面板"首次/非首次"行为） */
+  hasTaskCache(bookKey: string): boolean {
+    const rec = this.taskStore.load(bookKey);
+    return rec !== null && rec.status === 'done';
+  }
+
+  /** 只回放已缓存结果（非首次打开面板：显示上期结果，不发起网络刷新） */
+  replayCached(item: BookshelfItem,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
+    onMiss: (url: string) => void): void {
+    const rec = this.taskStore.load(item.bookKey);
+    if (rec !== null && rec.status === 'done') {
+      this.replayTaskRecord(item, rec, onUpdate, onMiss);
+    }
   }
 
   /** 起新任务并全程落盘：初始running文件→每源结果即写→跑完（含异常）标done+清内存任务 */
@@ -282,7 +358,7 @@ export class SwitchSourceManager {
     record.sources = [];
     record.missedUrls = [];
     const live: SwitchTaskLive = { record: record, listeners: [listener], isRefresh: false,
-      total: BookSourceManager.getInstance().getSources().length };
+      total: BookSourceManager.getInstance().getSources().length, doneCallbacks: [] };
     this.liveTasks.set(item.bookKey, live);
     this.taskStore.save(item.bookKey, record);
     FileLogger.getInstance().log(TAG, `[task.start] ${item.bookKey}`);
@@ -318,6 +394,11 @@ export class SwitchSourceManager {
       record.status = 'done';
       this.taskStore.save(item.bookKey, record);
       this.liveTasks.delete(item.bookKey);
+      for (const l of live.listeners) {
+        const b = l as BatchTaskListener;
+        if (b.dispose) { b.dispose(); }
+      }
+      for (const cb of live.doneCallbacks) { cb(); }
       FileLogger.getInstance().log(TAG, `[task.done] ${item.bookKey} sources=${record.sources.length} missed=${record.missedUrls.length}`);
     }
   }
@@ -344,7 +425,7 @@ export class SwitchSourceManager {
     record.sources = [];
     record.missedUrls = [];
     const liveEntry: SwitchTaskLive = { record: record, listeners: [], isRefresh: true,
-      total: BookSourceManager.getInstance().getSources().length };
+      total: BookSourceManager.getInstance().getSources().length, doneCallbacks: [] };
     this.liveTasks.set(item.bookKey, liveEntry);
     FileLogger.getInstance().log(TAG, `[refresh.start] ${item.bookKey}`);
     // 影子累积：不落盘（旧文件不动）、不广播（界面保持旧结果），只进内存 record

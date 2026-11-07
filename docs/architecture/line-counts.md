@@ -22,13 +22,13 @@
 | 文件 | 职责 | 上限 | 实际 |
 |------|------|-----:|-----:|
 | `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 600 | 104 ✅ |
-| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 634 ⚠ |
-| `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 600 | 258 ✅ |
-| `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 600 | 223 ✅ |
+| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 657 ⚠ |
+| `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 600 | 278 ✅ |
+| `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 600 | 235 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 600 | 169 ✅ |
 | `pages/ChapterListPage.ets` | 目录页：薄查看器（router.back + onPageShow） | 600 | 107 ✅ |
-| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 600 | 205 ✅ |
-| `pages/SourceActions.ets` | 书源动作纯函数（doNetworkImport / scanQRCode） | 600 | 76 ✅ |
+| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 600 | 224 ✅ |
+| `pages/SourceActions.ets` | 书源动作纯函数（doNetworkImport / scanQRCode） | 600 | 131 ✅ |
 | `pages/components/ReaderControls.ets` | 阅读页控制栏（含字号 A± 内联实现） | 300 | 105 ✅ |
 | `pages/components/SwitchSourcePanel.ets` | 换源面板 | 300 | 110 ✅ |
 | `pages/components/SearchResultsList.ets` | 搜索结果列表 | 300 | 72 ✅ |
@@ -37,10 +37,10 @@
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
 | `common/TTSManager.ets` | TTS 引擎 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 哑死看门狗 | 300 | 795 ⚠ |
-| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 627 ⚠ |
+| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 708 ⚠ |
 | `common/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001) | 300 | 535 ⚠ |
 | `common/LocalBookManager.ets` | TXT 导入调度 + 按章文件存储 + 缓存裁剪 | 300 | 404 ⚠ |
-| `common/BookSourceManager.ets` | 书源解析 / 导入 / 校验 / 持久化 | 300 | 349 ⚠ |
+| `common/BookSourceManager.ets` | 书源解析 / 导入 / 校验 / 持久化 | 300 | 366 ⚠ |
 | `common/BookSourceEngine.ets` | WebView 桥 + HTTP + 书源 JS 执行 | 300 | 55 ✅ |
 | `common/FileLogger.ets` | 落盘日志 + ST/EV 结构化事件流 | 300 | 315 ⚠ |
 | `common/TxtParser.ets` | TXT 章节解析（组合正则） | 300 | 260 ✅ |
@@ -50,7 +50,7 @@
 | `common/SelfTestHelper.ets` | 设备自测项（TTS / 本地书 / 日志） | 300 | 121 ✅ |
 | `common/SelfTestHelper2.ets` | 设备自测项（书源 / 书架 / 缓存） | 300 | 119 ✅ |
 | `common/AlertDialogHelper.ets` | 统一弹窗参数构建（纯函数） | 300 | 114 ✅ |
-| `common/ReaderPageControls.ets` | 阅读页控制逻辑（持有 SwitchSourceManager） | 300 | 136 ✅ |
+| `common/ReaderPageControls.ets` | 阅读页控制逻辑（持有 SwitchSourceManager） | 300 | 151 ✅ |
 | `common/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）幂等处理 | 300 | 182 ✅ |
 | `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页） | 300 | 154 ✅ |
 | `common/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 300 | 157 ✅ |
@@ -101,7 +101,7 @@
 | `common/TTSListenerFactory.ets` | TTS 回调监听器装配（reqId 闸门 + 分派） | 300 | 123 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：78 个 `.ets` / 11113 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：78 个 `.ets` / 11355 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 
@@ -162,6 +162,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/BookSourceManager.ets`（349 行）——超 300 上限，存量豁免，解析层已部分外提（`SourceParser`）。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 

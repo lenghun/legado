@@ -153,9 +153,8 @@ export class BookSourceManager {
     this.importProgressCallback = cb;
   }
 
+  /** 网络导入：先校验 URL → 拉取内容 → 交给 importFromText 统一解析 */
   async importFromUrl(url: string): Promise<ImportResult> {
-    const fail: ImportResult = { sources: [], error: ERR_INVALID_FORMAT };
-    const ok = (s: BookSource[]): ImportResult => ({ sources: s, error: '' });
     const urlCheck = isValidImportUrl(url);
     if (!urlCheck.valid) {
       return { sources: [], error: urlCheck.error };
@@ -164,6 +163,24 @@ export class BookSourceManager {
       const code = await this.fetchUrl(url);
       if (!code || code.trim().length < 10) {
         return { sources: [], error: '获取内容为空或内容过短，请检查URL' };
+      }
+      return await this.importFromText(code);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'importFromUrl failed: %s', String(e));
+      return { sources: [], error: '网络获取失败，请检查链接或网络' };
+    }
+  }
+
+  /**
+   * 从文本导入书源（文件导入 / 剪贴板粘贴共用）：与 importFromUrl 的解析段完全同一套逻辑，
+   * 只是内容由调用方提供（不经过网络）。
+   */
+  async importFromText(code: string): Promise<ImportResult> {
+    const fail: ImportResult = { sources: [], error: ERR_INVALID_FORMAT };
+    const ok = (s: BookSource[]): ImportResult => ({ sources: s, error: '' });
+    try {
+      if (!code || code.trim().length < 10) {
+        return { sources: [], error: '内容为空或内容过短，请检查文件' };
       }
       const trimmed = code.trimStart();
       const processItems = async (items: Object[]): Promise<BookSource[]> => {

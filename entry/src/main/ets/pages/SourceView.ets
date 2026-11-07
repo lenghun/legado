@@ -2,7 +2,7 @@ import { window } from '@kit.ArkUI';
 import { showAlert } from '../common/AlertDialogHelper';
 import { BookSourceManager, BookSource } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';
-import { doNetworkImport, scanQRCode } from './SourceActions';
+import { doNetworkImport, scanQRCode, doFileImport } from './SourceActions';
 import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
   TOP_BAR_PADDING_H, MORE_BUTTON_WIDTH,
@@ -40,6 +40,15 @@ export struct SourceView {
   }
 
   private refreshSources(): void { this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); }
+
+  private async startFileImport(): Promise<void> {
+    await doFileImport(
+      (v: boolean): void => { this.importing = v; },
+      (st: string): void => { this.importStatus = st; },
+      (): void => { this.refreshSources(); },
+      BookSourceManager.getInstance(),
+    );
+  }
 
   private startNetworkImport(): void {
     doNetworkImport(
@@ -96,6 +105,9 @@ export struct SourceView {
           Button('网络导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.networkImportUrl = ''; this.showImportInput = true; })
+          Button('文件导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
+            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+            .onClick(() => { this.showMoreActions = false; this.startFileImport(); })
           Button('二维码导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.startScanQRCode(); })

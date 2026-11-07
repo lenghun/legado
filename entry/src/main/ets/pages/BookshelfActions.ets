@@ -10,11 +10,19 @@ import { showAlert } from '../common/AlertDialogHelper';
 import { SourceInfo } from '../common/BookshelfNavHelper';
 import { ChunkedTextDecoder, looksLikeGbk } from '../common/TxtStreamFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { FileLogger } from '../common/FileLogger';
 
 const TAG = 'BookshelfActions';
 // 搜索并发：L4 后为纯 ArkTS + 独立 HTTP，20 → 40（源多时耗时减半；单请求仍由 httpFetch 15s 超时兜底）
 const SEARCH_CONCURRENCY = 40;
-const SEARCH_REFRESH_MS = 500; // 界面刷新节流：500ms 合并一次 setResults
+const SEARCH_REFRESH_MS = 5000; // 界面刷新节流：每 5s 把已到结果批量刷一次（边搜边显示）
+/**
+ * 搜索会话：离开搜索界面时把 cancelled 置 true，worker 在下一个书源前退出。
+ * 用对象而不用全局布尔：并发多入口（重开搜索）时各自独立，不会互相踩。
+ */
+export class SearchSession {
+  cancelled: boolean = false;
+}
 const SEARCH_RESULT_MAX = 100; // 结果上限：排序后最多取前100条，超出丢弃
 
 const LOCAL_TXT_MAX_BYTES = 50 * 1024 * 1024; // 本地TXT导入上限：50MB（产品约束，statSync 先判，不读内容）
@@ -126,6 +134,7 @@ export async function doSearch(
   getRefreshTimer: () => number,
   setRefreshTimer: (id: number) => void,
   engine: BookSourceEngine,
+  session: SearchSession = new SearchSession(),
 ): Promise<void> {
   if (!keyword) return;
   // 每次搜索全新搜（无关键词缓存、不混书架书）：先清旧结果
@@ -136,13 +145,17 @@ export async function doSearch(
   resultSourceMap.clear();
   const bookMap = new Map<string, SearchResult>();
 
-  // 节流刷新：500ms 合并一次 setResults（排序后截断到上限）
-  const scheduleRefresh = (): void => {
-    if (getRefreshTimer()) clearTimeout(getRefreshTimer());
-    setRefreshTimer(setTimeout(() => {
-      setResults(sortResults(Array.from(bookMap.values()), keyword).slice(0, SEARCH_RESULT_MAX));
-      setRefreshTimer(0);
-    }, SEARCH_REFRESH_MS) as number);
+  // 边搜边显示：固定 5s 批量刷新（真节流，不是"等安静下来才刷"的 debounce）
+  const flushResults = (): void => {
+    if (session.cancelled) { return; }
+    setResults(sortResults(Array.from(bookMap.values()), keyword).slice(0, SEARCH_RESULT_MAX));
+  };
+  const refreshTimerId: number = setInterval(flushResults, SEARCH_REFRESH_MS) as number;
+  setRefreshTimer(refreshTimerId);
+  const stopRefresh = (): void => {
+    if (refreshTimerId) { clearInterval(refreshTimerId); }
+    if (getRefreshTimer()) { clearInterval(getRefreshTimer()); }
+    setRefreshTimer(0);
   };
 
   // 搜索：20并发worker池（数组+游标+计数器），完成即补位；
@@ -154,7 +167,7 @@ export async function doSearch(
   let failCount = 0; // 搜索阶段失败/超时源计数（进度文案可见化）
   const searchWorker = async (): Promise<void> => {
     while (true) {
-      if (nextIndex >= total) return;
+      if (session.cancelled || nextIndex >= total) return;
       const source = sources[nextIndex];
       nextIndex++;
       let failed = false;
@@ -178,7 +191,6 @@ export async function doSearch(
               chapterCount: -1 }); }
           }
         } else { failCount++; }
-        scheduleRefresh();
       } catch (e) {
         hilog.error(0x9901, TAG, 'searchOne failed: %s', (e as Error).message);
         failCount++;
@@ -192,8 +204,15 @@ export async function doSearch(
   for (let i = 0; i < workerCount; i++) { workers.push(searchWorker()); }
   await Promise.all(workers);
 
-  // 完成段：清残留节流定时器，最终排序+截断到上限，一次性铺结果
-  if (getRefreshTimer()) { clearTimeout(getRefreshTimer()); setRefreshTimer(0); }
+  // 完成段：先停定时器；被取消则直接收尾（不留结果、不写进度）
+  stopRefresh();
+  if (session.cancelled) {
+    FileLogger.getInstance().log(TAG, `[search.cancel] keyword=${keyword} done=${doneCount}/${total}`);
+    setProgress('');
+    setSearching(false);
+    setOverlay(false);
+    return;
+  }
   const sortedAll = sortResults(Array.from(bookMap.values()), keyword);
   const finalResults = sortedAll.slice(0, SEARCH_RESULT_MAX);
   setResults(finalResults);

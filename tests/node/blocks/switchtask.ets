@@ -3,7 +3,7 @@
 // 手动"缓存刷新"（任务在跑忽略/刷新期间旧文件不动+不广播/跑完原子替换+整表重铺/二次刷新忽略/刷新期间重开面板显示旧结果）
 import { SwitchTaskStore, SwitchTaskRecord, SwitchTaskSourceEntry, SwitchTaskIo,
   parseSwitchTaskRecord, makeSwitchTaskKey, switchTaskBookHash } from '../../../entry/src/main/ets/common/SwitchTaskStore';
-import { SwitchSourceManager } from '../../../entry/src/main/ets/common/SwitchSourceManager';
+import { SwitchSourceManager, BatchTaskListener } from '../../../entry/src/main/ets/common/SwitchSourceManager';
 import { BookSourceManager, BookSource } from '../../../entry/src/main/ets/common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../../../entry/src/main/ets/common/BookshelfManager';
 import { BookItem, BookInfo, ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
@@ -753,5 +753,32 @@ describe('SwitchTaskRefreshTest', () => {
     } finally {
       cleanupTaskSources();
     }
+  });
+
+
+  it('batchListener_coalesces_updates_then_flushesOnWindowAndDispose', 0, async () => {
+    // 首开换源 5s 批量：窗口内只缓冲不推 UI，窗口到/dispose 一次性推
+    const got: string[] = [];
+    const missed: string[] = [];
+    const inner = {
+      onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
+        got.push(url);
+      },
+      onMiss: (url: string): void => { missed.push(url); },
+      onProgress: (_d: number, _r: number, _t: number): void => {},
+    };
+    const batch = new BatchTaskListener(inner, 40);
+    batch.onUpdate('u1', 10, 'c1', false, '');
+    batch.onUpdate('u2', 20, 'c2', true, '');
+    batch.onMiss('m1');
+    expect(0).assertEqual(got.length);      // 窗口未到：不推
+    expect(0).assertEqual(missed.length);
+    batch.flush();                          // 手动冲刷
+    expect(2).assertEqual(got.length);
+    expect(1).assertEqual(missed.length);
+    batch.onUpdate('u3', 30, 'c3', false, '');
+    batch.dispose();                        // dispose 兜底 flush
+    expect(3).assertEqual(got.length);
+    expect('u3').assertEqual(got[2]);
   });
 });

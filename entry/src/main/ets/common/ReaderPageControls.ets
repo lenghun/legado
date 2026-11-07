@@ -35,9 +35,24 @@ export class ReaderPageControls {
   refreshAllSources(bookKey: string,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void,
-    onProgress: ((done: number, removed: number, total: number) => void) | null): void {
+    onProgress: ((done: number, removed: number, total: number) => void) | null,
+    batchMs: number = 0,
+    onRebuilt: (() => void) | null = null): void {
     const item = BookshelfManager.getInstance().getItem(bookKey);
-    if (item) { this.switchSourceMgr.refreshAllSources(item, onUpdate, onMiss, onProgress); }
+    if (item) { this.switchSourceMgr.refreshAllSources(item, onUpdate, onMiss, onProgress, null, batchMs, onRebuilt); }
+  }
+
+  /** 是否已有可复用的换源缓存（首次/非首次分支依据） */
+  hasSwitchCache(bookKey: string): boolean {
+    return this.switchSourceMgr.hasTaskCache(bookKey);
+  }
+
+  /** 只回放已缓存结果（非首次打开：显示上期结果，不刷新） */
+  replaySwitchCache(bookKey: string,
+    onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
+    onMiss: (url: string) => void): void {
+    const item = BookshelfManager.getInstance().getItem(bookKey);
+    if (item) { this.switchSourceMgr.replayCached(item, onUpdate, onMiss); }
   }
 
   /** 面板"缓存刷新"：手动重算换源缓存（旧文件跑完才一次落盘=原子替换，随后onRebuilt+逐源重铺）；true=已启动，false=有任务在跑被忽略 */
