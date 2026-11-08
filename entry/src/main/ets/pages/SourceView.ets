@@ -257,6 +257,7 @@ export struct SourceView {
           })
         }
         .width('100%').layoutWeight(1)
+        .cachedCount(10)
         .divider({ strokeWidth: 1, color: DIVIDER_COLOR, startMargin: PAGE_PADDING, endMargin: PAGE_PADDING })
       }
     }

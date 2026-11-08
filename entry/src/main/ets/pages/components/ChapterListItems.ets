@@ -52,6 +52,7 @@ export struct ChapterListItems {
       }, (item: ChapterItem) => item.name)
     }
     .width('100%').layoutWeight(1)
+    .cachedCount(12)
 
   }
 
