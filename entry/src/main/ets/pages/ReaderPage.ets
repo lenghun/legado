@@ -267,9 +267,12 @@ struct ReaderPage {
         FileLogger.getInstance().logCritical(TAG, `[loadContent] SUSPECT ch=${this.currentIdx} reason=${verdictNow.reason}`);
       }
       this.content = text;
-      this.paragraphs = text ? text.split(/\n+/).filter((p: string) => p.trim().length > 0) : [];
+      // ArkUI 规则：@State 数组必须整体替换引用；先在局部数组拼好章节标题再一次赋值
+      // （旧写法先赋值再 unshift 同一实例，UI 可能看不到标题行 —— 2026-11-08 审查发现）
       const chName = this.params.chapterList[this.currentIdx].name;
-      this.paragraphs.unshift((this.params.sourceCode === 'local' || chName.startsWith('第')) ? chName : `第${this.currentIdx + 1}章 ${chName}`);
+      const paras: string[] = text ? text.split(/[\n]+/).filter((p: string) => p.trim().length > 0) : [];
+      paras.unshift((this.params.sourceCode === 'local' || chName.startsWith('第')) ? chName : `第${this.currentIdx + 1}章 ${chName}`);
+      this.paragraphs = paras;
       this.buildPages(); this.setPage(Math.min(this.savedPage, Math.max(0, this.totalPages - 1))); this.savedPage = 0;
       this.preloadAdjacent();
       if (this.params.bookKey) {
