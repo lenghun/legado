@@ -57,7 +57,7 @@ fi
 if [ -f scripts/claim-audit.py ]; then
   echo
   echo "[consistency-check] claim audit (anti-hallucination)..."
-  "$PY" scripts/claim-audit.py
+  CLAIM_SKIP_UT="${CLAIM_SKIP_UT:-0}" CLAIM_UT_OUTPUT="${CLAIM_UT_OUTPUT:-}" "$PY" scripts/claim-audit.py
   RC=$?
   if [ "$RC" -ne 0 ]; then
     echo "[consistency-check] FAIL: claim audit 发现文档与实测不符"

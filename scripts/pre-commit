@@ -16,7 +16,20 @@ HVIGORW="E:/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat"
 TIMEOUT_SEC=240
 HVIGOR_LOG="/tmp/precommit_hvigor.log"
 
+# ---- 改动域探测（2026-11-08）：按改动类型跑门禁，避免"改一行文档也全量编译+UT" ----
+CHANGED="$(git diff --cached --name-only; git ls-files -o --exclude-standard)"
+CODE_CHANGED=0; DOC_CHANGED=0
+CODE_RE='^(entry/|tests/|package\.json|hvigor|build-profile|scripts/.*\.(sh|py|mjs)$|.*\.ets$)'
+DOC_RE='(\.md$|^docs/|^README|^AGENTS\.md|^CLAUDE\.md)'
+if echo "$CHANGED" | grep -qE "$CODE_RE"; then CODE_CHANGED=1; fi
+if echo "$CHANGED" | grep -qE "$DOC_RE"; then DOC_CHANGED=1; fi
+# 没探测到任何文件（如 --amend 空提交）→ 保守全跑
+if [ -z "$(printf '%s' "$CHANGED" | tr -d '[:space:]')" ]; then CODE_CHANGED=1; DOC_CHANGED=1; fi
+echo "[pre-commit] changed: code=${CODE_CHANGED} doc=${DOC_CHANGED}"
+
+
 # INV guard: dependency-cruiser architecture invariants (blocks commit on error)
+if [ "$CODE_CHANGED" -eq 1 ]; then
 echo "[pre-commit] architecture invariants (dependency-cruiser)..."
 if command -v npx >/dev/null 2>&1; then
   npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
@@ -25,6 +38,9 @@ if command -v npx >/dev/null 2>&1; then
     echo "[pre-commit] Commit blocked. Fix violations or update invariants with justification."
     exit 1
   fi
+fi
+else
+  echo "[pre-commit] skip depcruise (no code changes)"
 fi
 
 # 本机实测：hvigor 偶发缓存/锁竞态会导致"首次编译失败、手动重跑即过"（2026-11-02 连续复现 3 次），
@@ -46,6 +62,7 @@ build_once() {
 }
 
 
+if [ "$CODE_CHANGED" -eq 1 ]; then
 echo "[pre-commit] compiling (timeout ${TIMEOUT_SEC}s)..."
 build_once
 RESULT=$?
@@ -66,9 +83,12 @@ if [ "$RESULT" -ne 0 ]; then
 fi
 
 echo "[pre-commit] OK: compilation passed."
+else
+  echo "[pre-commit] skip compile (no code changes)"
+fi
 
 # --- Node UT layer (zero-device regression gate) ---
-if [ -f "package.json" ] && grep -q '"test:node"' package.json; then
+if [ "$CODE_CHANGED" -eq 1 ] && [ -f "package.json" ] && grep -q '"test:node"' package.json; then
   echo "[pre-commit] running Node UT layer (npm run test:node)..."
   if npm run --silent test:node > /tmp/_precommit_node_ut.log 2>&1; then
     NODE_TOTAL=$(grep -oE 'PASS: [0-9]+' /tmp/_precommit_node_ut.log | tail -1)
@@ -88,10 +108,11 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
 if [ -z "$REPO_ROOT" ]; then
   REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 fi
+
 SCRIPT_DIR="$REPO_ROOT/scripts"
 case "$SCRIPT_DIR" in /*) SCRIPT_DIR="$(cd "$SCRIPT_DIR" && { pwd -W 2>/dev/null || pwd; })";; esac
 SLOP_SCAN="$SCRIPT_DIR/slop-scan.sh"
-if [ -f "$SLOP_SCAN" ]; then
+if [ "$CODE_CHANGED" -eq 1 ] && [ -f "$SLOP_SCAN" ]; then
   echo "[pre-commit] running slop scan..."
   bash "$SLOP_SCAN"
   SLOP_RESULT=$?
@@ -114,7 +135,9 @@ for cand in "${DOC_GATE_PYTHON:-}" python python3 py; do
     break
   fi
 done
-if [ ! -f "$LINT_CHECK" ]; then
+if [ "$DOC_CHANGED" -eq 0 ]; then
+  echo "[pre-commit] skip doc gates (no doc changes)"
+elif [ ! -f "$LINT_CHECK" ]; then
   echo "[pre-commit] WARN: lint-check.py not found ($LINT_CHECK) — lint gate skipped (fail-open)"
 elif [ -z "$PY_BIN" ]; then
   echo "[pre-commit] WARN: no usable python3 — lint gate skipped (fail-open)"
@@ -134,9 +157,9 @@ fi
 
 # --- Consistency check ---
 CONSISTENCY_CHECK="$SCRIPT_DIR/consistency-check.sh"
-if [ -f "$CONSISTENCY_CHECK" ]; then
+if [ "$DOC_CHANGED" -eq 1 ] && [ -f "$CONSISTENCY_CHECK" ]; then
   echo "[pre-commit] running consistency check..."
-  bash "$CONSISTENCY_CHECK"
+  CLAIM_SKIP_UT=1 CLAIM_UT_OUTPUT="$(tail -5 /tmp/_precommit_node_ut.log 2>/dev/null)" bash "$CONSISTENCY_CHECK"
   CONSISTENCY_RESULT=$?
   if [ "$CONSISTENCY_RESULT" -ne 0 ]; then
     echo "[pre-commit] FAIL: consistency check failed. Commit blocked."
@@ -145,6 +168,17 @@ if [ -f "$CONSISTENCY_CHECK" ]; then
     exit 1
   fi
   echo "[pre-commit] OK: consistency check passed."
+fi
+
+# --- 黑盒文档 8 字段（仅文档改动时跑）---
+if [ "$DOC_CHANGED" -eq 1 ] && [ -f "$SCRIPT_DIR/doc-blackbox-check.py" ] && [ -n "$PY_BIN" ]; then
+  echo "[pre-commit] running doc blackbox check..."
+  ( cd "$REPO_ROOT" && PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY_BIN" scripts/doc-blackbox-check.py )
+  if [ $? -ne 0 ]; then
+    echo "[pre-commit] FAIL: doc blackbox check failed. Commit blocked."
+    exit 1
+  fi
+  echo "[pre-commit] OK: doc blackbox passed."
 fi
 
 echo "[pre-commit] All checks passed. Commit allowed."

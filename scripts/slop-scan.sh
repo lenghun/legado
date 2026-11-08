@@ -85,26 +85,15 @@ if [ -n "$AS_ANY" ]; then
   TOTAL=$((TOTAL + AA_COUNT))
 fi
 
-# 7. Unused imports — per-file: imported symbol not referenced elsewhere
+# 7. Unused imports — 单遍 Python 扫描（2026-11-08 优化：原实现 34s → 0.4s）
 echo "[7/9] Unused imports..."
-UNUSED_COUNT=0
-UNUSED_OUTPUT=""
-while IFS= read -r -d '' file; do
-  # Extract imported symbols from `import { A, B, C } from ...`
-  imports=$(grep -oE 'import\s*\{[^}]+\}' "$file" 2>/dev/null | sed 's/import\s*{//;s/}//' | tr ',' '\n' | sed 's/^ *//;s/ *$//')
-  for sym in $imports; do
-    [ -z "$sym" ] && continue
-    # Count occurrences in file (excluding import lines)
-    uses=$(grep -vE '^\s*import ' "$file" | grep -c "\b$sym\b" 2>/dev/null)
-    if [ "$uses" -eq 0 ]; then
-      UNUSED_COUNT=$((UNUSED_COUNT + 1))
-      UNUSED_OUTPUT="$UNUSED_OUTPUT$file: unused import '$sym'\n"
-    fi
-  done
-done < <(find "$SCAN_DIR" -name "*.ets" -print0 2>/dev/null)
-if [ "$UNUSED_COUNT" -gt 0 ]; then
+UNUSED_OUTPUT=$(python3 scripts/check-unused-imports.py 2>/dev/null || python scripts/check-unused-imports.py 2>/dev/null)
+if [ -n "$UNUSED_OUTPUT" ]; then
+  UNUSED_COUNT=$(printf '%s
+' "$UNUSED_OUTPUT" | grep -c .)
   echo "  $UNUSED_COUNT finding(s):"
-  printf '%b' "$UNUSED_OUTPUT" | head -20
+  printf '%s
+' "$UNUSED_OUTPUT" | head -20
   echo ""
   TOTAL=$((TOTAL + UNUSED_COUNT))
 fi

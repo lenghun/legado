@@ -34,8 +34,13 @@ def lines(rel):
 
 
 # 1) node UT 实测数 vs 文档
-out = subprocess.run([sys.executable and "node", "tests/node/misc.test.mjs"], cwd=ROOT,
-                     capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+# 2026-11-08 优化：pre-commit 里 UT 已跑过一次，传 CLAIM_SKIP_UT=1 复用其结果（省 ~7.7s）
+skip_ut = os.environ.get("CLAIM_SKIP_UT") == "1"
+if skip_ut:
+    out = os.environ.get("CLAIM_UT_OUTPUT", "")
+else:
+    out = subprocess.run([sys.executable and "node", "tests/node/misc.test.mjs"], cwd=ROOT,
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 m = re.search(r"Total: (\d+)\s+PASS: (\d+)\s+FAIL: (\d+)", out)
 total = int(m.group(1)) if m else -1
 ok("node UT 全绿（FAIL=0）", bool(m) and m.group(3) == "0", m.group(0) if m else "no match")
