@@ -1,15 +1,18 @@
 import { ChapterItem } from '../../common/BookSourceEngine';
+import { LazyArray } from '../../common/LazyArray';
 import { CHAPTER_ITEM_FONT_SIZE,
   CHAPTER_INDEX_FONT_SIZE,
   PAGE_PADDING, DIVIDER_COLOR } from '../../common/StyleSpec';
 
 @Component
 export struct ChapterListItems {
-  @Prop chapters: ChapterItem[];
+  @Prop @Watch('syncData') chapters: ChapterItem[];
   @Prop currentChapterIndex: number = -1;
-  @Prop searchText: string = '';
+  @Prop @Watch('syncData') searchText: string = '';
   onItemClick: (idx: number) => void = () => {};
   private scroller: Scroller = new Scroller();
+  /** 章节目录可能上千条：必须 LazyForEach（OCR ArkTS 规则） */
+  private ds: LazyArray<ChapterItem> = new LazyArray<ChapterItem>();
 
   private getFilteredChapters(): ChapterItem[] {
     if (!this.searchText || this.searchText.trim().length === 0) return this.chapters;
@@ -24,10 +27,14 @@ export struct ChapterListItems {
     return this.chapters.indexOf(target);
   }
 
+  private syncData(): void {
+    this.ds.reset(this.getFilteredChapters());
+  }
+
   build() {
     // 无色块，极淡分割线分隔，当前章节强调色高亮
     List({ scroller: this.scroller }) {
-      ForEach(this.getFilteredChapters(), (item: ChapterItem, fIdx: number) => {
+      LazyForEach(this.ds, (item: ChapterItem, fIdx: number) => {
         ListItem() {
           Row() {
             Text(`${this.getOriginalIndex(fIdx) + 1}.`).fontSize(CHAPTER_INDEX_FONT_SIZE)
@@ -49,6 +56,7 @@ export struct ChapterListItems {
   }
 
   aboutToAppear(): void {
+    this.ds.reset(this.getFilteredChapters());
     if (this.currentChapterIndex >= 0) {
       setTimeout(() => {
         const filtered = this.getFilteredChapters();

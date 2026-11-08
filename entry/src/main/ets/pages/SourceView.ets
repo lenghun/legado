@@ -11,6 +11,7 @@ import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, TAG_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
   PAGE_PADDING, DIVIDER_COLOR } from '../common/StyleSpec';
 import { SourceHelpDialog } from './components/SourceHelpDialog';
+import { LazyArray } from '../common/LazyArray';
 
 @Component
 export struct SourceView {
@@ -23,6 +24,8 @@ export struct SourceView {
   @State importDone: number = 0; @State importTotal: number = 0;
   @State importing: boolean = false; @State statusBarInset: number = 36;
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
+  /** 书源列表数据源（698 源规模必须 LazyForEach，见 common/LazyArray） */
+  private sourceDs: LazyArray<BookSource> = new LazyArray<BookSource>();
   /** 帮助弹窗（结构化说明，替代原文的一坨纯文本 Alert） */
   private helpDialog: CustomDialogController = new CustomDialogController({
     builder: SourceHelpDialog(),
@@ -46,6 +49,7 @@ export struct SourceView {
     if (!this.filterKeyword) { this.filteredSources = this.allSources; }
     else { this.filteredSources = this.allSources.filter((s: BookSource) =>
       s.name.toLowerCase().includes(this.filterKeyword.toLowerCase()) ); }
+    this.sourceDs.reset(this.filteredSources);
   }
 
   private refreshSources(): void { this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); }
@@ -201,8 +205,8 @@ export struct SourceView {
         Column({ space: 12 }) {
           Text('📥')
             .fontSize(48)
-          Text('暂无书源').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-          Text('点击右上角 ⋮ 按钮导入书源').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          Text($r('app.string.empty_source_title')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+          Text($r('app.string.empty_source_hint')).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
           Button('导入书源', { type: ButtonType.Normal })
             .height(BTN_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
             .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
@@ -214,7 +218,7 @@ export struct SourceView {
       } else {
         // 书源列表：无色块，极淡分割线分隔
         List() {
-          ForEach(this.filteredSources, (source: BookSource) => {
+          LazyForEach(this.sourceDs, (source: BookSource) => {
             ListItem() {
               Row() {
                 if (this.batchMode) {
@@ -230,7 +234,7 @@ export struct SourceView {
                     .fontColor(source.available ? $r('app.color.text_primary') : $r('app.color.text_hint'))
                     .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
                   if (!source.available) {
-                    Text('失效').fontSize(TAG_SMALL_FONT_SIZE).fontColor($r('app.color.danger_red'))
+                    Text($r('app.string.source_invalid')).fontSize(TAG_SMALL_FONT_SIZE).fontColor($r('app.color.danger_red'))
                   }
                 }.alignItems(HorizontalAlign.Start).layoutWeight(1)
 

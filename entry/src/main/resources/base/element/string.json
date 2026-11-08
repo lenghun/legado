@@ -19,6 +19,30 @@
     {
       "name": "reason_background",
       "value": "后台听书时保持语音播放不中断"
+    },
+    {
+      "name": "empty_bookshelf_title",
+      "value": "暂无书籍"
+    },
+    {
+      "name": "empty_bookshelf_hint",
+      "value": "搜索小说名称或导入本地书籍开始阅读"
+    },
+    {
+      "name": "empty_source_title",
+      "value": "暂无书源"
+    },
+    {
+      "name": "empty_source_hint",
+      "value": "点击右上角 ⋮ 按钮导入书源"
+    },
+    {
+      "name": "source_invalid",
+      "value": "失效"
+    },
+    {
+      "name": "read_to",
+      "value": "读到: "
     }
   ]
 }

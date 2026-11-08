@@ -247,8 +247,8 @@ export struct BookshelfView {
         Column({ space: 12 }) {
           Text('📚')
             .fontSize(48)
-          Text('暂无书籍').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-          Text('搜索小说名称或导入本地书籍开始阅读').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          Text($r('app.string.empty_bookshelf_title')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+          Text($r('app.string.empty_bookshelf_hint')).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
           Button('搜索小说', { type: ButtonType.Normal })
             .height(BTN_UNIFORM_HEIGHT).fontSize(BUTTON_FONT_SIZE)
             .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
