@@ -43,6 +43,50 @@
     {
       "name": "read_to",
       "value": "读到: "
+    },
+    {
+      "name": "reader_loading_toc",
+      "value": "正在加载目录..."
+    },
+    {
+      "name": "reader_loading",
+      "value": "正在加载..."
+    },
+    {
+      "name": "reader_no_toc",
+      "value": "无目录"
+    },
+    {
+      "name": "reader_no_toc_hint",
+      "value": "该书暂无章节目录"
+    },
+    {
+      "name": "reader_no_content",
+      "value": "无章节内容"
+    },
+    {
+      "name": "reader_no_content_hint",
+      "value": "该章节暂无内容，可尝试换源"
+    },
+    {
+      "name": "search_in_shelf",
+      "value": "已在书架"
+    },
+    {
+      "name": "search_empty",
+      "value": "暂无搜索结果"
+    },
+    {
+      "name": "switch_source",
+      "value": "换源"
+    },
+    {
+      "name": "current_source",
+      "value": "当前"
+    },
+    {
+      "name": "source_help_title",
+      "value": "书源使用说明"
     }
   ]
 }

@@ -170,6 +170,18 @@ if [ "$DOC_CHANGED" -eq 1 ] && [ -f "$CONSISTENCY_CHECK" ]; then
   echo "[pre-commit] OK: consistency check passed."
 fi
 
+# --- ArkUI/ArkTS 规则静态审查（仅代码改动时跑；白名单见 scripts/arkui-audit-allowlist.json）---
+if [ "$CODE_CHANGED" -eq 1 ] && [ -f "$SCRIPT_DIR/arkui-audit.py" ] && [ -n "$PY_BIN" ]; then
+  echo "[pre-commit] running arkui audit..."
+  ( cd "$REPO_ROOT" && PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY_BIN" scripts/arkui-audit.py )
+  if [ $? -ne 0 ]; then
+    echo "[pre-commit] FAIL: ArkUI rule violations. Commit blocked."
+    echo "[pre-commit] Fix them, or add a justified entry to scripts/arkui-audit-allowlist.json"
+    exit 1
+  fi
+  echo "[pre-commit] OK: arkui audit clean."
+fi
+
 # --- 黑盒文档 8 字段（仅文档改动时跑）---
 if [ "$DOC_CHANGED" -eq 1 ] && [ -f "$SCRIPT_DIR/doc-blackbox-check.py" ] && [ -n "$PY_BIN" ]; then
   echo "[pre-commit] running doc blackbox check..."

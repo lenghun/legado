@@ -47,7 +47,7 @@ export struct ReaderTopBar {
           }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 12 })
         } else {
           Row() {
-            Text('加载中...').fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium)
+            Text($r('app.string.reader_loading')).fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.text_hint')).maxLines(1)
           }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 12 })
         }

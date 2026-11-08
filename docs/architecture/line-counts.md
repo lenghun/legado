@@ -32,7 +32,7 @@
 | `pages/components/ReaderControls.ets` | 阅读页控制栏（含字号 A± 内联实现） | 300 | 105 ✅ |
 | `pages/components/SwitchSourcePanel.ets` | 换源面板 | 300 | 135 ✅ |
 | `pages/components/SearchResultsList.ets` | 搜索结果列表 | 300 | 84 ✅ |
-| `pages/components/ChapterListItems.ets` | 章节列表项 | 300 | 72 ✅ |
+| `pages/components/ChapterListItems.ets` | 章节列表项 | 300 | 78 ✅ |
 | `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 62 ✅ |
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
@@ -167,6 +167,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/JsExprFlow.ets`（824 行）——超 250 上限，存量豁免：词法/语法/求值三段顺序耦合（拆开要跨文件传 AST 与作用域），且是受限求值器而非业务逻辑。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 

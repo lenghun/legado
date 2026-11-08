@@ -39,7 +39,7 @@ export struct SwitchSourcePanel {
           .onClick(() => { this.onClose(); })
 
         Column({ space: 2 }) {
-          Text('换源').fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          Text($r('app.string.switch_source')).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
           Text(this.bookName || '未命名')
             .fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.text_primary')).maxLines(1)
@@ -83,7 +83,7 @@ export struct SwitchSourcePanel {
                     .fontColor(opt.isCurrent ? $r('app.color.accent_blue') : $r('app.color.text_primary'))
                     .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
                   if (opt.isCurrent) {
-                    Text('当前').fontSize(META_FONT_SIZE)
+                    Text($r('app.string.current_source')).fontSize(META_FONT_SIZE)
                       .fontColor($r('app.color.accent_blue'))
                       .padding({ left: 6, right: 6, top: 1, bottom: 1 })
                       .borderRadius(4).borderWidth(1).borderColor($r('app.color.accent_blue'))

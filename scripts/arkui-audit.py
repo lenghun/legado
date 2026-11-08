@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""arkui-audit.py — 按 ArkUI/ArkTS 规则做静态审查（吸收自 Open Code Review 内置规则包）。
+
+检查项（均来自 docs/architecture/arkui-review-rules.md）：
+  A1 生命周期定时器未释放：aboutToAppear 里有 setTimeout/setInterval，组件内无 clear*
+  A2 build() 内副作用：build 方法体里出现网络请求/定时器/日志
+  A3 @State 数组原地修改（只查 UI 文件里被 @State 标记的字段）
+  A4 ForEach 用于 @State/@Prop 数组（应改 LazyForEach）
+  A5 硬编码中文文案（Text('中文')）
+
+用法：
+  python scripts/arkui-audit.py            # 有 finding 退出码 1
+  python scripts/arkui-audit.py --warn     # 只报告（渐进接入）
+  python scripts/arkui-audit.py --baseline # 打印各检查项计数
+"""
+import os
+import re
+import sys
+
+SCAN_DIR = 'entry/src/main/ets'
+WARN_ONLY = '--warn' in sys.argv
+BASELINE = '--baseline' in sys.argv
+
+# 用 string 包含判断，避免大量反斜杠正则
+TIMER_CALLS = ('setTimeout(', 'setInterval(')
+CLEANUP_CALLS = ('clearTimeout(', 'clearInterval(')
+SIDE_EFFECT_MARKERS = ('httpFetch(', 'setTimeout(', 'setInterval(')
+MUTATE_METHODS = ('push(', 'pop(', 'splice(', 'unshift(', 'shift(', 'reverse(', 'sort(')
+
+STATE_FIELD = re.compile(r'@State[^;\n]*?\b(\w+)\s*[:=]')
+PROP_ARRAY = re.compile(r'@(?:State|Prop)[^;\n]*?\b(\w+)\s*:\s*\w+\[\]')
+HARDCODED_TEXT = re.compile(r"\bText\(\s*'([^']*[\u4e00-\u9fa5][^']*)'")
+STRUCT_DECL = re.compile(r'\bstruct\s+\w+')
+
+
+def iter_files():
+    for root, _, files in os.walk(SCAN_DIR):
+        for f in sorted(files):
+            if f.endswith('.ets'):
+                yield os.path.join(root, f).replace(os.sep, '/')
+
+
+def method_body(src: str, name: str) -> str:
+    """粗略截取方法体（括号配平），用于只看 build()/aboutToAppear() 内部。"""
+    m = re.search(r'\b' + name + r'\s*\([^)]*\)\s*(?::\s*[^{]+)?\{', src)
+    if not m:
+        return ''
+    i = m.end() - 1
+    depth = 0
+    for j in range(i, len(src)):
+        if src[j] == '{':
+            depth += 1
+        elif src[j] == '}':
+            depth -= 1
+            if depth == 0:
+                return src[i + 1:j]
+    return src[i + 1:]
+
+
+def any_of(text: str, needles) -> bool:
+    return any(n in text for n in needles)
+
+
+def find_mutations(src: str, fields) -> list:
+    out = []
+    for line_no, line in enumerate(src.split('\n'), start=1):
+        if 'this.' not in line:
+            continue
+        for m in re.finditer(r'this\.(\w+)\.(\w+)\(', line):
+            field, method = m.group(1), m.group(2)
+            if field in fields and (method + '(') in MUTATE_METHODS:
+                out.append('%d  this.%s.%s(' % (line_no, field, method))
+    return out
+
+
+def find_foreach_on_prop_array(src: str, arrays) -> list:
+    out = []
+    for line_no, line in enumerate(src.split('\n'), start=1):
+        idx = line.find('ForEach(')
+        if idx < 0:
+            continue
+        tail = line[idx + len('ForEach('):]
+        m = re.match(r'\s*this\.(\w+)', tail)
+        if m and m.group(1) in arrays:
+            out.append('%d  ForEach this.%s' % (line_no, m.group(1)))
+    return out
+
+
+def load_allowlist():
+    """scripts/arkui-audit-allowlist.json: [{check, path, reason}]，path 为前缀匹配"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arkui-audit-allowlist.json')
+    if not os.path.exists(path):
+        return []
+    import json
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh).get('allow', [])
+
+
+def is_allowed(check, item, allow):
+    for a in allow:
+        if a.get('check') != check:
+            continue
+        if item.startswith(a.get('path', '')):
+            return True
+    return False
+
+
+def main() -> int:
+    findings = {'A1_timer_leak': [], 'A2_build_side_effect': [],
+                'A3_state_mutation': [], 'A4_foreach_biglist': [], 'A5_hardcoded_text': []}
+    for path in iter_files():
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            src = fh.read()
+
+        appear = method_body(src, 'aboutToAppear')
+        if any_of(appear, TIMER_CALLS) and not any_of(src, CLEANUP_CALLS):
+            findings['A1_timer_leak'].append(path)
+
+        build = method_body(src, 'build')
+        if build and any_of(build, SIDE_EFFECT_MARKERS):
+            head = build.strip().replace('\n', ' ')[:50]
+            findings['A2_build_side_effect'].append('%s  (%s...)' % (path, head))
+
+        is_ui = ('@Component' in src) or (STRUCT_DECL.search(src) is not None)
+        if is_ui:
+            fields = set(STATE_FIELD.findall(src))
+            for hit in find_mutations(src, fields):
+                findings['A3_state_mutation'].append('%s:%s' % (path, hit))
+            arrays = set(PROP_ARRAY.findall(src))
+            for hit in find_foreach_on_prop_array(src, arrays):
+                findings['A4_foreach_biglist'].append('%s:%s' % (path, hit))
+
+        for m in HARDCODED_TEXT.finditer(src):
+            line_no = src[:m.start()].count('\n') + 1
+            findings['A5_hardcoded_text'].append('%s:%d  %s' % (path, line_no, m.group(1)[:24]))
+
+    if BASELINE:
+        for k, v in findings.items():
+            print('%s=%d' % (k, len(v)))
+        print('total=%d' % sum(len(v) for v in findings.values()))
+        return 0
+
+    allow = load_allowlist()
+    for k in list(findings.keys()):
+        findings[k] = [x for x in findings[k] if not is_allowed(k, x, allow)]
+    total = sum(len(v) for v in findings.values())
+
+    for k, v in findings.items():
+        if v:
+            print('[%s] %d finding(s)' % (k, len(v)))
+            for item in v[:20]:
+                print('  - ' + item)
+            print('')
+    print('=== arkui-audit: %d finding(s) ===' % total)
+    if WARN_ONLY:
+        return 0
+    return 0 if total == 0 else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

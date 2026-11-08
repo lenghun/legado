@@ -11,6 +11,8 @@ export struct ChapterListItems {
   @Prop @Watch('syncData') searchText: string = '';
   onItemClick: (idx: number) => void = () => {};
   private scroller: Scroller = new Scroller();
+  /** 滚动定位定时器（aboutToDisappear 必须清理，ArkTS 规则 A1） */
+  private scrollTimer: number = -1;
   /** 章节目录可能上千条：必须 LazyForEach（OCR ArkTS 规则） */
   private ds: LazyArray<ChapterItem> = new LazyArray<ChapterItem>();
 
@@ -25,6 +27,10 @@ export struct ChapterListItems {
     const filtered = this.getFilteredChapters();
     const target = filtered[filteredIdx];
     return this.chapters.indexOf(target);
+  }
+
+  aboutToDisappear(): void {
+    if (this.scrollTimer !== -1) { clearTimeout(this.scrollTimer); this.scrollTimer = -1; }
   }
 
   private syncData(): void {
@@ -59,7 +65,7 @@ export struct ChapterListItems {
   aboutToAppear(): void {
     this.ds.reset(this.getFilteredChapters());
     if (this.currentChapterIndex >= 0) {
-      setTimeout(() => {
+      this.scrollTimer = setTimeout(() => {
         const filtered = this.getFilteredChapters();
         const target = this.chapters[this.currentChapterIndex];
         const fIdx = filtered.indexOf(target);

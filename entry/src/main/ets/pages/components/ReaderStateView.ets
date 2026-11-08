@@ -18,19 +18,19 @@ export struct ReaderStateView {
       // 居中紧凑，不撑满
       Column({ space: 16 }) {
         LoadingProgress().width(48).height(48)
-        Text('正在加载目录...').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+        Text($r('app.string.reader_loading_toc')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
       }.justifyContent(FlexAlign.Center)
     } else if (this.loading && !this.content) {
       Column({ space: 16 }) {
         LoadingProgress().width(48).height(48)
-        Text('正在加载...').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+        Text($r('app.string.reader_loading')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
       }.justifyContent(FlexAlign.Center)
     } else if (this.totalChapters === 0 && !this.content) {
       // 图标+提示+按钮，居中紧凑
       Column({ space: 16 }) {
         Text('📖').fontSize(56)
-        Text('无目录').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-        Text('该书暂无章节目录').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
+        Text($r('app.string.reader_no_toc')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+        Text($r('app.string.reader_no_toc_hint')).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
         Button('显示控制栏', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT)
           .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
           .borderRadius(BTN_UNIFORM_RADIUS).fontSize(BUTTON_FONT_SIZE).padding({ left: 32, right: 32 }).margin({ top: 8 })
@@ -39,8 +39,8 @@ export struct ReaderStateView {
     } else if (this.totalChapters > 0 && !this.content && !this.loading) {
       Column({ space: 16 }) {
         Text('📄').fontSize(56)
-        Text('无章节内容').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-        Text('该章节暂无内容，可尝试换源').fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
+        Text($r('app.string.reader_no_content')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+        Text($r('app.string.reader_no_content_hint')).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
         Button('显示控制栏', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT)
           .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
           .borderRadius(BTN_UNIFORM_RADIUS).fontSize(BUTTON_FONT_SIZE).padding({ left: 32, right: 32 }).margin({ top: 8 })

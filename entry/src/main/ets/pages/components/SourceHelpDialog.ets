@@ -54,7 +54,7 @@ export struct SourceHelpDialog {
   build() {
     Column({ space: 14 }) {
       Row() {
-        Text('书源使用说明')
+        Text($r('app.string.source_help_title'))
           .fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
           .layoutWeight(1)
         Button('关闭', { type: ButtonType.Normal })

@@ -37,7 +37,7 @@ export struct SearchResultsList {
           Text(item.name).fontSize(SEARCH_RESULT_TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           if (this.isInShelf(item)) {
-            Text('已在书架').fontSize(TAG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
+            Text($r('app.string.search_in_shelf')).fontSize(TAG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
               .padding({ left: 8, right: 8, top: 4, bottom: 4 })
               .backgroundColor($r('app.color.accent_blue_bg')).borderRadius(BTN_UNIFORM_RADIUS)
           }
@@ -67,7 +67,7 @@ export struct SearchResultsList {
           .width('100%').padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
       }
       if (this.results.length === 0 && !this.searching) {
-        Text('暂无搜索结果').fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))
+        Text($r('app.string.search_empty')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_hint'))
           .width('100%').textAlign(TextAlign.Center).padding({ top: 60 })
       } else {
         // 无色块，极淡分割线分隔

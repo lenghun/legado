@@ -1,0 +1,15 @@
+{
+  "_comment": "arkui-audit 白名单：每条必须写清理由，禁止留空",
+  "allow": [
+    {
+      "check": "A4_foreach_biglist",
+      "path": "entry/src/main/ets/pages/ReaderPage.ets",
+      "reason": "currentPageParas 是单页段落（通常 <20），且分页已按页切好，改 LazyForEach 反而增加复杂度"
+    },
+    {
+      "check": "A5_hardcoded_text",
+      "path": "entry/src/main/ets/pages/BookshelfView.ets:234",
+      "reason": "「读到: 」是前缀拼接（$r 资源不能与字符串直接拼接），且非完整句子"
+    }
+  ]
+}
