@@ -3,6 +3,7 @@ import { BookSourceEngine, BookSource } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { SearchResult } from '../common/SearchSort';
+import { LazyArray } from '../common/LazyArray';
 import { showAlert } from '../common/AlertDialogHelper';
 import { BookshelfNavHelper, SourceInfo } from '../common/BookshelfNavHelper';
 import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/UiVisibility';
@@ -29,6 +30,8 @@ export struct BookshelfView {
   @StorageLink('bookshelfHasSearch') @Watch('onSearchOverlayChanged') hasSearchOverlay: boolean = false;
   @State keyword: string = ''; @State searching: boolean = false;
   @State sources: BookSource[] = []; @State bookshelf: BookshelfItem[] = [];
+  /** 书架列表：书多时同样走 LazyForEach */
+  private shelfDs: LazyArray<BookshelfItem> = new LazyArray<BookshelfItem>();
   @State showMoreActions: boolean = false; @State searchResults: SearchResult[] = [];
   @State searchProgress: string = ''; @State statusBarInset: number = 36;
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
@@ -38,7 +41,7 @@ export struct BookshelfView {
 
   onRefresh(): void {
     this.sources = this.srcMgr.getSources();
-    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+    this.refreshShelf();
   }
 
   aboutToDisappear(): void {
@@ -47,7 +50,7 @@ export struct BookshelfView {
 
   async aboutToAppear() {
     this.sources = this.srcMgr.getSources();
-    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+    this.refreshShelf();
     try {
       const mainWin = await window.getLastWindow(getContext(this));
       this.statusBarInset = px2vp(mainWin.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height);
@@ -55,7 +58,13 @@ export struct BookshelfView {
   }
 
   onPageShow(): void {
+    this.refreshShelf();
+  }
+
+  /** 重新读书架并同步 LazyForEach 数据源（@State 赋值不会自动通知 IDataSource） */
+  private refreshShelf(): void {
     this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+    this.shelfDs.reset(this.bookshelf);
   }
 
   onSearchOverlayChanged(): void {
@@ -108,12 +117,12 @@ export struct BookshelfView {
   }
 
   private async pickLocalFileAction(): Promise<void> {
-    pickLocalFile((): void => { this.bookshelf = BookshelfManager.getInstance().getBookshelf(); });
+    pickLocalFile((): void => { this.refreshShelf(); });
   }
 
   private openSearchResult(item: SearchResult): void {
     BookshelfNavHelper.openSearchResult(item, this.resultSourceMap, this.sources, () => {
-      this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+      this.refreshShelf();
     });
   }
 
@@ -209,7 +218,7 @@ export struct BookshelfView {
       } else if (this.bookshelf.length > 0) {
         // 书列表：无色块，每行直接在背景上，极淡分割线分隔
         List() {
-          ForEach(this.bookshelf, (item: BookshelfItem) => {
+          LazyForEach(this.shelfDs, (item: BookshelfItem) => {
             ListItem() {
               Row({ space: 12 }) {
                 Column() {
@@ -233,7 +242,7 @@ export struct BookshelfView {
                 LongPressGesture().onAction(() => {
                   showAlert('移出书架', `确定将「${item.bookName}」移出书架？`, '移出', () => {
                     BookshelfManager.getInstance().removeBook(item.bookKey);
-                    this.bookshelf = BookshelfManager.getInstance().getBookshelf();
+                    this.refreshShelf();
                   }, '取消', true);
                 })
               )

@@ -1,4 +1,5 @@
 import { SearchResult, makeSearchKey } from '../../common/SearchSort';
+import { LazyArray } from '../../common/LazyArray';
 import { BookshelfManager } from '../../common/BookshelfManager';
 import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TAG_FONT_SIZE, META_FONT_SIZE, AUTHOR_FONT_SIZE,
@@ -6,10 +7,20 @@ import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_
 
 @Component
 export struct SearchResultsList {
-  @Prop results: SearchResult[];
   @Prop progress: string;
   @Prop searching: boolean;
   onSelect: (item: SearchResult) => void = () => {};
+  /** 结果上限 100 条：按 ArkTS 规则用 LazyForEach */
+  private ds: LazyArray<SearchResult> = new LazyArray<SearchResult>();
+  @Watch('syncResults') @Prop results: SearchResult[];
+
+  private syncResults(): void {
+    this.ds.reset(this.results);
+  }
+
+  aboutToAppear(): void {
+    this.syncResults(); // 首帧：@Prop 初值不会触发 @Watch
+  }
 
   private isInShelf(item: SearchResult): boolean {
     const key = makeSearchKey(item.name, item.author);
@@ -61,11 +72,12 @@ export struct SearchResultsList {
       } else {
         // 无色块，极淡分割线分隔
         List() {
-          ForEach(this.results, (item: SearchResult) => {
+          LazyForEach(this.ds, (item: SearchResult) => {
             ListItem() { this.SearchResultRow(item) }
           }, (item: SearchResult) => `${item.name}_${item.author}`)
         }
         .width('100%').layoutWeight(1)
+        .cachedCount(8)
       }
     }.width('100%').layoutWeight(1)
   }
