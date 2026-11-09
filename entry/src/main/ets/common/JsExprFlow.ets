@@ -1,3 +1,4 @@
+import { i18n } from '@kit.LocalizationKit';
 /**
  * JsExprFlow.ets — 书源 `@js:` / `<js>` 的**受限表达式求值器**（不是 JS 引擎）
  *
@@ -685,6 +686,17 @@ function javaFn(name: string, args: Val[], env: Env): Val {
   }
   if (name === 'log') {
     return '';
+  }
+  if (name === 't2s' || name === 's2t') {
+    // 繁简转换：HarmonyOS i18n.Transliterator（ICU）；不支持的环境原样返回
+    const raw = toStr(args[0]);
+    try {
+      const tid = name === 't2s' ? 'Traditional-Simplified' : 'Simplified-Traditional';
+      const tr = i18n.Transliterator.getInstance(tid);
+      return tr.transform(raw);
+    } catch (e) {
+      return raw;
+    }
   }
   if (name === 'ajax') {
     const u = toStr(args[0]);

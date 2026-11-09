@@ -170,6 +170,12 @@ if [ "$DOC_CHANGED" -eq 1 ] && [ -f "$CONSISTENCY_CHECK" ]; then
   echo "[pre-commit] OK: consistency check passed."
 fi
 
+# --- OCR 代理预览（可选，只打印不阻断）：把"该审哪些文件 + 规则"交给 ocr 的确定性工程 ---
+if [ "$CODE_CHANGED" -eq 1 ] && command -v ocr >/dev/null 2>&1; then
+  echo "[pre-commit] ocr delegate preview (advisory)..."
+  ( cd "$REPO_ROOT" && ocr delegate preview --from HEAD~1 --to HEAD 2>/dev/null | head -8 ) || true
+fi
+
 # --- ArkUI/ArkTS 规则静态审查（仅代码改动时跑；白名单见 scripts/arkui-audit-allowlist.json）---
 if [ "$CODE_CHANGED" -eq 1 ] && [ -f "$SCRIPT_DIR/arkui-audit.py" ] && [ -n "$PY_BIN" ]; then
   echo "[pre-commit] running arkui audit..."

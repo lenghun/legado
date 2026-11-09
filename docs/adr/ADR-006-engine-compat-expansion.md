@@ -18,8 +18,11 @@
 - **Consequences**（实测《道门见闻》，522 源）：
   - 可用源 **73 → 138**（+65，+89%），`parsed-empty` 197 → 141
   - CookieJar 单独贡献很小（+2~3）：被封站点多数是 Cloudflare 类 JS 挑战，不是缺 cookie
-  - 仍不支持：`webView: true`（架构冲突）、箭头函数/闭包/`new`（需完整 JS 引擎）、
-    动态 URL 的 `java.ajax`、gzip 响应体
+  - 仍不支持：`webView: true`（架构冲突）、`new`/原型链（需完整 JS 引擎）、
+    动态 URL 的 `java.ajax`、**gzip 响应体**（HarmonyOS zlib 只有文件级异步 API，
+    需要应用上下文与临时文件，收益 ~10 源，暂不做——已在 §遗留登记）
+  - 2026-11-09 补：CookieJar 改为 **Storage 持久化**（重启后仍有效）；
+    `java.t2s/s2t` 走 `i18n.Transliterator`（繁简转换）
 - **Agent constraint**：
   - 求值器**不得**引入网络/文件/反射/动态执行；`java.ajax` 只能读预取缓存
   - 兜底逻辑不得伪造数据：只在规则为空时取结构上明确存在的内容（`<a>`/`title`/同名键）

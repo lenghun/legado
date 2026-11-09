@@ -1,13 +1,48 @@
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { Storage } from './Storage';
 
 const DOMAIN = 0x9903;
 const TAG = 'HttpHelper';
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 
-/** 极简 Cookie 罐：host → "k=v; k2=v2"（进程内，重启失效；够用于"登录态/反爬首包"场景） */
+/** 极简 Cookie 罐：host → { k: v }。内存 + Storage 持久化（重启后仍有效，2026-11-09） */
 const cookieJar: Map<string, Map<string, string>> = new Map<string, Map<string, string>>();
+const COOKIE_STORE_KEY = 'cookie_jar_v1';
+let cookieLoaded = false;
+
+function loadCookiesOnce(): void {
+  if (cookieLoaded) { return; }
+  cookieLoaded = true;
+  try {
+    const raw = Storage.getInstance().get(COOKIE_STORE_KEY, '');
+    if (!raw) { return; }
+    const obj = JSON.parse(raw) as Record<string, Record<string, string>>;
+    for (const host of Object.keys(obj)) {
+      const m = new Map<string, string>();
+      const kv = obj[host];
+      for (const k of Object.keys(kv)) { m.set(k, kv[k]); }
+      cookieJar.set(host, m);
+    }
+  } catch (e) {
+    // 未初始化/损坏：忽略，仅用内存
+  }
+}
+
+function persistCookies(): void {
+  try {
+    const obj: Record<string, Record<string, string>> = {};
+    cookieJar.forEach((m: Map<string, string>, host: string): void => {
+      const kv: Record<string, string> = {};
+      m.forEach((v: string, k: string): void => { kv[k] = v; });
+      obj[host] = kv;
+    });
+    Storage.getInstance().put(COOKIE_STORE_KEY, JSON.stringify(obj));
+  } catch (e) {
+    // 持久化失败不影响请求
+  }
+}
 
 function hostKey(url: string): string {
   const m = url.match(/^https?:\/\/([^\/]+)/);
@@ -41,6 +76,7 @@ function storeSetCookie(host: string, raw: string): void {
     }
     if (expired) { jar.delete(k); } else { jar.set(k, v); }
   }
+  persistCookies();
 }
 
 export function clearCookieJar(): void {
@@ -48,6 +84,7 @@ export function clearCookieJar(): void {
 }
 
 export async function httpFetch(url: string, method: string, body: string, headersStr: string): Promise<string> {
+  loadCookiesOnce();
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
     hilog.warn(DOMAIN, TAG, 'httpFetch blocked: non-http protocol, url=%s', url.substring(0, 30));
     return '';
