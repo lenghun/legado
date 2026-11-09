@@ -127,7 +127,7 @@ function tokenize(src: string): Token[] {
     const three = src.substring(i, i + 3);
     const two = src.substring(i, i + 2);
     if (three === '===' || three === '!==' || three === '>>>') { out.push({ kind: 'op', text: three, num: 0 }); i += 3; continue; }
-    if (['==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/='].indexOf(two) >= 0) {
+    if (['==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '=>'].indexOf(two) >= 0) {
       out.push({ kind: 'op', text: two, num: 0 }); i += 2; continue;
     }
     out.push({ kind: 'op', text: c, num: 0 });
@@ -166,6 +166,8 @@ interface Node {
   init?: Node | null;
   iter?: Node | null;
   step?: Node | null;
+  params?: string[] | null;
+  expr?: Node | null;
 }
 
 class Parser {
@@ -281,7 +283,19 @@ class Parser {
       const n8: Node = { t: 'for', name: '', init: init2, cond: cond3, step: step2, body: body3 }; return n8;
     }
     if (this.isId('function')) {
-      throw new JsUnsupported('function definitions unsupported');
+      this.next();
+      const fname = this.next().text;
+      this.expect('(');
+      const params: string[] = [];
+      while (!(this.peek().kind === 'op' && this.peek().text === ')')) {
+        params.push(this.next().text);
+        if (!this.eat(',')) { break; }
+      }
+      this.expect(')');
+      const body = this.parseBlockOrStatement();
+      const fn: Node = { t: 'funcdecl' };
+      fn.name = fname; fn.params = params; fn.body = body;
+      return fn;
     }
     if (this.peek().kind === 'op' && this.peek().text === '{') {
       return this.parseBlockOrStatement();
@@ -295,6 +309,9 @@ class Parser {
   private parseExpression(): Node { return this.parseAssign(); }
 
   private parseAssign(): Node {
+    // 箭头函数：x => expr | (a, b) => expr
+    const arrow = this.tryParseArrow();
+    if (arrow !== null) { return arrow; }
     const left = this.parseTernary();
     const t = this.peek();
     if (t.kind === 'op' && (t.text === '=' || t.text === '+=' || t.text === '-=')) {
@@ -303,6 +320,38 @@ class Parser {
       const n10: Node = { t: 'assign', op: t.text, left: left, right: right }; return n10;
     }
     return left;
+  }
+
+  /** 尝试解析箭头函数；不是箭头则回退（不消费 token） */
+  private tryParseArrow(): Node | null {
+    const save = this.pos;
+    const params: string[] = [];
+    if (this.peek().kind === 'id' && this.toks[this.pos + 1] !== undefined
+        && this.toks[this.pos + 1].kind === 'op' && this.toks[this.pos + 1].text === '=>') {
+      params.push(this.next().text);
+    } else if (this.peek().kind === 'op' && this.peek().text === '(') {
+      this.next();
+      while (!(this.peek().kind === 'op' && this.peek().text === ')')) {
+        if (this.peek().kind !== 'id') { this.pos = save; return null; }
+        params.push(this.next().text);
+        if (!this.eat(',')) { break; }
+      }
+      if (!this.eat(')')) { this.pos = save; return null; }
+      if (!(this.peek().kind === 'op' && this.peek().text === '=>')) { this.pos = save; return null; }
+    } else {
+      return null;
+    }
+    if (!this.eat('=>')) { this.pos = save; return null; }
+    if (this.peek().kind === 'op' && this.peek().text === '{') {
+      const block = this.parseBlockOrStatement();
+      const nodeObj: Node = { t: 'arrow' };
+      nodeObj.params = params; nodeObj.body = block;
+      return nodeObj;
+    }
+    const expr = this.parseAssign();
+    const nodeObj2: Node = { t: 'arrow' };
+    nodeObj2.params = params; nodeObj2.expr = expr;
+    return nodeObj2;
   }
 
   private parseTernary(): Node {
@@ -434,10 +483,61 @@ class Env {
   ctx: JsCtx;
   returned: boolean = false;
   returnValue: Val = null;
+  /** 闭包作用域链（箭头函数/函数声明捕获定义处作用域） */
+  parent: Env | null;
 
-  constructor(ctx: JsCtx) {
+  constructor(ctx: JsCtx, parent: Env | null = null) {
     this.ctx = ctx;
+    this.parent = parent;
   }
+
+  lookup(name: string): Val {
+    let e: Env | null = this;
+    while (e !== null) {
+      if (e.vars.has(name)) { return e.vars.get(name) as Val; }
+      e = e.parent;
+    }
+    return null;
+  }
+
+  has(name: string): boolean {
+    let e: Env | null = this;
+    while (e !== null) {
+      if (e.vars.has(name)) { return true; }
+      e = e.parent;
+    }
+    return false;
+  }
+}
+
+/** 运行期闭包对象（箭头函数 / 函数声明） */
+interface JsClosure {
+  params: string[];
+  body: Node | null;
+  expr: Node | null;
+  env: Env;
+}
+
+
+/** 调用闭包：参数绑定到子作用域，执行表达式或块体 */
+function callClosure(cl: JsClosure, args: Val[]): Val {
+  const inner = new Env(cl.env.ctx, cl.env);
+  for (let i = 0; i < cl.params.length; i++) {
+    inner.vars.set(cl.params[i], args.length > i ? args[i] : null);
+  }
+  if (cl.expr !== null) { return evalNode(cl.expr, inner); }
+  if (cl.body !== null) {
+    execBlock([cl.body], inner);
+    return inner.returnValue;
+  }
+  return null;
+}
+
+const GLOBALS: string[] = ['String', 'Number', 'parseInt', 'parseFloat', 'Boolean', 'isNaN'];
+
+function isClosure(v: Val): boolean {
+  if (v === null || v === undefined || typeof v !== 'object') { return false; }
+  return (v as JsClosure).params !== undefined;
 }
 
 function isNum(v: Val): boolean { return typeof v === 'number'; }
@@ -517,6 +617,23 @@ function callMember(obj: Val, name: string, args: Val[]): Val {
     if (name === 'join') { return arr.map((x: Val): string => toStr(x)).join(args.length > 0 ? toStr(a0) : ','); }
     if (name === 'slice') { return arr.slice(toNum(a0), args.length > 1 ? toNum(a1) : undefined); }
     if (name === 'indexOf') { return arr.findIndex((x: Val): boolean => toStr(x) === toStr(a0)); }
+    if ((name === 'map' || name === 'filter' || name === 'forEach' || name === 'some' || name === 'every')
+        && args.length > 0 && isClosure(a0)) {
+      const fn = a0 as JsClosure;
+      const out: Val[] = [];
+      for (let i = 0; i < arr.length; i++) {
+        const r = callClosure(fn, [arr[i], i]);
+        if (name === 'map') { out.push(r); }
+        else if (name === 'filter') { if (truthy(r)) { out.push(arr[i]); } }
+        else if (name === 'forEach') { /* 仅副作用 */ }
+        else if (name === 'some') { if (truthy(r)) { return true; } }
+        else if (name === 'every') { if (!truthy(r)) { return false; } }
+      }
+      if (name === 'map' || name === 'filter') { return out; }
+      if (name === 'some') { return false; }
+      if (name === 'every') { return true; }
+      return null;
+    }
     if (name === 'map') { throw new JsUnsupported('array.map'); }
     if (name === 'length') { return arr.length; }
     throw new JsUnsupported(`array.${name}`);
@@ -618,6 +735,15 @@ function evalNode(node: Node, env: Env): Val {
     const items = node.items as Node[];
     return items.map((x: Node): Val => evalNode(x, env));
   }
+  if (t === 'arrow') {
+    const closure: JsClosure = {
+      params: (node.params as string[]),
+      body: (node.body as Node | null) ?? null,
+      expr: (node.expr as Node | null) ?? null,
+      env: env,
+    };
+    return closure as Val;
+  }
   if (t === 'object') {
     const out: Record<string, Val> = {};
     for (const pr of node.pairs as Node[]) {
@@ -694,7 +820,18 @@ function evalNode(node: Node, env: Env): Val {
       if (obj === 'java') { return javaFn(name, args, env); }
       return callMember(obj, name, args);
     }
-    if ((fnNode.t as string) === 'id') { return callGlobal(fnNode.name as string, args, env); }
+    if ((fnNode.t as string) === 'arrow') {
+      const cl = evalNode(fnNode, env);
+      return callClosure(cl as JsClosure, args);
+    }
+    if ((fnNode.t as string) === 'id') {
+      const fname = fnNode.name as string;
+      // 内置全局函数优先（String/Number/... 在 id 求值里不是变量）
+      if (GLOBALS.indexOf(fname) >= 0) { return callGlobal(fname, args, env); }
+      const maybe = evalNode(fnNode, env);
+      if (isClosure(maybe)) { return callClosure(maybe as JsClosure, args); }
+      return callGlobal(fname, args, env);
+    }
     throw new JsUnsupported('call target');
   }
   if (t === 'postfix') {
@@ -769,6 +906,16 @@ function execBlock(stmts: Node[], env: Env): void {
     if (t === 'decl') {
       const init = st.init as Node | null;
       env.vars.set(st.name as string, init === null ? null : evalNode(init, env));
+      continue;
+    }
+    if (t === 'funcdecl') {
+      const cl: JsClosure = {
+        params: st.params as string[],
+        body: st.body as Node,
+        expr: null,
+        env: env,
+      };
+      env.vars.set(st.name as string, cl as Val);
       continue;
     }
     if (t === 'expr') { env.returnValue = evalNode(st.v as Node, env); continue; }

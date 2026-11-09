@@ -147,5 +147,14 @@ describe('RuleEngineCore', () => {
     expect('X').assertEqual(applyRule(obj as Object, 'title'));            // 裸键
     expect('A').assertEqual(applyRule(obj as Object, 'data.list[0].name')); // 裸路径
   });
+  it('js_arrow_and_function_decl_supported', 0, () => {
+    // ADR-005 之后的白名单子集：箭头函数 / 函数声明 / 高阶数组方法
+    expect('2,4,6').assertEqual(applyRule(doc, '@js:[1,2,3].map(x=>x*2).join(",")'));
+    expect('2,3').assertEqual(applyRule(doc, '@js:[1,2,3].filter(v=>v>1).join(",")'));
+    expect('5').assertEqual(applyRule(doc, '@js:((x,y)=>x+y)(2,3)'));
+    expect('6').assertEqual(applyRule(doc, '@js:function add(a,b){return a+b} add(2,4)'));
+    // 危险能力仍拒绝
+    expect('').assertEqual(applyRule(doc, '@js:eval("1+1")'));
+  });
 
 });
