@@ -1161,10 +1161,16 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(0).assertEqual(rows.missed.length);
     });
 
-    it('split_associated_rows_always_visible_even_if_missed', 0, () => {
+    it('split_associated_missed_rows_also_folded', 0, () => {
+      // 真机实测：50 个已关联源全部未命中时，主列表不应刷满 50 行"本书未命中"
       const rows = splitPanelRows([opt('assoc', STATUS_MISS, false, true)]);
+      expect(0).assertEqual(rows.visible.length);
+      expect(1).assertEqual(rows.missed.length);
+    });
+
+    it('split_associated_hit_rows_stay_visible', 0, () => {
+      const rows = splitPanelRows([opt('assoc2', '', false, true)]);
       expect(1).assertEqual(rows.visible.length);
-      expect(0).assertEqual(rows.missed.length);
     });
   });
 });

@@ -30,18 +30,19 @@ export function splitPanelRows(opts: SourceOption[], includeMiss: boolean = fals
   const visible: SourceOption[] = [];
   const missed: SourceOption[] = [];
   for (const o of opts) {
-    if (o.isCurrent || o.isAssociated) {
-      visible.push(o);        // 当前源/已关联源永远在主列表（哪怕本次未命中）
+    if (o.isCurrent) {
+      visible.push(o);        // 当前源永远在主列表（唯一例外）
       continue;
     }
     if (o.status === STATUS_PENDING) {
       continue;               // 还没判定的源：不显示（全或无制的"未知态"）
     }
     if (o.status === STATUS_MISS) {
+      // 未命中一律进折叠区（**含已关联源**：真机实测 50 个已关联源全未命中时，主列表会被刷满）
       if (includeMiss) { visible.push(o); } else { missed.push(o); }
       continue;
     }
-    visible.push(o);          // 本次命中的新源
+    visible.push(o);          // 已关联且命中 / 本次命中的新源
   }
   return { visible: visible, missed: missed };
 }

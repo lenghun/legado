@@ -99,7 +99,7 @@
 | `common/RuleEngineCore.ets` | 规则引擎核心：HTML 解析/选择器/JSONPath/模板/正则链（纯函数） | 300 | 969 ⚠ |
 | `common/TTSProgressFlow.ets` | TTS 进度与预算纯函数（可离线单测） | 250 | 62 ✅ |
 | `common/TTSListenerFactory.ets` | TTS 回调监听器装配（reqId 闸门 + 分派） | 300 | 123 ✅ |
-| `common/SwitchPanelFlow.ets` | 换源面板行可见性策略（纯函数） | 250 | 47 ✅ |
+| `common/SwitchPanelFlow.ets` | 换源面板行可见性策略（纯函数） | 250 | 48 ✅ |
 | `pages/components/SourceHelpDialog.ets` | 书源帮助弹窗 | 300 | 103 ✅ |
 | `common/JsExprFlow.ets` | （待补职责说明） | 250 | 1000 ⚠ |
 | `common/LazyArray.ets` | LazyForEach 通用数据源（大列表） | 300 | 49 ✅ |
@@ -167,6 +167,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/JsExprFlow.ets`（824 行）——超 250 上限，存量豁免：词法/语法/求值三段顺序耦合（拆开要跨文件传 AST 与作用域），且是受限求值器而非业务逻辑。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 
