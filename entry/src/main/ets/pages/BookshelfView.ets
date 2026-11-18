@@ -34,6 +34,8 @@ export struct BookshelfView {
   private shelfDs: LazyArray<BookshelfItem> = new LazyArray<BookshelfItem>();
   @State showMoreActions: boolean = false; @State searchResults: SearchResult[] = [];
   @State searchProgress: string = ''; @State statusBarInset: number = 36;
+  /** 上次真正搜过的关键词：同词再点搜索 = 强制重搜（否则直接用缓存结果） */
+  private lastSearchKeyword: string = '';
   private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
   private resultSourceMap: Map<string, SourceInfo> = new Map();
@@ -101,6 +103,9 @@ export struct BookshelfView {
     this.cancelSearch();
     const session = new SearchSession();
     this.searchSession = session;
+    const kw: string = this.keyword.trim();
+    const force: boolean = kw.length > 0 && kw === this.lastSearchKeyword;
+    this.lastSearchKeyword = kw;
     doSearch(
       this.keyword,
       this.sources,
@@ -113,6 +118,7 @@ export struct BookshelfView {
       (id: number): void => { this.searchRefreshTimer = id; },
       this.engine,
       session,
+      force,
     );
   }
 

@@ -8,8 +8,8 @@
     },
     {
       "check": "A5_hardcoded_text",
-      "path": "entry/src/main/ets/pages/BookshelfView.ets:234",
-      "reason": "「读到: 」是前缀拼接（$r 资源不能与字符串直接拼接），且非完整句子"
+      "path": "entry/src/main/ets/pages/BookshelfView.ets",
+      "reason": "「读到: 」是前缀拼接（$r 资源不能与字符串直接拼接），且非完整句子；按文件放行避免行号漂移"
     }
   ]
 }

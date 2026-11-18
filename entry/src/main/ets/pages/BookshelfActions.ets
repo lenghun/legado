@@ -11,6 +11,7 @@ import { SourceInfo } from '../common/BookshelfNavHelper';
 import { ChunkedTextDecoder, looksLikeGbk } from '../common/TxtStreamFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from '../common/FileLogger';
+import { SearchResultStore } from '../common/SearchResultStore';
 
 const TAG = 'BookshelfActions';
 // 搜索并发：L4 后为纯 ArkTS + 独立 HTTP，20 → 40（源多时耗时减半；单请求仍由 httpFetch 15s 超时兜底）
@@ -135,8 +136,23 @@ export async function doSearch(
   setRefreshTimer: (id: number) => void,
   engine: BookSourceEngine,
   session: SearchSession = new SearchSession(),
+  force: boolean = false,
 ): Promise<void> {
   if (!keyword) return;
+  // 2026-11-19：有完整缓存 → 直接显示，不再重复跑 200+ 源；再点一次搜索（force）才重搜
+  if (!force) {
+    const cached: SearchResult[] | null = SearchResultStore.getInstance().get(keyword);
+    if (cached !== null && cached.length > 0) {
+      setResults(cached);
+      setSearching(false);
+      setOverlay(true);
+      const ageMs: number = SearchResultStore.getInstance().ageMs(keyword);
+      const ageMin: number = Math.max(0, Math.round(ageMs / 60000));
+      setProgress(`使用上次结果 ${cached.length} 本（${ageMin} 分钟前）· 再点搜索重新搜`);
+      FileLogger.getInstance().log(TAG, `[search.cache] keyword=${keyword} results=${cached.length} ageMin=${ageMin}`);
+      return;
+    }
+  }
   // 每次搜索全新搜（无关键词缓存、不混书架书）：先清旧结果
   setResults([]);
   if (sources.length === 0) { setOverlay(false); return; }
@@ -222,6 +238,7 @@ export async function doSearch(
   setResults(finalResults);
   const capped: string = sortedAll.length > SEARCH_RESULT_MAX
     ? `，已合并 ${sortedAll.length} 条，显示前 ${SEARCH_RESULT_MAX}` : '';
+  if (finalResults.length > 0) { SearchResultStore.getInstance().put(keyword, sortedAll); }
   setProgress(`搜索完成${failCount > 0 ? `，${failCount}源失败` : ''}${capped}`);
   setSearching(false);
   setTimeout(() => { if (!keyword) setProgress(''); }, 2000);

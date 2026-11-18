@@ -113,27 +113,28 @@ describe('SearchSortTest', () => {
   });
 
   // v2.3.1：chapterCount 不再参与排序（探测已删）——同matchType同sourceCount，章节数差异不影响顺序（稳定排序保持入参序）
-  it('sort_same_matchType_chapterCount_ignored', 0, () => {
+  // 2026-11-19（B 方案）：chapterCount 参与排序，章节多的在前
+  it('sort_chapterCount_desc_is_primary_after_exact_match', 0, () => {
     const results = [
       { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 500 },
       { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 2000 },
       { name: '斗破苍穹', author: '', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 1200 },
     ];
     const sorted = sortResults(results, '斗破苍穹');
-    expect('u1').assertEqual(sorted[0].bookUrl);
-    expect('u2').assertEqual(sorted[1].bookUrl);
-    expect('u3').assertEqual(sorted[2].bookUrl);
+    expect('u2').assertEqual(sorted[0].bookUrl);
+    expect('u3').assertEqual(sorted[1].bookUrl);
+    expect('u1').assertEqual(sorted[2].bookUrl);
   });
 
-  // v2.3.1：-1（未探测）不再沉底——sourceCount 9 的未探测条目排在 sourceCount 1 的已探测条目之前
-  it('sort_unprobed_negOne_not_sunk', 0, () => {
+  // 2026-11-19（B 方案）：已探测到章节数的排在未探测(-1)之前
+  it('sort_probed_chapters_before_unprobed', 0, () => {
     const results = [
       { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 9, isLocal: false, chapterCount: -1 },
       { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 10 },
     ];
     const sorted = sortResults(results, '斗破苍穹');
-    expect('u1').assertEqual(sorted[0].bookUrl);
-    expect('u2').assertEqual(sorted[1].bookUrl);
+    expect('u2').assertEqual(sorted[0].bookUrl);
+    expect('u1').assertEqual(sorted[1].bookUrl);
   });
 
   // 同matchType（均-1）→ sourceCount降序
@@ -193,14 +194,15 @@ describe('SearchSortTest', () => {
   });
 
   // v2.3.1：作者与章节数均非排序键——同matchType同sourceCount保持入参顺序
-  it('sort_author_and_chapterCount_not_sort_keys', 0, () => {
+  // 2026-11-19（B 方案）：作者仍不是排序键，但章节数是
+  it('sort_author_not_key_but_chapterCount_is', 0, () => {
     const results = [
       { name: '盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
       { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
     ];
     const sorted = sortResults(results, '盘龙');
-    expect('u1').assertEqual(sorted[0].bookUrl);
-    expect('u2').assertEqual(sorted[1].bookUrl);
+    expect('u2').assertEqual(sorted[0].bookUrl);
+    expect('u1').assertEqual(sorted[1].bookUrl);
   });
 
   // v2.3.1 makeSearchKey 新键规则：书名trim+作者trim+小写，不剥后缀
@@ -224,6 +226,29 @@ describe('SearchSortTest', () => {
   it('makeSearchKey_empty_inputs', 0, () => {
     const key = makeSearchKey('', '');
     expect('\u0001').assertEqual(key);
+  });
+
+
+  // 2026-11-19 (B 方案)：排序优先"章节更全/更新"，源数退居兜底
+  it('sort_prefers_more_chapters_over_more_sources', 0, () => {
+    const a = { name: 'A', author: 'x', bookUrl: 'a', coverUrl: '', lastChapter: '第 10 章', sourceCount: 9, isLocal: false, chapterCount: 100 };
+    const b = { name: 'B', author: 'x', bookUrl: 'b', coverUrl: '', lastChapter: '第 500 章', sourceCount: 1, isLocal: false, chapterCount: 800 };
+    const out = sortResults([a, b], 'kw');
+    expect('B').assertEqual(out[0].name);
+  });
+
+  it('sort_uses_last_chapter_number_when_counts_unknown', 0, () => {
+    const a = { name: 'A', author: 'x', bookUrl: 'a', coverUrl: '', lastChapter: '第 12 章 起步', sourceCount: 9, isLocal: false, chapterCount: -1 };
+    const b = { name: 'B', author: 'x', bookUrl: 'b', coverUrl: '', lastChapter: '第 320 章 大结局', sourceCount: 1, isLocal: false, chapterCount: -1 };
+    const out = sortResults([a, b], 'kw');
+    expect('B').assertEqual(out[0].name);
+  });
+
+  it('sort_exact_name_still_wins_over_chapters', 0, () => {
+    const exact = { name: '斗破苍穹', author: 'x', bookUrl: 'a', coverUrl: '', lastChapter: '第 1 章', sourceCount: 1, isLocal: false, chapterCount: 1 };
+    const other = { name: '斗破苍穹外传', author: 'x', bookUrl: 'b', coverUrl: '', lastChapter: '第 900 章', sourceCount: 30, isLocal: false, chapterCount: 900 };
+    const out = sortResults([other, exact], '斗破苍穹');
+    expect('斗破苍穹').assertEqual(out[0].name);
   });
 
 });

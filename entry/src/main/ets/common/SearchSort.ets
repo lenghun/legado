@@ -53,6 +53,15 @@ export function makeSearchKey(name: string, author: string): string {
   return (name.trim() + '\u0001' + author.trim()).toLowerCase();
 }
 
+/** 从"第一百二十章 xxx"/"120" 这类末章名里取出章节序号；取不到返回 -1 */
+export function parseChapterNumber(lastChapter: string): number {
+  if (!lastChapter) { return -1; }
+  const m: RegExpMatchArray | null = lastChapter.match(/(\d{1,5})/);
+  if (!m) { return -1; }
+  const n: number = parseInt(m[1], 10);
+  return isNaN(n) ? -1 : n;
+}
+
 export function sortResults(results: SearchResult[], keyword: string): SearchResult[] {
   logDiag(TAG, `[sort] keyword=${JSON.stringify(keyword)} in=${results.length}`);
   const arr = [...results];
@@ -73,6 +82,18 @@ export function sortResults(results: SearchResult[], keyword: string): SearchRes
     const eb: boolean = k.length > 0 && b.name.trim() === k;
     if (ea !== eb) {
       return ea ? -1 : 1;
+    }
+    // 2026-11-19 用户拍板（B 方案）：按"章节更全/更新"排，源数只作最后兜底
+    //   1) chapterCount 大的在前（换源侧探测值；搜索侧恒 -1，由末章名兜底）
+    //   2) 末章序号大的在前（"第 320 章" > "第 12 章"）
+    //   3) 源数多的在前
+    if (a.chapterCount !== b.chapterCount) {
+      return b.chapterCount - a.chapterCount;
+    }
+    const na: number = parseChapterNumber(a.lastChapter);
+    const nb: number = parseChapterNumber(b.lastChapter);
+    if (na !== nb) {
+      return nb - na;
     }
     return b.sourceCount - a.sourceCount;
   });

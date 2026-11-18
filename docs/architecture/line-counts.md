@@ -17,6 +17,7 @@
 ---
 
 | `common/CrashForensics.ets` | 进程死因取证（崩溃/卡死订阅 + 播放心跳） | 300 | 89 ✅ |
+| `common/SearchResultStore.ets` | 搜书结果持久化缓存（按关键词） | 300 | 104 ✅ |
 ## 2. 表格区（`<!-- BEGIN:LINE-TABLE -->` 与 `<!-- END:LINE-TABLE -->` 之间由脚本重写）
 
 <!-- BEGIN:LINE-TABLE -->
@@ -24,11 +25,11 @@
 |------|------|-----:|-----:|
 | `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 600 | 104 ✅ |
 | `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 667 ⚠ |
-| `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 600 | 287 ✅ |
+| `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 600 | 293 ✅ |
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 600 | 266 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 600 | 169 ✅ |
 | `pages/ChapterListPage.ets` | 目录页：薄查看器（router.back + onPageShow） | 600 | 107 ✅ |
-| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 600 | 228 ✅ |
+| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 600 | 245 ✅ |
 | `pages/SourceActions.ets` | 书源动作纯函数（doNetworkImport / scanQRCode） | 600 | 137 ✅ |
 | `pages/components/ReaderControls.ets` | 阅读页控制栏（含字号 A± 内联实现） | 300 | 105 ✅ |
 | `pages/components/SwitchSourcePanel.ets` | 换源面板 | 300 | 135 ✅ |
@@ -64,7 +65,7 @@
 | `common/MemWatermark.ets` | 内存水位判定（纯函数） | 300 | 82 ✅ |
 | `common/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart） | 300 | 62 ✅ |
 | `common/TTSChunker.ets` | 分块 + speak 参数构建 + PCM 时长估算 | 300 | 62 ✅ |
-| `common/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 300 | 86 ✅ |
+| `common/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 300 | 107 ✅ |
 | `common/SourceParser.ets` | 书源代码解析（纯函数） | 300 | 64 ✅ |
 | `common/ChapterListLoader.ets` | 章节列表加载 + 自动换源回退 | 300 | 122 ✅ |
 | `common/ChapterLoader.ets` | 章节加载验证逻辑 | 300 | 44 ✅ |
@@ -168,6 +169,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/JsExprFlow.ets`（824 行）——超 250 上限，存量豁免：词法/语法/求值三段顺序耦合（拆开要跨文件传 AST 与作用域），且是受限求值器而非业务逻辑。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 
