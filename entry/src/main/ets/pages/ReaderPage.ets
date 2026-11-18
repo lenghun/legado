@@ -8,6 +8,7 @@ import { validateChapterText, isExternalLinkOnly } from '../common/ContentValida
 import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../common/ReadingFlow';
 import { SleepTimerHelper } from '../common/SleepTimerHelper';
 import { ContentCache } from '../common/ContentCache';
+import { startPlaybackHeartbeat, stopPlaybackHeartbeat } from '../common/CrashForensics';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { SwitchSourceManager, SourceOption, sortSourceOptionsFlocked } from '../common/SwitchSourceManager';
@@ -82,6 +83,11 @@ struct ReaderPage {
   private pageState: PageState = { paragraphs: [], pageContent: [], pageParaStart: [], totalPages: 0 };
 
   async aboutToAppear() {
+    // 2026-11-19：播放心跳（20s）。被杀时最后一条 [hb] 与断点的间隔即死亡时刻
+    startPlaybackHeartbeat((): string => {
+      if (!this.tts.isCurrentlyListening()) { return ''; }
+      return `listening chunk=${this.tts.getCurrentChunk()}/${this.tts.getTotalChunks()}`;
+    });
     // 设计27：字号从 Storage 读（非法/越界回落默认 24；prefs 未就绪 → 默认）
     this.fontSize = parseStoredFontSize(
       Storage.getInstance().get(READER_FONT_SIZE_KEY, String(READER_FONT_DEFAULT)));
@@ -193,6 +199,7 @@ struct ReaderPage {
     return false;
   }
   aboutToDisappear() {
+    stopPlaybackHeartbeat();
     FileLogger.getInstance().log(TAG, `[aboutToDisappear] isAlive→false ch=${this.currentIdx} isListening=${this.isListening}`);
     this.isAlive = false; this.stopSleepTimer();
     if (this.fontCommitTimer >= 0) { clearTimeout(this.fontCommitTimer); this.fontCommitTimer = -1; }

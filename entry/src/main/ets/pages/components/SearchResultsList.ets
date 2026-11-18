@@ -44,6 +44,11 @@ export struct SearchResultsList {
         }
         Text(item.author).fontSize(AUTHOR_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+        // 2026-11-19：搜索结果补「最新章节」——用户反馈只看书名+作者+源数，无法判断这本书更没更新
+        if (item.lastChapter && item.lastChapter.trim().length > 0) {
+          Text(item.lastChapter).fontSize(TAG_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
       }
       .alignItems(HorizontalAlign.Start).layoutWeight(1)
 

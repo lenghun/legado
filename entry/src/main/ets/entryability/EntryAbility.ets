@@ -5,12 +5,15 @@ import { notificationManager } from '@kit.NotificationKit';
 import { FileLogger } from '../common/FileLogger';
 import { TTSManager } from '../common/TTSManager';
 import { ContentCache } from '../common/ContentCache';
+import { installCrashWatcher } from '../common/CrashForensics';
 
 const DOMAIN = 0x9900;
 const TAG = 'EntryAbility';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    // 2026-11-19：先装系统崩溃/卡死订阅，下一次被杀时死因能落到日志里
+    installCrashWatcher();
     hilog.info(DOMAIN, TAG, 'onCreate: launchReason=%d', launchParam.launchReason);
     FileLogger.getInstance().init(this.context.filesDir);
     FileLogger.getInstance().log(TAG, `onCreate: launchReason=${launchParam.launchReason}`);

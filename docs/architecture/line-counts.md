@@ -16,13 +16,14 @@
 
 ---
 
+| `common/CrashForensics.ets` | 进程死因取证（崩溃/卡死订阅 + 播放心跳） | 300 | 89 ✅ |
 ## 2. 表格区（`<!-- BEGIN:LINE-TABLE -->` 与 `<!-- END:LINE-TABLE -->` 之间由脚本重写）
 
 <!-- BEGIN:LINE-TABLE -->
 | 文件 | 职责 | 上限 | 实际 |
 |------|------|-----:|-----:|
 | `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 600 | 104 ✅ |
-| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 660 ⚠ |
+| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 667 ⚠ |
 | `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 600 | 287 ✅ |
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 600 | 266 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 600 | 169 ✅ |
@@ -31,7 +32,7 @@
 | `pages/SourceActions.ets` | 书源动作纯函数（doNetworkImport / scanQRCode） | 600 | 137 ✅ |
 | `pages/components/ReaderControls.ets` | 阅读页控制栏（含字号 A± 内联实现） | 300 | 105 ✅ |
 | `pages/components/SwitchSourcePanel.ets` | 换源面板 | 300 | 135 ✅ |
-| `pages/components/SearchResultsList.ets` | 搜索结果列表 | 300 | 84 ✅ |
+| `pages/components/SearchResultsList.ets` | 搜索结果列表 | 300 | 89 ✅ |
 | `pages/components/ChapterListItems.ets` | 章节列表项 | 300 | 78 ✅ |
 | `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 62 ✅ |
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
@@ -91,7 +92,7 @@
 | `common/FlipDebounce.ets` | 翻页去抖判定（仅 UT 引用） | 300 | 12 ✅ |
 | `common/QRImport.ets` | 二维码导入解析（未接线） | 300 | 13 ✅ |
 | `common/HttpHelper.ets` | HTTP 请求封装 | 300 | 158 ✅ |
-| `entryability/EntryAbility.ets` | UIAbility 入口 + 崩溃/冻结取证注册 | 300 | 146 ✅ |
+| `entryability/EntryAbility.ets` | UIAbility 入口 + 崩溃/冻结取证注册 | 300 | 149 ✅ |
 | `abilitystage/MyAbilityStage.ets` | AbilityStage 入口 | 300 | 82 ✅ |
 | `common/ArkBookSourceEngine.ets` | 书源四段执行（搜索/书籍信息/目录/正文），ArkTS 实现 | 300 | 578 ⚠ |
 | `common/ContentRuleSupport.ets` | 正文规则支持性判定（脚本类/空规则/链接型提示） | 300 | 88 ✅ |
@@ -167,6 +168,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/JsExprFlow.ets`（824 行）——超 250 上限，存量豁免：词法/语法/求值三段顺序耦合（拆开要跨文件传 AST 与作用域），且是受限求值器而非业务逻辑。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 
