@@ -141,14 +141,18 @@ export async function doSearch(
   setResults([]);
   if (sources.length === 0) { setOverlay(false); return; }
   setSearching(true); setOverlay(true);
-  setProgress(`搜索中... 0/${sources.length}`);
+  setProgress(`搜索中... 0/${sources.length} · 每 ${SEARCH_REFRESH_MS / 1000} 秒刷新`);
   resultSourceMap.clear();
   const bookMap = new Map<string, SearchResult>();
 
   // 边搜边显示：固定 5s 批量刷新（真节流，不是"等安静下来才刷"的 debounce）
+  // 2026-11-19：把"本轮已显示多少本"带回进度行，用户能看见 5 秒一跳的周期刷新，而不是以为卡死
+  let shownCount = 0;
   const flushResults = (): void => {
     if (session.cancelled) { return; }
-    setResults(sortResults(Array.from(bookMap.values()), keyword).slice(0, SEARCH_RESULT_MAX));
+    const sorted = sortResults(Array.from(bookMap.values()), keyword);
+    shownCount = sorted.length;
+    setResults(sorted.slice(0, SEARCH_RESULT_MAX));
   };
   const refreshTimerId: number = setInterval(flushResults, SEARCH_REFRESH_MS) as number;
   setRefreshTimer(refreshTimerId);
@@ -196,7 +200,7 @@ export async function doSearch(
         failCount++;
       }
       doneCount++;
-      setProgress(`搜索中... ${doneCount}/${total}`);
+      setProgress(`搜索中... ${doneCount}/${total} · 已出 ${shownCount} 本`);
     }
   };
   const workers: Promise<void>[] = [];

@@ -350,4 +350,23 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       // 设计审计 token 完整性检查应返回 true
       expect(true).assertEqual(isDesignAuditComplete());
     });
+  it('contentCache_trimKeepsRecentAndPersists', 0, () => {
+    const cache = ContentCache.getInstance();
+    cache.clearAll();
+    for (let i = 0; i < 20; i++) { cache.putChapterContent('u' + i, 'c' + i); }
+    cache.putChapterList('book1', '[]');
+    cache.putChapterList('book2', '[]');
+    cache.putChapterList('book3', '[]');
+    cache.putChapterList('book4', '[]');
+    cache.trim(3, 2);
+    // 保留的是最近写入的 3 章 / 2 个目录
+    expect(cache.getChapterContent('u19')).assertEqual('c19');
+    expect(cache.getChapterContent('u18')).assertEqual('c18');
+    expect(cache.getChapterContent('u17')).assertEqual('c17');
+    expect(cache.getChapterContent('u16')).assertEqual(null);
+    expect(cache.getChapterList('book4') !== null).assertTrue();
+    expect(cache.getChapterList('book1')).assertEqual(null);
+    cache.clearAll();
   });
+
+});

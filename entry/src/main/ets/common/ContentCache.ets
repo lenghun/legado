@@ -95,6 +95,37 @@ export class ContentCache {
     this.saveTocs();
   }
 
+
+  /**
+   * 按容量裁剪（内存告警/低内存专用）：保住最近读过的 N 章与 N 个目录，其余淘汰。
+   * 与 clearAll 的区别：clearAll 会把持久化文件也清空（重启后彻底没缓存），
+   * trim 只做"保留最优子集"，重启后用户最近读的章节仍可离线命中。
+   */
+  trim(maxChapters: number, maxTocs: number): void {
+    const keepCh = Math.max(0, maxChapters);
+    const keepToc = Math.max(0, maxTocs);
+    if (this.chapters.length > keepCh) {
+      this.chapters.sort((a, b) => a.timestamp - b.timestamp);
+      this.chapters = this.chapters.slice(-keepCh);
+    }
+    if (this.tocs.length > keepToc) {
+      this.tocs.sort((a, b) => a.timestamp - b.timestamp);
+      this.tocs = this.tocs.slice(-keepToc);
+    }
+    this.flushNow();
+    hilog.info(DOMAIN, TAG, 'Trimmed to chapters=%d tocs=%d', this.chapters.length, this.tocs.length);
+  }
+
+  /** 立即落盘（后台/低内存/退出前调用，避免 500ms 去抖窗口内被系统杀掉导致丢缓存） */
+  flushNow(): void {
+    if (this.saveTimerId !== -1) {
+      clearTimeout(this.saveTimerId);
+      this.saveTimerId = -1;
+    }
+    this.saveChapters();
+    this.saveTocs();
+  }
+
   clearBook(bookKey: string): void {
     const tocEntry = this.tocs.find(e => e.key === bookKey);
     if (tocEntry) {

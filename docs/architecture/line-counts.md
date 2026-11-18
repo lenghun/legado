@@ -27,7 +27,7 @@
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 600 | 266 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 600 | 169 ✅ |
 | `pages/ChapterListPage.ets` | 目录页：薄查看器（router.back + onPageShow） | 600 | 107 ✅ |
-| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 600 | 224 ✅ |
+| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 600 | 228 ✅ |
 | `pages/SourceActions.ets` | 书源动作纯函数（doNetworkImport / scanQRCode） | 600 | 137 ✅ |
 | `pages/components/ReaderControls.ets` | 阅读页控制栏（含字号 A± 内联实现） | 300 | 105 ✅ |
 | `pages/components/SwitchSourcePanel.ets` | 换源面板 | 300 | 135 ✅ |
@@ -45,7 +45,7 @@
 | `common/FileLogger.ets` | 落盘日志 + ST/EV 结构化事件流 | 300 | 315 ⚠ |
 | `common/TxtParser.ets` | TXT 章节解析（组合正则） | 300 | 260 ✅ |
 | `common/BookshelfManager.ets` | 书架 CRUD + 多源映射 + 位置记忆 | 300 | 226 ✅ |
-| `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 300 | 159 ✅ |
+| `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 300 | 190 ✅ |
 | `common/Storage.ets` | preferences + 文件 IO 唯一入口 | 300 | 133 ✅ |
 | `common/SelfTestHelper.ets` | 设备自测项（TTS / 本地书 / 日志） | 300 | 121 ✅ |
 | `common/SelfTestHelper2.ets` | 设备自测项（书源 / 书架 / 缓存） | 300 | 119 ✅ |
@@ -91,11 +91,11 @@
 | `common/FlipDebounce.ets` | 翻页去抖判定（仅 UT 引用） | 300 | 12 ✅ |
 | `common/QRImport.ets` | 二维码导入解析（未接线） | 300 | 13 ✅ |
 | `common/HttpHelper.ets` | HTTP 请求封装 | 300 | 158 ✅ |
-| `entryability/EntryAbility.ets` | UIAbility 入口 + 崩溃/冻结取证注册 | 300 | 141 ✅ |
+| `entryability/EntryAbility.ets` | UIAbility 入口 + 崩溃/冻结取证注册 | 300 | 146 ✅ |
 | `abilitystage/MyAbilityStage.ets` | AbilityStage 入口 | 300 | 82 ✅ |
 | `common/ArkBookSourceEngine.ets` | 书源四段执行（搜索/书籍信息/目录/正文），ArkTS 实现 | 300 | 578 ⚠ |
 | `common/ContentRuleSupport.ets` | 正文规则支持性判定（脚本类/空规则/链接型提示） | 300 | 88 ✅ |
-| `common/MemorySlimmer.ets` | 内存预警处置：清 ContentCache/章节缓存/预读队列 | 300 | 50 ✅ |
+| `common/MemorySlimmer.ets` | 内存预警处置：清 ContentCache/章节缓存/预读队列 | 300 | 56 ✅ |
 | `common/RuleEngineCore.ets` | 规则引擎核心：HTML 解析/选择器/JSONPath/模板/正则链（纯函数） | 300 | 969 ⚠ |
 | `common/TTSProgressFlow.ets` | TTS 进度与预算纯函数（可离线单测） | 250 | 62 ✅ |
 | `common/TTSListenerFactory.ets` | TTS 回调监听器装配（reqId 闸门 + 分派） | 300 | 123 ✅ |
@@ -167,6 +167,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/JsExprFlow.ets`（824 行）——超 250 上限，存量豁免：词法/语法/求值三段顺序耦合（拆开要跨文件传 AST 与作用域），且是受限求值器而非业务逻辑。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 

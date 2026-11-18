@@ -20,12 +20,18 @@ const DOMAIN = 0x9905;
  * 三步各自 try/catch：一步失败不影响其余，也不影响最后那次 flushNow。
  * 所有单例都是懒加载（getInstance 只 new 空对象），在 AbilityStage 阶段调用安全。
  */
+/** 低内存时保留的章节/目录数量：够支撑"接着上次读"，又不占内存 */
+export const MEM_SLIM_KEEP_CHAPTERS = 8;
+export const MEM_SLIM_KEEP_TOCS = 3;
+
 export function slimMemory(reason: string): void {
   try {
-    ContentCache.getInstance().clearAll();
-    safeLog(`[slim] ${reason} → ContentCache.clearAll ok`);
+    // 2026-11-19 修正：原实现 clearAll() 会把 cache_chapters.json / cache_tocs.json 也清空，
+    // 导致"内存告警/被杀 → 重启后章节缓存全丢"（用户实测）。改为只保留最近 8 章 / 3 个目录。
+    ContentCache.getInstance().trim(MEM_SLIM_KEEP_CHAPTERS, MEM_SLIM_KEEP_TOCS);
+    safeLog(`[slim] ${reason} → ContentCache.trim(${MEM_SLIM_KEEP_CHAPTERS},${MEM_SLIM_KEEP_TOCS}) ok`);
   } catch (e) {
-    safeLog(`[slim] ${reason} → ContentCache.clearAll failed: ${String(e)}`);
+    safeLog(`[slim] ${reason} → ContentCache.trim failed: ${String(e)}`);
   }
   try {
     LocalBookManager.getInstance().trimCaches(CHAPTER_CACHE_MAX, INDEX_CACHE_MAX);

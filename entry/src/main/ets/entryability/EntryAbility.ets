@@ -4,6 +4,7 @@ import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
 import { FileLogger } from '../common/FileLogger';
 import { TTSManager } from '../common/TTSManager';
+import { ContentCache } from '../common/ContentCache';
 
 const DOMAIN = 0x9900;
 const TAG = 'EntryAbility';
@@ -74,6 +75,8 @@ export default class EntryAbility extends UIAbility {
   onDestroy(): void {
     hilog.info(DOMAIN, TAG, 'onDestroy: app being killed');
     FileLogger.getInstance().logCritical(TAG, 'onDestroy: app being killed');
+    // 2026-11-19：退后台立刻把章节缓存落盘——原来靠 500ms 去抖，进程在这窗口内被系统杀掉就丢缓存
+    ContentCache.getInstance().flushNow();
     FileLogger.getInstance().flushNow();
   }
 
@@ -136,6 +139,8 @@ export default class EntryAbility extends UIAbility {
     TTSManager.getInstance().onAppBackground().catch((e: Error) => {
       FileLogger.getInstance().logCritical(TAG, `onBackground: rebuild FAILED: ${e.message}`);
     });
+    // 2026-11-19：退后台立刻把章节缓存落盘——原来靠 500ms 去抖，进程在这窗口内被系统杀掉就丢缓存
+    ContentCache.getInstance().flushNow();
     FileLogger.getInstance().flushNow();
   }
 }
