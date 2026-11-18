@@ -1103,8 +1103,9 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(-1).assertEqual(v);
     });
 
-    it('sourceTimeout_isTwentySeconds', 0, () => {
-      expect(20000).assertEqual(SOURCE_TIMEOUT_MS);
+    it('sourceTimeout_shortened_to_12s', 0, () => {
+      // 2026-11-19：换源提速，单源整体超时 20s → 12s（慢源不再占着 worker 20 秒）
+      expect(12000).assertEqual(SOURCE_TIMEOUT_MS);
     });
   });
 

@@ -17,7 +17,7 @@ const REFRESH_CONCURRENCY = 40;
 // 阶段2探测并发（同上，无 WebView 串行瓶颈）
 const PROBE_CONCURRENCY = 40;
 /** 单源整体上限：搜索/探测任一挂起都不能长期占住 worker（httpFetch 自身 15s 超时之外的第二道保险） */
-export const SOURCE_TIMEOUT_MS = 20000;
+export const SOURCE_TIMEOUT_MS = 12000;
 export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发档位（生产代码不使用）
 // 历史：超时兜底曾在 bridge WebView 内（L4 已移除），
 // app 侧不再有 Promise.race+setTimeout 超时。
@@ -505,43 +505,55 @@ export class SwitchSourceManager {
     let judged = 0; // 已判定源数（搜索miss即时判，搜索hit等探测出结果判）
     let removedCnt = 0; // 已移除源数
 
-    // 阶段1：搜索命中判定（全或无：超时/异常/空结果/不匹配/无作者异常条目→一律onMiss移除）
-    const hits: RefreshHit[] = [];
-    // 同主机串行、异主机并行：防止对同一站点发起并发搜索被限流（回空 → 误判 miss）
+    // 2026-11-19：搜索 + 探测合并成**单条流水线**（原来两阶段串行：先全部搜完再全部探测，
+    // 总耗时 = 搜索 + 探测；现在每个源在自己的 worker 里搜到即探，总耗时 ≈ 最慢那条链）。
+    // 同主机仍串行（防单站并发被限流导致误判 miss），异主机并行。
     const buckets: BookSource[][] = groupByHost<BookSource>(sources, (x: BookSource): string => x.url);
     let bucketIdx = 0;
+    const srcMgrLocal = srcMgr;
     const searchWorker = async (): Promise<void> => {
       while (true) {
         if (bucketIdx >= buckets.length) return;
         const bucket = buckets[bucketIdx];
         bucketIdx++;
         for (const source of bucket) {
-        let hit = false;
-        let hitBookUrl = '';
-        try {
-          // 两道超时：httpFetch 单请求 15s + 这里按源整体 20s（防解析大页面/多次重定向把 worker 占死）
-          const items: BookItem[] = await withTimeout<BookItem[]>(
-            this.engine.search(source.code, item.bookName, 1), SOURCE_TIMEOUT_MS, []);
-          const v = judgeRefreshSearch(items, item.bookName, item.author);
-          FileLogger.getInstance().log(TAG, `[refresh.search] ${source.name} verdict=${v.verdict} items=${items.length}`);
-          if (v.verdict === 'hit') { hit = true; hitBookUrl = v.bookUrl; }
-          else {
+          let hitBookUrl = '';
+          let verdict = 'miss';
+          try {
+            const items: BookItem[] = await withTimeout<BookItem[]>(
+              this.engine.search(source.code, item.bookName, 1), SOURCE_TIMEOUT_MS, []);
+            const v = judgeRefreshSearch(items, item.bookName, item.author);
+            FileLogger.getInstance().log(TAG, `[refresh.search] ${source.name} verdict=${v.verdict} items=${items.length}`);
+            if (v.verdict === 'hit') { verdict = 'hit'; hitBookUrl = v.bookUrl; }
+          } catch (e) {
+            hilog.error(DOMAIN, TAG, 'refresh search error %s: %s', source.url, String(e));
+          }
+          if (verdict !== 'hit') {
             judged++; removedCnt++;
             onMiss(source.url);
             if (onProgress) { onProgress(judged, removedCnt, total); }
             continue;
           }
-        } catch (e) {
-          hilog.error(DOMAIN, TAG, 'refresh search error %s: %s', source.url, String(e));
-          judged++; removedCnt++;
-          onMiss(source.url);
-          if (onProgress) { onProgress(judged, removedCnt, total); }
-          continue;
-        }
-        if (hit) {
-          const hitRecord: RefreshHit = { url: source.url, bookUrl: hitBookUrl };
-          hits.push(hitRecord);
-        }
+          // 搜到就立刻探（同一 worker 内，不排队等全量搜完）
+          const stored = BookshelfManager.getInstance().getBookUrl(item.bookKey, source.url);
+          const bookUrl = stored || hitBookUrl;
+          const probed = await withTimeout<ProbeResult>(
+            this.probeSourceChapterInfo(srcMgrLocal, source.url, bookUrl), SOURCE_TIMEOUT_MS,
+            { chapterCount: -1, lastChapter: '', contentBlocked: false });
+          FileLogger.getInstance().log(TAG, `[refresh.probe] ${source.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
+          if (probed.chapterCount >= 0 && probed.lastChapter.trim() !== '') {
+            this.refreshBookUrls.set(item.bookKey + '|' + source.url, bookUrl);
+            const associated = item.sourceUrls.includes(source.url) || item.activeSourceUrl === source.url;
+            if (onHit) { onHit(source.url, bookUrl); }
+            judged++;
+            const rowStatus = probed.contentBlocked ? '正文不可用' : '';
+            onUpdate(source.url, probed.chapterCount, probed.lastChapter, associated, rowStatus);
+            if (onProgress) { onProgress(judged, removedCnt, total); }
+          } else {
+            judged++; removedCnt++;
+            onMiss(source.url);
+            if (onProgress) { onProgress(judged, removedCnt, total); }
+          }
         }
       }
     };
@@ -549,47 +561,7 @@ export class SwitchSourceManager {
     const workerCount = Math.min(Math.max(REFRESH_CONCURRENCY, 1), total);
     for (let i = 0; i < workerCount; i++) { workers.push(searchWorker()); }
     await Promise.all(workers);
-    FileLogger.getInstance().log(TAG, `[refresh.search done] hits=${hits.length}/${total}`);
-
-    // 阶段2：探测章节数+末章名（成功才进面板，失败/超时移除）
-    let probeNext = 0;
-    const probeWorker = async (): Promise<void> => {
-      while (true) {
-        if (probeNext >= hits.length) return;
-        const hit = hits[probeNext];
-        probeNext++;
-        // 已关联源沿用书架存储的 bookUrl（避免与旧映射错位），未关联用搜索命中的
-        const stored = BookshelfManager.getInstance().getBookUrl(item.bookKey, hit.url);
-        const bookUrl = stored || hit.bookUrl;
-        // probeSourceChapterInfo 内部 try/catch 永不 reject；再套 20s 整体上限防挂起
-        const probed = await withTimeout<ProbeResult>(
-          this.probeSourceChapterInfo(srcMgr, hit.url, bookUrl), SOURCE_TIMEOUT_MS,
-          { chapterCount: -1, lastChapter: '', contentBlocked: false });
-        FileLogger.getInstance().log(TAG, `[refresh.probe] ${hit.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
-        if (probed.chapterCount >= 0 && probed.lastChapter.trim() !== '') {
-          // 全或无成功：面板行显示章节数+末章；不自动关联书架——点选时才addBook
-          this.refreshBookUrls.set(item.bookKey + '|' + hit.url, bookUrl);
-          const associated = item.sourceUrls.includes(hit.url) || item.activeSourceUrl === hit.url;
-          // 命中回调：由调用方（ReaderPage）决定是否把「源→书URL」写回书架。
-          // manager 自己不落盘，保持 refreshAllSources 的纯编排语义（UT 断言"探测成功不自动关联"仍成立）。
-          if (onHit) { onHit(hit.url, bookUrl); }
-          judged++;
-          const rowStatus = probed.contentBlocked ? '正文不可用' : '';
-          onUpdate(hit.url, probed.chapterCount, probed.lastChapter, associated, rowStatus);
-          if (onProgress) { onProgress(judged, removedCnt, total); }
-        } else {
-          judged++; removedCnt++;
-          onMiss(hit.url);
-          if (onProgress) { onProgress(judged, removedCnt, total); }
-        }
-      }
-    };
-    if (hits.length > 0) {
-      const probeWorkers: Promise<void>[] = [];
-      const probeWorkerCount = Math.min(Math.max(PROBE_CONCURRENCY, 1), hits.length);
-      for (let i = 0; i < probeWorkerCount; i++) { probeWorkers.push(probeWorker()); }
-      await Promise.all(probeWorkers);
-    }
+    FileLogger.getInstance().log(TAG, `[refresh done] judged=${judged}/${total} removed=${removedCnt}`);
   }
 
   // ---------------- 移除（纯函数，UT可测） ----------------
