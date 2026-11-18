@@ -196,7 +196,7 @@ def main():
     grep_q("S2 目录分页上限 50", "MAX_TOC_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
     grep_q("S3 正文分页上限 50", "MAX_CONTENT_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
     grep_q("S4 搜索并发 40", "SEARCH_CONCURRENCY = 40", f"{ETS}/pages/BookshelfActions.ets")
-    grep_q("S5 单源硬超时 20s", "SOURCE_TIMEOUT_MS = 20000", f"{ETS}/common/SwitchSourceManager.ets")
+    grep_q("S5 单源硬超时 12s", "SOURCE_TIMEOUT_MS = 12000", f"{ETS}/common/SwitchSourceManager.ets")
     grep_q("触点 结果容错 extractArray", "export function extractArray", f"{ETS}/common/SourceFormatCompat.ets")
     grep_q("触点 合并章拆分", "export function splitMergedChapters", f"{ETS}/common/SourceFormatCompat.ets")
     grep_q("触点 源导入解析", "export function parseSourceCode", f"{ETS}/common/SourceParser.ets")

@@ -1,5 +1,6 @@
 
 import { BookSourceManager } from './BookSourceManager';
+import { ContentCache } from './ContentCache';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
 import { BookSource } from './BookSourceTypes';
@@ -538,7 +539,7 @@ export class SwitchSourceManager {
           const stored = BookshelfManager.getInstance().getBookUrl(item.bookKey, source.url);
           const bookUrl = stored || hitBookUrl;
           const probed = await withTimeout<ProbeResult>(
-            this.probeSourceChapterInfo(srcMgrLocal, source.url, bookUrl), SOURCE_TIMEOUT_MS,
+            this.probeSourceChapterInfo(srcMgrLocal, source.url, bookUrl, item.bookKey), SOURCE_TIMEOUT_MS,
             { chapterCount: -1, lastChapter: '', contentBlocked: false });
           FileLogger.getInstance().log(TAG, `[refresh.probe] ${source.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
           if (probed.chapterCount >= 0 && probed.lastChapter.trim() !== '') {
@@ -583,7 +584,7 @@ export class SwitchSourceManager {
   }
 
   /** 探测单源章节数和最新章名（bookInfo→chapterList），失败静默降级为 -1/空串 */
-  async probeSourceChapterInfo(srcMgr: BookSourceManager, url: string, bookUrl: string): Promise<ProbeResult> {
+  async probeSourceChapterInfo(srcMgr: BookSourceManager, url: string, bookUrl: string, bookKey: string = ''): Promise<ProbeResult> {
     const fallback: ProbeResult = { chapterCount: -1, lastChapter: '', contentBlocked: false };
     try {
       const sourceCode = srcMgr.getSourceCode(url);
@@ -592,6 +593,15 @@ export class SwitchSourceManager {
       const tocUrl = (info && info.tocUrl) ? info.tocUrl : bookUrl;
       const chapters = await this.engine.chapterList(sourceCode, tocUrl);
       if (!chapters || chapters.length === 0) return fallback;
+      // 2026-11-19：探测拿到的目录顺手缓存（键 bookKey@sourceUrl）——
+      // 用户点这个源换源时直接复用，不必再花 10~40 秒重新拉一遍完整目录
+      if (bookKey) {
+        try {
+          ContentCache.getInstance().putChapterList(bookKey + '@' + url, JSON.stringify(chapters));
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'cache probed TOC failed: %s', String(e));
+        }
+      }
       const ret: ProbeResult = {
         chapterCount: chapters.length,
         lastChapter: chapters[chapters.length - 1].name,

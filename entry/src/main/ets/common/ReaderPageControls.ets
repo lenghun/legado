@@ -7,7 +7,7 @@ import { ContentCache } from './ContentCache';
 import { AVSessionManager } from './AVSessionManager';
 import { SwitchSourceManager, SourceOption } from './SwitchSourceManager';
 import { findChapterByName } from './ChapterMatch';
-import { fetchChapterListForSource } from './ChapterListLoader';
+import { fetchChapterListForSource, ChapterListLoadResult } from './ChapterListLoader';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { getTogglePlayAction } from './FlipTtsAction';
 import { FileLogger } from './FileLogger';
@@ -86,10 +86,26 @@ export class ReaderPageControls {
     onSetError('');
     onSetStatus('正在切换书源...');
     BookshelfManager.getInstance().switchSource(bookKey, newSourceUrl);
+    ContentCache.getInstance().clearBook(bookKey); // 旧源目录作废，防止沿用错目录
     const newSourceCode = BookSourceManager.getInstance().getSourceCode(newSourceUrl);
     const newBookUrl = BookshelfManager.getInstance().getBookUrl(bookKey, newSourceUrl);
     onSetListLoading(true);
-    const r = await fetchChapterListForSource(this.engine, newSourceCode, newBookUrl);
+    // 2026-11-19：优先用"探测阶段已缓存"的目录（bookKey@sourceUrl）——
+    // 换源不再重新拉一遍完整目录（真机实测：某些源目录是单页合并文本，重拉要 10~40s）
+    let r: ChapterListLoadResult | null = null;
+    const probedToc = ContentCache.getInstance().getChapterList(bookKey + '@' + newSourceUrl);
+    if (probedToc) {
+      try {
+        const list = JSON.parse(probedToc) as ChapterItem[];
+        if (list.length > 0) {
+          r = { ok: true, chapters: list, sourceCode: newSourceCode, bookUrl: newBookUrl, error: '' };
+          hilog.info(0x9901, TAG, 'switchSource: reuse probed TOC %d chapters', list.length);
+        }
+      } catch (e) {
+        hilog.error(0x9901, TAG, 'probed TOC parse failed: %s', String(e));
+      }
+    }
+    if (!r) { r = await fetchChapterListForSource(this.engine, newSourceCode, newBookUrl); }
     if (!isAlive) return;
     onSetListLoading(false);
     if (r.ok) {
