@@ -24,7 +24,7 @@
 | 文件 | 职责 | 上限 | 实际 |
 |------|------|-----:|-----:|
 | `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 600 | 104 ✅ |
-| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 676 ⚠ |
+| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 600 | 699 ⚠ |
 | `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 600 | 293 ✅ |
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 600 | 266 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 600 | 169 ✅ |
@@ -39,7 +39,7 @@
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
 | `common/TTSManager.ets` | TTS 引擎 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 哑死看门狗 | 300 | 795 ⚠ |
-| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 690 ⚠ |
+| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 705 ⚠ |
 | `common/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001) | 300 | 535 ⚠ |
 | `common/LocalBookManager.ets` | TXT 导入调度 + 按章文件存储 + 缓存裁剪 | 300 | 404 ⚠ |
 | `common/BookSourceManager.ets` | 书源解析 / 导入 / 校验 / 持久化 | 300 | 377 ⚠ |
@@ -169,6 +169,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/JsExprFlow.ets`（824 行）——超 250 上限，存量豁免：词法/语法/求值三段顺序耦合（拆开要跨文件传 AST 与作用域），且是受限求值器而非业务逻辑。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 

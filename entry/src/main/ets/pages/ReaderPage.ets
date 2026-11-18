@@ -54,6 +54,9 @@ struct ReaderPage {
   /** 连续空章计数（读到正文即归零） */
   private emptySkipCount: number = 0;
   @State showSwitchPanel: boolean = false;
+  /** 面板更新攒批：换源/回放时会有几十上百次回调，逐条 setState 会把 UI 卡住 */
+  private pendingSwitch: Map<string, string[]> = new Map<string, string[]>();
+  private switchFlushTimer: number = -1;
   @State sourceOptions: SourceOption[] = [];
   @State switchRefreshing: boolean = false;
   @State switchProbeDone: number = 0; @State switchProbeTotal: number = 0;
@@ -545,7 +548,7 @@ struct ReaderPage {
     if (hasCache) {
       this.controls.replaySwitchCache(bookKey,
         (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-          this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+          this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
         },
         (url: string): void => { this.markSwitchMiss(url); });
       FileLogger.getInstance().log(TAG, `[openSwitchPanel] replay cache + silent bg refresh bookKey=${bookKey}`);
@@ -562,7 +565,7 @@ struct ReaderPage {
     }
     this.controls.refreshAllSources(bookKey,
       (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-        this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+        this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
       },
       (url: string): void => { this.markSwitchMiss(url); },
       (done: number, removed: number, total: number): void => {
@@ -574,7 +577,7 @@ struct ReaderPage {
         this.sourceOptions = this.controls.buildOptions(bookKey);
         this.controls.replaySwitchCache(bookKey,
           (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-            this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+            this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
           },
           (url: string): void => { this.markSwitchMiss(url); });
       });
@@ -594,7 +597,7 @@ struct ReaderPage {
           this.sourceOptions = this.controls.buildOptions(bookKey);
         },
         (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-          this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+          this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
         },
         (url: string): void => { this.markSwitchMiss(url); },
         (done: number, removed: number, total: number): void => {
@@ -609,6 +612,26 @@ struct ReaderPage {
       this.switchRefreshing = false;
       hilog.error(0x9901, TAG, 'refreshSwitchCache failed: %s', String(e));
     }
+  }
+
+  /** 攒批：把散落的逐条回调合并成每 120ms 一次整表重建（249 条回调 → 约 3 次重建） */
+  private queueSwitchUpdate(url: string, status: string, isAssociated: boolean, chapterCount: number, lastChapter: string): void {
+    this.pendingSwitch.set(url, [status, isAssociated ? '1' : '0', String(chapterCount), lastChapter]);
+    if (this.switchFlushTimer === -1) {
+      this.switchFlushTimer = setTimeout((): void => {
+        this.switchFlushTimer = -1;
+        this.flushSwitchUpdates();
+      }, 120) as number;
+    }
+  }
+
+  private flushSwitchUpdates(): void {
+    if (this.pendingSwitch.size === 0) { return; }
+    const pending = this.pendingSwitch;
+    this.pendingSwitch = new Map<string, string[]>();
+    pending.forEach((v: string[], url: string): void => {
+      this.applySwitchUpdate(url, v[0], v[1] === '1', parseInt(v[2], 10), v[3]);
+    });
   }
 
   /** 换源面板源行更新（回调按 url 映射回当前数组下标，避免重排漂移；更新后重排序）——首开刷新/缓存重铺共用 */

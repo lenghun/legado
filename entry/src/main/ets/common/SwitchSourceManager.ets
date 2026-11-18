@@ -14,11 +14,18 @@ const TAG = 'SwitchSourceManager';
 const DOMAIN = 0x9901;
 // 阶段1搜索并发。L4 后引擎是纯 ArkTS + 独立 HTTP 请求，不再有 WebView 单线程瓶颈；
 // 20 → 40：194 个源的最坏耗时从 ~150s 降到 ~75s（单源仍受 httpFetch 15s 超时约束）。
-const REFRESH_CONCURRENCY = 40;
+// 2026-11-19：40 → 16。真机日志有 `[freeze] loop block 3126ms`：40 个并发同时解析 HTML/JSON
+// 会把 ArkTS 主线程堵成 3 秒长任务，界面点不动。降到 16 后单轮峰值解析量减半，总耗时靠流水线弥补。
+const REFRESH_CONCURRENCY = 16;
 // 阶段2探测并发（同上，无 WebView 串行瓶颈）
 const PROBE_CONCURRENCY = 40;
 /** 单源整体上限：搜索/探测任一挂起都不能长期占住 worker（httpFetch 自身 15s 超时之外的第二道保险） */
 export const SOURCE_TIMEOUT_MS = 12000;
+
+/** 把控制权交还 UI 线程（ArkTS 单线程：解析型工作必须主动让出，否则点击全卡） */
+function yieldToUi(): Promise<void> {
+  return new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 0); });
+}
 export const REFRESH_CONCURRENCY_FOR_TEST = REFRESH_CONCURRENCY; // UT验证并发档位（生产代码不使用）
 // 历史：超时兜底曾在 bridge WebView 内（L4 已移除），
 // app 侧不再有 Promise.race+setTimeout 超时。
@@ -339,7 +346,10 @@ export class SwitchSourceManager {
   /** 是否已有 done 任务缓存（决定面板"首次/非首次"行为） */
   hasTaskCache(bookKey: string): boolean {
     const rec = this.taskStore.load(bookKey);
-    return rec !== null && rec.status === 'done';
+    if (rec === null) { return false; }
+    // 2026-11-19：不再只认 'done'。被杀/中途退出时记录停在 'running'，
+    // 但里面已有部分结果——用户重进面板应该看到上次结果，而不是从零再搜一遍。
+    return rec.status === 'done' || rec.sources.length > 0;
   }
 
   /** 只回放已缓存结果（非首次打开面板：显示上期结果，不发起网络刷新） */
@@ -347,7 +357,7 @@ export class SwitchSourceManager {
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void): void {
     const rec = this.taskStore.load(item.bookKey);
-    if (rec !== null && rec.status === 'done') {
+    if (rec !== null && (rec.status === 'done' || rec.sources.length > 0)) {
       this.replayTaskRecord(item, rec, onUpdate, onMiss);
     }
   }
@@ -442,6 +452,9 @@ export class SwitchSourceManager {
       const kept: SwitchTaskSourceEntry[] = record.sources.filter((s: SwitchTaskSourceEntry): boolean => s.url !== url);
       kept.push(entry);
       record.sources = kept;
+      // 2026-11-19：每 10 条落一次盘。原来只在全部跑完才写文件，
+      // 中途被杀/强退就一条缓存都不剩（用户实测"上次换源缓存没保留，重进又从头搜"）。
+      if (record.sources.length % 10 === 0) { this.taskStore.save(item.bookKey, record); }
     };
     const shadowMiss = (url: string): void => {
       if (!record.missedUrls.includes(url)) { record.missedUrls.push(url); }
@@ -533,6 +546,7 @@ export class SwitchSourceManager {
             judged++; removedCnt++;
             onMiss(source.url);
             if (onProgress) { onProgress(judged, removedCnt, total); }
+            await yieldToUi();
             continue;
           }
           // 搜到就立刻探（同一 worker 内，不排队等全量搜完）
@@ -555,6 +569,7 @@ export class SwitchSourceManager {
             onMiss(source.url);
             if (onProgress) { onProgress(judged, removedCnt, total); }
           }
+          await yieldToUi();
         }
       }
     };

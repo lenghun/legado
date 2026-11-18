@@ -259,8 +259,10 @@ describe('SwitchSourceRefreshTest', () => {
     expect(v.bookUrl).assertEqual('https://src.com/trim');
   });
 
-  it('refreshConcurrency_is20', 0, () => {
-    expect(REFRESH_CONCURRENCY_FOR_TEST).assertEqual(40);
+  it('refreshConcurrency_cappedTo16_forUiSmoothness', 0, () => {
+    // 2026-11-19：40 并发同时解析 HTML 造成真机 [freeze] loop block 3126ms（点击卡死）
+    // → 降到 16；总耗时靠"搜索+探测单流水线"与目录复用弥补
+    expect(REFRESH_CONCURRENCY_FOR_TEST).assertEqual(16);
   });
 
   // ---- refreshAllSources 全或无：搜索/探测任一步失败（含webview内30s超时reject）→ onMiss 移除 ----
