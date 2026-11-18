@@ -21,11 +21,9 @@ export struct SwitchSourcePanel {
   onSelect: (opt: SourceOption) => void = () => {};
   onRefreshCache: () => void = () => {};
 
-  /** 未命中折叠区是否展开（默认收起：避免 190 行"本书未命中"糊满整屏） */
-  @State private showMissed: boolean = false;
-
+  /** 2026-11-19：面板只显示"有章节数 + 末章名"的源；未命中/探测中只报数量，不再提供展开 */
   private rows(): PanelRows {
-    return splitPanelRows(this.sourceOptions, this.showMissed);
+    return splitPanelRows(this.sourceOptions, false);
   }
 
   build() {
@@ -114,18 +112,14 @@ export struct SwitchSourcePanel {
       }
       .width('100%').layoutWeight(1).padding({ top: 4 })
 
-      // ── 未命中折叠条：只报数量，点一下才铺开（默认收起，面板永远干净）
-      if (this.rows().missed.length > 0 || this.showMissed) {
-        Row({ space: 6 }) {
-          Text(this.showMissed
-            ? `收起未命中的 ${this.rows().missed.length} 个源`
-            : `有 ${this.rows().missed.length} 个源未找到本书 · 点击查看`)
-            .fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
-          Text(this.showMissed ? '▲' : '▼').fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
-        }
-        .width('100%').justifyContent(FlexAlign.Center)
-        .padding({ top: 10, bottom: 10 })
-        .onClick(() => { this.showMissed = !this.showMissed; })
+      // ── 底部计数：只报"还有多少源没有可用章节数据"，不提供展开（面板只显示有结果的源）
+      if (this.rows().missed.length > 0) {
+        Text(this.probeTotal > 0 && this.probeDone < this.probeTotal
+          ? `已命中 ${this.rows().visible.length} 个源 · 其余 ${this.rows().missed.length} 个探测中`
+          : `已命中 ${this.rows().visible.length} 个源 · ${this.rows().missed.length} 个无可用章节`)
+          .fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          .width('100%').textAlign(TextAlign.Center)
+          .padding({ top: 10, bottom: 10 })
       }
     }
     .width('100%').height('100%')

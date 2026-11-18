@@ -548,7 +548,16 @@ struct ReaderPage {
           this.applySwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
         },
         (url: string): void => { this.markSwitchMiss(url); });
-      FileLogger.getInstance().log(TAG, `[openSwitchPanel] reuse cached (no live refresh) bookKey=${bookKey}`);
+      FileLogger.getInstance().log(TAG, `[openSwitchPanel] replay cache + silent bg refresh bookKey=${bookKey}`);
+      // 2026-11-19 用户口径：有缓存时**前台只显示缓存、不逐条刷新**；
+      // 后台仍然继续搜索（静默），结果写进任务缓存；只有用户点"缓存刷新"时，
+      // 新结果才整表覆盖当前界面。
+      this.controls.refreshAllSources(bookKey,
+        (): void => { /* 静默：不更新前台 */ },
+        (): void => { /* 静默：不更新前台 */ },
+        null,
+        0,
+        null);
       return;
     }
     this.controls.refreshAllSources(bookKey,

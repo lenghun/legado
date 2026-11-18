@@ -1137,21 +1137,33 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       return { url: url, name: url, isCurrent: cur, isAssociated: assoc,
         status: st, chapterCount: -1, lastChapter: '' };
     }
+    /** 2026-11-19 新口径：只有"章节数 + 末章名"都拿到的源才显示 */
+    function optData(url: string, st: string, cur: boolean, assoc: boolean, chapters: number, last: string): SourceOption {
+      return { url: url, name: url, isCurrent: cur, isAssociated: assoc,
+        status: st, chapterCount: chapters, lastChapter: last };
+    }
 
-    it('split_pending_rows_hidden_from_main_list', 0, () => {
+    it('split_rows_without_chapter_data_hidden', 0, () => {
+      // 2026-11-19：没有章节数/末章名的源一律不显示（探测中、未命中、数据不全同处理）
       const rows = splitPanelRows([opt('a', STATUS_PENDING, false, false), opt('b', '', false, false)]);
-      expect(1).assertEqual(rows.visible.length);   // 只显示已判定的 b
-      expect('b').assertEqual(rows.visible[0].url);
+      expect(0).assertEqual(rows.visible.length);
+      expect(2).assertEqual(rows.missed.length);
     });
 
-    it('split_missed_rows_collapsed_by_default', 0, () => {
-      // 事故回归：190 个"本书未命中"不得糊满面板
+    it('split_rows_with_chapter_data_visible', 0, () => {
+      const rows = splitPanelRows([optData('ok', '', false, false, 120, '第 120 章 大结局')]);
+      expect(1).assertEqual(rows.visible.length);
+      expect('ok').assertEqual(rows.visible[0].url);
+    });
+
+    it('split_missed_rows_never_shown', 0, () => {
+      // 事故回归升级（2026-11-19）：190 个"本书未命中"不仅折叠，现在连折叠入口都没有
       const opts: SourceOption[] = [];
       for (let i = 0; i < 190; i++) { opts.push(opt('m' + i, STATUS_MISS, false, false)); }
-      opts.push(opt('cur', '', true, true));
+      opts.push(opt('cur', '', true, true));       // 当前源即使无数据也显示
       const rows = splitPanelRows(opts);
-      expect(1).assertEqual(rows.visible.length);   // 主列表只有当前源
-      expect(190).assertEqual(rows.missed.length);  // 未命中全进折叠区
+      expect(1).assertEqual(rows.visible.length);
+      expect(190).assertEqual(rows.missed.length);
     });
 
     it('split_includeMiss_expands_when_requested', 0, () => {
@@ -1168,9 +1180,9 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(1).assertEqual(rows.missed.length);
     });
 
-    it('split_associated_hit_rows_stay_visible', 0, () => {
-      const rows = splitPanelRows([opt('assoc2', '', false, true)]);
-      expect(1).assertEqual(rows.visible.length);
+    it('split_associated_rows_visible_only_with_data', 0, () => {
+      expect(1).assertEqual(splitPanelRows([optData('a1', '', false, true, 50, '第 50 章')]).visible.length);
+      expect(0).assertEqual(splitPanelRows([opt('a2', '', false, true)]).visible.length);
     });
   });
 });

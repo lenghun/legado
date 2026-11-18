@@ -22,27 +22,34 @@ export interface PanelRows {
 }
 
 /**
- * 把全部候选源切成"主列表 + 未命中折叠区"。
+ * 把全部候选源切成"可显示行 + 未命中区"。
+ *
+ * 2026-11-19 用户口径（取代 11-08 的折叠方案）：
+ *   **只显示真正有结果的源** —— 必须同时拿到「章节数(≥0)」和「最后章节名」；
+ *   正在探测（刷新中）/未命中/正文不可用的源**一律不显示**，改成底部一行计数说明。
+ *   当前源是唯一例外：即使还没探测出章节数也要显示（否则用户不知道自己在哪个源上）。
+ *
  * @param opts 面板持有的全量 SourceOption
- * @param includeMiss 是否把未命中行放进主列表（默认 false = 折叠）
+ * @param includeMiss 保留参数：true 时把未命中行也放进来（调试/统计用，UI 默认 false）
  */
 export function splitPanelRows(opts: SourceOption[], includeMiss: boolean = false): PanelRows {
   const visible: SourceOption[] = [];
   const missed: SourceOption[] = [];
   for (const o of opts) {
+    const hasData: boolean = o.chapterCount >= 0 && !!o.lastChapter && o.lastChapter.trim().length > 0;
     if (o.isCurrent) {
-      visible.push(o);        // 当前源永远在主列表（唯一例外）
+      visible.push(o);        // 当前源永远显示（唯一例外：没有任何数据的"你正在用哪个源"更重要）
+      continue;               // 不重复计入 missed，避免底部计数多 1
+    }
+    if (includeMiss) {
+      visible.push(o);
       continue;
     }
-    if (o.status === STATUS_PENDING) {
-      continue;               // 还没判定的源：不显示（全或无制的"未知态"）
+    if (hasData && o.status !== STATUS_MISS) {
+      visible.push(o);        // 唯一进主列表的条件：有章节数 + 有末章名
+    } else {
+      missed.push(o);         // 正在探测/未命中/数据不全：只在底部计数
     }
-    if (o.status === STATUS_MISS) {
-      // 未命中一律进折叠区（**含已关联源**：真机实测 50 个已关联源全未命中时，主列表会被刷满）
-      if (includeMiss) { visible.push(o); } else { missed.push(o); }
-      continue;
-    }
-    visible.push(o);          // 已关联且命中 / 本次命中的新源
   }
   return { visible: visible, missed: missed };
 }
