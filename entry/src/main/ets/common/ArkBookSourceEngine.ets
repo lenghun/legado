@@ -489,6 +489,11 @@ export class ArkBookSourceEngine {
         if (seen[url]) { continue; }
         seen[url] = true;
         chapters.push({ name: name, url: url });
+        // 2026-11-19：真机日志证明 29237 章的目录会把主线程堵 3.1s（[freeze] loop block 3125ms）。
+        // 每 400 条让出一次事件循环，把一次长任务切成可响应的片段。
+        if (chapters.length % 400 === 0) {
+          await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 0); });
+        }
       }
       let next = '';
       if (rt.nextTocUrl !== undefined && rt.nextTocUrl.length > 0) {

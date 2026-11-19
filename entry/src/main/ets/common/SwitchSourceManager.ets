@@ -21,6 +21,8 @@ const REFRESH_CONCURRENCY = 16;
 const PROBE_CONCURRENCY = 40;
 /** 单源整体上限：搜索/探测任一挂起都不能长期占住 worker（httpFetch 自身 15s 超时之外的第二道保险） */
 export const SOURCE_TIMEOUT_MS = 12000;
+/** 超过这个章节数就不缓存目录：stringify + 同步写盘会把主线程堵住（真机 29237 章源实测 3.1s 卡顿） */
+const MAX_CACHEABLE_TOC = 5000;
 
 /** 把控制权交还 UI 线程（ArkTS 单线程：解析型工作必须主动让出，否则点击全卡） */
 function yieldToUi(): Promise<void> {
@@ -610,12 +612,14 @@ export class SwitchSourceManager {
       if (!chapters || chapters.length === 0) return fallback;
       // 2026-11-19：探测拿到的目录顺手缓存（键 bookKey@sourceUrl）——
       // 用户点这个源换源时直接复用，不必再花 10~40 秒重新拉一遍完整目录
-      if (bookKey) {
+      if (bookKey && chapters.length <= MAX_CACHEABLE_TOC) {
         try {
           ContentCache.getInstance().putChapterList(bookKey + '@' + url, JSON.stringify(chapters));
         } catch (e) {
           hilog.error(DOMAIN, TAG, 'cache probed TOC failed: %s', String(e));
         }
+      } else if (bookKey) {
+        FileLogger.getInstance().log(TAG, `[probe.cache.skip] ${url} chapters=${chapters.length} (> ${MAX_CACHEABLE_TOC})`);
       }
       const ret: ProbeResult = {
         chapterCount: chapters.length,

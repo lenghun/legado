@@ -39,7 +39,7 @@
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
 | `common/TTSManager.ets` | TTS 引擎 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 哑死看门狗 | 300 | 795 ⚠ |
-| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 705 ⚠ |
+| `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 300 | 709 ⚠ |
 | `common/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001) | 300 | 535 ⚠ |
 | `common/LocalBookManager.ets` | TXT 导入调度 + 按章文件存储 + 缓存裁剪 | 300 | 404 ⚠ |
 | `common/BookSourceManager.ets` | 书源解析 / 导入 / 校验 / 持久化 | 300 | 377 ⚠ |
@@ -47,7 +47,7 @@
 | `common/FileLogger.ets` | 落盘日志 + ST/EV 结构化事件流 | 300 | 315 ⚠ |
 | `common/TxtParser.ets` | TXT 章节解析（组合正则） | 300 | 260 ✅ |
 | `common/BookshelfManager.ets` | 书架 CRUD + 多源映射 + 位置记忆 | 300 | 226 ✅ |
-| `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 300 | 190 ✅ |
+| `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 300 | 197 ✅ |
 | `common/Storage.ets` | preferences + 文件 IO 唯一入口 | 300 | 133 ✅ |
 | `common/SelfTestHelper.ets` | 设备自测项（TTS / 本地书 / 日志） | 300 | 121 ✅ |
 | `common/SelfTestHelper2.ets` | 设备自测项（书源 / 书架 / 缓存） | 300 | 119 ✅ |
@@ -95,7 +95,7 @@
 | `common/HttpHelper.ets` | HTTP 请求封装 | 300 | 158 ✅ |
 | `entryability/EntryAbility.ets` | UIAbility 入口 + 崩溃/冻结取证注册 | 300 | 149 ✅ |
 | `abilitystage/MyAbilityStage.ets` | AbilityStage 入口 | 300 | 82 ✅ |
-| `common/ArkBookSourceEngine.ets` | 书源四段执行（搜索/书籍信息/目录/正文），ArkTS 实现 | 300 | 578 ⚠ |
+| `common/ArkBookSourceEngine.ets` | 书源四段执行（搜索/书籍信息/目录/正文），ArkTS 实现 | 300 | 583 ⚠ |
 | `common/ContentRuleSupport.ets` | 正文规则支持性判定（脚本类/空规则/链接型提示） | 300 | 88 ✅ |
 | `common/MemorySlimmer.ets` | 内存预警处置：清 ContentCache/章节缓存/预读队列 | 300 | 56 ✅ |
 | `common/RuleEngineCore.ets` | 规则引擎核心：HTML 解析/选择器/JSONPath/模板/正则链（纯函数） | 300 | 969 ⚠ |
@@ -169,6 +169,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/JsExprFlow.ets`（824 行）——超 250 上限，存量豁免：词法/语法/求值三段顺序耦合（拆开要跨文件传 AST 与作用域），且是受限求值器而非业务逻辑。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）。
+
 
 
 

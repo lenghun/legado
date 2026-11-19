@@ -6,6 +6,7 @@ const DOMAIN = 0x9901;
 const MAX_CHAPTERS = 30;
 const MAX_TOCS = 10;
 const EVICT_RATIO = 0.5; // 超过上限时淘汰最旧的 50%
+const MAX_TOC_PAYLOAD = 2000000; // 目录落盘上限（字符），超过就不写，避免主线程卡顿
 
 interface CacheEntry {
   key: string;
@@ -166,7 +167,13 @@ export class ContentCache {
   }
 
   private saveTocs(): void {
-    Storage.getInstance().putFile('cache_tocs.json', JSON.stringify(this.tocs));
+    const payload = JSON.stringify(this.tocs);
+    // 2026-11-19：单条目录可能几十万行（合并式目录），同步写盘会卡主线程；超过 2MB 直接跳过落盘
+    if (payload.length > MAX_TOC_PAYLOAD) {
+      hilog.info(DOMAIN, TAG, 'saveTocs skipped: payload=%d chars > %d', payload.length, MAX_TOC_PAYLOAD);
+      return;
+    }
+    Storage.getInstance().putFile('cache_tocs.json', payload);
   }
 
     private scheduleSave(): void {
