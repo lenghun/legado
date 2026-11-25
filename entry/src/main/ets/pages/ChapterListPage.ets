@@ -1,6 +1,6 @@
-﻿import { router, window } from '@kit.ArkUI';
-import { ChapterItem } from '../common/BookSourceEngine';
-import { ContentCache } from '../common/ContentCache';
+import { router, window } from '@kit.ArkUI';
+import { ChapterItem } from '../common/BookSourceTypes';
+import { CacheService } from '../common/CacheService';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { ChapterListItems } from './components/ChapterListItems';
@@ -48,8 +48,8 @@ struct ChapterListPage {
       } else if (args.sourceCode === 'local') {
         this.chapters = LocalBookManager.getInstance().getChapterList(args.bookUrl || args.bookKey);
       } else {
-        const cached = ContentCache.getInstance().getChapterList(args.bookKey);
-        if (cached) this.chapters = JSON.parse(cached) as ChapterItem[];
+        const cached = CacheService.getChapterList(args.bookKey);
+        if (cached) this.chapters = cached;
       }
     }
     try {

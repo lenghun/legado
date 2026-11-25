@@ -25,9 +25,9 @@
 <!-- BEGIN:LINE-TABLE -->
 | 文件 | 职责 | 上限 | 实际 |
 |------|------|-----:|-----:|
-| `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 800 | 104 ✅ |
-| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 800 | 705 ✅ |
-| `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 800 | 362 ✅ |
+| `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 800 | 102 ✅ |
+| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 800 | 701 ✅ |
+| `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 800 | 360 ✅ |
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 800 | 266 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 800 | 169 ✅ |
 | `pages/ChapterListPage.ets` | 目录页：薄查看器（router.back + onPageShow） | 800 | 107 ✅ |
@@ -53,7 +53,9 @@
 | `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 450 | 186 ✅ |
 | `common/Storage.ets` | preferences + 文件 IO 唯一入口 | 450 | 139 ✅ |
 | `common/AlertDialogHelper.ets` | 统一弹窗参数构建（纯函数） | 450 | 114 ✅ |
-| `common/ReaderPageControls.ets` | 阅读页控制逻辑（持有 SwitchSourceManager） | 450 | 165 ✅ |
+| `common/ReaderPageControls.ets` | 阅读页控制逻辑（持有 SwitchSourceManager，并代理引擎/缓存访问） | 450 | 190 ✅ |
+| `common/CacheService.ets` | 页面访问章节缓存的唯一门面（INV-01） | 450 | 47 ✅ |
+| `common/SearchService.ets` | 页面发起书源搜索的唯一门面（INV-01） | 450 | 13 ✅ |
 | `common/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）幂等处理 | 450 | 182 ✅ |
 | `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页） | 450 | 154 ✅ |
 | `common/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 450 | 157 ✅ |
@@ -117,7 +119,7 @@
 | `common/TTSPreloadBuffer.ets` | 下一页预加载缓冲与 token 校验 | 450 | 40 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：90 个 `.ets` / 13766 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：92 个 `.ets` / 13843 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 
@@ -160,7 +162,7 @@ PY
 
 ```bash
 LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实测行数
-# 期望：数据源 docs/architecture/line-counts.md；90 行可对账；0 ✗ / 0 ⚠
+# 期望：数据源 docs/architecture/line-counts.md；92 行可对账；0 ✗ / 0 ⚠
 ```
 
 ---

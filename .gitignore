@@ -52,6 +52,9 @@ decrypt_pwd_debug.js
 __pycache__/
 *.pyc
 
+# OpenCode 的本地 Agent 配置（2026-11-25 移出仓库；本仓用 DSH，不再入库）
+.opencode/
+
 # GitNexus 本地索引（22MB，重建：gitnexus analyze .）
 .gitnexus/
 

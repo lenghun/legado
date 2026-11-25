@@ -1,12 +1,14 @@
 import { router } from '@kit.ArkUI';
-import { BookSourceEngine, ChapterItem } from './BookSourceEngine';
+import { BookSourceEngine } from './BookSourceEngine';
+import { ChapterItem } from './BookSourceTypes';
 import { TTSManager } from './TTSManager';
 import { BookshelfManager } from './BookshelfManager';
 import { BookSourceManager } from './BookSourceManager';
 import { ContentCache } from './ContentCache';
 import { AVSessionManager } from './AVSessionManager';
 import { SwitchSourceManager, SourceOption, pickSwitchChapterIndex } from './SwitchSourceManager';
-import { fetchChapterListForSource, ChapterListLoadResult } from './ChapterListLoader';
+import { fetchChapterListForSource, ChapterListLoadResult, loadChapterListWithFallback,
+  preloadAdjacentChapters } from './ChapterListLoader';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { getTogglePlayAction } from './FlipTtsAction';
 import { FileLogger } from './FileLogger';
@@ -14,16 +16,39 @@ import { FileLogger } from './FileLogger';
 const TAG = 'ReaderPageControls';
 
 export class ReaderPageControls {
-  private engine: BookSourceEngine;
+  private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager;
   private switchSourceMgr: SwitchSourceManager = new SwitchSourceManager();
 
-  constructor(engine: BookSourceEngine, tts: TTSManager) {
-    this.engine = engine;
+  constructor(tts: TTSManager) {
     this.tts = tts;
   }
 
   getSwitchSourceMgr(): SwitchSourceManager { return this.switchSourceMgr; }
+
+  /** 目录加载（含自动换源兜底）。页面不持有引擎，只拿结果。 */
+  loadChapterList(sourceCode: string, bookUrl: string, bookKey: string): Promise<ChapterListLoadResult> {
+    return loadChapterListWithFallback(this.engine, sourceCode, bookUrl, bookKey);
+  }
+
+  /**
+   * 正文读取：先读缓存，未命中再抓取并回写缓存。
+   * 页面不再直接触碰 ContentCache（INV-01），缓存策略只在这里改。
+   */
+  async readChapterText(sourceCode: string, chapterUrl: string): Promise<string> {
+    const cache: ContentCache = ContentCache.getInstance();
+    const cached: string = cache.getChapterContent(chapterUrl) || '';
+    if (cached) { return cached; }
+    const fetched: string = await this.engine.chapterContent(sourceCode, chapterUrl) || '';
+    if (fetched) { cache.putChapterContent(chapterUrl, fetched); }
+    return fetched;
+  }
+
+  /** 相邻章预读（失败静默，页面不关心） */
+  preloadAdjacent(sourceCode: string, chapterList: ChapterItem[], currentIdx: number,
+    totalChapters: number, preloadForward: boolean): void {
+    preloadAdjacentChapters(this.engine, sourceCode, chapterList, currentIdx, totalChapters, preloadForward);
+  }
 
   buildOptions(bookKey: string): SourceOption[] {
     return this.switchSourceMgr.buildOptions(bookKey);

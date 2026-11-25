@@ -1,5 +1,5 @@
-﻿import { router, window } from '@kit.ArkUI';
-import { BookSourceEngine, BookSource } from '../common/BookSourceEngine';
+import { router, window } from '@kit.ArkUI';
+import { BookSource } from '../common/BookSourceTypes';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
 import { SearchResult } from '../common/SearchSort';
@@ -39,7 +39,6 @@ export struct BookshelfView {
   @State searchProgress: string = ''; @State statusBarInset: number = 36;
   /** 上次真正搜过的关键词：同词再点搜索 = 强制重搜（否则直接用缓存结果） */
   private lastSearchKeyword: string = '';
-  private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
   private resultSourceMap: Map<string, SourceInfo> = new Map();
   private searchRefreshTimer: number = 0;
@@ -132,7 +131,6 @@ export struct BookshelfView {
       (o: boolean): void => { this.hasSearchOverlay = o; },
       (): number => this.searchRefreshTimer,
       (id: number): void => { this.searchRefreshTimer = id; },
-      this.engine,
       session,
       (): boolean => this.searchSession === session,
       force,

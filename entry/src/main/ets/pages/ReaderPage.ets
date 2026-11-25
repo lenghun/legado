@@ -1,5 +1,5 @@
 import { router, window } from '@kit.ArkUI';
-import { BookSourceEngine, ChapterItem } from '../common/BookSourceEngine';
+import { ChapterItem } from '../common/BookSourceTypes';
 import { TTSManager, TTSState } from '../common/TTSManager';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { sanitizeChapterHtml } from '../common/HtmlSanitizer';
@@ -7,15 +7,13 @@ import { emptyContentHint } from '../common/ContentRuleSupport';
 import { validateChapterText, isExternalLinkOnly } from '../common/ContentValidator';
 import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../common/ReadingFlow';
 import { SleepTimerHelper } from '../common/SleepTimerHelper';
-import { ContentCache } from '../common/ContentCache';
 import { startPlaybackHeartbeat, stopPlaybackHeartbeat } from '../common/CrashForensics';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { SourceOption } from '../common/SwitchSourceManager';
-import { loadChapterListWithFallback } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
-  preloadAdjacent as preloadAdjacentFn, speakChapterPage, preloadNextPageText,
+  speakChapterPage, preloadNextPageText,
   PageState, lineHeightForFontSize, clampFontSize, parseStoredFontSize,
   locatePageByParagraph, captureReadingAnchor, shouldCommitFontSize, READER_FONT_SIZE_KEY } from '../common/ReaderPageHelper';
 import { ProgressBar } from './components/ProgressBar';
@@ -71,9 +69,8 @@ struct ReaderPage {
   @State isSwipping: boolean = false; @State savedPage: number = 0;
   @State listLoading: boolean = false;
   private sleepTimerHelper: SleepTimerHelper | null = null;
-  private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
-  private controls: ReaderPageControls = new ReaderPageControls(this.engine, this.tts);
+  private controls: ReaderPageControls = new ReaderPageControls(this.tts);
   private params: ReaderParams = {} as ReaderParams;
   private autoContinue: boolean = false;
   private pageContent: string[] = [];
@@ -160,7 +157,7 @@ struct ReaderPage {
   private async loadChapterList(): Promise<void> {
     this.listLoading = true; this.errorMsg = '';
     try {
-      const r = await loadChapterListWithFallback(this.engine, this.params.sourceCode, this.params.bookUrl, this.params.bookKey);
+      const r = await this.controls.loadChapterList(this.params.sourceCode, this.params.bookUrl, this.params.bookKey);
       if (!this.isAlive) return;
       if (r.ok) {
         this.params.chapterList = r.chapters; this.params.totalChapters = r.chapters.length;
@@ -237,8 +234,7 @@ struct ReaderPage {
         text = await LocalBookManager.getInstance().getChapterContentAsync(this.params.bookUrl || this.params.bookKey, this.currentIdx);
         this.statusMsg = '';
       } else {
-        const cache = ContentCache.getInstance(); text = cache.getChapterContent(url) || '';
-        if (!text) { text = await this.engine.chapterContent(this.params.sourceCode, url) || ''; if (text) cache.putChapterContent(url, text); }
+        text = await this.controls.readChapterText(this.params.sourceCode, url);
       }
       if (!this.isAlive) { FileLogger.getInstance().log(TAG, `[loadContent] abort isAlive=false ch=${this.currentIdx}`); return; }
       FileLogger.getInstance().log(TAG, `[loadContent] ok ch=${this.currentIdx} len=${text.length} src=${this.params.sourceCode}`);
@@ -430,7 +426,7 @@ struct ReaderPage {
     const hi = (this.readingParaIdx >= 0 && this.readingParaIdx < this.currentPageParas.length) ? this.readingParaIdx : -1;
     this.currentPageParas = this.currentPageParas.map((p: PagePara, idx: number): PagePara => { return { text: p.text, isReading: idx === hi }; });
   }
-  private preloadAdjacent(): void { preloadAdjacentFn(this.engine, this.params.sourceCode, this.params.chapterList, this.currentIdx, this.params.totalChapters, this.preloadForward); }
+  private preloadAdjacent(): void { this.controls.preloadAdjacent(this.params.sourceCode, this.params.chapterList, this.currentIdx, this.params.totalChapters, this.preloadForward); }
   private flipLeft(): void {
     if (!this.isListening) {
       if (this.currentPage > 0) { this.setPage(this.currentPage - 1); return; }

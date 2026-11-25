@@ -1,16 +1,12 @@
 module.exports = {
   forbidden: [
     // INV-01: UI层不得直接依赖引擎实现（error，拦提交）
-    // baseline豁免（2026-09-27登记的存量违例，收敛后逐个移除pathNot）：
-    //   SettingsView/ReaderPage/MainPage/ChapterListPage/BookshelfView/BookshelfActions/components/ChapterListItems
-    //   → 直连ContentCache/BookSourceEngine，收敛任务见 docs/architecture/invariants.md
+    // 2026-11-25：撤掉全部 pathNot 豁免。页面改为经 CacheService / SearchService /
+    // ReaderPageControls 访问缓存与引擎，存量债收敛为 0；以后新增直连会被这一条拦住。
     {
       name: "pages-not-import-engines",
       severity: "error",
-      from: {
-        path: "^entry/src/main/ets/pages",
-        pathNot: "(/SettingsView\\.ets|/ReaderPage\\.ets|/MainPage\\.ets|/ChapterListPage\\.ets|/BookshelfView\\.ets|/BookshelfActions\\.ets|/ChapterListItems\\.ets)$"
-      },
+      from: { path: "^entry/src/main/ets/pages" },
       to: { path: "^entry/src/main/ets/common/(BookSourceEngine|HttpHelper|ContentCache|SourceParser)\\.ets$" }
     },
     // INV-02: 依赖图无环

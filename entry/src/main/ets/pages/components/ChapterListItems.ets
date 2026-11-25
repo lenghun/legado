@@ -1,4 +1,4 @@
-import { ChapterItem } from '../../common/BookSourceEngine';
+import { ChapterItem } from '../../common/BookSourceTypes';
 import { TimerRegistry } from '../../common/TimerRegistry';
 import { LazyArray } from '../../common/LazyArray';
 import { chapterKey } from '../../common/ChapterMatch';

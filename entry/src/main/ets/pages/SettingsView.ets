@@ -1,5 +1,5 @@
-﻿import { window } from '@kit.ArkUI';
-import { ContentCache } from '../common/ContentCache';
+import { window } from '@kit.ArkUI';
+import { CacheService } from '../common/CacheService';
 import { showAlert } from '../common/AlertDialogHelper';
 import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -19,11 +19,11 @@ export struct SettingsView {
   @State statusBarInset: number = 36;
 
   onRefresh(): void {
-    this.cacheSize = ContentCache.getInstance().getCacheSize();
+    this.cacheSize = CacheService.size();
   }
 
   async aboutToAppear() {
-    this.cacheSize = ContentCache.getInstance().getCacheSize();
+    this.cacheSize = CacheService.size();
     try {
       const mainWin = await window.getLastWindow(getContext(this));
       const area = mainWin.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
@@ -132,7 +132,7 @@ export struct SettingsView {
             showAlert('清除缓存',
               `• 将清除 ${this.cacheSize} 条缓存\n• 离线阅读将不可用\n• 需重新联网加载`,
               '清除', () => {
-                ContentCache.getInstance().clearAll();
+                CacheService.clearAll();
                 this.cacheSize = 0;
               }, '取消', true);
           })

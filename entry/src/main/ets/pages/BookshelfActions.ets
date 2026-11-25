@@ -1,7 +1,8 @@
 import { picker, fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { router } from '@kit.ArkUI';
-import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngine';
+import { BookItem, BookSource } from '../common/BookSourceTypes';
+import { searchSourceBooks } from '../common/SearchService';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { extractBookNameFromUri } from '../common/LocalBookImport';
@@ -134,7 +135,6 @@ export async function doSearch(
   setOverlay: (o: boolean) => void,
   getRefreshTimer: () => number,
   setRefreshTimer: (id: number) => void,
-  engine: BookSourceEngine,
   session: SearchSession = new SearchSession(),
   isActive: () => boolean = (): boolean => true,
   force: boolean = false,
@@ -196,7 +196,7 @@ export async function doSearch(
   };
 
   // 搜索：40 并发 worker 池（数组+游标+计数器），完成即补位；
-  // 超时兜底在 HttpHelper（connect/read 各 15s），超时/异常 → engine.search reject → 此处 failed，计入 failCount
+  // 超时兜底在 HttpHelper（connect/read 各 15s），超时/异常 → searchSourceBooks reject → 此处 failed，计入 failCount
   const total = sources.length;
   let nextIndex = 0;
   let doneCount = 0;
@@ -208,7 +208,7 @@ export async function doSearch(
       nextIndex++;
       let failed = false;
       try {
-        const items: BookItem[] = await engine.search(source.code, keyword, 1).catch((e: Error): BookItem[] => {
+        const items: BookItem[] = await searchSourceBooks(source.code, keyword, 1).catch((e: Error): BookItem[] => {
           failed = true;
           hilog.error(0x9901, TAG, 'searchOne fail %s: %s', source.code, e.message);
           return [];

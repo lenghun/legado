@@ -62,6 +62,10 @@ describe('MyTest', () => {
 
 - `searchsort.test.mjs` — SearchSortTest 28个it（迁移试点，2026-10-11全PASS）。
   含 normalizeAuthor/sortResults/aggregateResults 核心修复防护。
+- `ttsproperty.test.mjs` — TTS 三态机性质测试（12 条 `PROP_*`）：纯函数穷举（3×4 / 3×2×2 / 3×2）、
+  `TtsMachine` 长度 ≤5 的全部操作序列（9330 条）与参考模型对拍、固定种子随机长序列（300×150 步）不变式。
+  口径见 `docs/adr/ADR-007-tts-state-property-tests.md`；**这是性质测试，不是形式化证明**。
+  单独跑：`node tests/node/run.mjs --only PROP_`。
 
 ## 可迁移比例评估（2026-10-11，脚本 `scripts/ut_layer_classify.py`）
 
@@ -78,7 +82,7 @@ describe('MyTest', () => {
 
 ## 2026-10-11 第2期迁移终态（归档）
 
-**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 687（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
+**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 699（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
 
 **第2层回填登记（7个真系统能力用例，迁移中发现stub无法保真，明确回填）**：
 - 真BookSourceEngine readyPromise卡Node（4个）：`RELAXED_loadFallback_allSourcesEmpty_noFatalError`、`ULTRA_loadFallback_allSourcesEmpty_noFatalError`、`REG_verifyAndLoadChapters_sourceThrows_okFalse_triggersFallback`、`REG_fetchChapterListForSource_switchFail_reportsError`

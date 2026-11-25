@@ -1,9 +1,8 @@
-﻿import { common } from '@kit.AbilityKit';
+import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
-import { BookSourceEngine } from '../common/BookSourceEngine';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';
-import { ContentCache } from '../common/ContentCache';
+import { CacheService } from '../common/CacheService';
 import { TTSManager } from '../common/TTSManager';
 import { Storage } from '../common/Storage';
 import { AVSessionManager } from '../common/AVSessionManager';
@@ -27,7 +26,6 @@ struct MainPage {
   @State statusBarInset: number = 36;
   // 2026-11-03 方案B：Web 组件是否挂在树上。空闲释放后置 false，下次请求再挂回来。
   @StorageProp('bookshelfHasSearch') bookshelfHasSearch: boolean = false;
-  private engine: BookSourceEngine = BookSourceEngine.getInstance();
   private tts: TTSManager = TTSManager.getInstance();
 
   onBackPress(): boolean {
@@ -52,7 +50,7 @@ struct MainPage {
     LocalBookManager.getInstance().init(ctx);
     BookSourceManager.getInstance().load();
     BookshelfManager.getInstance().load();
-    ContentCache.getInstance().load();
+    CacheService.load();
 
     window.getLastWindow(ctx).then((win: window.Window) => {
       this.statusBarInset = px2vp(win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height);
@@ -65,7 +63,7 @@ struct MainPage {
   }
 
   aboutToDisappear() {
-    ContentCache.getInstance().flush();
+    CacheService.flush();
     this.tts.shutdown();
     AVSessionManager.getInstance().deactivate();
   }

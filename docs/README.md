@@ -1,7 +1,7 @@
 # 开源听书 · 文档（L0）
 
 > **读者**：先读这里。人读层 8 篇；「代码怎么实现/谁调用谁」查代码图谱（GitNexus），不写进文档。
-> **最后核验**：2026-11-25 ｜ 代码图谱（GitNexus，索引随提交刷新）｜ 文档 31 篇
+> **最后核验**：2026-11-25 ｜ 代码图谱（GitNexus，索引随提交刷新）｜ 文档 32 篇
 
 ## 1. 这是什么（30 秒）
 
@@ -21,7 +21,7 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | 查验收口径 | `usecases/` + 测试代码 |
 | 跑门禁/提交流程 | [`workflow/11-质量门禁.md`](workflow/11-质量门禁.md) ｜ [`workflow/12-流程与门禁审查.md`](workflow/12-流程与门禁审查.md) |
 
-## 3. 文档清单（30 篇正文 + 本索引 = 31 篇）
+## 3. 文档清单（31 篇正文 + 本索引 = 32 篇）
 
 | 路径 | 类型 | 一句话内容 |
 |------|------|------------|
@@ -32,6 +32,7 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | `docs/adr/ADR-004-bg-no-rebuild.md` | ADR | ADR-004：退后台不再销毁重建 TTS 引擎 |
 | `docs/adr/ADR-005-js-subset-evaluator.md` | ADR | ADR-005：用「受限表达式求值器」替代「一律不执行脚本」 |
 | `docs/adr/ADR-006-engine-compat-expansion.md` | ADR | ADR-006：规则引擎兼容性扩展（模板/选择器/JSON/兜底/Cookie/base64 |
+| `docs/adr/ADR-007-tts-state-property-tests.md` | ADR | ADR-007：TTS 状态机性质测试 + 显式状态探索（不是形式化证明） |
 | `docs/adr/README.md` | ADR | ADR（架构决策记录） |
 | `docs/architecture/arkui-review-rules.md` | 架构 | ArkUI/ArkTS 审查规则（吸收自 Open Code Review 内置规则包） |
 | `docs/architecture/blackbox-capabilities.md` | 架构 | 黑盒能力图谱（Blackbox Capabilities） |

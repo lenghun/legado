@@ -21,3 +21,4 @@
 | [ADR-004](ADR-004-bg-no-rebuild.md) | 退后台不再销毁重建 TTS 引擎（消除 1~3s 静默） | accepted |
 | [ADR-005](ADR-005-js-subset-evaluator.md) | 用受限表达式求值器替代「一律不执行脚本」 | accepted |
 | [ADR-006](ADR-006-engine-compat-expansion.md) | 规则引擎兼容性扩展（模板/选择器/JSON/兜底/Cookie/base64/XPath/ajax） | accepted |
+| [ADR-007](ADR-007-tts-state-property-tests.md) | TTS 状态机用性质测试 + 显式状态探索（不是形式化证明） | accepted |
