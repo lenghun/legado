@@ -26,7 +26,7 @@
 | 文件 | 职责 | 上限 | 实际 |
 |------|------|-----:|-----:|
 | `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 800 | 104 ✅ |
-| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 800 | 711 ✅ |
+| `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 800 | 705 ✅ |
 | `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 800 | 362 ✅ |
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 800 | 266 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 800 | 169 ✅ |
@@ -105,6 +105,7 @@
 | `common/TTSProgressFlow.ets` | TTS 进度与预算纯函数（可离线单测） | 250 | 62 ✅ |
 | `common/TTSListenerFactory.ets` | TTS 回调监听器装配（reqId 闸门 + 分派） | 450 | 123 ✅ |
 | `common/SwitchPanelFlow.ets` | 换源面板行可见性策略（纯函数） | 250 | 55 ✅ |
+| `common/SwitchPanelBatch.ets` | 换源面板逐源回调的攒批缓冲与按 url 写回 | 450 | 56 ✅ |
 | `pages/components/SourceHelpDialog.ets` | 书源帮助弹窗 | 300 | 103 ✅ |
 | `common/JsExprFlow.ets` | 受限表达式公共门面 + java.ajax 预取缓存 | 250 | 19 ✅ |
 | `common/JsExprTypes.ets` | 受限表达式共享类型（AST/Token/上下文） | 450 | 58 ✅ |
@@ -120,7 +121,7 @@
 | `common/TTSPreloadBuffer.ets` | 下一页预加载缓冲与 token 校验 | 450 | 40 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：93 个 `.ets` / 14083 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：94 个 `.ets` / 14133 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 
@@ -163,7 +164,7 @@ PY
 
 ```bash
 LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实测行数
-# 期望：数据源 docs/architecture/line-counts.md；93 行可对账；0 ✗ / 0 ⚠
+# 期望：数据源 docs/architecture/line-counts.md；94 行可对账；0 ✗ / 0 ⚠
 ```
 
 ---

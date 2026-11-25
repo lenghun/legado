@@ -1394,3 +1394,137 @@ function shelf(active: string, bookUrl: string): BI {
       store.clear();
     });
   });
+
+import { describe, it, expect } from 'hypium';
+import { SourceOption } from '../../../entry/src/main/ets/common/SwitchSourceManager';
+import { SwitchUpdate, SwitchUpdateBuffer, applySwitchRow } from '../../../entry/src/main/ets/common/SwitchPanelBatch';
+import { STATUS_MISS } from '../../../entry/src/main/ets/common/SwitchPanelFlow';
+
+describe('SwitchPanelBatchTest', () => {
+  function row(url: string, assoc: boolean, chapters: number, last: string): SourceOption {
+    return { url: url, name: url, isCurrent: false, isAssociated: assoc,
+      status: '', chapterCount: chapters, lastChapter: last };
+  }
+  function upd(url: string, status: string, assoc: boolean, chapters: number, last: string): SwitchUpdate {
+    return { url: url, status: status, isAssociated: assoc, chapterCount: chapters, lastChapter: last };
+  }
+
+  it('batch_sameUrlWithinWindow_lastWins', 0, () => {
+    // 同一源在 120ms 窗口里会有多次回调（刷新中→探测完成），只留最终态
+    const buf = new SwitchUpdateBuffer();
+    buf.enqueue(upd('a', '刷新中', false, -1, ''));
+    buf.enqueue(upd('a', '', false, 100, '第100章'));
+    expect(1).assertEqual(buf.size());
+    const drained = buf.drain();
+    expect(1).assertEqual(drained.length);
+    expect(100).assertEqual(drained[0].chapterCount);
+    expect('第100章').assertEqual(drained[0].lastChapter);
+  });
+
+  it('batch_callbackStorm_mergesIntoOneRow', 0, () => {
+    // 真机实测一次刷新 249 次回调：攒批后同一源只剩一行
+    const buf = new SwitchUpdateBuffer();
+    for (let i = 0; i < 249; i++) { buf.enqueue(upd('a', '', false, i, 'c' + i)); }
+    expect(1).assertEqual(buf.size());
+    expect(248).assertEqual(buf.drain()[0].chapterCount);
+  });
+
+  it('batch_drain_emptiesAndKeepsLaterEnqueues', 0, () => {
+    // drain 后必须清空：否则同一批结果会每 120ms 重复落表
+    const buf = new SwitchUpdateBuffer();
+    buf.enqueue(upd('a', '', false, 1, 'x'));
+    expect(1).assertEqual(buf.drain().length);
+    expect(0).assertEqual(buf.drain().length);
+    buf.enqueue(upd('b', '', false, 2, 'y'));
+    const second = buf.drain();
+    expect(1).assertEqual(second.length);
+    expect('b').assertEqual(second[0].url);
+  });
+
+  it('batch_drain_emptyBuffer_returnsEmptyArray', 0, () => {
+    expect(0).assertEqual(new SwitchUpdateBuffer().drain().length);
+  });
+
+  it('batch_order_followsFirstInsertion', 0, () => {
+    const buf = new SwitchUpdateBuffer();
+    buf.enqueue(upd('a', '', false, 1, 'x'));
+    buf.enqueue(upd('b', '', false, 2, 'y'));
+    buf.enqueue(upd('a', '', false, 3, 'z'));   // 覆盖不改首次入队位置
+    const out = buf.drain();
+    expect('a').assertEqual(out[0].url);
+    expect('b').assertEqual(out[1].url);
+    expect(3).assertEqual(out[0].chapterCount);
+  });
+
+  it('row_miss_notInList_returnsSameRef', 0, () => {
+    // 同一引用 → 页面跳过 @State 赋值，不产生无意义重渲染
+    const opts: SourceOption[] = [row('a', true, 10, 'x')];
+    const next = applySwitchRow(opts, 'zzz', STATUS_MISS);
+    expect(true).assertTrue(next === opts);
+  });
+
+  it('row_hit_updatesFieldsAndResorts', 0, () => {
+    const opts: SourceOption[] = [row('a', true, 10, '十'), row('b', true, 5, '五')];
+    const next = applySwitchRow(opts, 'b', '', true, 100, '第100章');
+    expect(2).assertEqual(next.length);
+    expect('b').assertEqual(next[0].url);        // 章节数降序 → b 反超
+    expect(100).assertEqual(next[0].chapterCount);
+    expect('第100章').assertEqual(next[0].lastChapter);
+  });
+
+  it('row_miss_keepsRowAndMarksStatus', 0, () => {
+    // 2026-11-07 用户反馈回归：未命中是标状态，不是删行
+    const opts: SourceOption[] = [row('a', false, 10, 'x'), row('b', false, 5, 'y')];
+    const next = applySwitchRow(opts, 'b', STATUS_MISS);
+    expect(2).assertEqual(next.length);
+    let statusB = '';
+    for (const o of next) { if (o.url === 'b') { statusB = o.status; } }
+    expect(STATUS_MISS).assertEqual(statusB);
+  });
+
+  it('row_undefinedFields_keepOldValues', 0, () => {
+    // 「命中」与「未命中」回调字段粒度不同：没传的字段不能被打成 undefined
+    const opts: SourceOption[] = [row('a', true, 42, '旧末章')];
+    const next = applySwitchRow(opts, 'a', '刷新中');
+    expect(42).assertEqual(next[0].chapterCount);
+    expect('旧末章').assertEqual(next[0].lastChapter);
+    expect(true).assertEqual(next[0].isAssociated);
+  });
+
+  it('row_doesNotMutateInput', 0, () => {
+    const opts: SourceOption[] = [row('a', true, 10, 'x')];
+    const next = applySwitchRow(opts, 'a', '', true, 99, 'y');
+    expect(true).assertTrue(next !== opts);
+    expect(10).assertEqual(opts[0].chapterCount);
+    expect('x').assertEqual(opts[0].lastChapter);
+  });
+
+  it('row_currentSource_staysFirst', 0, () => {
+    const cur: SourceOption = { url: 'cur', name: 'cur', isCurrent: true, isAssociated: true,
+      status: '', chapterCount: 1, lastChapter: '1' };
+    const opts: SourceOption[] = [cur, row('a', true, 500, 'x')];
+    const next = applySwitchRow(opts, 'a', '', true, 900, 'y');
+    expect('cur').assertEqual(next[0].url);      // 当前源永远置顶，哪怕章节数更少
+  });
+
+  it('flushOrder_doesNotChangeFinalPanel', 0, () => {
+    // 攒批不承诺处理顺序，落表结果必须与顺序无关（按 url 寻址 + 重排序）
+    const buf = new SwitchUpdateBuffer();
+    buf.enqueue(upd('a', '', true, 10, 'x'));
+    buf.enqueue(upd('b', '', true, 20, 'y'));
+    const forward = buf.drain();
+    const backwards: SwitchUpdate[] = [forward[1], forward[0]];
+    let listF: SourceOption[] = [row('a', false, -1, ''), row('b', false, -1, '')];
+    for (const u of forward) {
+      listF = applySwitchRow(listF, u.url, u.status, u.isAssociated, u.chapterCount, u.lastChapter);
+    }
+    let listB: SourceOption[] = [row('a', false, -1, ''), row('b', false, -1, '')];
+    for (const u of backwards) {
+      listB = applySwitchRow(listB, u.url, u.status, u.isAssociated, u.chapterCount, u.lastChapter);
+    }
+    expect(listF[0].url).assertEqual(listB[0].url);
+    expect(listF[1].url).assertEqual(listB[1].url);
+    expect(20).assertEqual(listB[0].chapterCount);
+    expect(10).assertEqual(listB[1].chapterCount);
+  });
+});

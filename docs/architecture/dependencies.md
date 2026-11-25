@@ -35,7 +35,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 **2026-11-25 实测输出**：
 
 ```
-✔ no dependency violations found (93 modules, 250 dependencies cruised)
+✔ no dependency violations found (94 modules, 254 dependencies cruised)
 ```
 
 **当前配置的两条规则**（`.dependency-cruiser.cjs:1-23`）：

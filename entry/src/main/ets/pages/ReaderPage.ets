@@ -11,7 +11,7 @@ import { ContentCache } from '../common/ContentCache';
 import { startPlaybackHeartbeat, stopPlaybackHeartbeat } from '../common/CrashForensics';
 import { AVSessionManager } from '../common/AVSessionManager';
 import { LocalBookManager } from '../common/LocalBookManager';
-import { SwitchSourceManager, SourceOption, sortSourceOptionsFlocked } from '../common/SwitchSourceManager';
+import { SourceOption } from '../common/SwitchSourceManager';
 import { loadChapterListWithFallback } from '../common/ChapterListLoader';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
@@ -25,6 +25,8 @@ import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { FileLogger } from '../common/FileLogger';
 import { shouldShowReaderOverlay } from '../common/UiVisibility';
+import { SwitchUpdate, SwitchUpdateBuffer, applySwitchRow } from '../common/SwitchPanelBatch';
+import { STATUS_MISS } from '../common/SwitchPanelFlow';
 import { TimerRegistry } from '../common/TimerRegistry';
 import { Storage } from '../common/Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -57,7 +59,7 @@ struct ReaderPage {
   private emptySkipCount: number = 0;
   @State showSwitchPanel: boolean = false;
   /** 面板更新攒批：换源/回放时会有几十上百次回调，逐条 setState 会把 UI 卡住 */
-  private pendingSwitch: Map<string, string[]> = new Map<string, string[]>();
+  private switchBatch: SwitchUpdateBuffer = new SwitchUpdateBuffer();
   private timers: TimerRegistry = new TimerRegistry();
   @State sourceOptions: SourceOption[] = [];
   @State switchRefreshing: boolean = false;
@@ -561,11 +563,7 @@ struct ReaderPage {
     //   · 非首次（有缓存）：先显示上期结果，不逐条刷新；新结果跑完整表替换
     const hasCache = this.controls.hasSwitchCache(bookKey);
     if (hasCache) {
-      this.controls.replaySwitchCache(bookKey,
-        (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-          this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
-        },
-        (url: string): void => { this.markSwitchMiss(url); });
+      this.replaySwitchUpdates(bookKey);
       FileLogger.getInstance().log(TAG, `[openSwitchPanel] replay cache + silent bg refresh bookKey=${bookKey}`);
       // 2026-11-19 用户口径：有缓存时**前台只显示缓存、不逐条刷新**；
       // 后台仍然继续搜索（静默），结果写进任务缓存；只有用户点"缓存刷新"时，
@@ -590,11 +588,7 @@ struct ReaderPage {
       (): void => {
         // 后台任务跑完（例如面板打开时已有 attach 的任务）：整表重置 + 回放新结果
         this.sourceOptions = this.controls.buildOptions(bookKey);
-        this.controls.replaySwitchCache(bookKey,
-          (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-            this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
-          },
-          (url: string): void => { this.markSwitchMiss(url); });
+        this.replaySwitchUpdates(bookKey);
       });
   }
 
@@ -631,40 +625,40 @@ struct ReaderPage {
 
   /** 攒批：把散落的逐条回调合并成每 120ms 一次整表重建（249 条回调 → 约 3 次重建） */
   private queueSwitchUpdate(url: string, status: string, isAssociated: boolean, chapterCount: number, lastChapter: string): void {
-    this.pendingSwitch.set(url, [status, isAssociated ? '1' : '0', String(chapterCount), lastChapter]);
+    const u: SwitchUpdate = { url: url, status: status, isAssociated: isAssociated,
+      chapterCount: chapterCount, lastChapter: lastChapter };
+    this.switchBatch.enqueue(u);
     if (!this.timers.has('switchFlush')) {
       this.timers.after('switchFlush', 120, (): void => { this.flushSwitchUpdates(); });
     }
   }
 
   private flushSwitchUpdates(): void {
-    if (this.pendingSwitch.size === 0) { return; }
-    const pending = this.pendingSwitch;
-    this.pendingSwitch = new Map<string, string[]>();
-    pending.forEach((v: string[], url: string): void => {
-      this.applySwitchUpdate(url, v[0], v[1] === '1', parseInt(v[2], 10), v[3]);
-    });
+    for (const u of this.switchBatch.drain()) { this.applySwitchUpdate(u); }
   }
 
-  /** 换源面板源行更新（回调按 url 映射回当前数组下标，避免重排漂移；更新后重排序）——首开刷新/缓存重铺共用 */
-  private applySwitchUpdate(url: string, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string): void {
-    const curIdx = this.sourceOptions.findIndex((o: SourceOption) => o.url === url);
-    if (curIdx < 0) { return; }
-    let updated = SwitchSourceManager.updateSourceStatus(this.sourceOptions, curIdx, status, isAssociated, chapterCount, lastChapter);
-    updated = sortSourceOptionsFlocked(updated);
-    this.sourceOptions = updated;
+  /** 缓存重铺：面板已有缓存时逐源回放（首开刷新/后台跑完/整表重置三处共用） */
+  private replaySwitchUpdates(bookKey: string): void {
+    this.controls.replaySwitchCache(bookKey,
+      (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
+        this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
+      },
+      (url: string): void => { this.markSwitchMiss(url); });
+  }
+
+  /** 换源面板源行更新：判定与写回在 SwitchPanelBatch（按 url 定位 + 重排序），这里只负责 @State 赋值 */
+  private applySwitchUpdate(u: SwitchUpdate): void {
+    const next = applySwitchRow(this.sourceOptions, u.url, u.status, u.isAssociated, u.chapterCount, u.lastChapter);
+    if (next !== this.sourceOptions) { this.sourceOptions = next; }
   }
 
   /**
    * 刷新未命中的源：**保留在列表**、只把状态标成「本书未命中」（2026-11-07 用户反馈：
-   * 原来直接删行，面板里几十个源瞬间消失，用户以为"书源丢了"）。纯函数返回新数组，必须重新赋值触发重渲染。
+   * 原来直接删行，面板里几十个源瞬间消失，用户以为"书源丢了"）。
    */
   private markSwitchMiss(url: string): void {
-    const idx = this.sourceOptions.findIndex((o: SourceOption) => o.url === url);
-    if (idx < 0) { return; }
-    let updated = SwitchSourceManager.updateSourceStatus(this.sourceOptions, idx, '本书未命中');
-    updated = sortSourceOptionsFlocked(updated);
-    this.sourceOptions = updated;
+    const next = applySwitchRow(this.sourceOptions, url, STATUS_MISS);
+    if (next !== this.sourceOptions) { this.sourceOptions = next; }
   }
   private async selectSource(opt: SourceOption): Promise<void> {
     await this.controls.selectSource(opt, this.params.bookKey, () => this.sourceOptions,
