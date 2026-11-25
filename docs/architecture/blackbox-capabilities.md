@@ -340,7 +340,6 @@ python -c "import socket;socket.socketpair();print('socketpair OK')"   # 本次�
 
 - **索引需求**：`docs/README.md`、、`docs/README.md` 需增补的索引行，以及  反向登记（哪份简报是哪个黑盒的原始证据）**不在本任务改动范围**，已写成需求清单交 Lead：`.expert-plans/T3-索引需求.md`。
 - **T5 巡检接入**：把 §2/§3 每条 ⑧ 的断言原样搬进 `scripts/lint-check.py`（或独立 `scripts/doc-blackbox-check.py`），任一条失败即报警——**报警语义是"结论可能过期、需人工复核"，不是"文档写错了"**。可复跑基线：`.expert-plans/T3-证据核验.sh`（本次全绿）。
-- **与 `knowledge-map.json` 对接（T4）**：每条的「代码触点」可直接作为「文档↔代码」边的输入；建议 BB-01…07 作为 `blackboxIds` 字段值挂到用例/设计节点上。
 
 ## 附录 A · 日志通道实测对照（A0990X ↔ DOMAIN）
 
