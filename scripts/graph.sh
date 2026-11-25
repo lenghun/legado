@@ -52,7 +52,7 @@ if [ "$CMD" = "analyze" ]; then
   for a in "$@"; do
     if [ "$a" = "--allow-dirty" ]; then ALLOW_DIRTY=1; else ARGS+=("$a"); fi
   done
-  if [ -n "$(git status --porcelain 2>/dev/null)" ] && [ "$ALLOW_DIRTY" -eq 0 ]; then
+  if [ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] && [ "$ALLOW_DIRTY" -eq 0 ]; then
     echo "[graph] 拒绝在脏工作区 analyze：索引会把未提交改动当基线，detect-changes 之后会漏报。" >&2
     echo "[graph] 先提交，或显式加 --allow-dirty（只用于临时探查）。" >&2
     exit 3

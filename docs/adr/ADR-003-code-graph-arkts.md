@@ -30,7 +30,8 @@
     的 `no-circular` 立即抓到。
 - **Consequences**：
   - 适合回答「这个符号是什么、谁持有、概念大致落在哪」；不适合回答「改它会不会坏」。
-  - 索引会随提交过期：先 `bash scripts/graph.sh status`，落后就 `analyze`（工作区必须干净）。
+  - 索引会随提交过期：先 `bash scripts/graph.sh status`，落后就 `analyze`（**已跟踪文件**不得有未提交改动；
+    未跟踪文件如交接文档不影响，`--allow-dirty` 仅用于临时探查）。
   - 图谱统计数字不写进文档（会漂移）；要看就 `bash scripts/graph.sh status`。
 - **Agent constraint**：
   - MUST 通过 `scripts/graph.sh` 调用，不要直接 `node .gitnexus/run.cjs`（会缺 OpenSSL/分词）。
