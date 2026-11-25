@@ -1,5 +1,6 @@
 import { Storage } from './Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { TimerRegistry } from './TimerRegistry';
 
 const TAG = 'ContentCache';
 const DOMAIN = 0x9901;
@@ -23,7 +24,7 @@ export class ContentCache {
   private chapters: CacheEntry[] = [];
   private tocs: CacheEntry[] = [];
   private cacheHits: number = 0; private cacheMisses: number = 0;
-  private saveTimerId: number = -1;
+  private timers: TimerRegistry = new TimerRegistry();
 
   private constructor() {}
 
@@ -119,10 +120,7 @@ export class ContentCache {
 
   /** 立即落盘（后台/低内存/退出前调用，避免 500ms 去抖窗口内被系统杀掉导致丢缓存） */
   flushNow(): void {
-    if (this.saveTimerId !== -1) {
-      clearTimeout(this.saveTimerId);
-      this.saveTimerId = -1;
-    }
+    this.timers.cancel('save');
     this.saveChapters();
     this.saveTocs();
   }
@@ -177,20 +175,11 @@ export class ContentCache {
   }
 
     private scheduleSave(): void {
-    if (this.saveTimerId !== -1) {
-      clearTimeout(this.saveTimerId);
-    }
-    this.saveTimerId = setTimeout(() => {
-      this.saveChapters();
-      this.saveTimerId = -1;
-    }, 500) as number;
+    this.timers.after('save', 500, (): void => { this.saveChapters(); });
   }
 
     flush(): void {
-    if (this.saveTimerId !== -1) {
-      clearTimeout(this.saveTimerId);
-      this.saveTimerId = -1;
-    }
+    this.timers.cancel('save');
     this.saveChapters();
     this.saveTocs();
   }

@@ -23,3 +23,8 @@ export function shouldIgnoreStopEvent(lastOnCompleteTime: number, stopEventTime:
 }
 
 export const STOP_DEBOUNCE_WINDOW_MS: number = STOP_DEBOUNCE_MS;
+
+/** holdFocus(true) 重复调用时只 re-assert 音量，不重复注册 writeData（连续听书会累积回调）。 */
+export function shouldReuseFocusRenderer(hold: boolean, hasRenderer: boolean, hasWriter: boolean): boolean {
+  return hold && hasRenderer && hasWriter;
+}

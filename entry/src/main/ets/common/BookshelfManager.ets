@@ -63,8 +63,12 @@ export class BookshelfManager {
     if (item) {
       if (!item.sourceUrls.includes(sourceUrl)) {
         item.sourceUrls.push(sourceUrl);
+      }
+      // 老记录/裁剪后可能只有 URL 列表、没有映射；重复添加时补齐，否则打开书拿不到 bookUrl
+      if (item.bookUrls[sourceUrl] !== bookUrl) {
         item.bookUrls[sourceUrl] = bookUrl;
       }
+      if (!item.coverUrl && coverUrl) { item.coverUrl = coverUrl; }
     } else {
       item = {
         bookKey: key,

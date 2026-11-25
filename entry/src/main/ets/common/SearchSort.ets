@@ -25,6 +25,8 @@ export interface SearchResult {
   chapterCount: number; // 接口字段保留：搜索侧恒 -1（章节数探测已删，仅换源侧有真实章节数）
   matchType?: number; // 由 sortResults 填充（0-3），仅供调试观察
   probeStatus?: string; // 接口字段保留：搜索侧不再写入（探测已删）
+  /** 命中该结果的书源 URL；随 SearchResultStore 持久化，点开时据此绑定书源 */
+  sourceUrl?: string;
 }
 
 export enum MatchType {
@@ -51,6 +53,16 @@ export function getMatchType(name: string, keyword: string): MatchType {
  */
 export function makeSearchKey(name: string, author: string): string {
   return (name.trim() + '\u0001' + author.trim()).toLowerCase();
+}
+
+/** 搜索条目可用性：只要求书名非空；作者缺失不丢结果 */
+export function isSearchNameUsable(name: string): boolean {
+  return name.length > 0 && name.trim().length > 0;
+}
+
+/** 作者展示/去重前统一 trim；缺失（undefined/空串）归一为空串 */
+export function normalizeSearchAuthor(author: string): string {
+  return author ? author.trim() : '';
 }
 
 /** 从"第一百二十章 xxx"/"120" 这类末章名里取出章节序号；取不到返回 -1 */

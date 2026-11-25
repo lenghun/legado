@@ -5,8 +5,7 @@ import { BookshelfManager } from './BookshelfManager';
 import { BookSourceManager } from './BookSourceManager';
 import { ContentCache } from './ContentCache';
 import { AVSessionManager } from './AVSessionManager';
-import { SwitchSourceManager, SourceOption } from './SwitchSourceManager';
-import { findChapterByName } from './ChapterMatch';
+import { SwitchSourceManager, SourceOption, pickSwitchChapterIndex } from './SwitchSourceManager';
 import { fetchChapterListForSource, ChapterListLoadResult } from './ChapterListLoader';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { getTogglePlayAction } from './FlipTtsAction';
@@ -111,10 +110,9 @@ export class ReaderPageControls {
     if (r.ok) {
       onUpdate(newSourceCode, newBookUrl, r.chapters, r.chapters.length);
       ContentCache.getInstance().putChapterList(bookKey, JSON.stringify(r.chapters));
-      const matchedIdx = findChapterByName(r.chapters, savedChapterName);
-      onSetChapter(matchedIdx >= 0 ? matchedIdx : 0);
-      hilog.info(0x9901, TAG, 'findChapterByName: matched at %d for %s', matchedIdx, savedChapterName);
-      BookshelfManager.getInstance().updatePosition(bookKey, currentIdx, r.chapters[currentIdx].name, 0);
+      const targetIdx = pickSwitchChapterIndex(r.chapters, savedChapterName, currentIdx);
+      onSetChapter(targetIdx);
+      hilog.info(0x9901, TAG, 'switch chapter: target=%d saved=%s old=%d', targetIdx, savedChapterName, currentIdx);
       onSetStatus('');
       onLoadContent();
     } else {

@@ -3,11 +3,13 @@ import { BookSourceManager } from './BookSourceManager';
 import { ContentCache } from './ContentCache';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
-import { BookSource } from './BookSourceTypes';
+import { BookSource, ChapterItem } from './BookSourceTypes';
 import type { IBookSourceEngine } from './IBookSourceEngine';
+import { TimerRegistry } from './TimerRegistry';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from './FileLogger';
 import { isContentRuleScripted } from './ContentRuleSupport';
+import { findChapterByName } from './ChapterMatch';
 import { SwitchTaskStore, SwitchTaskRecord, SwitchTaskSourceEntry } from './SwitchTaskStore';
 
 const TAG = 'SwitchSourceManager';
@@ -110,14 +112,14 @@ interface SwitchTaskLive {
 export class BatchTaskListener implements SwitchTaskListener {
   private updates: string[][] = [];
   private misses: string[] = [];
-  private timer: number = -1;
+  private timers: TimerRegistry = new TimerRegistry();
   private readonly batchMs: number;
   private readonly inner: SwitchTaskListener;
 
   constructor(inner: SwitchTaskListener, batchMs: number) {
     this.inner = inner;
     this.batchMs = batchMs;
-    this.timer = setInterval((): void => { this.flush(); }, batchMs) as number;
+    this.timers.every('batch', batchMs, (): void => { this.flush(); });
   }
 
   onUpdate(url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void {
@@ -146,7 +148,7 @@ export class BatchTaskListener implements SwitchTaskListener {
   }
 
   dispose(): void {
-    if (this.timer !== -1) { clearInterval(this.timer); this.timer = -1; }
+    this.timers.cancel('batch');
     this.flush();
   }
 }
@@ -190,6 +192,17 @@ export function sortSourceOptionsFlocked(options: SourceOption[]): SourceOption[
  */
 export function isStrictNameMatch(resultName: string, targetName: string): boolean {
   return resultName.trim() === targetName.trim();
+}
+
+/**
+ * 换源后定位章节：优先按原章节名精确匹配；匹配不到则夹取原下标。
+ * 旧实现直接用旧 currentIdx 写位置，新源章节更少时会越界，且会把位置回退到旧章号。
+ */
+export function pickSwitchChapterIndex(chapters: ChapterItem[], savedName: string, oldIdx: number): number {
+  if (chapters.length === 0) { return 0; }
+  const matched = findChapterByName(chapters, savedName);
+  if (matched >= 0) { return matched; }
+  return Math.max(0, Math.min(oldIdx, chapters.length - 1));
 }
 
 /**

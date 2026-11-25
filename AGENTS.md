@@ -63,6 +63,7 @@ export PATH="/e/soft/DevEco Studio/jbr/bin:$PATH"
 **Always**
 - 改逻辑先写/改 UT，跑绿再改实现（本项目 UT 是唯一离线回归手段）
 - 新增纯函数放 `*Flow/*Parser` 层，Manager 只做编排
+- 组件/管理器计时器走 `common/TimerRegistry.ets`（命名 key + cancelAll），禁裸 `setTimeout/setInterval` 字段；仅 Promise 内部单次超时可用原生
 - 提交信息写「为什么」而不是「改了哪些行」
 
 **Never**

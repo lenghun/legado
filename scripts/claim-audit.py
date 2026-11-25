@@ -59,6 +59,7 @@ ok("overview 设备 describe 数=%d" % desc, ("**%d** 个 `describe()`" % desc) 
 # 3) 行数表 vs 实测（逐个 .ets）
 lc = read("docs/architecture/line-counts.md")
 bad_rows = []
+checked_rows = 0
 for line in lc.split("\n"):
     if not line.startswith("| `"):
         continue
@@ -70,9 +71,10 @@ for line in lc.split("\n"):
     if not stated:
         continue
     real = lines("entry/src/main/ets/" + rel)
+    checked_rows += 1
     if int(stated) != real:
         bad_rows.append("%s 文档=%s 实测=%d" % (rel, stated, real))
-ok("line-counts 全部 %d 行与实测一致" % 76, not bad_rows, "; ".join(bad_rows[:3]))
+ok("line-counts 全部 %d 行与实测一致" % checked_rows, not bad_rows, "; ".join(bad_rows[:3]))
 
 # 4) 索引 ↔ 文件
 idx = read("docs/README.md")

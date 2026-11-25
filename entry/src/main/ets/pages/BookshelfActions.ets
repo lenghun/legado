@@ -5,13 +5,13 @@ import { BookSourceEngine, BookItem, BookSource } from '../common/BookSourceEngi
 import { BookshelfManager } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
 import { extractBookNameFromUri } from '../common/LocalBookImport';
-import { sortResults, SearchResult, makeSearchKey } from '../common/SearchSort';
+import { sortResults, SearchResult, makeSearchKey, isSearchNameUsable, normalizeSearchAuthor } from '../common/SearchSort';
 import { showAlert } from '../common/AlertDialogHelper';
 import { SourceInfo } from '../common/BookshelfNavHelper';
 import { ChunkedTextDecoder, looksLikeGbk } from '../common/TxtStreamFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from '../common/FileLogger';
-import { SearchResultStore } from '../common/SearchResultStore';
+import { SearchResultStore, shouldCacheSearch, CachedSource } from '../common/SearchResultStore';
 
 const TAG = 'BookshelfActions';
 // 搜索并发：L4 后为纯 ArkTS + 独立 HTTP，20 → 40（源多时耗时减半；单请求仍由 httpFetch 15s 超时兜底）
@@ -136,26 +136,43 @@ export async function doSearch(
   setRefreshTimer: (id: number) => void,
   engine: BookSourceEngine,
   session: SearchSession = new SearchSession(),
+  isActive: () => boolean = (): boolean => true,
   force: boolean = false,
 ): Promise<void> {
   if (!keyword) return;
   // 2026-11-19：有完整缓存 → 直接显示，不再重复跑 200+ 源；再点一次搜索（force）才重搜
   if (!force) {
-    const cached: SearchResult[] | null = SearchResultStore.getInstance().get(keyword);
-    if (cached !== null && cached.length > 0) {
+    const store: SearchResultStore = SearchResultStore.getInstance();
+    const cached: SearchResult[] | null = store.get(keyword);
+    if (cached !== null) {
+      if (!isActive()) { return; }
+      // 命中缓存也算一次“使用”：只提前历史排序，不延长 1 天 TTL
+      store.touch(keyword);
+      resultSourceMap.clear();
+      for (const ref of store.getSources(keyword)) {
+        const hit = sources.find((s: BookSource) => s.url === ref.sourceUrl);
+        if (hit !== undefined) { resultSourceMap.set(ref.bookUrl, { code: hit.code, name: hit.name }); }
+      }
+      // 旧缓存没有 sources 字段：至少用结果自带的 sourceUrl 恢复单源映射
+      for (const r of cached) {
+        if (resultSourceMap.has(r.bookUrl) || r.sourceUrl === undefined) { continue; }
+        const hit = sources.find((s: BookSource) => s.url === r.sourceUrl);
+        if (hit !== undefined) { resultSourceMap.set(r.bookUrl, { code: hit.code, name: hit.name }); }
+      }
       setResults(cached);
       setSearching(false);
       setOverlay(true);
-      const ageMs: number = SearchResultStore.getInstance().ageMs(keyword);
+      const ageMs: number = store.ageMs(keyword);
       const ageMin: number = Math.max(0, Math.round(ageMs / 60000));
-      setProgress(`使用上次结果 ${cached.length} 本（${ageMin} 分钟前）· 再点搜索重新搜`);
+      const what: string = cached.length > 0 ? `使用上次结果 ${cached.length} 本` : '上次搜索无结果';
+      setProgress(`${what}（${ageMin} 分钟前）· 再点搜索重新搜`);
       FileLogger.getInstance().log(TAG, `[search.cache] keyword=${keyword} results=${cached.length} ageMin=${ageMin}`);
       return;
     }
   }
   // 每次搜索全新搜（无关键词缓存、不混书架书）：先清旧结果
   setResults([]);
-  if (sources.length === 0) { setOverlay(false); return; }
+  if (sources.length === 0) { setSearching(false); setOverlay(false); return; }
   setSearching(true); setOverlay(true);
   setProgress(`搜索中... 0/${sources.length} · 每 ${SEARCH_REFRESH_MS / 1000} 秒刷新`);
   resultSourceMap.clear();
@@ -165,7 +182,7 @@ export async function doSearch(
   // 2026-11-19：把"本轮已显示多少本"带回进度行，用户能看见 5 秒一跳的周期刷新，而不是以为卡死
   let shownCount = 0;
   const flushResults = (): void => {
-    if (session.cancelled) { return; }
+    if (!isActive() || session.cancelled) { return; }
     const sorted = sortResults(Array.from(bookMap.values()), keyword);
     shownCount = sorted.length;
     setResults(sorted.slice(0, SEARCH_RESULT_MAX));
@@ -173,14 +190,13 @@ export async function doSearch(
   const refreshTimerId: number = setInterval(flushResults, SEARCH_REFRESH_MS) as number;
   setRefreshTimer(refreshTimerId);
   const stopRefresh = (): void => {
+    // 只停自己的定时器；旧会话不得清掉新会话刚设的 timer
     if (refreshTimerId) { clearInterval(refreshTimerId); }
-    if (getRefreshTimer()) { clearInterval(getRefreshTimer()); }
-    setRefreshTimer(0);
+    if (getRefreshTimer() === refreshTimerId) { setRefreshTimer(0); }
   };
 
-  // 搜索：20并发worker池（数组+游标+计数器），完成即补位；
-  // 超时兜底在 webview 内（bridge.html _withExecTimeout 30s 实际执行起算），
-  // 超时/异常 → engine.search reject → 此处 failed，计入 failCount
+  // 搜索：40 并发 worker 池（数组+游标+计数器），完成即补位；
+  // 超时兜底在 HttpHelper（connect/read 各 15s），超时/异常 → engine.search reject → 此处 failed，计入 failCount
   const total = sources.length;
   let nextIndex = 0;
   let doneCount = 0;
@@ -197,18 +213,21 @@ export async function doSearch(
           hilog.error(0x9901, TAG, 'searchOne fail %s: %s', source.code, e.message);
           return [];
         });
+        // 请求返回时旧会话可能已被新搜索取代：不能再写共享 map/进度
+        if (!isActive() || session.cancelled) { return; }
         if (!failed) {
           for (const item of items) {
-            // 逐条校验：name/author任一为空 = 异常数据，与请求失败同处理——丢弃不进统计
-            if (!item.name || !item.name.trim() || !item.author || !item.author.trim()) { continue; }
+            // 书名必须有；作者允许为空（部分源不返回作者，丢弃会损失召回）
+            if (!isSearchNameUsable(item.name)) { continue; }
+            const itemAuthor: string = normalizeSearchAuthor(item.author);
             const info: SourceInfo = { code: source.code, name: source.name };
             resultSourceMap.set(item.bookUrl, info);
-            const key = makeSearchKey(item.name, item.author);
+            const key = makeSearchKey(item.name, itemAuthor);
             const existing = bookMap.get(key);
             if (existing) { existing.sourceCount++; }
-            else { bookMap.set(key, { name: item.name, author: item.author, bookUrl: item.bookUrl,
+            else { bookMap.set(key, { name: item.name, author: itemAuthor, bookUrl: item.bookUrl,
               coverUrl: item.coverUrl, lastChapter: item.lastChapter, sourceCount: 1, isLocal: false,
-              chapterCount: -1 }); }
+              chapterCount: -1, sourceUrl: source.url }); }
           }
         } else { failCount++; }
       } catch (e) {
@@ -216,7 +235,9 @@ export async function doSearch(
         failCount++;
       }
       doneCount++;
-      setProgress(`搜索中... ${doneCount}/${total} · 已出 ${shownCount} 本`);
+      if (isActive() && !session.cancelled) {
+        setProgress(`搜索中... ${doneCount}/${total} · 已出 ${shownCount} 本`);
+      }
     }
   };
   const workers: Promise<void>[] = [];
@@ -224,8 +245,9 @@ export async function doSearch(
   for (let i = 0; i < workerCount; i++) { workers.push(searchWorker()); }
   await Promise.all(workers);
 
-  // 完成段：先停定时器；被取消则直接收尾（不留结果、不写进度）
+  // 完成段：先停定时器；旧会话/被取消则直接收尾（不留结果、不写进度）
   stopRefresh();
+  if (!isActive()) { return; }
   if (session.cancelled) {
     FileLogger.getInstance().log(TAG, `[search.cancel] keyword=${keyword} done=${doneCount}/${total}`);
     setProgress('');
@@ -238,8 +260,18 @@ export async function doSearch(
   setResults(finalResults);
   const capped: string = sortedAll.length > SEARCH_RESULT_MAX
     ? `，已合并 ${sortedAll.length} 条，显示前 ${SEARCH_RESULT_MAX}` : '';
-  if (finalResults.length > 0) { SearchResultStore.getInstance().put(keyword, sortedAll); }
-  setProgress(`搜索完成${failCount > 0 ? `，${failCount}源失败` : ''}${capped}`);
+  if (shouldCacheSearch(total, failCount, sortedAll.length)) {
+    const refs: CachedSource[] = [];
+    resultSourceMap.forEach((info: SourceInfo, bookUrl: string): void => {
+      const hit = sources.find((s: BookSource) => s.code === info.code);
+      if (hit !== undefined) {
+        refs.push({ bookUrl: bookUrl, sourceUrl: hit.url, sourceCode: info.code, sourceName: info.name });
+      }
+    });
+    SearchResultStore.getInstance().put(keyword, sortedAll, Date.now(), refs);
+  }
+  setProgress(failCount >= total
+    ? `搜索失败：${total} 个源均未返回结果，本次不缓存`
+    : `搜索完成${failCount > 0 ? `，${failCount}源失败` : ''}${capped}`);
   setSearching(false);
-  setTimeout(() => { if (!keyword) setProgress(''); }, 2000);
 }

@@ -3,7 +3,7 @@
  *
  * v2.3.1 变更（_briefs/6_searchflow.md）：
  * - 删聚合链（aggregateResults/normalizeAuthor/normalizeName），相关用例删除
- * - 排序只留两级：matchType升序 → sourceCount降序（chapterCount/作者不再参与）
+ * - 排序：书名完全匹配优先 → chapterCount 降序 → 末章序号降序 → sourceCount 降序；作者不参与
  * - makeSearchKey 键规则：书名trim + '\u0001' + 作者trim，小写；不剥后缀不归一
  * 测试通过 run.mjs 挂到全局的 describe/it/expect（hypium 兼容签名），
  * 被测模块从 transpile 产物加载。
@@ -11,7 +11,9 @@
 import { loadEtsModule } from './run.mjs';
 
 const m = loadEtsModule(new URL('../../entry/src/main/ets/common/SearchSort.ets', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
-const { sortResults, getMatchType, MatchType, makeSearchKey } = m;
+const { sortResults, getMatchType, MatchType, makeSearchKey, isSearchNameUsable, normalizeSearchAuthor } = m;
+const searchStore = loadEtsModule(new URL('../../entry/src/main/ets/common/SearchResultStore.ets', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const { shouldCacheSearch } = searchStore;
 
 describe('SearchSortTest', () => {
   // 匹配等级判定
@@ -228,6 +230,18 @@ describe('SearchSortTest', () => {
     expect('\u0001').assertEqual(key);
   });
 
+  it('searchName_usable_onlyRequiresName', 0, () => {
+    expect(true).assertEqual(isSearchNameUsable('斗破苍穹'));
+    expect(false).assertEqual(isSearchNameUsable(''));
+    expect(false).assertEqual(isSearchNameUsable('   '));
+  });
+
+  it('normalizeSearchAuthor_trims_andDefaultsEmpty', 0, () => {
+    expect('天蚕土豆').assertEqual(normalizeSearchAuthor(' 天蚕土豆 '));
+    expect('').assertEqual(normalizeSearchAuthor(''));
+    expect('').assertEqual(normalizeSearchAuthor(undefined));
+  });
+
 
   // 2026-11-19 (B 方案)：排序优先"章节更全/更新"，源数退居兜底
   it('sort_prefers_more_chapters_over_more_sources', 0, () => {
@@ -249,6 +263,27 @@ describe('SearchSortTest', () => {
     const other = { name: '斗破苍穹外传', author: 'x', bookUrl: 'b', coverUrl: '', lastChapter: '第 900 章', sourceCount: 30, isLocal: false, chapterCount: 900 };
     const out = sortResults([other, exact], '斗破苍穹');
     expect('斗破苍穹').assertEqual(out[0].name);
+  });
+
+  // 缓存决策：部分源网络失败时，空的“无结果”不能锁死 1 天
+  it('cache_skip_when_all_sources_failed', 0, () => {
+    expect(false).assertEqual(shouldCacheSearch(10, 10, 0));
+  });
+
+  it('cache_write_nonempty_even_if_some_sources_failed', 0, () => {
+    expect(true).assertEqual(shouldCacheSearch(10, 8, 2));
+  });
+
+  it('cache_skip_empty_when_some_sources_failed', 0, () => {
+    expect(false).assertEqual(shouldCacheSearch(10, 8, 0));
+  });
+
+  it('cache_write_empty_when_all_sources_succeeded', 0, () => {
+    expect(true).assertEqual(shouldCacheSearch(10, 0, 0));
+  });
+
+  it('cache_skip_zero_sources', 0, () => {
+    expect(false).assertEqual(shouldCacheSearch(0, 0, 0));
   });
 
 });

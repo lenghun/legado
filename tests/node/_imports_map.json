@@ -641,28 +641,6 @@
       ]
     ]
   ],
-  "TTSAudioHelperTest": [
-    [
-      "hypium",
-      [
-        "describe",
-        "it",
-        "expect"
-      ]
-    ],
-    [
-      "TTSAudioHelper",
-      [
-        "buildAudioRendererOptions"
-      ]
-    ],
-    [
-      "@kit.AudioKit",
-      [
-        "audio"
-      ]
-    ]
-  ],
   "TTSv2ArchTest": [
     [
       "hypium",

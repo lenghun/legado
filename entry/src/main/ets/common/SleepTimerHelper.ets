@@ -1,5 +1,6 @@
 
 import { sleepTimerNextState } from './ReadingFlow';
+import { TimerRegistry } from './TimerRegistry';
 
 export interface SleepTimerCallbacks {
   onTick: (remaining: number) => void;
@@ -7,7 +8,7 @@ export interface SleepTimerCallbacks {
 }
 
 export class SleepTimerHelper {
-  private timerId: number = -1;
+  private timers: TimerRegistry = new TimerRegistry();
   private minutes: number = 0;
   private remaining: number = 0;
   private callbacks: SleepTimerCallbacks;
@@ -25,7 +26,7 @@ export class SleepTimerHelper {
   }
 
     isRunning(): boolean {
-    return this.timerId !== -1;
+    return this.timers.has('sleep');
   }
 
     toggle(): void {
@@ -34,22 +35,19 @@ export class SleepTimerHelper {
     this.minutes = sleepTimerNextState(prev);
     if (this.minutes > 0) {
       this.remaining = this.minutes;
-      this.timerId = setInterval((): void => {
+      this.timers.every('sleep', 60000, (): void => {
         this.remaining--;
         this.callbacks.onTick(this.remaining);
         if (this.remaining <= 0) {
           this.stop();
           this.callbacks.onExpire();
         }
-      }, 60000) as number;
+      });
     }
   }
 
     stop(): void {
-    if (this.timerId !== -1) {
-      clearInterval(this.timerId);
-      this.timerId = -1;
-    }
+    this.timers.cancel('sleep');
     this.minutes = 0;
     this.remaining = 0;
   }

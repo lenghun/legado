@@ -33,6 +33,18 @@ export function shouldShowReaderBottomBar(
   return showControls && !!content && !loading;
 }
 
+/**
+ * 阅读页覆盖层（加载/空态/错误占位）是否显示。
+ * 自动跳空章期间整层不渲染：否则每跳一章闪一次（真机 5.6s 闪 63 次）。
+ * loading/totalChapters 的三种组合都被 !content 覆盖，故只需三项。
+ */
+export function shouldShowReaderOverlay(
+  isAutoSkipping: boolean, listLoading: boolean, content: string, errorMsg: string
+): boolean {
+  if (isAutoSkipping) return false;
+  return listLoading || !content || !!errorMsg;
+}
+
 export function shouldAllowSearch(
   searching: boolean, lastSearchTime: number, now: number, debounceMs: number = 300
 ): boolean {

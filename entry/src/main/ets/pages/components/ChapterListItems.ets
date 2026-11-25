@@ -1,5 +1,7 @@
 import { ChapterItem } from '../../common/BookSourceEngine';
+import { TimerRegistry } from '../../common/TimerRegistry';
 import { LazyArray } from '../../common/LazyArray';
+import { chapterKey } from '../../common/ChapterMatch';
 import { CHAPTER_ITEM_FONT_SIZE,
   CHAPTER_INDEX_FONT_SIZE,
   PAGE_PADDING, DIVIDER_COLOR } from '../../common/StyleSpec';
@@ -12,7 +14,7 @@ export struct ChapterListItems {
   onItemClick: (idx: number) => void = () => {};
   private scroller: Scroller = new Scroller();
   /** 滚动定位定时器（aboutToDisappear 必须清理，ArkTS 规则 A1） */
-  private scrollTimer: number = -1;
+  private timers: TimerRegistry = new TimerRegistry();
   /** 章节目录可能上千条：必须 LazyForEach（OCR ArkTS 规则） */
   private ds: LazyArray<ChapterItem> = new LazyArray<ChapterItem>();
 
@@ -30,7 +32,7 @@ export struct ChapterListItems {
   }
 
   aboutToDisappear(): void {
-    if (this.scrollTimer !== -1) { clearTimeout(this.scrollTimer); this.scrollTimer = -1; }
+    this.timers.cancelAll();
   }
 
   private syncData(): void {
@@ -55,7 +57,7 @@ export struct ChapterListItems {
           .onClick(() => { this.onItemClick(this.getOriginalIndex(fIdx)); })
         }
         
-      }, (item: ChapterItem) => item.name)
+      }, (item: ChapterItem) => chapterKey(item))
     }
     .width('100%').layoutWeight(1)
     .cachedCount(12)
@@ -65,14 +67,14 @@ export struct ChapterListItems {
   aboutToAppear(): void {
     this.ds.reset(this.getFilteredChapters());
     if (this.currentChapterIndex >= 0) {
-      this.scrollTimer = setTimeout(() => {
+      this.timers.after('scroll', 200, (): void => {
         const filtered = this.getFilteredChapters();
         const target = this.chapters[this.currentChapterIndex];
         const fIdx = filtered.indexOf(target);
         if (fIdx >= 0) {
           this.scroller.scrollToIndex(fIdx);
         }
-      }, 200);
+      });
     }
   }
 }

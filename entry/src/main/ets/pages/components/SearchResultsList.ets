@@ -42,7 +42,7 @@ export struct SearchResultsList {
               .backgroundColor($r('app.color.accent_blue_bg')).borderRadius(BTN_UNIFORM_RADIUS)
           }
         }
-        Text(item.author).fontSize(AUTHOR_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1)
+                    Text(item.author.length > 0 ? item.author : '未知作者').fontSize(AUTHOR_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         // 2026-11-19：搜索结果补「最新章节」——用户反馈只看书名+作者+源数，无法判断这本书更没更新
         if (item.lastChapter && item.lastChapter.trim().length > 0) {

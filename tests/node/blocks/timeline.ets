@@ -113,10 +113,10 @@ describe('TimelineRegressionTest', () => {
     tts.engine = makeEngine(speaks, stops);
     tts.speak('长段落内容');
     expect(1).assertEqual(speaks.length);
-    tts.lastChunkChars = 10;
-    tts.lastChunkStartTs = Date.now() - 120000; // 远超 60s 下限预算
-    tts.checkProgress();
-    expect(1).assertEqual(tts.progressEscalation);
+    tts.watchdog.markChunk(10);
+    tts.watchdog['lastChunkStartTs'] = Date.now() - 120000; // 远超 60s 下限预算
+    tts.watchdog.checkNow();
+    expect(1).assertEqual(tts.watchdog['progressEscalation']);
     await sleep(400);
     expect(2).assertEqual(speaks.length); // 重读同一段
     expect('长段落内容').assertEqual(speaks[1]);

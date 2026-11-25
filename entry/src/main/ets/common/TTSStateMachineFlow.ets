@@ -105,3 +105,77 @@ export function shouldEnterStopping(state: TtsState, hasEngine: boolean): Reques
   }
   return { needStopPhase: true, reason: 'SPEAKING→STOPPING' };
 }
+
+export enum TtsEvent {
+  SPEAK_START = 'SPEAK_START',
+  STOP_REQUEST = 'STOP_REQUEST',
+  STOP_SETTLE = 'STOP_SETTLE',
+  RESET = 'RESET',
+}
+
+/** 唯一的状态迁移表：所有 machineState 写入都必须经过这里。 */
+export function reduceTtsState(state: TtsState, event: TtsEvent): TtsState {
+  switch (event) {
+    case TtsEvent.SPEAK_START: return TtsState.SPEAKING;
+    case TtsEvent.STOP_REQUEST: return TtsState.STOPPING;
+    case TtsEvent.STOP_SETTLE: return TtsState.IDLE;
+    case TtsEvent.RESET: return TtsState.IDLE;
+    default: return state;
+  }
+}
+
+export interface PendingTtsAction {
+  action: (() => void) | null;
+  name: string;
+}
+
+/**
+ * 状态机唯一持有者：state / pendingAction / pendingName 不再散落在 TTSManager。
+ * TTSManager 只执行副作用（engine.stop / speak / timer），迁移一律走本类。
+ */
+export class TtsMachine {
+  private state: TtsState = TtsState.IDLE;
+  private pendingAction: (() => void) | null = null;
+  private pendingName: string = '';
+
+  getState(): TtsState { return this.state; }
+
+  markSpeaking(): TtsState {
+    this.state = reduceTtsState(this.state, TtsEvent.SPEAK_START);
+    return this.state;
+  }
+
+  markIdle(): TtsState {
+    this.state = reduceTtsState(this.state, TtsEvent.RESET);
+    return this.state;
+  }
+
+  /** 进入/重启 STOPPING 窗口；后一次请求覆盖前一次 pending。 */
+  beginStop(action: (() => void) | null, name: string): TtsState {
+    this.state = reduceTtsState(this.state, TtsEvent.STOP_REQUEST);
+    this.pendingAction = action;
+    this.pendingName = name;
+    return this.state;
+  }
+
+  /** 停稳：取出并清空 pending，状态回 IDLE；调用方再执行 action。 */
+  takePending(): PendingTtsAction {
+    const out: PendingTtsAction = { action: this.pendingAction, name: this.pendingName };
+    this.pendingAction = null;
+    this.pendingName = '';
+    this.state = reduceTtsState(this.state, TtsEvent.STOP_SETTLE);
+    return out;
+  }
+
+  /** STOPPING 期间清数据但保留余波窗口：只清 pending，不动状态。 */
+  neutralizePending(): void {
+    this.pendingAction = null;
+    this.pendingName = '';
+  }
+
+  reset(): void {
+    this.state = reduceTtsState(this.state, TtsEvent.RESET);
+    this.pendingAction = null;
+    this.pendingName = '';
+  }
+}

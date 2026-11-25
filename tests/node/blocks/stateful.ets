@@ -948,6 +948,16 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         expect('\u0001').assertEqual(key);
       });
 
+      // 老记录/裁剪记录可能只有 sourceUrls 没有 bookUrls 映射，重复添加时必须补齐
+      it('regression_addBook_repairs_missing_source_url_mapping', 0, () => {
+        const shelf = BookshelfManager.getInstance();
+        const item = shelf.addBook('repairbook', 'repairauthor', 'src1', '/url1', '');
+        delete item.bookUrls['src1'];
+        shelf.addBook('repairbook', 'repairauthor', 'src1', '/url1', '');
+        expect('/url1').assertEqual(item.bookUrls['src1']);
+        shelf.removeBook('repairbook\u0001repairauthor');
+      });
+
       // 5c: Regression — switchSource must preserve lastChapterName
       it('regression_switch_source_keeps_lastChapterName', 0, () => {
         const shelf = BookshelfManager.getInstance();
@@ -1008,7 +1018,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
 
 import { formatStLine, formatEvLine, snapshotCtx, FileLogger } from '../../../entry/src/main/ets/common/FileLogger';
-import { TtsState, dispatchCallback } from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
+import { TtsState, dispatchCallback, TtsMachine, TtsEvent, reduceTtsState } from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('PlayerStateEventLogTest', () => {
     // v2.2.9 播放状态机事件溯源日志（设计: docs/design/播放状态机与事件溯源日志设计.md §4/§7）
@@ -1084,6 +1094,31 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect('advance').assertEqual(d.action);
       const d2 = dispatchCallback(TtsState.SPEAKING, 'onComplete', false);
       expect('ignore').assertEqual(d2.action);
+    });
+
+    it('reduceTtsState_all_events', 0, () => {
+      expect(TtsState.SPEAKING).assertEqual(reduceTtsState(TtsState.IDLE, TtsEvent.SPEAK_START));
+      expect(TtsState.STOPPING).assertEqual(reduceTtsState(TtsState.SPEAKING, TtsEvent.STOP_REQUEST));
+      expect(TtsState.IDLE).assertEqual(reduceTtsState(TtsState.STOPPING, TtsEvent.STOP_SETTLE));
+      expect(TtsState.IDLE).assertEqual(reduceTtsState(TtsState.SPEAKING, TtsEvent.RESET));
+    });
+
+    it('ttsMachine_pending_replaced_and_settled_once', 0, () => {
+      const m = new TtsMachine();
+      let first = 0;
+      let second = 0;
+      m.markSpeaking();
+      m.beginStop(() => { first++; }, 'first');
+      m.beginStop(() => { second++; }, 'second');
+      expect(TtsState.STOPPING).assertEqual(m.getState());
+      const p = m.takePending();
+      expect('second').assertEqual(p.name);
+      expect(TtsState.IDLE).assertEqual(m.getState());
+      if (p.action !== null) { p.action(); }
+      expect(0).assertEqual(first);
+      expect(1).assertEqual(second);
+      const none = m.takePending();
+      expect(null).assertEqual(none.action);
     });
   });
 
@@ -1189,3 +1224,173 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 });
+
+import { describe as d2, it as it2, expect as e2 } from 'hypium';
+import { pickSwitchChapterIndex as pickIdx } from '../../../entry/src/main/ets/common/SwitchSourceManager';
+import { resolveOpenTarget as resolveTarget, SourceInfo as SInfo } from '../../../entry/src/main/ets/common/BookshelfNavHelper';
+import { chapterKey as chKey } from '../../../entry/src/main/ets/common/ChapterMatch';
+import { SearchResult as SR } from '../../../entry/src/main/ets/common/SearchSort';
+import { BookSource as BS, ChapterItem as CI } from '../../../entry/src/main/ets/common/BookSourceTypes';
+import { BookshelfItem as BI } from '../../../entry/src/main/ets/common/BookshelfManager';
+import { shouldReuseFocusRenderer as reuseFocus } from '../../../entry/src/main/ets/common/AVSessionFlow';
+import { cacheEntryUsable as cacheOk, isSearchCacheExpired as cacheExpired,
+  selectSearchHistory as pickHistory, shouldCacheSearch as shouldCache, SearchResultStore as Store,
+  entryUsedAt as usedAt, SEARCH_CACHE_TTL_MS as TTL } from '../../../entry/src/main/ets/common/SearchResultStore';
+
+function bs(name: string, url: string, code: string): BS {
+  return { name: name, url: url, code: code, enabled: true, available: true,
+    lastCheckTime: 0, respondTime: 0, weight: 0 };
+}
+function sr(bookUrl: string, sourceUrl?: string): SR {
+  const r: SR = { name: '书', author: '作', bookUrl: bookUrl, coverUrl: '', lastChapter: '',
+    sourceCount: 1, isLocal: false, chapterCount: -1 };
+  if (sourceUrl !== undefined) { r.sourceUrl = sourceUrl; }
+  return r;
+}
+function shelf(active: string, bookUrl: string): BI {
+  const urls: Record<string, string> = {};
+  urls[active] = bookUrl;
+  return { bookKey: 'k', bookName: '书', author: '作', coverUrl: '', sourceUrls: [active],
+    activeSourceUrl: active, bookUrls: urls, lastChapterIndex: 7, lastChapterName: '第8章',
+    lastChunkIndex: 2, lastPageIndex: 3, updatedAt: 0 };
+}
+
+  d2('SeamRegressionTest', () => {
+    it2('pickSwitchChapterIndex_matchesByName', 0, () => {
+      const cs: CI[] = [{ name: '第1章', url: 'u1' }, { name: '第2章', url: 'u2' }];
+      e2(1).assertEqual(pickIdx(cs, '第2章', 0));
+    });
+    it2('pickSwitchChapterIndex_clampsOldIndex', 0, () => {
+      const cs: CI[] = [{ name: '第1章', url: 'u1' }, { name: '第2章', url: 'u2' }];
+      e2(1).assertEqual(pickIdx(cs, '不存在', 99));
+      e2(0).assertEqual(pickIdx(cs, '', 0));
+    });
+    it2('pickSwitchChapterIndex_emptyList', 0, () => {
+      const empty: CI[] = [];
+      e2(0).assertEqual(pickIdx(empty, '第1章', 5));
+    });
+    it2('resolveOpenTarget_newBook_usesPersistedSourceUrl', 0, () => {
+      const t = resolveTarget(sr('https://b.com/b/1', 'https://b.com'), new Map<string, SInfo>(),
+        [bs('A', 'https://a.com', 'A'), bs('B', 'https://b.com', 'B')], null);
+      e2(true).assertEqual(t.ok);
+      e2('B').assertEqual(t.sourceCode);
+      e2('https://b.com').assertEqual(t.sourceUrl);
+    });
+    it2('resolveOpenTarget_newBook_fallsBackToResultMap', 0, () => {
+      const map = new Map<string, SInfo>();
+      map.set('https://a.com/b/1', { code: 'A', name: 'A' });
+      const t = resolveTarget(sr('https://a.com/b/1'), map,
+        [bs('A', 'https://a.com', 'A')], null);
+      e2(true).assertEqual(t.ok);
+      e2('A').assertEqual(t.sourceCode);
+    });
+    it2('resolveOpenTarget_newBook_withoutSource_rejects', 0, () => {
+      const t = resolveTarget(sr('https://x.com/b/1'), new Map<string, SInfo>(),
+        [bs('A', 'https://a.com', 'A')], null);
+      e2(false).assertEqual(t.ok);
+      e2(true).assertEqual(t.error.includes('缺少书源'));
+    });
+    it2('resolveOpenTarget_existingBook_usesActiveSource_notFirst', 0, () => {
+      const t = resolveTarget(sr('https://a.com/b/1'), new Map<string, SInfo>(),
+        [bs('A', 'https://a.com', 'A'), bs('B', 'https://b.com', 'B')],
+        shelf('https://b.com', 'https://b.com/b/9'));
+      e2(true).assertEqual(t.ok);
+      e2('B').assertEqual(t.sourceCode);
+      e2('https://b.com/b/9').assertEqual(t.bookUrl);
+      e2(7).assertEqual(t.chapterIndex);
+      e2(2).assertEqual(t.startChunk);
+      e2(3).assertEqual(t.startPage);
+    });
+    it2('resolveOpenTarget_existingBook_missingSource_rejects', 0, () => {
+      const t = resolveTarget(sr('https://a.com/b/1'), new Map<string, SInfo>(),
+        [bs('A', 'https://a.com', 'A')], shelf('https://gone.com', 'https://gone.com/b/9'));
+      e2(false).assertEqual(t.ok);
+      e2(true).assertEqual(t.error.includes('已被移除'));
+    });
+    it2('resolveOpenTarget_existingLocalBook_usesLocalSource', 0, () => {
+      const t = resolveTarget(sr('local_key'), new Map<string, SInfo>(), [], shelf('local', 'local_key'));
+      e2(true).assertEqual(t.ok);
+      e2('local').assertEqual(t.sourceCode);
+      e2('local_key').assertEqual(t.bookUrl);
+    });
+    it2('chapterKey_usesUrlForDuplicateNames', 0, () => {
+      const a: CI = { name: '第1章', url: 'u1' };
+      const b: CI = { name: '第1章', url: 'u2' };
+      e2(false).assertEqual(chKey(a) === chKey(b));
+      e2('u1').assertEqual(chKey(a));
+    });
+    it2('shouldReuseFocusRenderer_onlyWhenHeld', 0, () => {
+      e2(true).assertEqual(reuseFocus(true, true, true));
+      e2(false).assertEqual(reuseFocus(true, true, false));
+      e2(false).assertEqual(reuseFocus(false, true, true));
+    });
+    it2('cacheEntryUsable_acceptsSourcedAndLocal', 0, () => {
+      e2(true).assertEqual(cacheOk([sr('https://a.com/b', 'https://a.com')]));
+      e2(true).assertEqual(cacheOk([]));
+      const local = sr('local_key');
+      local.isLocal = true;
+      e2(true).assertEqual(cacheOk([local]));
+    });
+    it2('cacheEntryUsable_rejectsLegacyWithoutSource', 0, () => {
+      e2(false).assertEqual(cacheOk([sr('https://a.com/b')]));
+    });
+    it2('searchCacheExpired_boundary', 0, () => {
+      e2(false).assertEqual(cacheExpired(100, 1099, 1000));
+      e2(true).assertEqual(cacheExpired(100, 1100, 1000));
+      e2(false).assertEqual(cacheExpired(2000, 1000, 1000));
+    });
+    it2('shouldCacheSearch_requiresAtLeastOneSuccess', 0, () => {
+      e2(true).assertEqual(shouldCache(10, 0));
+      e2(true).assertEqual(shouldCache(10, 9));
+      e2(true).assertEqual(shouldCache(1, 0));
+      e2(false).assertEqual(shouldCache(10, 10));
+      e2(false).assertEqual(shouldCache(0, 0));
+    });
+    it2('searchHistory_newestFirstAndLimit', 0, () => {
+      const entries: Array<[string, number]> = [['old', 1], ['newest', 3], ['mid', 2]];
+      const h = pickHistory(entries, 2);
+      e2(2).assertEqual(h.length);
+      e2('newest').assertEqual(h[0]);
+      e2('mid').assertEqual(h[1]);
+      e2(3).assertEqual(pickHistory(entries, 10).length);
+    });
+    it2('searchStore_ttlEvictsAndDropsHistory', 0, () => {
+      const store = Store.getInstance();
+      store.clear();
+      store.put('old', [sr('https://a.com/b', 'https://a.com')], 1000);
+      e2(true).assertEqual(store.get('old', 1000 + TTL - 1) !== null);
+      e2(true).assertEqual(store.get('old', 1000 + TTL) === null);
+      e2(0).assertEqual(store.history(5, 1000 + TTL).length);
+      store.put('empty', [], 2000);
+      const empty = store.get('empty', 2000 + TTL - 1);
+      e2(true).assertEqual(empty !== null);
+      e2(0).assertEqual(empty === null ? -1 : empty.length);
+      e2(1).assertEqual(store.history(5, 2000 + TTL - 1).length);
+      store.clear();
+    });
+    it2('searchStore_usedAtPromotesHistoryWithoutExtendingTtl', 0, () => {
+      const store = Store.getInstance();
+      store.clear();
+      store.put('old', [sr('https://a.com/b', 'https://a.com')], 1000);
+      store.put('new', [sr('https://b.com/b', 'https://b.com')], 2000);
+      store.touch('old', 2500);
+      e2('old').assertEqual(store.history(5, 2500)[0]);
+      e2(true).assertEqual(store.get('old', 1000 + TTL) === null);
+      e2(1000).assertEqual(usedAt(1000, undefined));
+      e2(2500).assertEqual(usedAt(1000, 2500));
+      store.clear();
+    });
+    it2('searchStore_persistsAndRestoresSourceRefs', 0, () => {
+      const store = Store.getInstance();
+      store.clear();
+      const refs = [{ bookUrl: 'https://a.com/b/1', sourceUrl: 'https://a.com',
+        sourceCode: 'A', sourceName: '源A' }];
+      store.put('s', [sr('https://a.com/b/1', 'https://a.com')], 1000, refs);
+      const got = store.getSources('s', 1000);
+      e2(1).assertEqual(got.length);
+      e2('A').assertEqual(got[0].sourceCode);
+      e2('https://a.com').assertEqual(got[0].sourceUrl);
+      e2(0).assertEqual(store.getSources('s', 1000 + TTL).length);
+      store.clear();
+    });
+  });

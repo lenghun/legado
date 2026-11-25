@@ -1,5 +1,5 @@
 import { APP_VERSION } from '../../../entry/src/main/ets/common/StyleSpec';
-import { shouldSearchButtonBeEnabled, getNoSourceHint, shouldShowEmptyChapterState, shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar } from '../../../entry/src/main/ets/common/UiVisibility';
+import { shouldSearchButtonBeEnabled, getNoSourceHint, shouldShowEmptyChapterState, shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar, shouldShowReaderOverlay } from '../../../entry/src/main/ets/common/UiVisibility';
 import { sanitizeChapterHtml } from '../../../entry/src/main/ets/common/HtmlSanitizer';
 import { isValidImportUrl } from '../../../entry/src/main/ets/common/BookSourceManager';
 import { parseSourceCode as parseSourceCodePure } from '../../../entry/src/main/ets/common/SourceParser';
@@ -312,6 +312,56 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       // 有内容时不显示空状态，即使 totalChapters===0（本地书无目录但有内容）
       const show = shouldShowEmptyChapterState(0, '内容', false, false, '');
       expect(false).assertEqual(show);
+    });
+
+    // 阅读页覆盖层（加载/空态/错误占位）——原为 ReaderPage 内联的 5 项或运算
+    it('readerOverlay_shown_whenListLoading', 0, () => {
+      expect(true).assertEqual(shouldShowReaderOverlay(false, true, '', ''));
+    });
+
+    it('readerOverlay_shown_whenNoContentNotLoading', 0, () => {
+      expect(true).assertEqual(shouldShowReaderOverlay(false, false, '', ''));
+    });
+
+    it('readerOverlay_shown_whenError', 0, () => {
+      expect(true).assertEqual(shouldShowReaderOverlay(false, false, '', '加载失败'));
+    });
+
+    it('readerOverlay_hidden_whenContentReady', 0, () => {
+      expect(false).assertEqual(shouldShowReaderOverlay(false, false, '正文', ''));
+    });
+
+    it('readerOverlay_hidden_duringAutoSkip_evenIfListingOrError', 0, () => {
+      // 自动跳空章期间必须整层不渲染：否则每跳一章闪一次（真机 5.6s 闪 63 次）
+      expect(false).assertEqual(shouldShowReaderOverlay(true, true, '', ''));
+      expect(false).assertEqual(shouldShowReaderOverlay(true, false, '', '加载失败'));
+      expect(false).assertEqual(shouldShowReaderOverlay(true, false, '', ''));
+    });
+
+    it('readerOverlay_matchesLegacyExpression_allCombinations', 0, () => {
+      // 收敛依据：loading&&!content、totalChapters===0&&!content、totalChapters>0&&!content&&!loading
+      // 三项都被 !content 覆盖，故 !autoSkip && (listLoading || !content || errorMsg) 等价于旧 5 项式。
+      let mismatches = 0;
+      for (const autoSkip of [false, true]) {
+        for (const listLoading of [false, true]) {
+          for (const loading of [false, true]) {
+            for (const hasContent of [false, true]) {
+              for (const errMsg of ['', '加载失败']) {
+                for (const totalChapters of [0, 3]) {
+                  const content = hasContent ? '正文' : '';
+                  const legacy = !autoSkip && (listLoading || (loading && !content) ||
+                    (totalChapters === 0 && !content) ||
+                    (totalChapters > 0 && !content && !loading) || !!errMsg);
+                  if (legacy !== shouldShowReaderOverlay(autoSkip, listLoading, content, errMsg)) {
+                    mismatches++;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      expect(0).assertEqual(mismatches);
     });
 
     // 顶部菜单栏 — 框架固定：showControls 时始终显示

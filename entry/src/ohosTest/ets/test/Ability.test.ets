@@ -22,7 +22,6 @@ import { parseSourceCode as parseSourceCodePure } from '../../../main/ets/common
 import { validateChapterResult } from '../../../main/ets/common/ChapterLoader';
 import { shouldSearchButtonBeEnabled, getNoSourceHint, shouldShowEmptyChapterState, shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar } from '../../../main/ets/common/UiVisibility';
 import { loadChapterListWithFallback, preloadAdjacentChapters, fetchChapterListForSource } from '../../../main/ets/common/ChapterListLoader';
-import { buildAudioRendererOptions } from '../../../main/ets/common/TTSAudioHelper';
 import { buildAlertConfig } from '../../../main/ets/common/AlertDialogHelper';
 import { sanitizeChapterHtml } from '../../../main/ets/common/HtmlSanitizer';
 import { SelfTest, TestResult } from '../../../main/ets/common/SelfTest';
@@ -4152,42 +4151,6 @@ export default function abilityTest() {
   });
 
   // ===========================================================================
-  // TTSAudioHelperTest — buildAudioRendererOptions 纯函数测试
-  // Extracted from createAudiobookRenderer: verifies AUDIOBOOK stream config
-  // ===========================================================================
-  describe('TTSAudioHelperTest', () => {
-    it('buildOptions_samplingRate_is_16000', 0, () => {
-      const options = buildAudioRendererOptions();
-      expect(audio.AudioSamplingRate.SAMPLE_RATE_16000).assertEqual(options.streamInfo.samplingRate);
-    });
-
-    it('buildOptions_channels_is_mono', 0, () => {
-      const options = buildAudioRendererOptions();
-      expect(audio.AudioChannel.CHANNEL_1).assertEqual(options.streamInfo.channels);
-    });
-
-    it('buildOptions_sampleFormat_is_s16le', 0, () => {
-      const options = buildAudioRendererOptions();
-      expect(audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE).assertEqual(options.streamInfo.sampleFormat);
-    });
-
-    it('buildOptions_encodingType_is_raw', 0, () => {
-      const options = buildAudioRendererOptions();
-      expect(audio.AudioEncodingType.ENCODING_TYPE_RAW).assertEqual(options.streamInfo.encodingType);
-    });
-
-    it('buildOptions_streamUsage_is_audiobook', 0, () => {
-      const options = buildAudioRendererOptions();
-      expect(audio.StreamUsage.STREAM_USAGE_AUDIOBOOK).assertEqual(options.rendererInfo.usage);
-    });
-
-    it('buildOptions_rendererFlags_is_zero', 0, () => {
-      const options = buildAudioRendererOptions();
-      expect(0).assertEqual(options.rendererInfo.rendererFlags);
-    });
-  });
-
-  // ===========================================================================
   // Adversarial4Test — 第四轮对抗性测试
   // 补充 Storage 特殊字符 + BookSourceManager 边界
   // AVSessionFlow 已在 AVSessionFlowTest + Adversarial3Test 中全组合覆盖
@@ -7507,8 +7470,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_3_15', 0, () => {
-          expect('2.3.15').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_3_20', 0, () => {
+          expect('2.3.20').assertEqual(APP_VERSION);
     });
   });
 

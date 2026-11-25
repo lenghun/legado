@@ -78,7 +78,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 ## 七、TTS 回调约束（**2026-11-03 按代码校正**：`playType:1` 系统播放）
 
-> 旧版本此处写的是 `playType:0` 仅合成 + AudioRenderer 自播，**已作废**。当前代码：`common/TTSChunker.ets:58`（`'playType': 1`）、`common/TTSManager.ets:412`（`onComplete type=1` = 朗读完成）。
+> 旧版本此处写的是 `playType:0` 仅合成 + AudioRenderer 自播，**已作废**。当前代码：`common/TTSChunker.ets:58`（`'playType': 1`）、`common/TTSListenerFactory.ets:52`（`response.type === 0` 视为合成完成并忽略，其余按朗读完成推进）。
 > 含义变了：**App 内没有真实音频流**，播放发生在系统 TTS 服务进程；`onComplete` 是**朗读完成**而不是「合成完成」。
 
 ### 回调模型
@@ -88,18 +88,18 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 | `onStart` | 该段开始朗读 | 1 次/chunk | 更新高亮（`lastStartTime` + `notifyState`），**唯一允许更新高亮的时机** |
 | `onComplete`（type=1） | 该段朗读完成 | 1 次 | 状态机 `dispatchCallback` → 推进下一段（`TTSStateMachineFlow`） |
 | `onStop` | `engine.stop()` 之后 | 1 次 | 停稳信号：清余波 + 执行 `pendingAction` |
-| `onError` | 合成/播放出错 | ≤1 次 | 跳过当前段落；重试上限 `MAX_ERROR_RETRY = 2`（`TTSManager.ets:22`） |
+| `onError` | 合成/播放出错 | ≤1 次 | 跳过当前段落；重试上限 `MAX_ERROR_RETRY = 2`（`TTSManager.onError()`） |
 
 ### 关键规则（改 TTS 必读）
 
-1. **三态状态机**：`IDLE` / `SPEAKING` / `STOPPING`；所有「停 +（可选）读」统一入口 `requestStopThen(action, name)`（`TTSManager.ets:194`）。
-2. **停稳协议**：`engine.stop()` 后进入 `STOPPING`，余波回调一律忽略；`onStop` 到达或 `STOP_SETTLE_MS = 300` 超时 → 停稳 → 执行 `pendingAction`（`TTSManager.ets:17`、`:39`）。
-3. **`pause()` 用 `engine.stop()` 而非 `engine.pause()`**——清缓冲、立即静音，且统走停稳协议（`TTSManager.ets:468-476`）。
+1. **三态状态机**：`IDLE` / `SPEAKING` / `STOPPING`；所有「停 +（可选）读」统一入口 `TTSManager.requestStopThen(action, name)`。
+2. **停稳协议**：`engine.stop()` 后进入 `STOPPING`，余波回调一律忽略；`onStop` 到达或 `STOP_SETTLE_MS = 300` 超时 → 停稳 → 执行 `pendingAction`（`TTSManager.requestStopThen()` → `settleFromStopping()`）。
+3. **`pause()` 用 `engine.stop()` 而非 `engine.pause()`**——清缓冲、立即静音，且统走停稳协议（`TTSManager.pause()` → `requestStopThen(null, 'pause')`）。
 4. **`queueMode: 0`（FLUSH）**——每次 speak 替换当前；`queueMode:1` 预热排队已验证不可用（`onComplete` 41ms 即回调、实际未播放）。
-5. **哑死看门狗**：`doSpeak` 后 `START_WATCHDOG_MS = 4000` 无 `onStart` → `recreateEngine()` 重建并重读当前段；每段只重建 1 次，仍哑则放弃自动恢复（`TTSManager.ets:18`、`:616-673`）。
-6. **推进看门狗**：每 `PROGRESS_CHECK_MS = 5000` 巡检，预算下限 `PROGRESS_MIN_BUDGET_MS = 60000`，防长段被误判（`TTSManager.ets:20-21`）。
-7. **分块**：`MAX_CHUNK_LENGTH = 8000` 字符（`TTSManager.ets:15`）；`splitText` 保持「每段一个 chunk」，否则高亮会按 chunk 粒度乱跳。
-8. **退后台**：正在听 → 销毁重建引擎并重读当前段；未在听 → 只留 EV 快照不动引擎（`TTSManager.ets:570-600`）。
+5. **哑死看门狗**：`doSpeak` 后 `START_WATCHDOG_MS = 4000` 无 `onStart` → `recreateEngine()` 重建并重读当前段；每段只重建 1 次，仍哑则放弃自动恢复（`TTSWatchdog.startWatchdog()`、`TTSManager.recreateEngine()`）。
+6. **推进看门狗**：每 `PROGRESS_CHECK_MS = 5000` 巡检，预算下限 `PROGRESS_MIN_BUDGET_MS = 60000`，防长段被误判（`TTSWatchdog.checkProgress()`、`TTSProgressFlow.PROGRESS_MIN_BUDGET_MS`）。
+7. **分块**：`MAX_CHUNK_LENGTH = 8000` 字符（`TTSManager.MAX_CHUNK_LENGTH`）；`splitText` 保持「每段一个 chunk」，否则高亮会按 chunk 粒度乱跳。
+8. **退后台默认不重建**：系统 TTS 继续播，只置 `bgSuspended`（ADR-004）；仅 `BG_PROACTIVE_REBUILD=true` 时才走「销毁重建 + 重读当前段」。回前台只在「该播没播」时补一次续读（`TTSManager.onAppBackground()`、`TTSManager.onAppForeground()`）。
 
 ### 高亮同步
 
@@ -129,7 +129,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 4. 暂停时**不调** `stopBackground()`——通知栏要常驻。
 5. 章节切换后必须 `updateAVSession()` 更新通知栏章节名。
 6. `stop` 回调必须同步 `setPlaying()` 状态。
-7. **保活四件套**：AVSession + 长时任务 + 心跳 + `focusRenderer` 以 `setVolume(0.001)` 真实播放非零样本（`AVSessionManager.ets:174`、`:164-190`）。写全零数据会被音频服务判「无有效播放」。
+7. **保活四件套**：AVSession + 长时任务 + 心跳 + `focusRenderer` 以 `setVolume(0.001)` 真实播放非零样本（`AVSessionManager.holdFocus()`）。写全零数据会被音频服务判「无有效播放」。
 8. 决策已抽纯函数：`AVSessionFlow.shouldStopBackground()/shouldRollbackToPause()/stopButtonAction()/shouldUpdateMetadata()`。
 
 ---
@@ -152,9 +152,10 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 ## 十、搜索约束
 
-- 搜索用 batch 10 并发（不是全量 `Promise.all`）。
+- 搜索用 40 并发 worker 池（不是全量 `Promise.all`），源码见 `BookshelfActions.ets` 的 `SEARCH_CONCURRENCY`。
+- 每 5 秒批量刷新一次结果（`SEARCH_REFRESH_MS`），避免逐条 setState 卡 UI。
 - 每批完成后 `this.searchResults = [...]` **重新赋值**触发 ArkUI 重渲染。
-- 单源超时 5s。
+- 单源 HTTP connect/read 超时各 15s（`HttpHelper.ets`）。
 - 点击搜索后应收键盘（`@State` 在 async 闭包中不触发重渲染，故用批量重新赋值而非流式追加）。
 
 ---
@@ -177,7 +178,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 ---
 
-## 十二、StyleSpec 常量
+## 十三、StyleSpec 常量
 
 - 唯一色彩/尺寸常量入口：`common/StyleSpec.ets`（63 个在用常量）
 - 禁止在组件里写字面颜色/尺寸；需要新值时先加进 StyleSpec 再引用
@@ -190,7 +191,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 | 退后台（默认） | **不重建**，系统 TTS 继续播；只置 `bgSuspended`（ADR-004） | `onAppBackground` |
 | 回前台 | 仅当“该播没播”时补一次续读；SPEAKING 不打扰 | `onAppForeground` |
 | 引擎哑死（doSpeak 后 4s 无 onStart） | 重建引擎 → 重读当前段，每段最多 1 次 | `startWatchdog` |
-| 进度停滞（5s 巡检无推进） | 分级：先重读，再重建，最后放弃并上报 | `checkProgress` |
+| 进度停滞（5s 巡检无推进） | 分级：先重读，再重建，最后放弃并上报 | `TTSWatchdog.checkProgress` |
 
 | 常量 | 值 | 含义 |
 |---|---|---|
@@ -202,4 +203,4 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 | `PROGRESS_MIN_BUDGET_MS` | 60000 | 推进预算下限 |
 | `MAX_ERROR_RETRY` | 2 | 单段合成失败重试上限 |
 
-监听器实现已外提到 `TTSListenerFactory.ets`（reqId 闸门 + 回调分派），`TTSManager` 只保留状态机/重建/看门狗。
+监听器实现已外提到 `TTSListenerFactory.ets`（reqId 闸门 + 回调分派），`TTSManager` 只保留状态机/重建编排，看门狗外提到 `TTSWatchdog`。

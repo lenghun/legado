@@ -24,6 +24,8 @@ import { ReaderTopBar } from './components/ReaderTopBar';
 import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { FileLogger } from '../common/FileLogger';
+import { shouldShowReaderOverlay } from '../common/UiVisibility';
+import { TimerRegistry } from '../common/TimerRegistry';
 import { Storage } from '../common/Storage';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { PAGE_INDICATOR_FONT_SIZE,
@@ -56,7 +58,7 @@ struct ReaderPage {
   @State showSwitchPanel: boolean = false;
   /** 面板更新攒批：换源/回放时会有几十上百次回调，逐条 setState 会把 UI 卡住 */
   private pendingSwitch: Map<string, string[]> = new Map<string, string[]>();
-  private switchFlushTimer: number = -1;
+  private timers: TimerRegistry = new TimerRegistry();
   @State sourceOptions: SourceOption[] = [];
   @State switchRefreshing: boolean = false;
   @State switchProbeDone: number = 0; @State switchProbeTotal: number = 0;
@@ -75,7 +77,6 @@ struct ReaderPage {
   private pageContent: string[] = [];
   @State fontSize: number = READER_FONT_DEFAULT; // 设计27：字号可调（Storage 持久化，16~32 步长2）
   private committedFont: number = READER_FONT_DEFAULT; // 已落盘字号（提交门基线，区别于实时预览的 fontSize）
-  private fontCommitTimer: number = -1; // 落盘防抖句柄（-1=无待提交）
   private ttsPageStartPara: number = 0; // 当前朗读页的全局起始段（字号重排后高亮换算基准）
   private readonly PADDING_H: number = 12; private readonly INDENT_CHARS: number = 2;
   private readonly PADDING_TOP: number = 14; private readonly PADDING_BOTTOM: number = 8;
@@ -100,6 +101,7 @@ struct ReaderPage {
       onExpire: (): void => {
         this.autoContinue = false; this.tts.pause(); this.tts.clear();
         this.isListening = false; this.statusMsg = '定时结束';
+        this.sleepMinutes = 0; this.sleepRemaining = 0;
         // 2026-11-02审计A5：定时停必须同步 AVSession/长时任务，否则心跳仍每15s刷PLAY（通知栏卡播放、任务不释放）
         AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
           FileLogger.getInstance().logCritical(TAG, `[onExpire] setPlaying(false) failed: ${e.message}`);
@@ -192,8 +194,18 @@ struct ReaderPage {
       BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, clamped, chapterName, 0, 0);
     }
   }
-  private nextChapter(): void { this.emptySkipCount = 0; this.isAutoSkipping = false; if (this.currentIdx < this.params.totalChapters - 1) { this.setChapter(this.currentIdx + 1); this.loadContent(); } }
-  private prevChapter(): void { this.emptySkipCount = 0; this.isAutoSkipping = false; if (this.currentIdx > 0) { this.setChapter(this.currentIdx - 1); this.loadContent(); } }
+  private nextChapter(): void {
+    this.emptySkipCount = 0; this.isAutoSkipping = false;
+    if (this.currentIdx >= this.params.totalChapters - 1) { return; }
+    this.autoContinue = this.isListening; // 锁屏/通知栏下一章：在播则继续播
+    this.setChapter(this.currentIdx + 1); this.loadContent();
+  }
+  private prevChapter(): void {
+    this.emptySkipCount = 0; this.isAutoSkipping = false;
+    if (this.currentIdx <= 0) { return; }
+    this.autoContinue = this.isListening;
+    this.setChapter(this.currentIdx - 1); this.loadContent();
+  }
   onBackPress(): boolean {
     FileLogger.getInstance().log(TAG, `[onBackPress] showSwitchPanel=${this.showSwitchPanel} showControls=${this.showControls} isListening=${this.isListening} ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages}`);
     if (this.showSwitchPanel) { this.showSwitchPanel = false; return true; }
@@ -205,8 +217,9 @@ struct ReaderPage {
     stopPlaybackHeartbeat();
     FileLogger.getInstance().log(TAG, `[aboutToDisappear] isAlive→false ch=${this.currentIdx} isListening=${this.isListening}`);
     this.isAlive = false; this.stopSleepTimer();
-    if (this.fontCommitTimer >= 0) { clearTimeout(this.fontCommitTimer); this.fontCommitTimer = -1; }
+    this.timers.cancelAll();
     this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {});
+    this.tts.onAbort(() => {});
     // 2026-11-05(D5)：单例持有本页回调会让整个页面对象（含整本目录）退出后不释放
     AVSessionManager.getInstance().clearChapterNavigate();
   }
@@ -246,7 +259,7 @@ struct ReaderPage {
           this.loading = false;
           FileLogger.getInstance().logCritical(TAG,
             `[skipEmpty] #${this.emptySkipCount} ch=${this.currentIdx + 1} 空正文 → 静默跳下一章`);
-          setTimeout(() => { this.handlePageComplete(); }, 0);
+          this.timers.after('pageComplete', 0, (): void => { this.handlePageComplete(); });
           return;
         }
         if (skipAction === 'stop') {
@@ -324,7 +337,13 @@ struct ReaderPage {
       if (!this.tts.speakPreloadedWithToken(pageToken)) { this.speakChapter(); }
     } else if (this.currentIdx < this.params.totalChapters - 1) {
       this.autoContinue = true; this.setChapter(this.currentIdx + 1); this.loadContent();
-    } else { this.autoContinue = false; this.isListening = false; this.statusMsg = '本书已读完'; }
+    } else {
+      this.autoContinue = false; this.isListening = false; this.statusMsg = '本书已读完';
+      this.tts.pause(); this.tts.clear();
+      AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
+        FileLogger.getInstance().logCritical(TAG, `[handlePageComplete] setPlaying(false) failed: ${e.message}`);
+      });
+    }
   }
 
   private speakChapter(): void {
@@ -354,12 +373,10 @@ struct ReaderPage {
     this.fontSize = next;
   }
   private scheduleFontCommit(size: number): void {
-    if (this.fontCommitTimer >= 0) { clearTimeout(this.fontCommitTimer); }
-    this.fontCommitTimer = setTimeout(() => {
-      this.fontCommitTimer = -1;
+    this.timers.after('fontCommit', FONT_COMMIT_DEBOUNCE_MS, (): void => {
       if (!this.isAlive) { return; }
       this.commitFontSize(size);
-    }, FONT_COMMIT_DEBOUNCE_MS);
+    });
   }
   private commitFontSize(size: number): void {
     const next = clampFontSize(size);
@@ -478,9 +495,7 @@ struct ReaderPage {
     Stack() {
       ProgressBar({ active: !this.isAutoSkipping && (this.listLoading || this.loading) })
       // 自动跳空章期间不渲染覆盖层（否则每跳一章闪一次 —— 真机实测 5.6 秒闪 63 次）
-      if (!this.isAutoSkipping && (this.listLoading || (this.loading && !this.content) ||
-          (this.params.totalChapters === 0 && !this.content) ||
-          (this.params.totalChapters > 0 && !this.content && !this.loading) || this.errorMsg)) {
+      if (shouldShowReaderOverlay(this.isAutoSkipping, this.listLoading, this.content, this.errorMsg)) {
         ReaderStateView({
           listLoading: this.listLoading, loading: this.loading, content: this.content,
           errorMsg: this.errorMsg, totalChapters: this.params.totalChapters,
@@ -507,7 +522,7 @@ struct ReaderPage {
         .parallelGesture(SwipeGesture({ direction: SwipeDirection.Horizontal }).onAction((e: GestureEvent) => {
           this.isSwipping = true; this.showControls = false;
           if (Math.abs(e.angle) < 90) { this.flipLeft(); } else { this.flipRight(); }
-          setTimeout(() => { this.isSwipping = false; }, 500);
+          this.timers.after('swipeReset', 500, (): void => { this.isSwipping = false; });
         }))
       }
       ReaderTopBar({
@@ -617,11 +632,8 @@ struct ReaderPage {
   /** 攒批：把散落的逐条回调合并成每 120ms 一次整表重建（249 条回调 → 约 3 次重建） */
   private queueSwitchUpdate(url: string, status: string, isAssociated: boolean, chapterCount: number, lastChapter: string): void {
     this.pendingSwitch.set(url, [status, isAssociated ? '1' : '0', String(chapterCount), lastChapter]);
-    if (this.switchFlushTimer === -1) {
-      this.switchFlushTimer = setTimeout((): void => {
-        this.switchFlushTimer = -1;
-        this.flushSwitchUpdates();
-      }, 120) as number;
+    if (!this.timers.has('switchFlush')) {
+      this.timers.after('switchFlush', 120, (): void => { this.flushSwitchUpdates(); });
     }
   }
 
@@ -681,7 +693,7 @@ struct ReaderPage {
         if (!listening) { this.autoContinue = false; this.readingParaIdx = -1; this.showControls = false; }
         else { this.showControls = false; this.updateAVSession(); }
       }, () => { this.speakChapter(); });
-    setTimeout(() => { this.isToggling = false; }, 100);
+    this.timers.after('toggleReset', 100, (): void => { this.isToggling = false; });
   }
   private cycleSpeed() { this.controls.cycleSpeed(SPEEDS, this.speedIdx, (idx: number) => { this.speedIdx = idx; }); }
   private updateAVSession(): void { this.controls.updateAVSession(this.params.bookName, this.params.chapterList, this.currentIdx, this.pageContent); }

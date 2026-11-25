@@ -12,6 +12,7 @@ import { inputMethod } from '@kit.IMEKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from '../common/FileLogger';
 import { pickLocalFile, doSearch, SearchSession } from './BookshelfActions';
+import { SearchResultStore } from '../common/SearchResultStore';
 import { BACK_BUTTON_TEXT,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
@@ -29,6 +30,8 @@ export struct BookshelfView {
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
   @StorageLink('bookshelfHasSearch') @Watch('onSearchOverlayChanged') hasSearchOverlay: boolean = false;
   @State keyword: string = ''; @State searching: boolean = false;
+  /** 最近搜索词（与结果缓存同一份老化，最多 MAX_KEYWORDS 个） */
+  @State searchHistory: string[] = [];
   @State sources: BookSource[] = []; @State bookshelf: BookshelfItem[] = [];
   /** 书架列表：书多时同样走 LazyForEach */
   private shelfDs: LazyArray<BookshelfItem> = new LazyArray<BookshelfItem>();
@@ -47,12 +50,13 @@ export struct BookshelfView {
   }
 
   aboutToDisappear(): void {
-    if (this.searchRefreshTimer) { clearTimeout(this.searchRefreshTimer); this.searchRefreshTimer = 0; }
+    this.cancelSearch();
   }
 
   async aboutToAppear() {
     this.sources = this.srcMgr.getSources();
     this.refreshShelf();
+    this.refreshSearchHistory();
     try {
       const mainWin = await window.getLastWindow(getContext(this));
       this.statusBarInset = px2vp(mainWin.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height);
@@ -61,6 +65,7 @@ export struct BookshelfView {
 
   onPageShow(): void {
     this.refreshShelf();
+    this.refreshSearchHistory();
   }
 
   /** 重新读书架并同步 LazyForEach 数据源（@State 赋值不会自动通知 IDataSource） */
@@ -72,17 +77,18 @@ export struct BookshelfView {
   onSearchOverlayChanged(): void {
     if (!this.hasSearchOverlay) {
       this.cancelSearch(); // 离开搜索界面：后台搜索线程立即中断
-      if (this.searchResults.length > 0) {
-        this.searchResults = [];
-        this.searching = false;
-      }
+      if (this.searchResults.length > 0) { this.searchResults = []; }
+      this.searching = false;
+      this.searchProgress = '';
     }
   }
 
   onBackPress(): boolean {
-    if (this.searchResults.length > 0) {
+    if (this.hasSearchOverlay) {
       this.cancelSearch();
-      this.searchResults = []; this.keyword = ''; this.hasSearchOverlay = false; return true;
+      this.searchResults = []; this.keyword = ''; this.hasSearchOverlay = false;
+      this.searching = false; this.searchProgress = '';
+      return true;
     }
     if (this.showMoreActions) { this.showMoreActions = false; return true; }
     return false;
@@ -91,7 +97,16 @@ export struct BookshelfView {
   /** 当前搜索会话：新搜索/离开界面时把旧会话置 cancelled，worker 下一源即退出 */
   private searchSession: SearchSession = new SearchSession();
 
+  private stopSearchTimer(): void {
+    if (this.searchRefreshTimer) {
+      // doSearch 用 setInterval 起刷新，必须用 clearInterval 配平；clearTimeout 不会取消 interval
+      clearInterval(this.searchRefreshTimer);
+      this.searchRefreshTimer = 0;
+    }
+  }
+
   private cancelSearch(): void {
+    this.stopSearchTimer();
     if (!this.searchSession.cancelled) {
       this.searchSession.cancelled = true;
       FileLogger.getInstance().log('BookshelfView', '[search] cancelled (leave search UI)');
@@ -99,15 +114,16 @@ export struct BookshelfView {
   }
 
   private async doSearchAction(): Promise<void> {
+    const kw: string = this.keyword.trim();
+    if (kw.length === 0) { return; }
     // 新搜索：先取消上一次（防两个会话并发刷同一列表）
     this.cancelSearch();
     const session = new SearchSession();
     this.searchSession = session;
-    const kw: string = this.keyword.trim();
-    const force: boolean = kw.length > 0 && kw === this.lastSearchKeyword;
+    const force: boolean = kw === this.lastSearchKeyword;
     this.lastSearchKeyword = kw;
-    doSearch(
-      this.keyword,
+    await doSearch(
+      kw,
       this.sources,
       this.resultSourceMap,
       (r: SearchResult[]): void => { this.searchResults = r; },
@@ -118,8 +134,36 @@ export struct BookshelfView {
       (id: number): void => { this.searchRefreshTimer = id; },
       this.engine,
       session,
+      (): boolean => this.searchSession === session,
       force,
     );
+    this.refreshSearchHistory();
+  }
+
+  private refreshSearchHistory(): void {
+    this.searchHistory = SearchResultStore.getInstance().history();
+  }
+
+  /** 从历史词进入：允许走缓存；只有点搜索按钮/回车才强制重搜 */
+  private searchFromHistory(kw: string): void {
+    this.keyword = kw;
+    this.lastSearchKeyword = '';
+    this.doSearchAction();
+  }
+
+  private clearSearchHistory(): void {
+    showAlert('清除搜索历史', '历史搜索词和对应的搜索结果缓存会一起清除。', '清除', () => {
+      SearchResultStore.getInstance().clear();
+      this.searchHistory = [];
+      this.cancelSearch();
+      this.searchResults = [];
+      this.searchProgress = '';
+      this.searching = false;
+      this.keyword = '';
+      this.lastSearchKeyword = '';
+      this.hasSearchOverlay = false;
+      this.resultSourceMap.clear();
+    }, '取消', true);
   }
 
   private async pickLocalFileAction(): Promise<void> {
@@ -143,11 +187,11 @@ export struct BookshelfView {
     Column() {
       // 搜索栏：搜索框+搜索按钮+更多按钮，统一圆角20高度48
       Row({ space: TOP_BAR_PADDING_H }) {
-        if (this.searchResults.length > 0) {
+        if (this.hasSearchOverlay) {
           Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
             .width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
             .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BTN_UNIFORM_RADIUS)
-            .onClick(() => { this.searchResults = []; this.keyword = ''; })
+            .onClick(() => { this.searchResults = []; this.keyword = ''; this.hasSearchOverlay = false; this.refreshSearchHistory(); })
         }
         TextInput({ placeholder: '搜索书名或作者', text: this.keyword })
           .layoutWeight(1).height(SEARCH_UNIFORM_HEIGHT)
@@ -160,7 +204,7 @@ export struct BookshelfView {
           .onChange((v: string) => {
             this.keyword = v;
             if (v.trim().length === 0) {
-              this.searchResults = []; this.hasSearchOverlay = false; return;
+              this.searchResults = []; this.hasSearchOverlay = false; this.refreshSearchHistory(); return;
             }
             const localMatch = this.bookshelf.filter((b: BookshelfItem) =>
               b.bookName.includes(v) || b.author.includes(v) || v.includes(b.bookName)
@@ -202,6 +246,31 @@ export struct BookshelfView {
             .onClick(() => { this.showMoreActions = false; this.pickLocalFileAction(); })
         }
         .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, bottom: 4 })
+      }
+
+      if (this.keyword.trim().length === 0 && !this.hasSearchOverlay && this.searchHistory.length > 0) {
+        Column({ space: 4 }) {
+          Row() {
+            Text('最近搜索')
+              .fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+            Blank()
+            Button('清除历史', { type: ButtonType.Normal })
+              .height(28).fontSize(HINT_SMALL_FONT_SIZE)
+              .backgroundColor(Color.Transparent).fontColor($r('app.color.accent_blue'))
+              .onClick(() => { this.clearSearchHistory(); })
+          }.width('100%')
+          Flex({ wrap: FlexWrap.Wrap }) {
+            ForEach(this.searchHistory, (kw: string) => {
+              Button(kw, { type: ButtonType.Normal })
+                .height(30).fontSize(HINT_SMALL_FONT_SIZE)
+                .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary'))
+                .borderRadius(15).margin({ right: 8, bottom: 6 }).padding({ left: 12, right: 12 })
+                .onClick(() => { this.searchFromHistory(kw); })
+            }, (kw: string) => kw)
+          }.width('100%')
+        }
+        .width('100%').alignItems(HorizontalAlign.Start)
+        .padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 2, bottom: 4 })
       }
 
       if (!this.hasSearchOverlay) {

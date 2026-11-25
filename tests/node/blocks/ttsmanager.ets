@@ -684,15 +684,13 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       // transpile后private可直达（同shutdown_resetsTargetChunkAndChunkParaMap先例）
       const tts = TTSManager.getInstance();
       tts.clear();
-      tts.preloadNextChunks('段A\n段B\n段C');
-      expect(3).assertEqual(tts.nextChunks.length);
+      tts.preloadNextChunks('第一页\n第二页\n第三页');
+      expect(3).assertEqual(tts.preload['chunks'].length);
       tts.requestId = 'req-shutdown-15';
       tts.engine = null;
       tts.shutdown();
-      expect(0).assertEqual(tts.nextChunks.length);
-      expect(0).assertEqual(tts.nextChunkParaMap.length);
+      expect(0).assertEqual(tts.preload['chunks'].length);
       expect('').assertEqual(tts.requestId);
-      // 公有API佐证：nextChunks空 → speakPreloaded返回false
       expect(false).assertEqual(tts.speakPreloaded());
       tts.clear();
     });

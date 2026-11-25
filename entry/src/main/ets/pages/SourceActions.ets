@@ -98,11 +98,15 @@ export async function doFileImport(
     for (const uri of uris) {
       setImportStatus(`读取文件 ${uri.split('/').pop() || ''} ...`);
       const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
-      const stat = fileIo.statSync(file.fd);
-      const buf = new ArrayBuffer(stat.size);
-      fileIo.readSync(file.fd, buf);
-      fileIo.closeSync(file);
-      const text = new util.TextDecoder('utf-8').decodeToString(new Uint8Array(buf));
+      let text = '';
+      try {
+        const stat = fileIo.statSync(file.fd);
+        const buf = new ArrayBuffer(stat.size);
+        fileIo.readSync(file.fd, buf);
+        text = new util.TextDecoder('utf-8').decodeToString(new Uint8Array(buf));
+      } finally {
+        try { fileIo.closeSync(file); } catch (e) { hilog.error(0x9901, TAG, 'closeSync failed: %s', (e as Error).message); }
+      }
       const result = await srcMgr.importFromText(text);
       if (result.sources.length > 0) {
         importedTotal += result.sources.length;

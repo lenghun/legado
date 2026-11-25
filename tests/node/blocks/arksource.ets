@@ -1,4 +1,4 @@
-import { ArkBookSourceEngine, SourceFetch } from '../../../entry/src/main/ets/common/ArkBookSourceEngine';
+import { ArkBookSourceEngine, SourceFetch, extractAjaxUrls } from '../../../entry/src/main/ets/common/ArkBookSourceEngine';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
 const SOURCE_HTML = JSON.stringify({
@@ -208,3 +208,27 @@ describe('ArkBookSourceEngine', () => {
   });
 
 });
+
+import { describe as d2, it as it2, expect as e2 } from 'hypium';
+  d2('AjaxUrlExtractTest', () => {
+    it2('extractAjaxUrls_doubleQuotes', 0, () => {
+      const urls = extractAjaxUrls('x = java.ajax("https://a.com/1"); y = java.ajax("https://a.com/2")', 2);
+      e2(2).assertEqual(urls.length);
+      e2('https://a.com/1').assertEqual(urls[0]);
+      e2('https://a.com/2').assertEqual(urls[1]);
+    });
+    it2('extractAjaxUrls_singleQuotes', 0, () => {
+      const urls = extractAjaxUrls("java.ajax('https://b.com/x')", 2);
+      e2(1).assertEqual(urls.length);
+      e2('https://b.com/x').assertEqual(urls[0]);
+    });
+    it2('extractAjaxUrls_ignoresNonHttp', 0, () => {
+      const urls = extractAjaxUrls("java.ajax('ftp://x') java.ajax('https://c.com/ok')", 2);
+      e2(1).assertEqual(urls.length);
+      e2('https://c.com/ok').assertEqual(urls[0]);
+    });
+    it2('extractAjaxUrls_respectsMax', 0, () => {
+      const urls = extractAjaxUrls('java.ajax("https://a/1") java.ajax("https://a/2") java.ajax("https://a/3")', 2);
+      e2(2).assertEqual(urls.length);
+    });
+  });

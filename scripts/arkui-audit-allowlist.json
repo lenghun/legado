@@ -10,6 +10,11 @@
       "check": "A5_hardcoded_text",
       "path": "entry/src/main/ets/pages/BookshelfView.ets",
       "reason": "「读到: 」是前缀拼接（$r 资源不能与字符串直接拼接），且非完整句子；按文件放行避免行号漂移"
+    },
+    {
+      "check": "A4_foreach_biglist",
+      "path": "entry/src/main/ets/pages/BookshelfView.ets",
+      "reason": "searchHistory 最多 MAX_KEYWORDS=5 条，ForEach 已足够；LazyForEach 对 5 项反而增加复杂度"
     }
   ]
 }

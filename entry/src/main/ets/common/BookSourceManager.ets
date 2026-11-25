@@ -2,7 +2,8 @@ import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from './Storage';
 import { BookSourceEngine, BookSource } from './BookSourceEngine';
-import { parseSourceCode as parseSourceCodeImpl } from './SourceParser';
+import { parseSourceCode as parseSourceCodePure } from './SourceParser';
+import { SearchResultStore } from './SearchResultStore';
 export { BookSource };
 export type { ImportResult };
 
@@ -61,6 +62,7 @@ export class BookSourceManager {
     try {
       this.sources = JSON.parse(json) as BookSource[];
       hilog.info(DOMAIN, TAG, 'Loaded %d sources', this.sources.length);
+      this.pruneSearchCache();
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'Load failed: %s', String(e));
       this.sources = [];
@@ -120,6 +122,7 @@ export class BookSourceManager {
   removeSource(url: string): void {
     this.sources = this.sources.filter(s => s.url !== url);
     this.save();
+    this.pruneSearchCache();
     hilog.info(DOMAIN, TAG, 'Removed: %s, remaining: %d', url, this.sources.length);
   }
 
@@ -128,7 +131,17 @@ export class BookSourceManager {
     if (s) {
       s.enabled = !s.enabled;
       this.save();
+      this.pruneSearchCache();
     }
+  }
+
+  /** 当前启用书源变化后，历史搜索结果里指向已删/已禁用书源的条目必须失效。 */
+  private pruneSearchCache(): void {
+    const valid: string[] = [];
+    for (const s of this.sources) {
+      if (s.enabled) { valid.push(s.url); }
+    }
+    SearchResultStore.getInstance().pruneSources(valid);
   }
 
   // P0-2: 章节校验失败时把源标记为不可用（供 fallback 决策与 UI 降权展示）
@@ -144,7 +157,7 @@ export class BookSourceManager {
   }
 
   parseSourceCode(code: string): BookSource | null {
-    return parseSourceCodeImpl(code);
+    return parseSourceCodePure(code);
   }
 
   private importProgressCallback: ((current: number, total: number) => void) | null = null;

@@ -152,6 +152,31 @@ export function decodeBase64ToUtf8(b64: string): string {
 }
 
 
+
+/**
+ * 提取源里字面量 java.ajax('...') / java.ajax("...") 的 URL（最多 maxCount 个）。
+ * 纯函数：单双引号都必须识别；非 http 开头的忽略。
+ */
+export function extractAjaxUrls(sourceCode: string, maxCount: number = 2): string[] {
+  const marker = 'java.ajax(';
+  const urls: string[] = [];
+  let from = 0;
+  while (urls.length < maxCount) {
+    const at = sourceCode.indexOf(marker, from);
+    if (at < 0) { break; }
+    from = at + marker.length;
+    let i = from;
+    while (i < sourceCode.length && (sourceCode.charAt(i) === ' ' || sourceCode.charAt(i) === '\t')) { i++; }
+    const quote = sourceCode.charAt(i);
+    if (quote !== '\'' && quote !== '"') { continue; }
+    const close = sourceCode.indexOf(quote, i + 1);
+    if (close < 0) { continue; }
+    const u = sourceCode.substring(i + 1, close);
+    if (u.indexOf('http') === 0) { urls.push(u); }
+  }
+  return urls;
+}
+
 export class ArkBookSourceEngine {
   private fetchFn: SourceFetch;
 
@@ -380,26 +405,10 @@ export class ArkBookSourceEngine {
   }
 
 
-  /** 扫描源里的字面量 java.ajax('...') 并预取（最多 2 个，失败忽略） */
+  /** 扫描源里的字面量 java.ajax(...) 并预取（最多 2 个，失败忽略） */
   private async prefetchAjax(sourceCode: string): Promise<void> {
     clearAjaxCache();
-    const marker = 'java.ajax(';
-    const urls: string[] = [];
-    let from = 0;
-    while (urls.length < 2) {
-      const at = sourceCode.indexOf(marker, from);
-      if (at < 0) { break; }
-      from = at + marker.length;
-      // 取第一个引号参数
-      let i = from;
-      while (i < sourceCode.length && (sourceCode.charAt(i) === ' ' || sourceCode.charAt(i) === '	')) { i++; }
-      const quote = sourceCode.charAt(i);
-      if (quote !== '\'' && quote !== "") { continue; }
-      const close = sourceCode.indexOf(quote, i + 1);
-      if (close < 0) { continue; }
-      const u = sourceCode.substring(i + 1, close);
-      if (u.indexOf('http') === 0) { urls.push(u); }
-    }
+    const urls: string[] = extractAjaxUrls(sourceCode, 2);
     for (const u of urls) {
       try {
         const body = await this.fetchFn(u, 'GET', '', '{}');

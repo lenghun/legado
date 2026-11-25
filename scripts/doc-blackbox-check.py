@@ -169,16 +169,16 @@ def main():
     grep_q("S2 哑死守护 4000ms", "START_WATCHDOG_MS = 4000", f"{ETS}/common/TTSManager.ets")
     grep_q("S3 停稳窗口 300ms", "STOP_SETTLE_MS = 300", f"{ETS}/common/TTSManager.ets")
     grep_q("S4 onComplete type=0 语义", "response.type === 0", f"{ETS}/common/TTSListenerFactory.ets")
-    grep_q("S6 推进看门狗", "this.checkProgress()", f"{ETS}/common/TTSManager.ets")
-    grep_q("触点 createSystemEngine(online:1)", "online: 1", f"{ETS}/common/TTSManager.ets")
-    grep_q("触点 两级看门狗 arm", "armProgressWatchdog()", f"{ETS}/common/TTSManager.ets")
+    grep_q("S6 推进看门狗", "this.checkProgress()", f"{ETS}/common/TTSWatchdog.ets")
+    grep_q("触点 createSystemEngine(online:1)", "online: 1", f"{ETS}/common/TTSEngineFactory.ets")
+    grep_q("触点 两级看门狗 arm", "armProgress(", f"{ETS}/common/TTSManager.ets")
     grep_q("触点 chunk 上限 8000", "MAX_CHUNK_LENGTH = 8000", f"{ETS}/common/TTSManager.ets")
 
     _out("\n=== 3. BB-02 规则引擎（WebView 已移除，L4）===")
     grep_q("S1 引擎门面转发 ArkTS", "ArkBookSourceEngine", f"{ETS}/common/BookSourceEngine.ets")
     grep_q("S2 列表选节点", "selectNodes(", f"{ETS}/common/ArkBookSourceEngine.ets")
     grep_q("S3 目录分页上限 50", "MAX_TOC_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
-    grep_q("S4 选择器白名单", "isSupportedSelector", f"{ETS}/common/RuleEngineCore.ets")
+    grep_q("S4 选择器白名单", "isSupportedSelector", f"{ETS}/common/CssSelector.ets")
     grep_q("触点 A 类源短路", "detectLiteralLinkRule", f"{ETS}/common/ArkBookSourceEngine.ets")
     grep_q("触点 空章跳过上限", "MAX_EMPTY_SKIP", f"{ETS}/common/ReadingFlow.ets")
 
@@ -229,7 +229,7 @@ def main():
         (f"{ETS}/common/TTSManager.ets", "createSystemEngine"),
         (f"{ETS}/common/TTSChunker.ets", "buildSpeakParams"),
         (f"{ETS}/common/ArkBookSourceEngine.ets", "selectNodes"),
-        (f"{ETS}/common/RuleEngineCore.ets", "isSupportedSelector"),
+        (f"{ETS}/common/CssSelector.ets", "isSupportedSelector"),
         (f"{ETS}/common/ReadingFlow.ets", "decideEmptyChapterAction"),
         (f"{ETS}/common/AVSessionManager.ets", "holdFocus"),
         (f"{ETS}/common/AVSessionManager.ets", "recoverFromSuspend"),

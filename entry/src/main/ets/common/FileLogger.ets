@@ -2,6 +2,7 @@ import { fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { shouldRotateLog } from './MaintenanceFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { TimerRegistry } from './TimerRegistry';
 
 const TAG = 'FileLogger';
 const DOMAIN = 0x9905;
@@ -36,9 +37,7 @@ export class FileLogger {
   private filesDir: string = '';
   private currentDate: string = '';
   private logQueue: string[] = [];
-  private flushTimerId: number = -1;
-  private periodicFlushTimerId: number = -1;
-  private criticalFlushTimerId: number = -1;
+  private timers: TimerRegistry = new TimerRegistry();
   private static readonly PERIODIC_FLUSH_MS: number = 5000;
   // critical 行只做短防抖而非逐行同步落盘：朗读时 ST/EV/心跳/巡检会连发多行，
   // 50ms 既能把一批行并成一次 writeSync，崩溃最坏也只丢这 50ms 内的行。
@@ -63,18 +62,13 @@ export class FileLogger {
   }
 
     private startPeriodicFlush(): void {
-    if (this.periodicFlushTimerId !== -1) return;
-    this.periodicFlushTimerId = setInterval(() => {
-      this.flush();
-    }, FileLogger.PERIODIC_FLUSH_MS) as number;
+    if (this.timers.has('periodic')) { return; }
+    this.timers.every('periodic', FileLogger.PERIODIC_FLUSH_MS, (): void => { this.flush(); });
     hilog.info(DOMAIN, TAG, '[startPeriodicFlush] interval=%dms', FileLogger.PERIODIC_FLUSH_MS);
   }
 
   private stopPeriodicFlush(): void {
-    if (this.periodicFlushTimerId !== -1) {
-      clearInterval(this.periodicFlushTimerId);
-      this.periodicFlushTimerId = -1;
-    }
+    this.timers.cancel('periodic');
   }
 
   log(tag: string, message: string): void {
@@ -83,7 +77,7 @@ export class FileLogger {
     const dateStr = this.formatDate(now);
     const timeStr = this.formatTime(now);
     const line = `${timeStr} ${tag}: ${message}\n`;
-    if (dateStr !== this.currentDate) { this.currentDate = dateStr; this.flush(); }
+    if (dateStr !== this.currentDate) { this.flush(); this.currentDate = dateStr; }
     this.logQueue.push(line);
     this.scheduleFlush();
   }
@@ -94,7 +88,7 @@ export class FileLogger {
     const dateStr = this.formatDate(now);
     const timeStr = this.formatTime(now);
     const line = `${timeStr} ${tag}: ${message}\n`;
-    if (dateStr !== this.currentDate) { this.currentDate = dateStr; }
+    if (dateStr !== this.currentDate) { this.flush(); this.currentDate = dateStr; }
     this.logQueue.push(line);
     // 改走 50ms 短防抖：仍走 critical 通道，但不逐行做同步四连IO（主线程毛刺源）；
     // 需要"立即落盘"的崩溃取证路径统一调 flushNow()，语义由它保证。
@@ -124,23 +118,17 @@ export class FileLogger {
   }
 
   private scheduleFlush(): void {
-    if (this.flushTimerId !== -1) return;
-    this.flushTimerId = setTimeout(() => { this.flushTimerId = -1; this.flush(); }, 1000) as number;
+    if (this.timers.has('flush')) { return; }
+    this.timers.after('flush', 1000, (): void => { this.flush(); });
   }
 
   private scheduleCriticalFlush(): void {
-    if (this.criticalFlushTimerId !== -1) return;
-    this.criticalFlushTimerId = setTimeout(() => {
-      this.criticalFlushTimerId = -1;
-      this.flush();
-    }, FileLogger.CRITICAL_FLUSH_MS) as number;
+    if (this.timers.has('critical')) { return; }
+    this.timers.after('critical', FileLogger.CRITICAL_FLUSH_MS, (): void => { this.flush(); });
   }
 
   private cancelCriticalFlush(): void {
-    if (this.criticalFlushTimerId !== -1) {
-      clearTimeout(this.criticalFlushTimerId);
-      this.criticalFlushTimerId = -1;
-    }
+    this.timers.cancel('critical');
   }
 
   private flush(): void {
@@ -208,7 +196,7 @@ export class FileLogger {
 
     shutdown(): void {
     this.stopPeriodicFlush();
-    if (this.flushTimerId !== -1) { clearTimeout(this.flushTimerId); this.flushTimerId = -1; }
+    this.timers.cancel('flush');
     this.cancelCriticalFlush();
     this.flush();
     hilog.info(DOMAIN, TAG, '[shutdown] flushed all logs');

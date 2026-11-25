@@ -1,7 +1,7 @@
 import { fileIo } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
 import { ChapterItem } from './BookSourceEngine';
-import { parseChapters as parseChaptersPure, ParsedChapter } from './TxtParser';
+import { parseChapters, ParsedChapter } from './TxtParser';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { keysToTrim, CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from './CacheTrimFlow';
 
@@ -237,7 +237,7 @@ export class LocalBookManager {
 
   async importBook(bookName: string, content: string): Promise<ImportResult> {
     const bookKey = `local_${bookName.replace(/\s+/g, '_')}`;
-    const chapters = this.parseChapters(content);
+    const chapters = this.parseChaptersFromText(content);
 
     // 创建目录
     const dir = this.bookDir(bookKey);
@@ -398,7 +398,7 @@ export class LocalBookManager {
     }
   }
 
-  private parseChapters(content: string): ParsedChapter[] {
-    return parseChaptersPure(content);
+  private parseChaptersFromText(content: string): ParsedChapter[] {
+    return parseChapters(content);
   }
 }

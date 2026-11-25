@@ -5,8 +5,12 @@ import { Storage } from './Storage';
 import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from './TTSChunker';
 import { TTSState, TTSStateCallback } from './TTSTypes';
 import { FileLogger } from './FileLogger';
-import { describeProgress as describeProgressPure, progressBudgetMs as progressBudgetMsPure, ProgressReport } from './TTSProgressFlow';
-import { TtsState, shouldEnterStopping } from './TTSStateMachineFlow';
+import { describeProgress, ProgressReport } from './TTSProgressFlow';
+import { TtsState, shouldEnterStopping, TtsMachine } from './TTSStateMachineFlow';
+import { TTSWatchdog, TTSWatchdogHost } from './TTSWatchdog';
+import { createSystemEngine as createEngineViaKit } from './TTSEngineFactory';
+import { TTSPreloadBuffer, PreloadTake } from './TTSPreloadBuffer';
+import { TimerRegistry } from './TimerRegistry';
 import { createTTSListener, ListenerHost } from './TTSListenerFactory';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
@@ -39,7 +43,7 @@ const BG_PROACTIVE_REBUILD = false;
  *  - 所有「停 +（可选）读」走 requestStopThen；余波在 STOPPING 窗口被吸收
  *  - reqId 闸门：陈旧回调一律丢弃（监听器在 TTSListenerFactory）
  *  - startWatchdog 4s 无 onStart → 重建引擎；每条恢复路径共用 rebuildThenReread
- */export class TTSManager {
+ */export class TTSManager implements TTSWatchdogHost {
   private static instance: TTSManager | null = null;
   private engine: textToSpeech.TextToSpeechEngine | null = null;
   private chunks: string[] = [];
@@ -60,27 +64,18 @@ const BG_PROACTIVE_REBUILD = false;
   private initPromise: Promise<void> | null = null;
   private pendingText: string = '';
   private pendingStartChunk: number = 0;
-  private nextChunks: string[] = [];
-  private nextChunkParaMap: number[][] = [];
-    private machineState: TtsState = TtsState.IDLE;
-  private pendingAction: (() => void) | null = null;
-  private pendingActionName: string = '';
-  private stopSettleTimerId: number = -1;
+  private preload: TTSPreloadBuffer = new TTSPreloadBuffer();
+    private machine: TtsMachine = new TtsMachine();
+  private watchdog: TTSWatchdog;
+  private settleTimers: TimerRegistry = new TimerRegistry();
   // startWatchdog: 引擎哑死守护（2026-10-26事故, _briefs/14_tts_rebuild.md）
-  private startWatchdogTimerId: number = -1;
   private startWatchdogMs: number = START_WATCHDOG_MS; // 测试可覆写缩短
-  private rebuildCount: number = 0;        // 当前段已自动重建次数（每段上限1）
   private rebuilding: boolean = false;     // 引擎重建窗口标志（隔离旧引擎余波回调）
   private isWatchdogReread: boolean = false; // watchdog重读标记（其doSpeak不重置重建预算）
-  private nextChunksToken: string = ''; // 预读队列归属令牌「章:页」，消费时校验（审计A4）
-  private progressTimerId: number = -1; // 推进看门狗（审计B1）：SPEAKING却长时间不推进
-  private lastChunkStartTs: number = 0; // 本段onStart时间（起算点；doSpeak→onStart由startWatchdog管）
-  private lastChunkChars: number = 0; // 本段字数，用于时长预算
-  private progressEscalation: number = 0; // 升级阶梯：1=重读当前段 2=重建引擎 3=放弃收尾
   private errorRetryCount: number = 0; // 当前段合成错误已重试次数
   private abortCallback: ((reason: string) => void) | null = null; // 自动恢复放弃时通知上层收尾
 
-  private constructor() {}
+  private constructor() { this.watchdog = new TTSWatchdog(this); }
 
   static getInstance(): TTSManager {
     if (!TTSManager.instance) { TTSManager.instance = new TTSManager(); }
@@ -107,7 +102,10 @@ const BG_PROACTIVE_REBUILD = false;
   }
 
   /** 获取当前状态机状态（测试/日志用） */
-  getMachineState(): TtsState { return this.machineState; }
+  getMachineState(): TtsState { return this.machine.getState(); }
+
+  get stopSettleTimerId(): number { return this.settleTimers.has('settle') ? 1 : -1; }
+  get startWatchdogTimerId(): number { return this.watchdog.isStartArmed() ? 1 : -1; }
 
   async init(): Promise<void> {
     // D7(2026-11-05)：并发调用方（MainPage / speakChapterPage）都在 engine==null 时进入会各建一个引擎，
@@ -134,21 +132,7 @@ const BG_PROACTIVE_REBUILD = false;
   }
 
   private async createSystemEngine(): Promise<textToSpeech.TextToSpeechEngine> {
-    hilog.info(DOMAIN, TAG, '[createSystemEngine] language=zh-CN person=0');
-    const initParams: textToSpeech.CreateEngineParams = {
-      language: 'zh-CN', person: 0, online: 1,
-      extraParams: { 'style': 'interaction-broadcast', 'locate': 'CN' } as Record<string, Object>,
-    };
-    try {
-      const engine = await textToSpeech.createEngine(initParams);
-      FileLogger.getInstance().log(TAG, `[createSystemEngine] engine created, extraParams=${JSON.stringify(initParams.extraParams)}`);
-      hilog.info(DOMAIN, TAG, '[createSystemEngine] OK');
-      return engine;
-    } catch (e) {
-      hilog.error(DOMAIN, TAG, '[createSystemEngine] FAILED: %s', String(e));
-      FileLogger.getInstance().logCritical(TAG, `[createSystemEngine] FAILED: ${String(e)}`);
-      throw new Error(String(e));
-    }
+    return createEngineViaKit();
   }
 
   async recreateEngine(): Promise<void> {
@@ -169,39 +153,29 @@ const BG_PROACTIVE_REBUILD = false;
    * @param name   动作名（日志用）
    */
   private requestStopThen(action: (() => void) | null, name: string): void {
-    const decision = shouldEnterStopping(this.machineState, this.engine !== null);
+    const decision = shouldEnterStopping(this.machine.getState(), this.engine !== null);
     if (!decision.needStopPhase) {
       FileLogger.getInstance().logCritical(TAG,
-        `[requestStopThen] ${decision.reason} → run action '${name}' immediately (state=${this.machineState})`);
+        `[requestStopThen] ${decision.reason} → run action '${name}' immediately (state=${this.machine.getState()})`);
       if (action) { action(); }
       return;
     }
     // 进入/重启STOPPING余波窗口
-    this.cancelStopSettleTimer();
-    const from: TtsState = this.machineState;
-    this.machineState = TtsState.STOPPING;
-    this.pendingAction = action;
-    this.pendingActionName = name;
+    this.settleTimers.cancel('settle');
+    const from: TtsState = this.machine.getState();
+    this.machine.beginStop(action, name);
     if (this.engine) {
       try { this.engine.stop(); } catch (e) {
         hilog.warn(DOMAIN, TAG, 'engine.stop failed: %s', String(e));
         FileLogger.getInstance().logCritical(TAG, `[requestStopThen] engine.stop FAILED: ${String(e)}`);
       }
     }
-    this.stopSettleTimerId = setTimeout(() => {
-      this.stopSettleTimerId = -1;
+    this.settleTimers.after('settle', STOP_SETTLE_MS, (): void => {
       FileLogger.getInstance().logCritical(TAG, `[SETTLE] timeout ${STOP_SETTLE_MS}ms (onStop never came) → settle`);
       this.settleFromStopping('TIMEOUT');
-    }, STOP_SETTLE_MS);
+    });
     FileLogger.getInstance().logCritical(TAG,
       `[STATE] ${from}→STOPPING (pending=${name || 'null'}) ${decision.reason} + settleTimer(${STOP_SETTLE_MS}ms)`);
-  }
-
-  private cancelStopSettleTimer(): void {
-    if (this.stopSettleTimerId !== -1) {
-      clearTimeout(this.stopSettleTimerId);
-      this.stopSettleTimerId = -1;
-    }
   }
 
   /**
@@ -210,23 +184,21 @@ const BG_PROACTIVE_REBUILD = false;
    * 若无action或action未转入SPEAKING，则按语义归位（纯停→IDLE）。
    */
   private settleFromStopping(trigger: string): void {
-    if (this.machineState !== TtsState.STOPPING) {
-      FileLogger.getInstance().logCritical(TAG, `[SETTLE] ignored (state=${this.machineState}, trigger=${trigger})`);
+    if (this.machine.getState() !== TtsState.STOPPING) {
+      FileLogger.getInstance().logCritical(TAG, `[SETTLE] ignored (state=${this.machine.getState()}, trigger=${trigger})`);
       return;
     }
-    this.cancelStopSettleTimer();
-    const action = this.pendingAction;
-    const name = this.pendingActionName;
-    this.pendingAction = null;
-    this.pendingActionName = '';
+    this.settleTimers.cancel('settle');
+    const pending = this.machine.takePending();
+    const action = pending.action;
+    const name = pending.name;
     FileLogger.getInstance().logCritical(TAG, `[SETTLE] trigger=${trigger} → run pendingAction '${name || 'null'}'`);
     // 先归位IDLE；action里的doSpeak会转SPEAKING
-    this.machineState = TtsState.IDLE;
     if (action) { action(); }
-    if (this.machineState === TtsState.IDLE) {
+    if (this.machine.getState() === TtsState.IDLE) {
       FileLogger.getInstance().logCritical(TAG, `[STATE] STOPPING→IDLE (settled, no speak)`);
     } else {
-      FileLogger.getInstance().logCritical(TAG, `[STATE] STOPPING→${this.machineState} (settled → '${name}')`);
+      FileLogger.getInstance().logCritical(TAG, `[STATE] STOPPING→${this.machine.getState()} (settled → '${name}')`);
     }
   }
 
@@ -243,31 +215,27 @@ const BG_PROACTIVE_REBUILD = false;
     this.chunks = r.chunks;
     this.chunkParaMap = r.chunkParaMap;
     // 2026-11-02审计A4：预读队列属于"下一页"，新朗读开始时必须作废，否则页末会消费陈旧页
-    this.nextChunks = []; this.nextChunkParaMap = []; this.nextChunksToken = '';
+    this.preload.clear();
     this.targetChunk = (startChunk > 0 && startChunk < this.chunks.length) ? startChunk : 0;
     this.isListening = true;
-    this.progressEscalation = 0; this.errorRetryCount = 0;
+    this.watchdog.onAdvance(); this.errorRetryCount = 0;
     FileLogger.getInstance().log(TAG, `[speak] isListening=true targetChunk=${this.targetChunk} chunks=${this.chunks.length} len=${text.length}`);
     this.notifyState();
     this.requestStopThen((): void => { this.speakTargetChunk(); }, `speak@${this.targetChunk}`);
   }
 
   preloadNextChunks(text: string): void {
-    if (!text || text.length === 0) { this.clearPreload(); return; }
-    const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
-    this.nextChunks = r.chunks; this.nextChunkParaMap = r.chunkParaMap; this.nextChunksToken = '';
+    this.preload.load(text, '', MAX_CHUNK_LENGTH);
   }
 
   /** 带归属令牌的预读：token=「章:页」，消费时校验（2026-11-02审计A4） */
   preloadNextChunksWithToken(text: string, token: string): void {
-    if (!text || text.length === 0) { this.clearPreload(); return; }
-    const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
-    this.nextChunks = r.chunks; this.nextChunkParaMap = r.chunkParaMap; this.nextChunksToken = token;
+    this.preload.load(text, token, MAX_CHUNK_LENGTH);
   }
 
   /** 作废预读队列（字号提交/页边界变化后调用，防消费旧版式的下一页） */
   clearPreload(): void {
-    this.nextChunks = []; this.nextChunkParaMap = []; this.nextChunksToken = '';
+    this.preload.clear();
   }
 
   /**
@@ -279,22 +247,22 @@ const BG_PROACTIVE_REBUILD = false;
 
   /** 带令牌消费预读队列：token不匹配→拒绝消费并清队列，交回上层走speakChapter读当前页（审计A4） */
   speakPreloadedWithToken(token: string): boolean {
-    if (this.nextChunks.length === 0) { return false; }
-    if (token !== '' && this.nextChunksToken !== '' && token !== this.nextChunksToken) {
+    const taken: PreloadTake = this.preload.take(token);
+    if (taken.status === 'empty') { return false; }
+    if (taken.status === 'mismatch') {
       FileLogger.getInstance().logCritical(TAG,
-        `[speakPreloaded] token mismatch (want=${token} got=${this.nextChunksToken}) → reject & clear`);
-      this.clearPreload();
+        `[speakPreloaded] token mismatch (want=${token}) → reject & clear`);
       return false;
     }
-    this.chunks = this.nextChunks; this.chunkParaMap = this.nextChunkParaMap;
-    this.nextChunks = []; this.nextChunkParaMap = []; this.nextChunksToken = '';
+    this.chunks = taken.chunks; this.chunkParaMap = taken.chunkParaMap;
     this.targetChunk = 0; this.isListening = true;
-    this.progressEscalation = 0; this.errorRetryCount = 0;
+    this.watchdog.onAdvance(); this.errorRetryCount = 0;
     FileLogger.getInstance().log(TAG, `[speakPreloaded] isListening=true targetChunk=0 chunks=${this.chunks.length}`);
     this.notifyState();
     this.requestStopThen((): void => { this.doSpeak(); }, 'speakPreloaded@0');
     return true;
   }
+
 
   splitText(text: string): string[] {
     const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
@@ -318,12 +286,12 @@ const BG_PROACTIVE_REBUILD = false;
         return;
       }
       this.isListening = false;
-      this.machineState = TtsState.IDLE;
+      this.machine.markIdle();
       this.notifyState(); return;
     }
     if (this.targetChunk >= this.chunks.length) {
       this.isListening = false;
-      this.machineState = TtsState.IDLE;
+      this.machine.markIdle();
       this.notifyState(); return;
     }
     this.doSpeak();
@@ -335,24 +303,24 @@ const BG_PROACTIVE_REBUILD = false;
     if (this.targetChunk < 0) { this.targetChunk = 0; } // 哨兵-1归位
     if (!this.engine || this.targetChunk >= this.chunks.length) {
       this.isListening = false;
-      this.machineState = TtsState.IDLE;
+      this.machine.markIdle();
       this.notifyState(); return;
     }
     this.requestId = Date.now().toString() + '-' + this.targetChunk;
     const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId);
-    this.machineState = TtsState.SPEAKING;
-    this.lastChunkChars = this.chunks[this.targetChunk].length;
-    this.lastChunkStartTs = 0; // 起算点等onStart（doSpeak→onStart由startWatchdog兜底）
+    this.machine.markSpeaking();
+    this.watchdog.markChunk(this.chunks[this.targetChunk].length);
+     // 起算点等onStart（doSpeak→onStart由startWatchdog兜底）
     try {
       this.engine.speak(this.chunks[this.targetChunk], params);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e));
-      this.isListening = false; this.machineState = TtsState.IDLE; this.notifyState();
+      this.isListening = false; this.machine.markIdle(); this.notifyState();
     }
     FileLogger.getInstance().log(TAG, `[doSpeak] targetChunk=${this.targetChunk}/${this.chunks.length} reqId=${this.requestId}`);
-    if (!isReread) { this.rebuildCount = 0; } // 新朗读请求 → 重置"每段只重建1次"预算（watchdog重读不重置）
-    this.armStartWatchdog(); // 哑死守护：N秒无onStart → recreateEngine重读（覆盖所有doSpeak入口）
-    this.armProgressWatchdog(); // 推进看门狗：onStart后长时间不推进 → 重读/重建/收尾
+    if (!isReread) { this.watchdog.resetRebuildBudget(); } // 新朗读请求 → 重置"每段只重建1次"预算（watchdog重读不重置）
+    this.watchdog.armStart(this.startWatchdogMs); // 哑死守护：N秒无onStart → recreateEngine重读（覆盖所有doSpeak入口）
+    this.watchdog.armProgress(PROGRESS_CHECK_MS); // 推进看门狗：onStart后长时间不推进 → 重读/重建/收尾
   }
 
   /**
@@ -362,14 +330,14 @@ const BG_PROACTIVE_REBUILD = false;
   onChunkComplete(): void {
     FileLogger.getInstance().log(TAG, `[onChunkComplete] targetChunk=${this.targetChunk}/${this.chunks.length} isListening=${this.isListening}`);
     this.errorRetryCount = 0; // 真推进了 → 错误重试预算与看门狗阶梯都清零
-    this.progressEscalation = 0;
+    this.watchdog.onAdvance();
     this.targetChunk++;
     if (this.isListening && this.targetChunk < this.chunks.length) {
       this.speakTargetChunk(); return;
     }
     if (this.targetChunk >= this.chunks.length) {
       this.isListening = false;
-      this.machineState = TtsState.IDLE;
+      this.machine.markIdle();
       this.notifyState();
       if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
     }
@@ -379,10 +347,10 @@ const BG_PROACTIVE_REBUILD = false;
    * 观测用：算本段"实际播了多久 vs 按字数预期多久"。
    * 只用于日志取证（后台回来是否被误报为完成），不参与任何决策。
    */
-  private describeProgress(reqId: string): string {
+  private buildProgressLine(reqId: string): string {
     const txt = (this.targetChunk >= 0 && this.targetChunk < this.chunks.length) ? this.chunks[this.targetChunk] : '';
-    const elapsed = this.lastChunkStartTs > 0 ? (Date.now() - this.lastChunkStartTs) : -1;
-    const r: ProgressReport = describeProgressPure({ reqId: reqId, chunk: this.targetChunk,
+    const elapsed = this.watchdog.elapsedMs();
+    const r: ProgressReport = describeProgress({ reqId: reqId, chunk: this.targetChunk,
       totalChunks: this.chunks.length, chars: txt.length, elapsedMs: elapsed, speed: this.speed });
     return `${r.line} head="${txt.substring(0, 16).replace(/\s+/g, '')}"`;
   }
@@ -390,15 +358,12 @@ const BG_PROACTIVE_REBUILD = false;
   private createListener(): textToSpeech.SpeakListener {
     const host = new ListenerHost();
     host.fRequestId = (): string => this.requestId;
-    host.fState = (): TtsState => this.machineState;
+    host.fState = (): TtsState => this.machine.getState();
     host.fIsListening = (): boolean => this.isListening;
     host.fTargetChunk = (): number => this.targetChunk;
     host.fTotalChunks = (): number => this.chunks.length;
-    host.fDescribe = (reqId: string): string => this.describeProgress(reqId);
-    host.fStartArrived = (): void => {
-      this.disarmStartWatchdog();          // 引擎真活信号到达 → 撤哑死守护
-      this.lastChunkStartTs = Date.now();  // 推进看门狗起算点
-    };
+    host.fDescribe = (reqId: string): string => this.buildProgressLine(reqId);
+    host.fStartArrived = (): void => { this.watchdog.markStart(); };
     host.fNotify = (): void => this.notifyState();
     host.fAdvance = (reqId: string): void => {
       FileLogger.getInstance().logEvent('EV', 'advance', '', 'SYSTEM', 'advance',
@@ -436,10 +401,10 @@ const BG_PROACTIVE_REBUILD = false;
   pause(): void {
     const stack = new Error().stack || '';
     const caller = stack.split('\n').slice(1, 4).map((s: string) => s.trim()).join(' | ');
-    FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller} isListening=${this.isListening} state=${this.machineState}`);
+    FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller} isListening=${this.isListening} state=${this.machine.getState()}`);
     this.isListening = false;
-    this.disarmStartWatchdog(); // 用户不想听了 → 撤除哑死守护（无僵尸定时器）
-    this.disarmProgressWatchdog(); // 同理：暂停后不再判推进
+    this.watchdog.disarmStart(); // 用户不想听了 → 撤除哑死守护（无僵尸定时器）
+    this.watchdog.disarmProgress(); // 同理：暂停后不再判推进
     this.notifyState();
     this.requestStopThen(null, 'pause');
     FileLogger.getInstance().log(TAG, `[pause] isListening=false`);
@@ -450,7 +415,7 @@ const BG_PROACTIVE_REBUILD = false;
    * 余波在STOPPING窗口被吸收，后续flipToPage/speak的pendingAction在新窗口执行。
    */
   stopOnly(): void {
-    FileLogger.getInstance().log(TAG, `[stopOnly] isListening=${this.isListening} state=${this.machineState} targetChunk=${this.targetChunk}`);
+    FileLogger.getInstance().log(TAG, `[stopOnly] isListening=${this.isListening} state=${this.machine.getState()} targetChunk=${this.targetChunk}`);
     this.requestStopThen(null, 'stopOnly');
   }
 
@@ -465,14 +430,12 @@ const BG_PROACTIVE_REBUILD = false;
     const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
     this.chunks = r.chunks;
     this.chunkParaMap = r.chunkParaMap;
-    this.nextChunks = [];
-    this.nextChunkParaMap = [];
-    this.nextChunksToken = '';
+    this.preload.clear();
     this.targetChunk = 0;
     this.isListening = true;
-    this.progressEscalation = 0; this.errorRetryCount = 0;
+    this.watchdog.onAdvance(); this.errorRetryCount = 0;
     this.notifyState();
-    FileLogger.getInstance().log(TAG, `[flipToPage] chunks=${this.chunks.length} state=${this.machineState} → settle protocol → read chunk 0 once`);
+    FileLogger.getInstance().log(TAG, `[flipToPage] chunks=${this.chunks.length} state=${this.machine.getState()} → settle protocol → read chunk 0 once`);
     this.requestStopThen((): void => { this.speakTargetChunk(); }, 'flipToPage@0');
   }
 
@@ -485,14 +448,14 @@ const BG_PROACTIVE_REBUILD = false;
     if (!this.engine || this.targetChunk >= this.chunks.length) {
       // 2026-11-02审计A8：早退前绝不能留 isListening=true 的假播态（否则播控显示播放、实际无声无调度）
       this.isListening = false;
-      this.machineState = TtsState.IDLE;
+      this.machine.markIdle();
       this.notifyState();
       FileLogger.getInstance().logCritical(TAG, `[resume] nothing to read (engine=${this.engine ? 'ok' : 'null'} chunk=${this.targetChunk}/${this.chunks.length}) → stay paused`);
       return;
     }
     this.isListening = true;
     this.notifyState();
-    FileLogger.getInstance().log(TAG, `[resume] isListening=true targetChunk=${this.targetChunk} state=${this.machineState}`);
+    FileLogger.getInstance().log(TAG, `[resume] isListening=true targetChunk=${this.targetChunk} state=${this.machine.getState()}`);
     this.requestStopThen((): void => { this.speakTargetChunk(); }, `resume@${this.targetChunk}`);
   }
 
@@ -527,7 +490,7 @@ const BG_PROACTIVE_REBUILD = false;
    * 唯一调用点是 checkProgress()；旧的"回前台健康检查"路径已删（20号），故不再对外暴露。
    */
   private rereadCurrentChunk(): void {
-    FileLogger.getInstance().logCritical(TAG, `[rereadCurrentChunk] state=${this.machineState} targetChunk=${this.targetChunk}`);
+    FileLogger.getInstance().logCritical(TAG, `[rereadCurrentChunk] state=${this.machine.getState()} targetChunk=${this.targetChunk}`);
     this.requestStopThen((): void => { this.speakTargetChunk(); }, `reread@${this.targetChunk}`);
   }
 
@@ -548,7 +511,7 @@ const BG_PROACTIVE_REBUILD = false;
     this.rebuilding = false;
 
     if (!this.isListening) {
-      this.machineState = TtsState.IDLE;
+      this.machine.markIdle();
       this.notifyState();
       FileLogger.getInstance().log(TAG, `[${reason}] user stopped during rebuild — stay IDLE`);
       return 'aborted';
@@ -583,7 +546,7 @@ const BG_PROACTIVE_REBUILD = false;
       // 新策略：不动引擎，让系统 TTS 继续播（切后台不该有静默空档）
       this.bgSuspended = true;
       FileLogger.getInstance().logCritical(TAG,
-        `[onAppBackground] keep engine (no rebuild) listening=${this.isCurrentlyListening()} chunk=${this.targetChunk}/${this.chunks.length} state=${this.machineState}`);
+        `[onAppBackground] keep engine (no rebuild) listening=${this.isCurrentlyListening()} chunk=${this.targetChunk}/${this.chunks.length} state=${this.machine.getState()}`);
       return;
     }
     if (!this.isCurrentlyListening()) {
@@ -597,7 +560,7 @@ const BG_PROACTIVE_REBUILD = false;
     FileLogger.getInstance().logCritical(TAG, `[onAppBackground] listening — destroy & rebuild engine, reread chunk=${chunkBefore}`);
     FileLogger.getInstance().logEvent('EV', 'onBackground_snapshot', '', 'LIFECYCLE', 'onBackground',
       `isListening=true chunk=${this.getCurrentChunk()}/${this.getTotalChunks()}`);
-    this.disarmStartWatchdog(); // 撤掉旧引擎speak挂着的哑死定时器, 防重建窗口内双重建竞态; 重读的doSpeak会重新武装
+    this.watchdog.disarmStart(); // 撤掉旧引擎speak挂着的哑死定时器, 防重建窗口内双重建竞态; 重读的doSpeak会重新武装
     const tRebuild0: number = Date.now();
     const r: string = await this.rebuildThenReread('onAppBackground', false);
     FileLogger.getInstance().logCritical(TAG,
@@ -605,7 +568,7 @@ const BG_PROACTIVE_REBUILD = false;
     if (r === 'failed') {
       FileLogger.getInstance().logCritical(TAG, `[onAppBackground] rebuild FAILED — give up auto recovery`);
       this.isListening = false;
-      this.machineState = TtsState.IDLE;
+      this.machine.markIdle();
       this.notifyState();
       return;
     }
@@ -620,10 +583,10 @@ const BG_PROACTIVE_REBUILD = false;
     const wasBg: boolean = this.bgSuspended;
     this.bgSuspended = false;
     FileLogger.getInstance().log(TAG,
-      `[onAppForeground] wasBg=${wasBg} listening=${this.isListening} state=${this.machineState} chunk=${this.targetChunk}/${this.chunks.length}`);
+      `[onAppForeground] wasBg=${wasBg} listening=${this.isListening} state=${this.machine.getState()} chunk=${this.targetChunk}/${this.chunks.length}`);
     if (!wasBg) { return; }
     if (!this.isListening || this.chunks.length === 0) { return; }
-    if (this.machineState === TtsState.SPEAKING) { return; } // 还在播，不打扰
+    if (this.machine.getState() === TtsState.SPEAKING) { return; } // 还在播，不打扰
     this.rereadCurrentChunk();
   }
 
@@ -635,44 +598,7 @@ const BG_PROACTIVE_REBUILD = false;
    * 覆盖所有doSpeak入口（speak/advance/rereadCurrentChunk 续读）：
    * arm在doSpeak尾部、disarm在onStart头部，自然全覆盖。独立旁路，不碰3状态机。
    */
-  private armStartWatchdog(): void {
-    this.disarmStartWatchdog();
-    this.startWatchdogTimerId = setTimeout(() => { this.onStartWatchdogFired(); }, this.startWatchdogMs);
-  }
-
-  private disarmStartWatchdog(): void {
-    if (this.startWatchdogTimerId !== -1) {
-      clearTimeout(this.startWatchdogTimerId);
-      this.startWatchdogTimerId = -1;
-    }
-  }
-
   /** watchdog到点仍无onStart → 重建引擎1次并重读当前段；重建后仍哑则放弃自动恢复。 */
-  private async onStartWatchdogFired(): Promise<void> {
-    this.startWatchdogTimerId = -1;
-    if (!this.isListening || this.machineState !== TtsState.SPEAKING) {
-      FileLogger.getInstance().log(TAG, `[startWatchdog] fired but state=${this.machineState} isListening=${this.isListening} — ignore`);
-      return;
-    }
-    if (this.rebuildCount >= 1) {
-      // 重建后重读又无onStart → 放弃自动恢复（防死循环重建）；引擎保留，用户手动点播放再试
-      this.isListening = false;
-      this.machineState = TtsState.IDLE;
-      this.notifyState();
-      FileLogger.getInstance().logCritical(TAG, `[startWatchdog] no onStart after rebuild — give up auto recovery (chunk=${this.targetChunk})`);
-      return;
-    }
-    this.rebuildCount++;
-    FileLogger.getInstance().logCritical(TAG, `[startWatchdog] no onStart in ${this.startWatchdogMs}ms — engine is mute → recreateEngine (chunk=${this.targetChunk})`);
-    const r: string = await this.rebuildThenReread('startWatchdog', true);
-    if (r === 'failed') {
-      FileLogger.getInstance().logCritical(TAG, `[startWatchdog] recreateEngine FAILED — give up`);
-      this.isListening = false;
-      this.machineState = TtsState.IDLE;
-      this.notifyState();
-    }
-  }
-
   /**
    * 推进看门狗（2026-11-02审计B1）：现有 startWatchdog 只覆盖 doSpeak→onStart 的空窗，
    * 而 14 号事故实锤的失效形态是「onStart 之后死寂」——那一刻它已经撤防了。
@@ -683,45 +609,7 @@ const BG_PROACTIVE_REBUILD = false;
     return new Promise<void>((resolve: () => void) => { setTimeout(() => { resolve(); }, ms); });
   }
 
-  private armProgressWatchdog(): void {
-    if (this.progressTimerId !== -1) { return; }
-    this.progressTimerId = setInterval(() => { this.checkProgress(); }, PROGRESS_CHECK_MS) as number;
-  }
-
-  private disarmProgressWatchdog(): void {
-    if (this.progressTimerId !== -1) { clearInterval(this.progressTimerId); this.progressTimerId = -1; }
-  }
-
   /** 时长预算 = 字数 × 每字毫秒 ÷ 语速 × 2（安全系数）；下限 60s，保证慢速/长段不被误杀 */
-  private progressBudgetMs(): number {
-    return progressBudgetMsPure(this.lastChunkChars, this.speed);
-  }
-
-  private checkProgress(): void {
-    if (this.rebuilding || !this.isListening || this.machineState !== TtsState.SPEAKING) { return; }
-    if (this.lastChunkStartTs <= 0) { return; } // 还没 onStart：这一段归 startWatchdog 管
-    const elapsed: number = Date.now() - this.lastChunkStartTs;
-    const budget: number = this.progressBudgetMs();
-    if (elapsed <= budget) { return; }
-    this.progressEscalation++;
-    FileLogger.getInstance().logCritical(TAG,
-      `[progressWatchdog] no advance in ${elapsed}ms (budget=${Math.round(budget)}ms) chunk=${this.targetChunk}/${this.chunks.length} esc=${this.progressEscalation}`);
-    if (this.progressEscalation === 1) {
-      this.lastChunkStartTs = 0; // 重读会重新 onStart，起算点重来
-      this.rereadCurrentChunk();
-      return;
-    }
-    if (this.progressEscalation === 2) {
-      this.lastChunkStartTs = 0;
-      this.recreateForStall();
-      return;
-    }
-    // 三级仍不推进：放弃自动恢复，交给上层收尾（绝不留"系统在播/用户无声"的假活）
-    FileLogger.getInstance().logCritical(TAG, `[progressWatchdog] give up auto recovery chunk=${this.targetChunk}/${this.chunks.length}`);
-    this.pause();
-    if (this.abortCallback) { this.abortCallback('朗读长时间无推进'); }
-  }
-
   private async recreateForStall(): Promise<void> {
     if (this.rebuilding) { return; }
     const r: string = await this.rebuildThenReread('progressWatchdog', false);
@@ -729,6 +617,35 @@ const BG_PROACTIVE_REBUILD = false;
       this.pause();
       if (this.abortCallback) { this.abortCallback('引擎重建失败'); }
     }
+  }
+
+  isRebuildingNow(): boolean { return this.rebuilding; }
+
+  onStartTimeout(): void {
+    this.rebuildThenReread('startWatchdog', true).then((r: string): void => {
+      if (r === 'failed') {
+        FileLogger.getInstance().logCritical(TAG, `[startWatchdog] recreateEngine FAILED → give up`);
+        this.isListening = false;
+        this.machine.markIdle();
+        this.notifyState();
+      }
+    });
+  }
+
+  onStartGiveUp(): void {
+    this.isListening = false;
+    this.machine.markIdle();
+    this.notifyState();
+  }
+
+  onProgressStall(escalation: number): void {
+    if (escalation === 1) { this.rereadCurrentChunk(); return; }
+    this.recreateForStall();
+  }
+
+  onProgressGiveUp(): void {
+    this.pause();
+    if (this.abortCallback) { this.abortCallback('朗读超时已放弃推进'); }
   }
 
   getSpeed(): number { return this.speed; }
@@ -739,24 +656,23 @@ const BG_PROACTIVE_REBUILD = false;
   isCurrentlyListening(): boolean { return this.isListening; }
 
   clear(): void {
-    if (this.chunks.length === 0 && this.targetChunk === 0 && !this.isListening && this.requestId === '' && this.machineState === TtsState.IDLE) return;
-    FileLogger.getInstance().log(TAG, `[clear] chunks=${this.chunks.length} targetChunk=${this.targetChunk} isListening=${this.isListening} state=${this.machineState}`);
-    const from: TtsState = this.machineState;
-    this.disarmStartWatchdog();
-    this.disarmProgressWatchdog();
-    this.rebuildCount = 0;
+    if (this.chunks.length === 0 && this.targetChunk === 0 && !this.isListening && this.requestId === '' && this.machine.getState() === TtsState.IDLE) return;
+    FileLogger.getInstance().log(TAG, `[clear] chunks=${this.chunks.length} targetChunk=${this.targetChunk} isListening=${this.isListening} state=${this.machine.getState()}`);
+    const from: TtsState = this.machine.getState();
+    this.watchdog.disarmStart();
+    this.watchdog.disarmProgress();
+    this.watchdog.resetRebuildBudget();
     this.isWatchdogReread = false;
-    this.progressEscalation = 0;
+    this.watchdog.onAdvance();
     this.errorRetryCount = 0;
-    this.pendingAction = null;
-    this.pendingActionName = '';
+    // clear 保留 STOPPING 窗口，但必须清空 pending，避免停稳后误读已清空的数据
+    this.machine.neutralizePending();
     this.pendingText = '';
     this.pendingStartChunk = 0;
-    this.chunks = []; this.chunkParaMap = []; this.nextChunks = []; this.nextChunkParaMap = [];
-    this.nextChunksToken = '';
+    this.chunks = []; this.chunkParaMap = []; this.preload.clear();
     this.targetChunk = 0; this.isListening = false;
     this.requestId = '';
-    this.lastChunkStartTs = 0;
+    
     // 2026-11-02审计A2：clear 不再硬切 IDLE——STOPPING 的300ms余波窗口必须保留。
     // 否则 pause()+clear()+speak() 会在几毫秒内建立新 SPEAKING，旧请求迟到的 onComplete
     // 被当成新请求读完 → 新页第1段被跳过，或旧 onStop 判 replay 让第1段读两遍（审计B1）。
@@ -769,19 +685,17 @@ const BG_PROACTIVE_REBUILD = false;
       this.requestStopThen(null, 'clear');
       return;
     }
-    this.cancelStopSettleTimer();
-    this.machineState = TtsState.IDLE;
+    this.settleTimers.cancel('settle');
+    this.machine.markIdle();
     FileLogger.getInstance().logCritical(TAG, `[STATE] clear → IDLE`);
   }
 
   shutdown(): void {
     FileLogger.getInstance().logCritical(TAG, 'shutdown: engine shutting down');
-    this.cancelStopSettleTimer();
-    this.disarmStartWatchdog();
-    this.disarmProgressWatchdog();
-    this.lastChunkStartTs = 0;
-    this.pendingAction = null;
-    this.pendingActionName = '';
+    this.settleTimers.cancel('settle');
+    this.watchdog.disarmStart();
+    this.watchdog.disarmProgress();
+    
     if (this.engine) {
       try { this.engine.shutdown(); } catch (e) { hilog.error(DOMAIN, TAG, 'shutdown failed: %s', String(e)); }
       this.engine = null;
@@ -789,8 +703,8 @@ const BG_PROACTIVE_REBUILD = false;
     }
     this.isListening = false; this.chunks = [];
     this.targetChunk = 0; this.chunkParaMap = [];
-    this.nextChunks = []; this.nextChunkParaMap = [];
+    this.preload.clear();
     this.requestId = '';
-    this.machineState = TtsState.IDLE;
+    this.machine.reset();
   }
 }

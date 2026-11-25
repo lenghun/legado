@@ -100,7 +100,8 @@ export function runCacheTests(results: TestResult[]): void {
   const chItem: Record<string, string> = { 'name': 'ch1', 'url': '/u1' };
   cache.putChapterList('testBookKey', JSON.stringify([chItem]));
   const tocCached = cache.getChapterList('testBookKey');
-  results.push(check('put+getChapterList', tocCached !== null && JSON.parse(tocCached)[0].name === 'ch1', `cached=${tocCached !== null}`));
+  const tocRaw = JSON.parse(tocCached) as Record<string, string>[];
+  results.push(check('put+getChapterList', tocCached !== null && tocRaw[0].name === 'ch1', `cached=${tocCached !== null}`));
   cache.putChapterContent('https://test.com/ch_lru_test', 'lru_content');
   results.push(check('Cache LRU hit/miss', cache.getChapterContent('https://test.com/ch_lru_test') === 'lru_content' && cache.getChapterContent('https://test.com/ch_nonexistent') === null, `hit=lru_content miss=null`));
   cache.clearAll();

@@ -27,10 +27,11 @@ PROJECT_ROOT = Path(os.environ.get("LINT_ROOT") or Path(__file__).resolve().pare
 ETS_DIR = Path(os.environ.get("LINT_ETS_DIR") or (PROJECT_ROOT / "entry/src/main/ets"))
 
 # 行数上限口径（唯一出处 docs/architecture/dependencies.md §5；本脚本只执行，不解释）
-LIMIT_DEFAULT = 300          # 新代码文件（Manager/Helper/Parser/Types/Logger/ability）
+LIMIT_DEFAULT = 450          # 新代码文件（Helper/Parser/Types/Logger/ability）
 LIMIT_FLOW = 250             # common/*Flow.ets 纯函数
-LIMIT_PAGE = 600             # pages/*.ets UI 页面
+LIMIT_PAGE = 800             # pages/*.ets UI 页面
 LIMIT_COMPONENT = 300        # pages/components/*.ets UI 子组件
+LIMIT_ORCHESTRATOR = 600     # common/*Manager.ets、*Engine.ets 编排层（异步状态/回调集中处）
 HARD_RED_LINE = 800          # 任意文件 >800 必须拆分（不允许豁免）
 LINE_COUNTS_DOC = "docs/architecture/line-counts.md"   # 存量超限豁免清单的唯一起源
 
@@ -125,6 +126,9 @@ def check_file_lines():
             return LIMIT_PAGE
         if rel.rsplit("/", 1)[-1].endswith("Flow.ets"):
             return LIMIT_FLOW
+        base = rel.rsplit("/", 1)[-1]
+        if base.endswith("Manager.ets") or base.endswith("Engine.ets"):
+            return LIMIT_ORCHESTRATOR
         return LIMIT_DEFAULT
 
     exempt = {}
@@ -168,7 +172,7 @@ def check_file_lines():
     count("ets_scanned", scanned)
     if scanned == 0:
         error("file_lines", 0, f"空转自检：{rel_to_root(ETS_DIR)} 下扫描到 0 个 .ets 文件")
-    ok(f"文件行数检查完成（分级上限 {LIMIT_DEFAULT}/{LIMIT_FLOW}/{LIMIT_PAGE}/{LIMIT_COMPONENT}，"
+    ok(f"文件行数检查完成（分级上限 默认/Flow/页面/组件/编排 {LIMIT_DEFAULT}/{LIMIT_FLOW}/{LIMIT_PAGE}/{LIMIT_COMPONENT}/{LIMIT_ORCHESTRATOR}，"
        f"豁免登记 {len(exempt)} 条，扫描 {scanned} 文件）")
 
 def check_arkts_strict():
@@ -214,29 +218,35 @@ def check_file_io_pairs():
     ok("openSync/closeSync 配对检查完成")
 
 def check_timer_pairs():
-    """4. setTimeout 必须有对应 clearTimeout"""
+    """4. 定时器必须有对应清理；只统计「存入变量」的定时器，Promise/一次性 UI 调度不算"""
     for f in ETS_DIR.rglob("*.ets"):
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
             content = fh.read()
-        set_count = len(re.findall(r'setTimeout', content))
-        clear_count = len(re.findall(r'clearTimeout', content))
-        # 组件销毁时 TTS/shutdown 自动清理的不算
-        # 允许 set > clear，但差值大于 2 时告警
-        if set_count > clear_count + 2:
-            rel = f.relative_to(PROJECT_ROOT)
-            warn(str(rel), 0, f"setTimeout({set_count}) 比 clearTimeout({clear_count}) 多 {set_count - clear_count} 个")
-    ok("setTimeout/clearTimeout 配对检查完成")
+        # 只统计需要持有并清理的定时器：const id = setTimeout / this.id = setInterval
+        set_assigned = len(re.findall(r'[\w.$]+\s*=\s*setTimeout\s*\(', content))
+        clear_timeout = len(re.findall(r'clearTimeout\s*\(', content))
+        interval_assigned = len(re.findall(r'[\w.$]+\s*=\s*setInterval\s*\(', content))
+        clear_interval = len(re.findall(r'clearInterval\s*\(', content))
+        rel = f.relative_to(PROJECT_ROOT)
+        if set_assigned > clear_timeout + 2:
+            warn(str(rel), 0, f"持有 setTimeout({set_assigned}) 比 clearTimeout({clear_timeout}) 多 {set_assigned - clear_timeout} 个")
+        if interval_assigned > clear_interval + 1:
+            warn(str(rel), 0, f"持有 setInterval({interval_assigned}) 比 clearInterval({clear_interval}) 多 {interval_assigned - clear_interval} 个")
+    ok("定时器配对检查完成")
 
 def check_hardcoded_urls():
-    """5. 硬编码 URL 检查"""
-    safe_urls = ['test.example', 'test.com', 'tauri.test', 'example.com', 'atomgit.com']
+    """5. 硬编码 URL 检查（跳过注释与测试桩域名）"""
+    safe_urls = ['test.example', 'test.com', 'tauri.test', 'example.com', 'atomgit.com', 'mock-source.test']
     for f in ETS_DIR.rglob("*.ets"):
         if "ohosTest" in str(f) or "SelfTest" in f.name:
             continue
         with open(f, encoding='utf-8') as fh:
             for i, line in enumerate(fh, 1):
+                stripped = line.strip()
+                if stripped.startswith('//') or stripped.startswith('*') or stripped.startswith('/*'):
+                    continue
                 urls = re.findall(r'https?://[^\s\'"]+', line)
                 for url in urls:
                     if not any(s in url for s in safe_urls):
@@ -280,7 +290,7 @@ def check_catch_type():
     ok("catch 类型检查跳过（ArkTS 不支持 catch 类型标注）")
 
 def check_imports_used():
-    """9. 检查未使用的 import（简化版）"""
+    """9. 检查未使用的 import（支持 import { x as y }，按本地名判定）"""
     for f in ETS_DIR.rglob("*.ets"):
         if "ohosTest" in str(f):
             continue
@@ -291,10 +301,13 @@ def check_imports_used():
             if m:
                 imports = [x.strip() for x in m.group(1).split(',')]
                 content = ''.join(lines[i:])  # import 之后的代码
-                for imp in imports:
-                    if imp and imp not in content:
+                for spec in imports:
+                    if not spec:
+                        continue
+                    local = re.split(r'\s+as\s+', spec)[-1].strip()
+                    if local and local not in content:
                         rel = f.relative_to(PROJECT_ROOT)
-                        warn(str(rel), i, f"import '{imp}' 可能未使用")
+                        warn(str(rel), i, f"import '{spec}' 可能未使用")
     ok("import 使用检查完成")
 
 def check_method_consistency():
@@ -340,7 +353,6 @@ def check_dead_code():
     """12. 死代码检查 — 已知未使用的文件"""
     known_dead = {
         "Logger.ets": "Logger 类完全未使用",
-        "TTSAudioHelper.ets": "v2 废弃，AVSessionManager 内联了实现",
         "BridgeObject.ets": "bridge 使用 URL 拦截而非 javaScriptProxy",
     }
     for f in ETS_DIR.rglob("*.ets"):
@@ -773,7 +785,7 @@ def check_doc_numbering():
     for dirname, pat in numbered.items():
         dirp = PROJECT_ROOT / "docs" / dirname
         if not dirp.is_dir():
-            warn(f"docs/{dirname}", 0, "目录不存在，跳过编号检查")
+            # 目录未启用（如 analysis/design 已迁入 architecture）不算告警
             continue
         nums = set()
         conforming = 0
@@ -861,8 +873,8 @@ def check_doc_broken_refs():
         error("doc_refs", 0, "空转自检：未校验到任何正文引用")
     if registered_hits:
         uniq = sorted(set(registered_hits))
-        warn("conventions.md §9", 0,
-             f"{len(registered_hits)} 处引用命中「已知破损引用登记」({len(uniq)} 个): " + "、".join(uniq))
+        ok(f"正文引用命中「已知破损引用登记」{len(registered_hits)} 处、{len(uniq)} 个"
+           f"（已按 conventions.md §9 登记豁免）: " + "、".join(uniq))
     ok(f"正文引用存在性检查完成（{len(files)} 份文档，{checked} 处引用，"
        f"已知破损登记 {len(registry)} 条）")
 

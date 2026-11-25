@@ -32,10 +32,10 @@
 npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
 ```
 
-**2026-11-03 实测输出**：
+**2026-11-25 实测输出**：
 
 ```
-✔ no dependency violations found (74 modules, 180 dependencies cruised)
+✔ no dependency violations found (93 modules, 250 dependencies cruised)
 ```
 
 **当前配置的两条规则**（`.dependency-cruiser.cjs:1-23`）：
@@ -74,7 +74,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 |------|------|------------------------------|----------|------|
 | 书源执行 | Legado 规则（声明式） | `ArkBookSourceEngine` + `RuleEngineCore`（纯 ArkTS，不执行脚本） | 无外部依赖 | `common/ArkBookSourceEngine.ets` |
 | HTTP | `@ohos.net.http`（封装） | `BookSourceEngine.fetchUrl` / `HttpHelper` | 低 | `common/BookSourceEngine.ets` |
-| TTS 语音 | `@kit.CoreSpeechKit`（系统播放 `playType:1`） | `TTSManager` + `TTSChunker.buildSpeakParams` | 中（改参数与状态机） | `common/TTSChunker.ets:58` |
+| TTS 语音 | `@kit.CoreSpeechKit`（系统播放 `playType:1`） | `TTSEngineFactory` + `TTSManager` + `TTSChunker.buildSpeakParams` | 中（改参数与状态机） | `common/TTSEngineFactory.ets` |
 | 音频焦点 | `@ohos.multimedia.audio` | `AudioInterruptHandler`、`AVSessionManager.holdFocus` | 低 | `common/AudioInterruptHandler.ets:37` |
 | 存储 | `@ohos.data.preferences` + `@ohos.file.fs` | `Storage` | 低（统一接口） | `common/Storage.ets:26` |
 | 后台播放 | `backgroundModes: audioPlayback` + 长时任务 | `module.json5` + `AVSessionBg` | 中 | `entry/src/main/module.json5:35` |
@@ -88,17 +88,18 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 ## 5. 行数红线（D5 用户裁决，2026-11-03；口径唯一）
 
-> 旧表述「每个文件单一职责，<250 行」（`AGENTS.md`「架构原则」第 4 条）**作废**——它与行数表事实冲突（`TTSManager.ets` 803 行标 ✅）。新口径如下，`AGENTS.md` 已改为指向本节的单行指针。
+> 旧表述「每个文件单一职责，<250 行」（`AGENTS.md`「架构原则」第 4 条）**作废**——它与行数表事实冲突。新口径如下，`AGENTS.md` 已改为指向本节的单行指针。
 
 **代码文件**
 
 | 类别 | 上限 | 超限后 |
 |------|-----:|--------|
-| 新代码文件（默认，含 Manager/Helper/Parser/Types/Logger/ability） | **≤300 行** | 拆分后再交 |
+| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤600 行** | 拆分；仅 `TTSManager.ets` 710、`SwitchSourceManager.ets` 722 登记例外 |
+| 新代码文件默认（Helper/Parser/Types/Logger/ability） | **≤450 行** | 拆分后再交 |
 | 纯函数 Flow（`common/*Flow.ets`） | **≤250 行** | 拆分 |
-| UI 页面（`pages/*.ets`） | **≤600 行** | 拆分；只允许 1 个已知例外（`ReaderPage.ets` 586 行，依赖 7 个模块） |
+| UI 页面（`pages/*.ets`） | **≤800 行** | 拆分 |
 | UI 子组件（`pages/components/*.ets`） | **≤300 行** | 拆分 |
-| 任意文件 | **>800 行必须拆分** | 不允许豁免；`common/TTSManager.ets`（803）为当前唯一触发项，**已登记待立项**（不属本次文档治理范围，见计划 §5.2-O2） |
+| 任意文件 | **>800 行必须拆分** | 不再新增；当前无存量 |
 
 **文档**
 

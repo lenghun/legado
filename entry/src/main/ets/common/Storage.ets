@@ -99,12 +99,18 @@ export class Storage {
   putFile(filename: string, data: string): void {
     if (!this.ctx || filename.includes('..') || filename.includes('/')) return;
     const path = this.ctx.filesDir + '/' + filename;
+    const tmpPath = path + '.tmp';
     let fd: fileIo.File | null = null;
     try {
-      fd = fileIo.openSync(path, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+      fd = fileIo.openSync(tmpPath, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
       fileIo.writeSync(fd.fd, data);
+      fileIo.fsyncSync(fd.fd);
+      fileIo.closeSync(fd);
+      fd = null;
+      fileIo.renameSync(tmpPath, path);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'putFile failed: %s', String(e));
+      try { fileIo.unlinkSync(tmpPath); } catch (ignored) { /* 首次写入失败时临时文件可能不存在 */ }
     } finally {
       if (fd) { try { fileIo.closeSync(fd); } catch (e) { hilog.error(DOMAIN, TAG, 'closeSync failed: %s', String(e)); } }
     }
@@ -120,9 +126,9 @@ export class Storage {
       const stat = fileIo.statSync(path);
       if (stat.size === 0) { return defaultVal; }
       const buf = new ArrayBuffer(stat.size);
-      fileIo.readSync(fd.fd, buf);
+      const readLen = fileIo.readSync(fd.fd, buf);
       const decoder = util.TextDecoder.create('utf-8');
-      return decoder.decodeWithStream(new Uint8Array(buf));
+      return decoder.decodeWithStream(new Uint8Array(buf.slice(0, readLen)));
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'getFile failed: %s', String(e));
       return defaultVal;

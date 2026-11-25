@@ -5,7 +5,8 @@ import { TTSManager } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { audio } from '@kit.AudioKit';
 import { FileLogger } from './FileLogger';
-import { startBackground as startBg, stopBackground, BgStateHolder, registerSuspendListener } from './AVSessionBg';
+import { TimerRegistry } from './TimerRegistry';
+import { startBackground, stopBackground, BgStateHolder, registerSuspendListener } from './AVSessionBg';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
 import { AudioInterruptHandler } from './AudioInterruptHandler';
 import { window } from '@kit.ArkUI';
@@ -13,6 +14,7 @@ import { slimMemory } from './MemorySlimmer';
 import { formatMemDetailLine, formatMemVMLine, buildMemLimitReport, formatCpuLine,
   NativeMemSnapshot, VMMemSnapshot, MemLimitSnapshot } from './MemWatermark';
 import { keepaliveHalfPeriod, KEEPALIVE_TONE_HZ, shouldReleaseBackgroundTask } from './MaintenanceFlow';
+import { shouldReuseFocusRenderer } from './AVSessionFlow';
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -22,6 +24,7 @@ export class AVSessionManager {
   private session: avSession.AVSession | null = null;
   private tts: TTSManager = TTSManager.getInstance();
   private context: common.UIAbilityContext | null = null;
+  private timers: TimerRegistry = new TimerRegistry();
   private isBgRunning: boolean = false;
   private focusRenderer: audio.AudioRenderer | null = null;
   private silenceWriter: ((data: ArrayBuffer) => void) | null = null;
@@ -30,11 +33,8 @@ export class AVSessionManager {
   private chapterPrevCallback: (() => void) | null = null;
   private static readonly SILENCE_BUFFER_SIZE: number = 4096;
   private silenceBuffer: ArrayBuffer = new ArrayBuffer(AVSessionManager.SILENCE_BUFFER_SIZE);
-  private heartbeatTimerId: number = -1;
   private static readonly HEARTBEAT_INTERVAL_MS: number = 15000;
-  private memMonitorTimerId: number = -1;
   private static readonly MEM_MONITOR_INTERVAL_MS: number = 15000;
-  private bgReleaseTimerId: number = -1; // 暂停空闲释放长时任务的定时器（审计C5）
   private pausedAt: number = 0; // 进入暂停态的时间戳：定时器可能延迟触发，用它算真实空闲时长
   private static readonly BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000;
 
@@ -171,6 +171,12 @@ export class AVSessionManager {
   private async holdFocus(hold: boolean): Promise<void> {
     try {
       if (hold) {
+        // 已持有时 re-assert 音量即可：重复 on('writeData') 会在连续听书时累积回调
+        if (shouldReuseFocusRenderer(hold, this.focusRenderer !== null, this.silenceWriter !== null)) {
+          this.activateFocusRendererAudible();
+          FileLogger.getInstance().log(TAG, 'holdFocus ON (already held, skip re-register)');
+          return;
+        }
         if (!this.focusRenderer) {
           const r = await audio.createAudioRenderer({ streamInfo: { samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_44100, channels: audio.AudioChannel.CHANNEL_1, sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE, encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW }, rendererInfo: { usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK, rendererFlags: 0 } });
           this.focusRenderer = r;
@@ -254,7 +260,7 @@ export class AVSessionManager {
       await this.session.setAVPlaybackState(state);
       if (isPlaying) {
         const bgHolder: BgStateHolder = { isBgRunning: this.isBgRunning, context: this.context };
-        this.isBgRunning = await startBg(bgHolder);
+        this.isBgRunning = await startBackground(bgHolder);
         if (!this.isBgRunning) {
           hilog.error(DOMAIN, TAG, 'startBackground failed — rolling back to PAUSE');
           FileLogger.getInstance().logCritical(TAG, `setPlaying: startBackground failed — PAUSE rollback (see AVSessionBg for err.code)`);
@@ -308,9 +314,8 @@ export class AVSessionManager {
    */
   private scheduleBgRelease(): void {
     this.cancelBgRelease();
-    this.bgReleaseTimerId = setTimeout(() => {
-      this.bgReleaseTimerId = -1;
-      if (this.tts.isCurrentlyListening()) { return; }  // 期间又开听了
+    this.timers.after('bgRelease', AVSessionManager.BG_RELEASE_IDLE_MS, (): void => {
+      if (this.tts.isCurrentlyListening()) { return; }
       if (this.pausedAt <= 0) { return; }
       if (!shouldReleaseBackgroundTask(Date.now() - this.pausedAt, AVSessionManager.BG_RELEASE_IDLE_MS)) { return; }
       const holder: BgStateHolder = { isBgRunning: this.isBgRunning, context: this.context };
@@ -320,32 +325,32 @@ export class AVSessionManager {
       }).catch((e: Error) => {
         FileLogger.getInstance().logCritical(TAG, `[bgRelease] stopBackground failed: ${e.message}`);
       });
-    }, AVSessionManager.BG_RELEASE_IDLE_MS) as number;
+    });
   }
 
   private cancelBgRelease(): void {
-    if (this.bgReleaseTimerId !== -1) { clearTimeout(this.bgReleaseTimerId); this.bgReleaseTimerId = -1; }
+    this.timers.cancel('bgRelease');
   }
 
   private startHeartbeat(): void {
     this.stopHeartbeat();
-    this.heartbeatTimerId = setInterval(() => { this.checkSessionAlive(); }, AVSessionManager.HEARTBEAT_INTERVAL_MS) as number;
+    this.timers.every('heartbeat', AVSessionManager.HEARTBEAT_INTERVAL_MS, (): void => { this.checkSessionAlive(); });
     this.startMemMonitor();
   }
 
   private stopHeartbeat(): void {
-    if (this.heartbeatTimerId !== -1) { clearInterval(this.heartbeatTimerId); this.heartbeatTimerId = -1; }
+    this.timers.cancel('heartbeat');
     this.stopMemMonitor();
   }
 
   private startMemMonitor(): void {
-    if (this.memMonitorTimerId !== -1) return;
-    this.memMonitorTimerId = setInterval(() => { this.logMemoryWatermark(); }, AVSessionManager.MEM_MONITOR_INTERVAL_MS) as number;
+    if (this.timers.has('mem')) { return; }
+    this.timers.every('mem', AVSessionManager.MEM_MONITOR_INTERVAL_MS, (): void => { this.logMemoryWatermark(); });
     this.logMemoryWatermark();
   }
 
   private stopMemMonitor(): void {
-    if (this.memMonitorTimerId !== -1) { clearInterval(this.memMonitorTimerId); this.memMonitorTimerId = -1; }
+    this.timers.cancel('mem');
   }
 
   private logMemoryWatermark(): void {
@@ -498,7 +503,7 @@ export class AVSessionManager {
       // 只有真实状态为false时才需要重新申请
       if (!this.isBgRunning) {
         const holder: BgStateHolder = { isBgRunning: false, context: this.context };
-        const ok = await startBg(holder);
+        const ok = await startBackground(holder);
         if (ok) {
           this.isBgRunning = true;
           FileLogger.getInstance().log(TAG, 'checkSessionAlive: background task restored');
@@ -524,7 +529,7 @@ export class AVSessionManager {
     }
   }
 
-  getHeartbeatTimerId(): number { return this.heartbeatTimerId; }
+  getHeartbeatTimerId(): number { return this.timers.has('heartbeat') ? 1 : -1; }
   getSilenceBufferRef(): ArrayBuffer { return this.silenceBuffer; }
 
   onChapterNavigate(nextCb: () => void, prevCb: () => void): void {
