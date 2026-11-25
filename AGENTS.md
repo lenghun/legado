@@ -14,9 +14,9 @@
 
 | # | 铁律 | 守护 |
 |---|---|---|
-| R1 | **不执行用户书源脚本**（`@js:`/`<js>`/`java.*` 一律空返回） | UT `script_rules_never_execute` |
-| R2 | **UI 不直连引擎**，只经 `BookSourceEngine` 门面 | depcruise INV-01 |
-| R3 | **TTS 停走统一入口** `requestStopThen`，禁止裸 stop 后直接 speak | UT `ttsmanager.ets` |
+| R1 | **不执行任意脚本**：`@js:`/`<js>` 只走 `JsExprFlow` 白名单子集（无 eval/网络/文件/反射），`java.*` 只允许白名单内置，不支持即空返回（ADR-005） | UT `js_rules_whitelisted_subset_only` |
+| R2 | **UI 不直连引擎**，只经 `BookSourceEngine` 门面 | depcruise INV-01（`pathNot` 存量豁免 7 文件 / 实际 6 文件仍直连，见 `dependencies.md` §3） |
+| R3 | **TTS 停走统一入口** `requestStopThen`，禁止裸 stop 后直接 speak | UT `ttsmanager.ets` + code review（无静态检查） |
 | R4 | **内存告警必须处置**（CRITICAL/rss>80% → `MemorySlimmer.slimMemory()`） | UT `cachetrim.ets` |
 | R5 | **文档只写现状**，不写过程推演；废弃实现直接删段 | `claim-audit.py` + `conventions.md` |
 

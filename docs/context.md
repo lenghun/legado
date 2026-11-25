@@ -30,15 +30,14 @@
 ## 4. 提交前必须全绿
 
 ```bash
-node tests/node/run.mjs                      # node UT（离线）
-bash scripts/consistency-check.sh            # 行数对账 + 用例追溯 + 反幻觉
-python scripts/lint-check.py                 # 索引/编号/引用/行数上限
-python scripts/doc-blackbox-check.py         # 黑盒条目 8 字段
-bash scripts/slop-scan.sh                    # AI 代码 slop
-npx depcruise "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
+bash scripts/ci.sh                           # 全量门禁（pre-commit 按改动域裁剪的并集）
 ```
 
-pre-commit 钩子会依次跑这些；**不要用 --no-verify 绕过**。
+单跑某道：`node tests/node/run.mjs` / `bash scripts/consistency-check.sh` / `python scripts/lint-check.py` /
+`python scripts/doc-blackbox-check.py` / `python scripts/arkui-audit.py` / `bash scripts/slop-scan.sh` /
+`npx depcruise "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs`。
+
+三道门（提交前 8 道 / 推送前 / CI）的权威清单见 `workflow/11-质量门禁.md`；**不要用 --no-verify 绕过**。
 
 ## 5. 文档分工（哪类信息去哪里找）
 

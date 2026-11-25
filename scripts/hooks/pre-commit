@@ -1,12 +1,17 @@
 #!/bin/bash
 # pre-commit hook — 提交前门禁（按顺序，任一环节失败即拒提交）
-#   1) dependency-cruiser 架构不变量（INV-01/02）
-#   2) 编译检查（hvigorw assembleHap，失败自动重试 1 次，超时 240s）
-#   3) node UT 层（npm run test:node）
-#   4) slop scan（9 类 AI 代码 slop）
-#   5) lint-check.py（代码 + 文档门禁：行数/AkTS 严格/孤岛/编号/破损引用/版本/密钥）
-#   6) consistency-check.sh（行数表 vs 实测、测试数双口径、用例代码追溯）
-# Install: cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+#   1) dependency-cruiser 架构不变量（INV-01/02）          —— 仅代码改动
+#   2) 编译检查（hvigorw default@CompileArkTS，失败重试 1 次，240s 硬超时）—— 仅代码改动
+#   3) node UT 层（npm run test:node）                     —— 仅代码改动
+#   4) slop scan（9 类 AI 代码 slop）                      —— 仅代码改动
+#   5) lint-check.py（代码+文档双域：行数/AkTS 严格/密钥/孤岛/编号/引用/版本）
+#                                                          —— **代码或文档任一改动都跑**
+#   6) consistency-check.sh（行数表对账/测试数/用例追溯/反幻觉）—— 仅文档改动
+#   7) arkui-audit.py（A1~A7 ArkUI 规则）                  —— 仅代码改动
+#   8) doc-blackbox-check.py（黑盒 8 字段证据）             —— 仅文档改动
+#
+# 安装：bash scripts/install-hooks.sh（= git config core.hooksPath scripts/hooks，已入库）
+# 不要 `cp` 到 .git/hooks：那会绕开 hooksPath，装到一份会过期的副本。
 
 # DevEco Studio paths (match run-tests.ps1)
 export JAVA_HOME="E:/soft/DevEco Studio/jbr"
@@ -52,11 +57,17 @@ build_once() {
   #   "Init keystore failed / Incorrect keystore password"，即使密码与 JDK 都正确；
   #   同一条命令在终端里手动跑 100% 成功。预提交只需要"能编译"，签名包由开发者本地出。
   # 做法：跑 default@CompileArkTS（只编译 ArkTS，跳过打包与签名）。
+  # 超时：Git Bash 自带 timeout（实测可 exec hvigorw.bat）；无 timeout 时只告警不假装有保护。
   (
     export JAVA_HOME="E:/soft/DevEco Studio/jbr"
     export DEVECO_SDK_HOME="E:/soft/DevEco Studio/sdk"
     export PATH="$JAVA_HOME/bin:$PATH"
-    "$HVIGORW" --mode module -p product=default -p buildMode=debug default@CompileArkTS --no-daemon
+    if command -v timeout >/dev/null 2>&1; then
+      timeout "${TIMEOUT_SEC}s" "$HVIGORW" --mode module -p product=default -p buildMode=debug default@CompileArkTS --no-daemon
+    else
+      echo "[pre-commit] WARN: 未找到 timeout 命令，编译不再有 ${TIMEOUT_SEC}s 保护" >&2
+      "$HVIGORW" --mode module -p product=default -p buildMode=debug default@CompileArkTS --no-daemon
+    fi
   ) > "$HVIGOR_LOG" 2>&1
   return $?
 }
@@ -77,7 +88,11 @@ if [ "$RESULT" -ne 0 ]; then
   echo "[pre-commit] ---- hvigor output (last 30 lines) ----"
   tail -30 "$HVIGOR_LOG" 2>/dev/null || true
   echo "[pre-commit] ---- end ----"
-  echo "[pre-commit] FAIL: compilation failed (exit $RESULT). Commit blocked."
+  if [ "$RESULT" -eq 124 ]; then
+    echo "[pre-commit] FAIL: compilation timed out after ${TIMEOUT_SEC}s. Commit blocked."
+  else
+    echo "[pre-commit] FAIL: compilation failed (exit $RESULT). Commit blocked."
+  fi
   echo "[pre-commit] Fix compile errors, then retry: git commit"
   exit 1
 fi
@@ -125,7 +140,10 @@ if [ "$CODE_CHANGED" -eq 1 ] && [ -f "$SLOP_SCAN" ]; then
   echo "[pre-commit] OK: slop scan clean."
 fi
 
-# --- Lint check（代码 + 文档门禁；fail-open：缺 Python / 缺脚本只告警放行，不误杀提交）---
+# --- Lint check（代码 + 文档双域：行数上限/ArkTS 严格/密钥/孤岛/编号/引用/版本）---
+# 2026-11-25 修复：旧版把它挂在"有文档改动"上，导致纯 .ets 提交跳过行数红线、密钥扫描、
+# 版本一致性等代码域检查（见 docs/workflow/12 §2）。lint-check 是双域脚本，必须随任一改动跑。
+# 同时改为 fail-closed：缺脚本/缺 Python 直接拦提交，不再"只告警放行"。
 LINT_CHECK="$SCRIPT_DIR/lint-check.py"
 PY_BIN=""
 for cand in "${DOC_GATE_PYTHON:-}" python python3 py; do
@@ -135,14 +153,15 @@ for cand in "${DOC_GATE_PYTHON:-}" python python3 py; do
     break
   fi
 done
-if [ "$DOC_CHANGED" -eq 0 ]; then
-  echo "[pre-commit] skip doc gates (no doc changes)"
-elif [ ! -f "$LINT_CHECK" ]; then
-  echo "[pre-commit] WARN: lint-check.py not found ($LINT_CHECK) — lint gate skipped (fail-open)"
+if [ ! -f "$LINT_CHECK" ]; then
+  echo "[pre-commit] FAIL: lint-check.py not found ($LINT_CHECK). Commit blocked (fail-closed)."
+  exit 1
 elif [ -z "$PY_BIN" ]; then
-  echo "[pre-commit] WARN: no usable python3 — lint gate skipped (fail-open)"
+  echo "[pre-commit] FAIL: no usable python3 — 文档/行数/密钥门禁无法执行。"
+  echo "[pre-commit] 安装 Python 3，或显式设置 DOC_GATE_PYTHON=/path/to/python。"
+  exit 1
 else
-  echo "[pre-commit] running lint check..."
+  echo "[pre-commit] running lint check (code+doc)..."
   # 用相对路径 + cd 到仓库根：原生 python.exe 收到 /e/... 会被拼成 E:\e\...（实测门禁假失败）
   ( cd "$REPO_ROOT" && PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY_BIN" scripts/lint-check.py )
   LINT_RESULT=$?

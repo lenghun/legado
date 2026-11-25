@@ -283,7 +283,9 @@ def check_line_table(rep):
 
         filepath = resolve_ets(filename, ets_index)
         if filepath is None:
-            rep.warn(section, f"文件不存在（文档登记 {doc_lines} 行）: {filename}  ← {shown}:{row['lineno']}")
+            # 2026-11-25：从 warning 改为 error。行数表登记了不存在的文件 = 文档落后于代码，
+            # 必须与删文件同一次提交修掉（否则行数门禁对该文件永远失效）。
+            rep.error(section, f"文件不存在（文档登记 {doc_lines} 行）: {filename}  ← {shown}:{row['lineno']}")
             continue
 
         actual_text = read_text(filepath)
@@ -479,6 +481,13 @@ def check_code_trace(rep):
 
 
 def main():
+    # Windows 控制台默认 cp936 打不出 ✓/✗ 会直接 UnicodeEncodeError 崩掉门禁
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
     print("=== 文档-代码一致性校验（Python 解析，无 grep -P 依赖）===")
     print("")
 

@@ -94,6 +94,24 @@ def read_text(path):
     except OSError:
         return None
 
+def line_table_rows(text):
+    """取行数表（BEGIN/END 标记之间）里第一列登记的 .ets 相对路径。"""
+    rows = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("<!-- BEGIN:LINE-TABLE"):
+            inside = True
+            continue
+        if line.startswith("<!-- END:LINE-TABLE"):
+            inside = False
+            continue
+        if inside and line.lstrip().startswith("| `"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            name = cells[0].strip("`")
+            if name.endswith(".ets"):
+                rows.append(name)
+    return rows
+
 def table_rows(text, start_heading, stop_heading=None):
     """取某个二级标题之后、下一个二级标题之前的表格行（返回 [[cell,...], ...]）。"""
     rows = []
@@ -150,6 +168,7 @@ def check_file_lines():
                     exempt[path] = reason
 
     scanned = 0
+    scanned_keys = set()
     for f in sorted(ETS_DIR.rglob("*.ets")):
         if "ohosTest" in str(f) or "node_modules" in str(f) or "build" in str(f):
             continue
@@ -157,6 +176,7 @@ def check_file_lines():
         # 上限与豁免清单都按「相对 entry/src/main/ets 的路径」判定（line-counts.md 的口径）
         key = str(f.resolve().relative_to(ETS_DIR.resolve())).replace("\\", "/") if ETS_DIR in f.resolve().parents else rel
         scanned += 1
+        scanned_keys.add(key)
         lines = wc_l(f)
         cap = cap_of(key)
         if lines <= cap:
@@ -169,11 +189,24 @@ def check_file_lines():
         else:
             error(key, lines, f"文件 {lines} 行，超过 {cap} 行上限，且未在 {LINE_COUNTS_DOC} §4 登记豁免")
 
+    # 覆盖率对账（2026-11-25 修）：只对账"已登记行"会让新增文件静默逃过行数门禁、
+    # 删除文件只留一条 warning。这里双向断言：每个 .ets 必须有行，每行必须对应真实文件。
+    registered = line_table_rows(doc) if doc else []
+    registered_set = set(registered)
+    if not registered:
+        error(LINE_COUNTS_DOC, 0, "空转自检：行数表解析到 0 行（BEGIN/END 标记或表格结构被破坏）")
+    elif len(registered_set) != len(registered):
+        error(LINE_COUNTS_DOC, 0, f"行数表存在重复行：{len(registered)} 行 / 去重后 {len(registered_set)} 个文件")
+    for missing in sorted(scanned_keys - registered_set):
+        error(LINE_COUNTS_DOC, 0, f"源码未登记：`{missing}` 不在行数表（新增 .ets 必须登记一行，否则行数上限对它失效）")
+    for stale in sorted(registered_set - scanned_keys):
+        error(LINE_COUNTS_DOC, 0, f"行数表登记的文件不存在：`{stale}`（删文件必须同步删行）")
+
     count("ets_scanned", scanned)
     if scanned == 0:
         error("file_lines", 0, f"空转自检：{rel_to_root(ETS_DIR)} 下扫描到 0 个 .ets 文件")
     ok(f"文件行数检查完成（分级上限 默认/Flow/页面/组件/编排 {LIMIT_DEFAULT}/{LIMIT_FLOW}/{LIMIT_PAGE}/{LIMIT_COMPONENT}/{LIMIT_ORCHESTRATOR}，"
-       f"豁免登记 {len(exempt)} 条，扫描 {scanned} 文件）")
+       f"豁免登记 {len(exempt)} 条，扫描 {scanned} 文件，行数表 {len(registered_set)} 行，覆盖率 {len(scanned_keys & registered_set)}/{len(scanned_keys)}）")
 
 def check_arkts_strict():
     """2. ArkTS 严格模式违规（catch(e) 不检查 — ArkTS 不支持 catch 类型标注）"""
@@ -349,20 +382,30 @@ def check_console_log():
                     error(str(rel), i, "残留 console.log")
     ok("console.log 残留检查完成")
 
-def check_dead_code():
-    """12. 死代码检查 — 已知未使用的文件"""
-    known_dead = {
-        "Logger.ets": "Logger 类完全未使用",
-        "BridgeObject.ets": "bridge 使用 URL 拦截而非 javaScriptProxy",
+def check_test_only_modules():
+    """12. 仅测试可达模块台账 — 每条必须"文件存在 + 生产零 import"（接回生产就删台账行）"""
+    ledger = {
+        "common/QRImport.ets": "二维码导入未接线（仅 UT）",
+        "common/BatchEdit.ets": "批量编辑选择判定（仅 UT）",
+        "common/FlipDebounce.ets": "翻页去抖判定（仅 UT）",
+        "common/MockBookSourceEngine.ets": "设备 UT 假引擎",
     }
+    prod_blobs = []
     for f in ETS_DIR.rglob("*.ets"):
         if "ohosTest" in str(f):
             continue
-        for dead_file, reason in known_dead.items():
-            if f.name == dead_file:
-                rel = f.relative_to(PROJECT_ROOT)
-                warn(str(rel), 0, f"死代码: {reason}")
-    ok("死代码检查完成")
+        prod_blobs.append(read_text(f) or "")
+    blob = "\n".join(prod_blobs)
+    for rel, reason in sorted(ledger.items()):
+        p = ETS_DIR / rel
+        if not p.is_file():
+            error(rel, 0, f"仅测试可达台账登记的文件不存在（{reason}）")
+            continue
+        base = p.stem
+        if re.search(r"from\s+'[^']*/" + re.escape(base) + r"'", blob):
+            error(rel, 0, f"已登记为仅测试可达（{reason}），但生产代码已 import 它：请删掉台账行")
+        else:
+            ok(f"仅测试可达（{reason}）: {rel}")
 
 def check_version_consistency():
     """13. 版本号一致性 — app.json5 ↔ 代码常量 ↔ README 版本表 ↔ git 提交主题
@@ -1033,7 +1076,7 @@ def main():
         check_imports_used,
         check_method_consistency,
         check_console_log,
-        check_dead_code,
+        check_test_only_modules,
         check_version_consistency,
         check_permissions_consistency,
         check_string_json_consistency,

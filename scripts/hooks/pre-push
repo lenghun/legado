@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# pre-push hook — 推送前兜底（比 pre-commit 轻，比"什么都不跑"强）
+#
+# 为什么需要：pre-commit 是本机配置（core.hooksPath），新克隆/换机时可能没装；
+# 而这个仓库没有远端 CI 时，push 是最后一道能拦住坏提交的关口。
+# 依赖：node、python3、npx（与开发环境一致）。
+# 跳过（不推荐）：git push --no-verify
+set -u
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$REPO_ROOT" ] || { echo "[pre-push] FAIL: 无法定位仓库根目录"; exit 1; }
+cd "$REPO_ROOT"
+
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
+PY=""
+for cand in "${DOC_GATE_PYTHON:-}" python python3 py; do
+  [ -n "$cand" ] || continue
+  if "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 6) else 1)' >/dev/null 2>&1; then
+    PY="$cand"; break
+  fi
+done
+[ -n "$PY" ] || { echo "[pre-push] FAIL: 找不到 Python 3"; exit 1; }
+
+echo "[pre-push] node UT..."
+node tests/node/run.mjs >/tmp/_prepush_ut.log 2>&1 || { echo "[pre-push] FAIL: node UT"; tail -20 /tmp/_prepush_ut.log; exit 1; }
+echo "[pre-push]   $(tail -1 /tmp/_prepush_ut.log)"
+
+echo "[pre-push] dependency-cruiser..."
+npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs || {
+  echo "[pre-push] FAIL: 架构不变量违规"; exit 1; }
+
+echo "[pre-push] lint-check..."
+"$PY" scripts/lint-check.py >/tmp/_prepush_lint.log 2>&1 || {
+  echo "[pre-push] FAIL: lint-check"; tail -20 /tmp/_prepush_lint.log; exit 1; }
+
+echo "[pre-push] doc consistency + claim audit..."
+CLAIM_SKIP_UT=1 CLAIM_UT_OUTPUT="$(tail -5 /tmp/_prepush_ut.log)" bash scripts/consistency-check.sh >/tmp/_prepush_doc.log 2>&1 || {
+  echo "[pre-push] FAIL: 文档-代码一致性"; tail -20 /tmp/_prepush_doc.log; exit 1; }
+
+echo "[pre-push] OK: 推送前检查全部通过。"
+exit 0

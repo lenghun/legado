@@ -138,7 +138,9 @@ KEYS = ('A1_timer_leak', 'A2_build_side_effect', 'A3_state_mutation',
 
 def main():
     findings = {k: [] for k in KEYS}
+    scanned = 0
     for path in iter_files():
+        scanned += 1
         with open(path, encoding='utf-8', errors='replace') as fh:
             src = fh.read()
 
@@ -187,7 +189,11 @@ def main():
             for item in v[:20]:
                 print('  - ' + item)
             print('')
-    print('=== arkui-audit: %d finding(s) ===' % total)
+    # 空转自检（2026-11-25）：扫描不到文件时 0 finding 是"没检查"而不是"没问题"。
+    if scanned == 0:
+        print('=== arkui-audit: FAIL 空转（%s 下未扫描到 .ets）===' % SCAN_DIR)
+        return 1
+    print('=== arkui-audit: %d finding(s)（扫描 %d 个 .ets）===' % (total, scanned))
     if WARN_ONLY:
         return 0
     return 0 if total == 0 else 1

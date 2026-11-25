@@ -10,6 +10,13 @@
 """
 import json, os, re, subprocess, sys, io
 
+# Windows 控制台默认 cp936 会把中文/符号输出打成乱码（门禁日志不可读）→ 强制 UTF-8
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 fails = []
 checks = []
@@ -76,13 +83,68 @@ for line in lc.split("\n"):
         bad_rows.append("%s 文档=%s 实测=%d" % (rel, stated, real))
 ok("line-counts 全部 %d 行与实测一致" % checked_rows, not bad_rows, "; ".join(bad_rows[:3]))
 
+# 3.5) 规模事实：文件数 / 总行数（2026-11-25 新增；此前靠人手同步，忘改不会红）
+def count_ets():
+    base = os.path.join(ROOT, "entry/src/main/ets")
+    n, total = 0, 0
+    for dirpath, _dirs, files in os.walk(base):
+        for name in files:
+            if not name.endswith(".ets"):
+                continue
+            n += 1
+            total += read(os.path.join(dirpath, name)).count("\n")
+    return n, total
+
+ets_files, ets_lines = count_ets()
+ov = read("docs/architecture/overview.md")
+m = re.search(r"源码文件 \| \*\*(\d+)\*\*", ov)
+ok("overview 源码文件数=%d" % ets_files, bool(m) and int(m.group(1)) == ets_files,
+   m.group(0) if m else "未解析到「源码文件 | **N**」")
+m = re.search(r"源码行数 \| \*\*(\d+)\*\*", ov)
+ok("overview 源码行数=%d" % ets_lines, bool(m) and int(m.group(1)) == ets_lines,
+   m.group(0) if m else "未解析到「源码行数 | **N**」")
+m = re.search(r"\*\*合计\*\*：(\d+) 个 `\.ets` / (\d+) 行", lc)
+ok("line-counts 合计=%d 文件/%d 行" % (ets_files, ets_lines),
+   bool(m) and int(m.group(1)) == ets_files and int(m.group(2)) == ets_lines,
+   m.group(0) if m else "未解析到「N 个 .ets / M 行」")
+
+# 3.6) depcruise 实测汇总 vs 文档（2026-11-25 新增：modules/dependencies 也是可腐坏数字）
+try:
+    proc = subprocess.run(
+        ["node", "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs",
+         "entry/src/main/ets/**/*.ets", "--config", ".dependency-cruiser.cjs"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    dc_out = (proc.stdout or "") + (proc.stderr or "")
+    m = re.search(r"\((\d+) modules, (\d+) dependencies cruised\)", dc_out)
+    violations = "no dependency violations found" in dc_out
+    if not m:
+        ok("depcruise 实测可解析汇总行", False, dc_out.strip().splitlines()[-1] if dc_out.strip() else "no output")
+    else:
+        mods, deps = int(m.group(1)), int(m.group(2))
+        ok("depcruise 无违规", violations)
+        ok("dependencies.md depcruise 数字=实测 %d/%d" % (mods, deps),
+           f"({mods} modules, {deps} dependencies cruised)" in read("docs/architecture/dependencies.md"))
+        ok("overview depcruise modules=实测 %d" % mods, f"({mods} modules" in ov)
+except Exception as e:
+    ok("depcruise 可执行", False, str(e))
+
 # 4) 索引 ↔ 文件
+# 2026-11-25 修：旧解析要求一行里 >=6 个竖线，而索引是 3 列表（4 个竖线）→ 永远解析 0 条、
+# 于是这条检查一直"通过"（空转假绿）。现在按单元格取第一列，并要求至少解析到 1 条。
 idx = read("docs/README.md")
-listed = [l.split("|")[1].strip() for l in idx.split("\n")
-          if l.startswith("| ") and l.count("|") >= 6]
-listed = [p for p in listed if p.startswith(("docs/", "_briefs/", "scripts/", "tests/", "AGENTS", "README", "PRIVACY", "SECURITY"))]
+listed = []
+for line in idx.split("\n"):
+    if not line.lstrip().startswith("|"):
+        continue
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    if len(cells) < 2:
+        continue
+    p = cells[0].strip("`").strip()
+    if p.startswith(("docs/", "_briefs/", "scripts/", "tests/", "AGENTS", "README", "PRIVACY", "SECURITY")):
+        listed.append(p)
 missing = [p for p in listed if not os.path.exists(os.path.join(ROOT, p))]
-ok("索引列出 %d 个路径全部存在" % len(listed), not missing, ",".join(missing[:3]))
+ok("索引列出 %d 个路径全部存在" % len(listed), len(listed) > 0 and not missing,
+   ("解析到 0 条（空转）" if not listed else ",".join(missing[:3])))
 
 # 5) 用例文档引用的 UT 用例名真实存在
 m11 = read("docs/usecases/M11-规则引擎.md")

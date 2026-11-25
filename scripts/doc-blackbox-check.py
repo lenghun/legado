@@ -21,10 +21,10 @@ conventions.md` 的硬约束不能依赖未跟踪文件）。**断言集与原�
     python scripts/doc-blackbox-check.py      # 或 bash scripts/doc-blackbox-check.py
     echo $?                                   # 0 = 全部 PASS；1 = 有 FAIL
 
-断言构成（合计 106）：
+断言构成（合计 88，由 EXPECTED_TOTAL 锁定；增删断言必须同步改这个常量）：
     0. 图谱本体 4（文件存在 / 条目数 / 8 字段区块 / 失效信号）
-    1. 证据路径可达性 35
-    2~8. 黑盒正文断言 BB-01..BB-07 共 43 + TCP loopback 探针 1
+    1. 证据路径可达性 16
+    2~8. 黑盒正文断言 BB-01..BB-07 共 44 + TCP loopback 探针 1
     9. 代码触点命中数 16
     10. 勘误表反例 6
     11. 全量 node UT 1
@@ -45,6 +45,8 @@ ETS = "entry/src/main/ets"
 PASS = 0
 FAIL = 0
 FAILED = []
+# 断言总数锁定：文档/路径变化导致断言被静默跳过时，PASS 会变小而 exit code 仍是 0。
+EXPECTED_TOTAL = 88
 
 
 def _out(msg):
@@ -292,6 +294,11 @@ def main():
         _out("\n失败明细：")
         for d in FAILED:
             _out(f"  - {d}")
+
+    executed = PASS + FAIL
+    if executed != EXPECTED_TOTAL:
+        bad(f"断言数漂移：实际执行 {executed} 条，锁定 {EXPECTED_TOTAL} 条"
+            f"（有断言被跳过；增删断言须同步改 EXPECTED_TOTAL）")
 
     _out("\n================ 汇总 ================")
     _out(f"PASS={PASS}  FAIL={FAIL}")
