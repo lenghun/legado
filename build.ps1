@@ -1,4 +1,4 @@
-﻿# build.ps1 - Universal build script for read-listen HarmonyOS project
+# build.ps1 - Universal build script for read-listen HarmonyOS project
 # Modes:
 #   -Mode hap  (default): Build hap with zidong signing (for device testing)
 #   -Mode app : Build release .app with default signing (for production release)
@@ -53,18 +53,6 @@ Write-Host "  LOG_DIR         = $LOG_DIR"
 Write-Host ""
 
 Set-Location $APPDIR
-
-# === Step 0.5: Code Quality Scan ===
-Write-Host "[Step 0.5] Running code quality scan..." -ForegroundColor Yellow
-$qualityResult = & python scripts/quality-scan.py 2>&1
-$qualityExit = $LASTEXITCODE
-foreach ($line in $qualityResult) { Write-Host "  $line" }
-if ($qualityExit -ne 0) {
-  Write-Host "  [WARN] Code quality scan found issues (non-blocking)" -ForegroundColor Yellow
-} else {
-  Write-Host "  [OK] Code quality scan passed" -ForegroundColor Green
-}
-Write-Host ""
 
 # ============================================================================
 # === Step 1: Build ===

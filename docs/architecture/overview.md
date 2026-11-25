@@ -128,7 +128,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 |------|-----------|----------|------|
 | TTS 播放模式 | `playType:0` + AudioRenderer 自播（design/01 ADR-3、analysis/02 §七） | **`playType:1` 系统播放**，`onComplete type=1` = 朗读完成 | `common/TTSChunker.ets:58`、`common/TTSListenerFactory.ets:52` |
 | TTS 单次上限 | 10,000 字符（原 design/00 §7） | **8000** 字符（`MAX_CHUNK_LENGTH`） | `common/TTSManager.ets:21` |
-| INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | **实测 0 条违例**，但 `pages-not-import-engines` 用 `pathNot` 豁免了 7 个文件；豁免即存量债 | `npx dependency-cruiser …` → `✔ no dependency violations found (90 modules)`；`.dependency-cruiser.cjs:12` |
+| INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | depcruise 报 **0 违例**，但这是 `pathNot` 豁免 7 个文件之后的 0：其中 **6 个文件仍直连** `BookSourceEngine`/`ContentCache`（`ChapterListItems` 仅类型导入）→ 真实存量债 6 | `npx dependency-cruiser …` → `✔ no dependency violations found (90 modules)`；`.dependency-cruiser.cjs:12`；`dependencies.md` §2 豁免清单 |
 
 > 结论：文档里的「实测确认」四个字不构成免检理由。凡是涉及系统边界或播放链路的结论，必须能在 `entry/src/main/ets/**` 找到当前代码行号，否则按「待核」处理并写进本节。
 

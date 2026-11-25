@@ -71,10 +71,18 @@ else
     echo "[FAIL] 找不到 hvigorw：$HVIGORW（无 DevEco 的机器请用 SKIP_COMPILE=1）"
     FAIL=1
   else
-    if timeout 300s "$HVIGORW" --mode module -p product=default -p buildMode=debug default@CompileArkTS --no-daemon; then
+    if command -v timeout >/dev/null 2>&1; then
+      timeout 300s "$HVIGORW" --mode module -p product=default -p buildMode=debug default@CompileArkTS --no-daemon
+      RC=$?
+    else
+      echo "[ci] WARN: 无 timeout 命令，编译不设上限"
+      "$HVIGORW" --mode module -p product=default -p buildMode=debug default@CompileArkTS --no-daemon
+      RC=$?
+    fi
+    if [ "$RC" -eq 0 ]; then
       echo "[OK] CompileArkTS"
     else
-      echo "[FAIL] CompileArkTS"
+      echo "[FAIL] CompileArkTS (exit=$RC)"
       FAIL=1
     fi
   fi

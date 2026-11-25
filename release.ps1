@@ -5,7 +5,7 @@
 #   3. Restore signingConfig to zidong (device testing)
 #   4. Report .app path + size
 #   5. git add -A && git commit && git push
-#   6. Run rca-check.py — exit 0 only if all PASS
+#   6. Run scripts/ci.sh — exit 0 only if all gates pass
 #   7. Output release summary
 # Exit codes: 0 = release OK, 1 = failure
 # Usage: .\release.ps1
@@ -23,7 +23,7 @@ $RELEASE_APP   = "$APPDIR\build\outputs\default\read-listen-default-signed.app"
 $LOG_DIR       = "$APPDIR\test-reports"
 $TIMESTAMP     = Get-Date -Format "yyyyMMdd_HHmmss"
 $BUILD_LOG     = "$LOG_DIR\release_build_$TIMESTAMP.log"
-$RCA_LOG       = "$LOG_DIR\release_rca_$TIMESTAMP.log"
+$GATE_LOG      = "$LOG_DIR\release_gates_$TIMESTAMP.log"
 
 $PRODUCTION_SIGN = "default"
 $TESTING_SIGN    = "zidong"
@@ -169,51 +169,31 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host ""
 
 # ============================================================================
-# === Step 6: Run rca-check.py — confirm all PASS ===
+# === Step 6: 全量门禁（不裁剪；发布前必须整跑一遍）===
 # ============================================================================
-Write-Host "[Step 6] RCA check..." -ForegroundColor Yellow
-$rcaStartTime = Get-Date
-$rcaOutput = & python "$APPDIR\rca-check.py" 2>&1
-$rcaExit = $LASTEXITCODE
-$rcaOutput | Out-File -FilePath $RCA_LOG -Encoding utf8
-$rcaDuration = ((Get-Date) - $rcaStartTime).TotalSeconds
-Write-Host "  RCA duration: $([math]::Round($rcaDuration, 1))s"
-
-# Show last 20 lines of RCA output for summary
+Write-Host "[Step 6] Full gates (scripts/ci.sh, SKIP_COMPILE=1)..." -ForegroundColor Yellow
+$gateStartTime = Get-Date
+$env:SKIP_COMPILE = "1"
+$gateOutput = & bash "$APPDIR\scripts\ci.sh" 2>&1
+$gateExit = $LASTEXITCODE
+$gateOutput | Out-File -FilePath $GATE_LOG -Encoding utf8
+$gateDuration = ((Get-Date) - $gateStartTime).TotalSeconds
+Write-Host "  Gates duration: $([math]::Round($gateDuration, 1))s"
 Write-Host ""
-Write-Host "  === RCA Output (last 20 lines) ===" -ForegroundColor Gray
-$rcaOutput | Select-Object -Last 20 | ForEach-Object { Write-Host "  $_" }
+Write-Host "  === Gates Output (last 20 lines) ===" -ForegroundColor Gray
+$gateOutput | Select-Object -Last 20 | ForEach-Object { Write-Host "  $_" }
 Write-Host ""
-Write-Host "  Full log: $RCA_LOG" -ForegroundColor Yellow
+Write-Host "  Full log: $GATE_LOG" -ForegroundColor Yellow
 
-if ($rcaExit -ne 0) {
-  Write-Host "  [FAIL] RCA check failed (exit=$rcaExit)" -ForegroundColor Red
+if ($gateExit -ne 0) {
+  Write-Host "  [FAIL] Gates failed (exit=$gateExit)" -ForegroundColor Red
   Write-Host ""
   Write-Host "================================================================" -ForegroundColor Red
-  Write-Host "  RELEASE FAILED (RCA)" -ForegroundColor Red
+  Write-Host "  RELEASE FAILED (gates)" -ForegroundColor Red
   Write-Host "================================================================" -ForegroundColor Red
   exit 1
 }
-Write-Host "  [OK] RCA check ALL PASS" -ForegroundColor Green
-Write-Host ""
-
-# ============================================================================
-# === Step 6.5: Style consistency audit ===
-# ============================================================================
-Write-Host "[Step 6.5] Style consistency audit..." -ForegroundColor Yellow
-$styleReport = "$APPDIR\docs\reports\11-v1.3.3-风格审核报告.md"
-if (Test-Path $styleReport) {
-  Write-Host "  [OK] Style audit report exists: $styleReport" -ForegroundColor Green
-  # Check for any 中/高 severity issues
-  $reportContent = Get-Content -Path $styleReport -Raw -Encoding UTF8
-  if ($reportContent -match '严重度.*中|严重度.*高') {
-    Write-Host "  [WARN] Found medium/high severity style issues - review before release" -ForegroundColor Yellow
-  } else {
-    Write-Host "  [OK] No medium/high severity style issues" -ForegroundColor Green
-  }
-} else {
-  Write-Host "  [WARN] Style audit report not found - run style audit before release" -ForegroundColor Yellow
-}
+Write-Host "  [OK] All gates passed" -ForegroundColor Green
 Write-Host ""
 
 # ============================================================================
@@ -226,8 +206,8 @@ Write-Host ""
 Write-Host "  Signing:        $PRODUCTION_SIGN (restored to $TESTING_SIGN)" -ForegroundColor White
 Write-Host "  Build mode:     release" -ForegroundColor White
 Write-Host "  Build duration: $([math]::Round($buildDuration, 1))s" -ForegroundColor White
-Write-Host "  RCA result:     ALL PASS" -ForegroundColor Green
-Write-Host "  RCA duration:   $([math]::Round($rcaDuration, 1))s" -ForegroundColor White
+Write-Host "  Gates result:   ALL PASS" -ForegroundColor Green
+Write-Host "  Gates duration: $([math]::Round($gateDuration, 1))s" -ForegroundColor White
 Write-Host ""
 Write-Host "  Artifact:" -ForegroundColor White
 Write-Host "    Path: $RELEASE_APP" -ForegroundColor Green

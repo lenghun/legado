@@ -47,6 +47,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 **存量豁免（技术债，必须逐条收敛而不是假装没有）**：`pages-not-import-engines` 用 `pathNot` 放过了 7 个页面文件——`SettingsView`、`ReaderPage`、`MainPage`、`ChapterListPage`、`BookshelfView`、`BookshelfActions`、`ChapterListItems`（`.dependency-cruiser.cjs:12`）。
 → 所以「0 violations」的真实含义是「**豁免名单内之外 0 违例**」；收敛做法：逐个删除 `pathNot` 里的文件名，删一个跑一次，直到 `pathNot` 为空。
+→ **2026-11-25 实测豁免名单内的真实直连**：6 个文件仍 import 引擎实现（`SettingsView`/`ChapterListPage` → `ContentCache`；`ReaderPage`/`MainPage` → `BookSourceEngine`+`ContentCache`；`BookshelfView`/`BookshelfActions` → `BookSourceEngine`）；`ChapterListItems` 只有 `ChapterItem` 类型导入，不计违例。收敛目标是这 6 个，不是 0。
 
 ---
 
@@ -56,7 +57,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 | ID | 不变量 | 违例后果 | 守护方式 | 现状（2026-11-03 实测） |
 |----|--------|----------|----------|--------------------------|
-| INV-01 | UI 层（`pages/`）不得直接 import 引擎实现（`BookSourceEngine`/`HttpHelper`/`ContentCache`/`SourceParser`），必须走中间层 | error，pre-commit 拦截 | depcruiser `pages-not-import-engines` | 0 违例（7 文件在 `pathNot` 豁免内，见 §2） |
+| INV-01 | UI 层（`pages/`）不得直接 import 引擎实现（`BookSourceEngine`/`HttpHelper`/`ContentCache`/`SourceParser`），必须走中间层 | error，pre-commit 拦截 | depcruiser `pages-not-import-engines` | depcruise 0 违例（7 文件在 `pathNot` 豁免内，其中 6 个仍直连，见 §2） |
 | INV-02 | 模块依赖图无环 | warn | depcruiser `no-circular` | 0 环（同上实测输出） |
 | INV-03 | `BookSourceEngine` 是唯一探测/搜索管线入口，禁止为同一职责开第二条管线（历史教训：`probeAssoc` 重复管线） | code review + grep | 人工 + 计划文件「不可违反约束区」 | 遵守 |
 | INV-04 | 换源白名单制：搜索超时/异常/探测失败一律**保留**源条目；唯一移除路径 = `judgeRefreshSearch` 判定 `miss` | UT 红 | `Ability.test.ets` 换源白名单用例（设备 UT） | 遵守 |

@@ -24,7 +24,7 @@ HVIGOR_LOG="/tmp/precommit_hvigor.log"
 # ---- 改动域探测（2026-11-08）：按改动类型跑门禁，避免"改一行文档也全量编译+UT" ----
 CHANGED="$(git diff --cached --name-only; git ls-files -o --exclude-standard)"
 CODE_CHANGED=0; DOC_CHANGED=0
-CODE_RE='^(entry/|tests/|package\.json|hvigor|build-profile|scripts/.*\.(sh|py|mjs)$|.*\.ets$)'
+CODE_RE='^(entry/|tests/|package\.json|hvigor|build-profile|scripts/|.*\.(ets|ts|mjs|cjs|js|py|sh|ps1|json|json5)$)'
 DOC_RE='(\.md$|^docs/|^README|^AGENTS\.md|^CLAUDE\.md)'
 if echo "$CHANGED" | grep -qE "$CODE_RE"; then CODE_CHANGED=1; fi
 if echo "$CHANGED" | grep -qE "$DOC_RE"; then DOC_CHANGED=1; fi
@@ -39,10 +39,14 @@ echo "[pre-commit] architecture invariants (dependency-cruiser)..."
 if command -v npx >/dev/null 2>&1; then
   npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
   if [ $? -ne 0 ]; then
-    echo "[pre-commit] FAIL: architecture invariant violation (see docs/architecture/invariants.md)."
+    echo "[pre-commit] FAIL: architecture invariant violation (see docs/architecture/dependencies.md §2)."
     echo "[pre-commit] Commit blocked. Fix violations or update invariants with justification."
     exit 1
   fi
+else
+  echo "[pre-commit] FAIL: 找不到 npx（node 未安装或 PATH 不含 npm）——架构不变量无法检查。"
+  echo "[pre-commit] 安装 Node.js 后重试；不要用 --no-verify 绕过。"
+  exit 1
 fi
 else
   echo "[pre-commit] skip depcruise (no code changes)"

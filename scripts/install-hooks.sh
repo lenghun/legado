@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 git config core.hooksPath scripts/hooks
-chmod +x scripts/hooks/pre-commit scripts/hooks/pre-push 2>/dev/null || true
+chmod +x scripts/hooks/pre-commit scripts/hooks/pre-push scripts/hooks/commit-msg 2>/dev/null || true
 
 echo "[install-hooks] core.hooksPath = $(git config core.hooksPath)"
 echo "[install-hooks] hooks: $(ls scripts/hooks | tr '\n' ' ')"

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# commit-msg hook — 提交信息必须写「为什么」
+#
+# 规则（AGENTS.md §7）：提交信息写「为什么」而不是「改了哪些行」。
+# 机器能判的只有结构：主题行 + 空行 + 正文。正文缺失 = 没有机会写为什么 → 拦。
+# 允许：merge / revert / fixup! / squash!（git 自动生成，不由人写）。
+set -u
+
+MSG_FILE="$1"
+[ -f "$MSG_FILE" ] || exit 0
+
+# 去掉注释行（git 的模板提示），保留正文用于判定
+BODY="$(grep -v '^#' "$MSG_FILE" | sed -e 's/[[:space:]]*$//')"
+[ -n "$BODY" ] || { echo "[commit-msg] FAIL: 提交信息为空"; exit 1; }
+
+SUBJECT="$(printf '%s\n' "$BODY" | head -1)"
+case "$SUBJECT" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+if [ "${#SUBJECT}" -gt 100 ]; then
+  echo "[commit-msg] FAIL: 主题行 ${#SUBJECT} 字符 > 100（一行说清改了什么）"
+  exit 1
+fi
+
+# 正文 = 主题行之后、去掉空行后的剩余内容
+REST="$(printf '%s\n' "$BODY" | tail -n +2 | sed -e '/^[[:space:]]*$/d')"
+if [ -z "$REST" ]; then
+  echo "[commit-msg] FAIL: 缺少正文。提交信息要写「为什么」："
+  echo "            主题行写改了什么，空行后用正文说明动机/根因/取舍（至少一行）。"
+  echo "            参考最近提交：git log -1 --format=%B"
+  exit 1
+fi
+
+exit 0
