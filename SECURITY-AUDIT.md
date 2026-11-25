@@ -32,7 +32,7 @@
 | 文件 | URL | 分类 | 结论 |
 |------|-----|------|------|
 | `HttpHelper.ets:15` | `startsWith('http://')` | URL协议校验 | ✅ 合规（安全检查） |
-| `SelfTest.ets` (多处) | `https://test.example.com`, `https://tauri.test`, `https://src1.com` 等 | 测试用URL | ✅ 合规（非真实链接） |
+| `SelfTest.ets` (多处) | `https://test.example.com`, `https://tauri.test`, `https://src1.com` 等 | 测试用URL | ✅ 合规（非真实链接）；该文件已删除（2026-11-25），保留本行作历史取证 |
 | `Ability.test.ets` (多处) | `https://test.com`, `https://dedup-test.com` 等 | 单元测试URL | ✅ 合规 |
 | `Ability.test.ets:1674` | `https://www.yckceo.com/legadotauri/shuyuan/json/id/36` | 测试中模拟扫码结果 | 🟢 低（见下） |
 

@@ -110,11 +110,11 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 
 | 指标 | 值 | 取法（可复跑） |
 |------|----|----------------|
-| 源码文件 | **94** 个 `.ets` | `find entry/src/main/ets -name "*.ets" \| wc -l` |
-| 源码行数 | **14133** 行 | `find entry/src/main/ets -name "*.ets" -exec cat {} + \| wc -l` |
+| 源码文件 | **90** 个 `.ets` | `find entry/src/main/ets -name "*.ets" \| wc -l` |
+| 源码行数 | **13766** 行 | `find entry/src/main/ets -name "*.ets" -exec cat {} + \| wc -l` |
 | 最大文件 | `common/SwitchSourceManager.ets` **722** 行（编排层 600 上限已登记豁免，未破 800 硬线） | 见 `line-counts.md` §4 |
-| node UT | **707 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
-| 设备 UT | **883** 个 `it()` / **69** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |
+| node UT | **687 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
+| 设备 UT | **857** 个 `it()` / **67** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |
 | 用例 | **176** 项 / 11 模块（M01 22 · M02 30 · M03 32 · M04 10 · M05 13 · M06 10 · M07 10 · M08 10 · M09 22 · M10 5 · M11 12） | `for f in docs/usecases/M*.md; do grep -oE '^## [A-Z][0-9]{2}' $f; done \| wc -l` |
 | 文档 | `find docs -name "*.md" \| wc -l`（随收敛变动，不写死） | 同上命令 |
 
@@ -128,7 +128,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 |------|-----------|----------|------|
 | TTS 播放模式 | `playType:0` + AudioRenderer 自播（design/01 ADR-3、analysis/02 §七） | **`playType:1` 系统播放**，`onComplete type=1` = 朗读完成 | `common/TTSChunker.ets:58`、`common/TTSListenerFactory.ets:52` |
 | TTS 单次上限 | 10,000 字符（原 design/00 §7） | **8000** 字符（`MAX_CHUNK_LENGTH`） | `common/TTSManager.ets:21` |
-| INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | **实测 0 条违例**，但 `pages-not-import-engines` 用 `pathNot` 豁免了 7 个文件；豁免即存量债 | `npx dependency-cruiser …` → `✔ no dependency violations found (94 modules)`；`.dependency-cruiser.cjs:12` |
+| INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | **实测 0 条违例**，但 `pages-not-import-engines` 用 `pathNot` 豁免了 7 个文件；豁免即存量债 | `npx dependency-cruiser …` → `✔ no dependency violations found (90 modules)`；`.dependency-cruiser.cjs:12` |
 
 > 结论：文档里的「实测确认」四个字不构成免检理由。凡是涉及系统边界或播放链路的结论，必须能在 `entry/src/main/ets/**` 找到当前代码行号，否则按「待核」处理并写进本节。
 

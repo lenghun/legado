@@ -52,8 +52,6 @@
 | `common/BookshelfManager.ets` | 书架 CRUD + 多源映射 + 位置记忆 | 600 | 230 ✅ |
 | `common/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 450 | 186 ✅ |
 | `common/Storage.ets` | preferences + 文件 IO 唯一入口 | 450 | 139 ✅ |
-| `common/SelfTestHelper.ets` | 设备自测项（TTS / 本地书 / 日志） | 450 | 121 ✅ |
-| `common/SelfTestHelper2.ets` | 设备自测项（书源 / 书架 / 缓存） | 450 | 120 ✅ |
 | `common/AlertDialogHelper.ets` | 统一弹窗参数构建（纯函数） | 450 | 114 ✅ |
 | `common/ReaderPageControls.ets` | 阅读页控制逻辑（持有 SwitchSourceManager） | 450 | 165 ✅ |
 | `common/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）幂等处理 | 450 | 182 ✅ |
@@ -61,7 +59,6 @@
 | `common/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 450 | 157 ✅ |
 | `common/LogExporter.ets` | 日志导出（纯函数拼接） | 450 | 92 ✅ |
 | `common/TTSStateMachineFlow.ets` | 三态机决策纯函数（dispatchCallback / shouldEnterStopping） | 250 | 181 ✅ |
-| `common/FlipTtsResume.ets` | 跨章翻页 TTS 恢复决策（纯函数） | 450 | 104 ✅ |
 | `common/TxtStreamFlow.ets` | 流式解码累加器 + 行游标（纯函数） | 250 | 122 ✅ |
 | `common/MaintenanceFlow.ets` | 存储卫生判定（prefs 死键 / 书架源裁剪 / 日志轮转） | 250 | 89 ✅ |
 | `common/CacheTrimFlow.ets` | 缓存上限裁剪判定（保留最近写入） | 250 | 55 ✅ |
@@ -90,7 +87,6 @@
 | `common/UiVisibility.ets` | UI 可见性判定（纯函数） | 450 | 53 ✅ |
 | `common/HtmlSanitizer.ets` | HTML 清洗（纯函数） | 450 | 30 ✅ |
 | `common/LocalBookImport.ets` | 本地书导入参数 | 450 | 13 ✅ |
-| `common/SelfTest.ets` | 设备端自测入口 | 450 | 22 ✅ |
 | `common/MockBookSourceEngine.ets` | 设备 UT 的假引擎 | 600 | 116 ✅ |
 | `common/BatchEdit.ets` | 批量编辑选择判定（仅 UT 引用） | 450 | 21 ✅ |
 | `common/FlipDebounce.ets` | 翻页去抖判定（仅 UT 引用） | 450 | 12 ✅ |
@@ -121,7 +117,7 @@
 | `common/TTSPreloadBuffer.ets` | 下一页预加载缓冲与 token 校验 | 450 | 40 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：94 个 `.ets` / 14133 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：90 个 `.ets` / 13766 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 
@@ -164,7 +160,7 @@ PY
 
 ```bash
 LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实测行数
-# 期望：数据源 docs/architecture/line-counts.md；94 行可对账；0 ✗ / 0 ⚠
+# 期望：数据源 docs/architecture/line-counts.md；90 行可对账；0 ✗ / 0 ⚠
 ```
 
 ---
