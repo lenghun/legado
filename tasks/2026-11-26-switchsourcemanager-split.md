@@ -143,7 +143,7 @@ bash scripts/slop-scan.sh
 python scripts/doc-blackbox-check.py
 ```
 
-期望：depcruise 为 94 modules、0 violations；lint 为 33 项通过且行数豁免登记只剩 1 条；slop 为 `0 total finding(s)`；doc-blackbox 为 `PASS=88  FAIL=0`。四条命令退出码均为 0。
+期望：depcruise 为 94 modules、0 violations；lint 为 **32 项**通过（每条「行数豁免」也计一项，例外由 2 条降到 1 条故 33→32）且行数豁免登记只剩 1 条；slop 为 `0 total finding(s)`；doc-blackbox 为 `PASS=88  FAIL=0`。四条命令退出码均为 0。
 
 ### A5 行数和规模事实双向对账
 
@@ -197,12 +197,28 @@ node tests/node/run.mjs --only switchsplit_
 
 ## §5 Backlog（NOTE，本轮不做）
 
-- NOTE：`TTSManager.ets` 710 行拆分，独立立项。
-- NOTE：真机换源、后台播放、锁屏与安装回归，等设备链路可用后单独验收。
-- NOTE：站点限流、网络耗时、主线程卡顿与并发档位调优，需另设可离线复现指标或设备证据。
-- NOTE：换源缓存格式、TTL、原子写策略与历史数据迁移，不在等价重构中改变。
-- NOTE：换源面板视觉/交互重构、ReaderPage 调用链调整，不在本轮修改。
-- NOTE：行级覆盖率工具与性能基准平台，不以当前模块加载覆盖冒充其替代。
+> 段 4 复审新增（变异审计 29 个最小变异，杀掉 21 个；以下为存活项与存量缺口，按价值排序）：
+
+- **本轮新增接线缺用例**（4 个存活变异，都是这次接线没被钉住）：
+  `startTaskAndPersist` 的 hit 节奏误接成 `'refresh'`、首跑 miss 不落盘、手动刷新 hit 误接成 `'auto'`、
+  `storedBookUrl` 端口恒返回空。修法：在 `tests/node/blocks/switchtask.ets` 补 Manager 级用例钉住两个调用点的 scope。
+- **Flow 层 2 个存活变异**：`contentBlocked → '正文不可用'` 全仓无断言；落盘 `% 10` 改成 `% 5` 也能过（只断言了 9 与 10）。
+- **存量缺口**：`onHit` 回调从未被断言；搜索超时只钉了常量 12000，没钉调用点。
+- **门禁盲区**：`ci.sh` 的 CompileArkTS 走 `hvigor-config.json5` 的默认 `typeCheck: false`，只拦 `arkts-*` 规则；
+  本轮 A6 的「严格类型」实际靠复审者临时开 `typeCheck` 的冷编译补证。是否入库开启需另行立项。
+- **A6 取证命令**应写明 Git Bash：PATH 上的 `bash` 是 WSL，看不到 E: 盘，`ci.sh` 的 `/mnt/e` 回退在这台机器上无效。
+- `lint-check.py` 的版本号全历史检索 `git log --grep` 会匹配整条提交信息（含正文），比「主题行」口径松；
+  建议加 `-F` 或限定主题行；该门禁改动宜单独成提交。
+- 两个 Flow 的头注释引用了带日期的任务单路径（过程文档），建议改引 ADR 或删掉。
+- `SwitchSourceManager.ets` 里两段 doc comment 叠在一起（`withTimeout` 的注释被隔开），观感问题。
+- `searchcache.test.mjs` / `timer.test.mjs` / `searchsort.test.mjs` 用未解码的 `URL.pathname` 拼路径，
+  检出路径含空格或 8.3 短名时整轮 fatal（exit 2）；改用 `fileURLToPath`（存量问题）。
+- `TTSManager.ets` 710 行拆分，独立立项。
+- 真机换源、后台播放、锁屏与安装回归，等设备链路可用后单独验收。
+- 站点限流、网络耗时、主线程卡顿与并发档位调优，需另设可离线复现指标或设备证据。
+- 换源缓存格式、TTL、原子写策略与历史数据迁移，不在等价重构中改变。
+- 换源面板视觉/交互重构、ReaderPage 调用链调整，不在本轮修改。
+- 行级覆盖率工具与性能基准平台，不以当前模块加载覆盖冒充其替代。
 
 ## §6 证据留白（段 2/3/4 填写；空白不代表通过）
 
@@ -229,17 +245,17 @@ node tests/node/run.mjs --only switchsplit_
 - A5：`bash scripts/consistency-check.sh` → 行数表 `命中表行 94 条（可对账 94 / 损坏 0）`、`错误: 0  警告: 0`，
   末尾 claim-audit `结果：20/20 通过，0 失败`；反向覆盖率断言在 lint 输出 `覆盖率 94/94`。
 - A6：`bash scripts/ci.sh`（未设 SKIP_COMPILE）→ 含 `[OK] CompileArkTS` 与 `[ci] ALL GREEN`，exit 0；未调用 hdc。
-- C1 / C2 commit：C1 = **本任务单所在的那个提交**（用 `git log --oneline -1 -- tasks/2026-11-26-switchsourcemanager-split.md`
-  取哈希；含重构本体 + 11 条测试 + 文档对账 + 门禁窗口修正，A1–A6 全绿后提交）；
-  C2 待段 4 复审若有 FIX 再产生。
+- C1 / C2 commit：C1 = `8c5d2ce`（重构本体 + 11 条测试 + 文档对账 + 门禁窗口修正，A1–A6 全绿后提交）；
+  C2 = **本任务单所在的那个提交**（段 4 BLOCKER 修正 `line-counts.md` 598→577 + 任务单文字自校 + NOTE 转 §5）。
 - 未验证项：设备链路未跑（无设备）；性能未测；不以 node UT 代替真机结论。
 
 ### 偏差记录（实现与设计预算不一致之处，供段 4 判定）
 
-1. **行数预算不足**：§1.2 预计 520/220/190，首轮落地为 577/226/158 —— Manager 只降到 660（>600）。
-   为达成 A1 硬上限，额外下沉 6 个**纯函数**到 Flow（`sortSourceOptionsFlocked`、`isStrictNameMatch`、
-   `pickSwitchChapterIndex`、`isNoticeChapter`、`hostOf`、`groupByHost`），全部保留原名与原模块具名重导出，
-   调用方与既有 UT 的 import 路径不变。§1.2「现有导出留在原文件」因此被放宽为「定义位置可搬、导出位置不变」。
+1. **行数预算不足**：§1.2 预计 520/220/190；首轮落地 660/226/133（Manager 仍 >600），
+   追加下沉 6 个纯函数后终态 **577/226/158**。为达成 A1 硬上限，额外下沉 `sortSourceOptionsFlocked`、
+   `isStrictNameMatch`、`pickSwitchChapterIndex`、`isNoticeChapter`、`hostOf`、`groupByHost`，
+   全部保留原名与原模块具名重导出，调用方与既有 UT 的 import 路径不变。
+   §1.2「现有导出留在原文件」因此被放宽为「定义位置可搬、导出位置不变」。
 2. **lint 项数 33 → 32**：`lint-check` 把每条「行数豁免登记」计为一个通过项；例外从 2 条降到 1 条，
    总数随之 33→32。实质（行数门禁通过、豁免只剩 TTSManager）与 A4 意图一致。
 3. **ArkTS 硬约束两条**（首轮编译红，已修）：对象字面量不能内联箭头函数；接口端口必须是属性式函数类型
@@ -250,14 +266,23 @@ node tests/node/run.mjs --only switchsplit_
 
 ### 段 4：异构代码复审
 
-- 复审模型（不得等于实现模型）：
-- 复审范围 `git diff <base>...<branch>`：
-- A1：✅ / ❌ —— 证据：
-- A2：✅ / ❌ —— 证据：
-- A3：✅ / ❌ —— 证据：
-- A4：✅ / ❌ —— 证据：
-- A5：✅ / ❌ —— 证据：
-- A6：✅ / ❌ —— 证据：
-- VERDICT：PASS / FIX：
+- 复审模型（不得等于实现模型）：`火山 · GLM 5.4`（实现者 DeepSeek V4.1 Flash），新线程只读
+- 复审范围 `git diff c81fb80..8c5d2ce`（14 文件 / +1079 −255）
+- A1：✅ —— 复审者自数换行符 577/226/158 + `--only switchsplit_line_budgets` → `Total: 743 PASS: 1 FAIL: 0 SKIP: 742`
+- A2：✅ —— `Total: 743 PASS: 743 FAIL: 0 SKIP: 0`；`-- tests/` 只有 3 个新文件与 tests/README 的 732→743；
+  把 C1 的 Manager 放回复本并删两个 Flow 后 11 条新用例 `PASS: 0 FAIL: 11`，与 §6 红证据一致
+- A3：✅ —— `Module coverage: 72/94 (76.6%)`，未覆盖清单不含两个新 Flow
+- A4：✅ —— depcruise `94 modules, 248 dependencies`；lint `32 项通过，0 个警告`（与 A4 修正后的期望一致）；
+  slop `0 total finding(s)`；doc-blackbox `PASS=88 FAIL=0`
+- A5：✅ —— `命中表行 94 条（可对账 94 / 损坏 0）`、`错误: 0  警告: 0`；claim-audit `20/20`
+- A6：✅ —— Git Bash 跑 `bash scripts/ci.sh` → `BUILD SUCCESSFUL` + `[OK] CompileArkTS` + `[ci] ALL GREEN`，exit 0。
+  复审者额外做了**冷编译**补证（副本 `--no-incremental` + `typeCheck` → `Finished … after 40 s 76 ms`，构建成功），
+  排除增量缓存假绿；并指出本机 PATH 上的 `bash` 是 WSL（看不到 E: 盘），A6 取证命令应写明 Git Bash。
+- VERDICT：`FIX`（1 条 BLOCKER）
 - BLOCKER / NOTE：
-- Codex 第二意见（仅在 GLM PASS 且已确认余量 >50% 时填写）：
+  - BLOCKER：`line-counts.md:179` 的「已移出登记」写 598 行，实际 577（表格行与 `wc -l` 都是 577）→ C2 已改为 577。
+  - 复审额外指出 4 处「不只是搬家」的差异，均判定不可达或无副作用：空 bookUrl 直接判 miss（引擎侧已丢弃空 href）、
+    探测包 try/catch（该路径今天不抛）、replay 把 `getSources()` 前移（纯 getter）、
+    用对象字面量代替 `new SwitchTaskSourceEntry()`（字段顺序一致，JSON 字节不变）。
+  - NOTE（变异审计 + 存量缺口 + 文案）已转 §5 backlog。
+- Codex 第二意见：未执行（GLM 判 FIX，按流程第二意见只在 GLM PASS 后启用；且未确认 Codex 余量 >50%）。

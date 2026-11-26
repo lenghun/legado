@@ -176,7 +176,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 - `common/TTSManager.ets`（710 行）——超编排层 600 上限，未破 800 硬线；watchdog/预读/引擎工厂已拆出，剩余引擎回调与后台绑定编排保持单点。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）；
-> `common/SwitchSourceManager.ets`（2026-11-26 拆出 `SwitchSourceFlow` / `SwitchRefreshFlow` 后 598 行，落回 600 以内）。
+> `common/SwitchSourceManager.ets`（2026-11-26 拆出 `SwitchSourceFlow` / `SwitchRefreshFlow` 后 577 行，落回 600 以内）。
 
 
 
