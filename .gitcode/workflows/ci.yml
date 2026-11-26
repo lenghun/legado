@@ -1,0 +1,39 @@
+# AtomGit Action 流水线：远端跑与本地同一套断言（scripts/ci.sh）。
+#
+# 为什么 SKIP_COMPILE=1：托管 Runner 只预装 Node/Python，没有 DevEco Studio 与 HarmonyOS SDK，
+# CompileArkTS 只能在装了 DevEco 的机器上跑（由本地 pre-push 和发布前的 ci.sh 覆盖）。
+# 为什么单独 npm ci：ci.sh 里的 depcruise 走 npx，依赖必须先在仓库根目录装好。
+# 目录只认 .gitcode/workflows/（官方文档：https://docs.gitcode.com/docs/help/home/org_project/pipeline/）。
+
+name: 全量门禁
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    types:
+      - open
+      - reopen
+      - update
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: '手动触发原因'
+        required: false
+        default: 'manual'
+        type: string
+
+jobs:
+  gates:
+    name: 静态检查 + node UT
+    runs-on: [ubuntu-latest, x64, small]
+    steps:
+      - name: 检出代码
+        uses: checkout
+      - name: 安装依赖
+        run: npm ci
+      - name: 全量门禁（无 SDK 变体）
+        run: SKIP_COMPILE=1 bash scripts/ci.sh

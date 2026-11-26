@@ -10,7 +10,7 @@
 #   SKIP_COMPILE=1 bash scripts/ci.sh  # 无 DevEco 的 runner（仅静态检查 + UT）
 #
 # 退出码：0 = 全绿；1 = 有检查失败；2 = 环境缺依赖（node/python）。
-# 任何 CI 系统接一行即可：`bash scripts/ci.sh`。
+# 远端入口：`.gitcode/workflows/ci.yml`（AtomGit Action，托管 Runner 无 DevEco SDK，故远端固定 SKIP_COMPILE=1）。
 
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -19,6 +19,20 @@ export PYTHONUTF8=1
 export PYTHONIOENCODING=utf-8
 
 FAIL=0
+
+# 远端流水线入口必须存在且仍调用本脚本：两者任一被改名/搬家，就等于「本地绿、远端从没跑」。
+# 只做文本断言，不引 YAML 解析依赖（托管 Runner 与开发机都没保证装 pyyaml）。
+WF=".gitcode/workflows/ci.yml"
+if [ ! -f "$WF" ]; then
+  echo "[FAIL] 缺少远端流水线入口 $WF"
+  FAIL=1
+elif ! grep -q "bash scripts/ci.sh" "$WF"; then
+  echo "[FAIL] $WF 不再调用 bash scripts/ci.sh"
+  FAIL=1
+else
+  echo "[OK] 远端流水线入口 $WF → bash scripts/ci.sh"
+fi
+
 run() {
   local name="$1"; shift
   echo ""
