@@ -49,11 +49,11 @@ WF=".gitcode/workflows/ci.yml"
 if [ ! -f "$WF" ]; then
   echo "[FAIL] 缺少远端流水线入口 $WF"
   FAIL=1
-elif ! grep -q "bash scripts/ci.sh" "$WF"; then
-  echo "[FAIL] $WF 不再调用 bash scripts/ci.sh"
+elif ! grep -qE "bash scripts/ci(-step)?\.sh" "$WF"; then
+  echo "[FAIL] $WF 不再调用 scripts/ci.sh / ci-step.sh"
   FAIL=1
 else
-  echo "[OK] 远端流水线入口 $WF → bash scripts/ci.sh"
+  echo "[OK] 远端流水线入口 $WF → scripts/ci.sh"
 fi
 
 run() {
