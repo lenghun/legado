@@ -49,9 +49,47 @@ import { BookshelfItem } from '../../../main/ets/common/BookshelfManager';
 import { BookshelfNavHelper } from '../../../main/ets/common/BookshelfNavHelper';
 import { SleepTimerHelper } from '../../../main/ets/common/SleepTimerHelper';
 import { AudioInterruptHandler } from '../../../main/ets/common/AudioInterruptHandler';
+import { SwitchTaskStore, SwitchTaskIo } from '../../../main/ets/common/SwitchTaskStore';
 
 const DOMAIN = 0x9901;
 const TAG = 'ohosTest';
+
+/**
+ * 内存任务存储：真机文件存储会跨用例、跨运行残留，
+ * 让 refreshAllSources 走进「done 缓存回放」分支，断言就变成在测缓存而不是刷新。
+ * 换源刷新的用例必须注入它，保证每次从零起跑。
+ */
+class MemorySwitchTaskIoForTest implements SwitchTaskIo {
+  private files: Map<string, string> = new Map<string, string>();
+
+  read(key: string): string {
+    const v = this.files.get(key);
+    return v === undefined ? '' : v;
+  }
+
+  write(key: string, data: string): void {
+    this.files.set(key, data);
+  }
+}
+
+/** 必定抛异常的引擎：用于验证 fetchChapterListForSource 的 catch 分支与「换源失败:」前缀 */
+class FailingEngineForTest implements IBookSourceEngine {
+  search(sourceCode: string, keyword: string, page: number): Promise<BookItem[]> {
+    return Promise.reject(new Error('boom'));
+  }
+
+  bookInfo(sourceCode: string, bookUrl: string): Promise<BookInfo> {
+    return Promise.reject(new Error('boom'));
+  }
+
+  chapterList(sourceCode: string, tocUrl: string): Promise<ChapterItem[]> {
+    return Promise.reject(new Error('boom'));
+  }
+
+  chapterContent(sourceCode: string, chapterUrl: string): Promise<string> {
+    return Promise.reject(new Error('boom'));
+  }
+}
 
 export default function abilityTest() {
   describe('StorageTest', () => {
@@ -105,7 +143,8 @@ export default function abilityTest() {
       //   期望：存 '1.5' → get 回 '1.5'（string）。若调用方忘记 parseFloat，'1.5' + 1 = '1.51'（隐式拼接 bug）。
       await Storage.getInstance().put('adv_num_key', '1.5');
       const val = Storage.getInstance().get('adv_num_key', '');
-      expect('2.2.8').assertEqual(val);
+      // 只验证「存 string 读 string，类型不保留」这个 API 限制本身
+      expect('1.5').assertEqual(val);
     });
   });
 
@@ -153,14 +192,16 @@ export default function abilityTest() {
     });
 
     it('cacheTOCLRUEviction', 0, () => {
-      // Regression: tocs had NO eviction (unbounded memory growth). MAX_TOCS=50 caps it.
+      // 回归：tocs 曾无上限（内存无限增长）。现 MAX_TOCS=10，超出即淘汰最旧。
       const cache = ContentCache.getInstance();
-      for (let i = 0; i < 55; i++) {
+      cache.clearAll();
+      for (let i = 0; i < 15; i++) {
         cache.putChapterList('toc_lru_' + i, 'toc_data_' + i);
       }
-      // 55 puts, MAX_TOCS=50 → 5 oldest evicted; chapters=0, tocs=50
-      expect(50).assertEqual(cache.getCacheSize());
-      expect(true).assertEqual(cache.getChapterList('toc_lru_54') !== null);
+      // 15 puts → 只保留最近 10 条
+      expect(10).assertEqual(cache.getCacheSize());
+      expect(true).assertEqual(cache.getChapterList('toc_lru_14') !== null);
+      expect(null).assertEqual(cache.getChapterList('toc_lru_0'));
     });
 
     it('cacheClearAll', 0, () => {
@@ -2403,17 +2444,17 @@ export default function abilityTest() {
       expect(MatchType.TAGS).assertEqual(getMatchType('Harry Potter', 'Harry'));
     });
 
-    // 排序：equal 优先于 tags 优先于 contains，同级按 sourceCount 降序
-    it('sort_equal_before_tags_before_contains', 0, () => {
+    // 2026-11-08 排序：只有"完全同名"置顶，其余一律按书源数降序（TAGS/CONTAINS 不再特权）
+    it('sort_exact_name_first_then_by_sourceCount', 0, () => {
       const results: SearchResult[] = [
         { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
         { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
         { name: '斗破苍穹 外传', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
-      expect('斗破苍穹').assertEqual(sorted[0].name);
-      expect('斗破苍穹 外传').assertEqual(sorted[1].name);
-      expect('斗破苍穹全集').assertEqual(sorted[2].name);
+      expect('斗破苍穹').assertEqual(sorted[0].name);   // 完全同名 → 第 1，即使只有 1 个源
+      expect('斗破苍穹全集').assertEqual(sorted[1].name); // 其余按源数：5 > 3
+      expect('斗破苍穹 外传').assertEqual(sorted[2].name);
     });
 
     it('sort_same_matchType_by_sourceCount_desc', 0, () => {
@@ -2437,28 +2478,28 @@ export default function abilityTest() {
       expect('A').assertEqual(sorted[0].name);
     });
 
-    // v2.3.1：chapterCount 不再参与排序（探测已删）——同matchType同sourceCount，章节数差异不影响顺序（稳定排序保持入参序）
-    it('sort_same_matchType_chapterCount_ignored', 0, () => {
+    // 2026-11-19（B 方案）：chapterCount 参与排序，章节多的在前（同 matchType 同 sourceCount）
+    it('sort_chapterCount_desc_is_primary', 0, () => {
       const results: SearchResult[] = [
         { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 500 },
         { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 2000 },
         { name: '斗破苍穹', author: '', bookUrl: 'u3', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 1200 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
-      expect('u1').assertEqual(sorted[0].bookUrl);
-      expect('u2').assertEqual(sorted[1].bookUrl);
-      expect('u3').assertEqual(sorted[2].bookUrl);
+      expect('u2').assertEqual(sorted[0].bookUrl);
+      expect('u3').assertEqual(sorted[1].bookUrl);
+      expect('u1').assertEqual(sorted[2].bookUrl);
     });
 
-    // v2.3.1：-1（未探测）不再沉底——sourceCount 9 的未探测条目排在 sourceCount 1 的已探测条目之前
-    it('sort_unprobed_negOne_not_sunk', 0, () => {
+    // 2026-11-19（B 方案）：已探测到章节数的排在未探测(-1)之前
+    it('sort_probed_chapters_before_unprobed', 0, () => {
       const results: SearchResult[] = [
         { name: '斗破苍穹', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 9, isLocal: false, chapterCount: -1 },
         { name: '斗破苍穹', author: '', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 10 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
-      expect('u1').assertEqual(sorted[0].bookUrl);
-      expect('u2').assertEqual(sorted[1].bookUrl);
+      expect('u2').assertEqual(sorted[0].bookUrl);
+      expect('u1').assertEqual(sorted[1].bookUrl);
     });
 
     // 三级兜底：同matchType同chapterCount(-1) → sourceCount降序
@@ -2517,15 +2558,15 @@ export default function abilityTest() {
       expect('u2').assertEqual(sorted[1].bookUrl);
     });
 
-    // v2.3.1：作者与章节数均非排序键——同matchType同sourceCount保持入参顺序
-    it('sort_author_and_chapterCount_not_sort_keys', 0, () => {
+    // 2026-11-19（B 方案）：chapterCount 是排序键、作者不是——章节多的在前，与作者无关
+    it('sort_chapterCount_key_author_ignored', 0, () => {
       const results: SearchResult[] = [
         { name: '盘龙', author: '', bookUrl: 'u1', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1, matchType: 0, probeStatus: '' },
         { name: '盘龙', author: '我吃西红柿', bookUrl: 'u2', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: 300, matchType: 0, probeStatus: '' },
       ];
       const sorted = sortResults(results, '盘龙');
-      expect('u1').assertEqual(sorted[0].bookUrl);
-      expect('u2').assertEqual(sorted[1].bookUrl);
+      expect('u2').assertEqual(sorted[0].bookUrl);
+      expect('u1').assertEqual(sorted[1].bookUrl);
     });
 
     // v2.3.1 makeSearchKey 新键规则：书名trim+作者trim+小写，不剥后缀不归一
@@ -3083,24 +3124,26 @@ export default function abilityTest() {
 
     // --- 5. ContentCache ---
 
-    it('ADV_cache_getUpdatesLRU_position', 0, () => {
-      // 边界：getChapterContent 应更新 timestamp（LRU 语义）。put 100 个，GET 最旧的，
-      // 再 put 5 个触发淘汰，被 GET 过的应存活。
+    it('ADV_cache_getUpdatesLRU_position', 0, async () => {
+      // 边界：getChapterContent 更新 timestamp（LRU 语义）。put 满 MAX_CHAPTERS(30) 后 GET 最旧的，
+      // 再 put 一个触发「淘汰最旧 50%」，被 GET 过的必须存活。
+      // 注意：Date.now() 只有 1ms 精度，连续 put 会拿到相同时间戳、LRU 顺序无从区分——每条之间让出 2ms。
       ContentCache.getInstance().clearAll();
       const cache = ContentCache.getInstance();
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 30; i++) {
         cache.putChapterContent('adv://ch_' + i, 'c_' + i);
+        await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 2); });
       }
       // GET 最旧的，提升其 LRU 位置
       const got = cache.getChapterContent('adv://ch_0');
       expect('c_0').assertEqual(got);
-      // put 5 个新 key → 总 105 > 100 → 淘汰 5 个最旧
-      for (let i = 100; i < 105; i++) {
-        cache.putChapterContent('adv://ch_' + i, 'c_' + i);
-      }
-      // ch_0 刚被 GET（timestamp 最新）→ 应存活
+      await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 2); });
+      // put 1 个新 key → 31 > 30 → 淘汰最旧 50%
+      cache.putChapterContent('adv://ch_30', 'c_30');
+      // ch_0 刚被 GET（timestamp 最新）→ 应存活；ch_1 未碰过（最旧）→ 应被淘汰
       const survived = cache.getChapterContent('adv://ch_0');
       expect('c_0').assertEqual(survived);
+      expect(null).assertEqual(cache.getChapterContent('adv://ch_1'));
     });
 
     it('ADV_cache_putSameKey_updatesTimestamp_notDuplicate', 0, () => {
@@ -3285,27 +3328,22 @@ export default function abilityTest() {
       tts.setSpeed(original);
     });
 
-    // === BUG 4: ContentCache getChapterList 不更新 LRU 时间戳 ===
-    it('ADV2_cache_getChapterList_noLRUUpdate', 0, () => {
-      // 用例 H01: 缓存 LRU 淘汰——最近访问的应存活。
-      // BUG: getChapterContent 更新 entry.timestamp（LRU 语义），但 getChapterList 不更新。
-      //   访问 toc_0 后再 put 新 toc 触发淘汰，toc_0 应存活（刚访问）但被淘汰
-      //   （时间戳未更新，仍为最旧）。不一致：chapters 是真 LRU，tocs 是 FIFO（仅 put 更新）。
-      //   putChapterList 每次调用 saveTocs()（同步文件写入），50 次写入确保时间戳递增。
+    // === getChapterList 与 getChapterContent 一致：读取即更新 LRU 时间戳 ===
+    it('ADV2_cache_getChapterList_updatesLRU', 0, () => {
+      // tocs 也是 LRU（不是 FIFO）：读过的目录条目不会因为「put 得早」被淘汰
       ContentCache.getInstance().clearAll();
       const cache = ContentCache.getInstance();
-      for (let i = 0; i < 50; i++) { // MAX_TOCS=50
+      for (let i = 0; i < 10; i++) { // MAX_TOCS=10
         cache.putChapterList('adv2_toc_' + i, 'data_' + i);
       }
-      // 访问 toc_0 — 应提升 LRU 位置（与 getChapterContent 行为一致）
+      // 访问 toc_0 — 时间戳变最新
       const got = cache.getChapterList('adv2_toc_0');
       expect('data_0').assertEqual(got);
-      // put 1 个新 toc → 51 > 50 → 淘汰最旧
-      cache.putChapterList('adv2_toc_50', 'data_50');
-      // 如果 getChapterList 更新了 timestamp，toc_0 应有最新时间戳 → 存活
-      // BUG: getChapterList 不更新 timestamp → toc_0 仍为最旧 → 被淘汰
+      // put 1 个新 toc → 11 > 10 → 淘汰最旧（未被读过的 toc_1）
+      cache.putChapterList('adv2_toc_10', 'data_10');
       const survived = cache.getChapterList('adv2_toc_0');
-      expect('data_0').assertEqual(survived); // ← BUG: 实际 null
+      expect('data_0').assertEqual(survived);
+      expect(null).assertEqual(cache.getChapterList('adv2_toc_1'));
     });
 
     // === BUG 5: BookshelfManager makeBookKey 管道符碰撞 ===
@@ -3403,12 +3441,12 @@ export default function abilityTest() {
     it('ADV2_cache_MAX_TOCS_exactBoundary', 0, () => {
       ContentCache.getInstance().clearAll();
       const cache = ContentCache.getInstance();
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 10; i++) { // MAX_TOCS=10
         cache.putChapterList('adv2_toc_b_' + i, 'data_' + i);
       }
-      expect(50).assertEqual(cache.getCacheSize());
-      cache.putChapterList('adv2_toc_b_50', 'data_50');
-      expect(50).assertEqual(cache.getCacheSize());
+      expect(10).assertEqual(cache.getCacheSize());
+      cache.putChapterList('adv2_toc_b_10', 'data_10');
+      expect(10).assertEqual(cache.getCacheSize());
     });
 
     it('ADV2_cache_putChapterList_dedup', 0, () => {
@@ -3487,8 +3525,8 @@ export default function abilityTest() {
       expect(sorted.length).assertEqual(results.length);
     });
 
-    // M1 变异：升序变降序 → matchType 非递增不变式失败
-    it('MUT_sortResults_matchType_non_decreasing', 0, () => {
+    // M1 变异：完全同名不再置顶（改按源数）→ 该不变式失败
+    it('MUT_sortResults_exactNameAlwaysFirst', 0, () => {
       const results: SearchResult[] = [
         { name: '斗破苍穹全集', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 1, isLocal: false, chapterCount: -1 },
         { name: '斗破苍穹', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 3, isLocal: false, chapterCount: -1 },
@@ -3496,12 +3534,9 @@ export default function abilityTest() {
         { name: '凡人修仙', author: '', bookUrl: '', coverUrl: '', lastChapter: '', sourceCount: 5, isLocal: false, chapterCount: -1 },
       ];
       const sorted = sortResults(results, '斗破苍穹');
-      // 排序后 matchType 应非递减（equal(0) → tags(1) → contains(2) → other(3)）
-      for (let i = 1; i < sorted.length; i++) {
-        const prev = getMatchType(sorted[i - 1].name, '斗破苍穹');
-        const curr = getMatchType(sorted[i].name, '斗破苍穹');
-        expect(true).assertEqual(curr >= prev);
-      }
+      // 不变式：只要存在完全同名条目，它必须排第一（与源数无关）
+      expect('斗破苍穹').assertEqual(sorted[0].name);
+      expect(sorted.length).assertEqual(results.length);
     });
 
     // M2 变异：不拷贝入参直接 sort → 入参被修改
@@ -4136,8 +4171,9 @@ export default function abilityTest() {
 
     // R5. fetchChapterListForSource 异常 → ok=false + "换源失败:" 前缀（恢复原契约）
     it('REG_fetchChapterListForSource_engineError_okFalse_prefixed', 0, async () => {
+      // 真引擎对不存在的源会「返回空」而不是抛异常，异常分支必须用会抛的假引擎驱动
       const r = await fetchChapterListForSource(
-        BookSourceEngine.getInstance(), 'reg_err_src', '/nonexistent');
+        new FailingEngineForTest(), 'reg_err_src', '/nonexistent');
       expect(false).assertEqual(r.ok);
       expect(0).assertEqual(r.chapters.length);
       expect(true).assertEqual(r.error.startsWith('换源失败'));
@@ -4597,14 +4633,14 @@ export default function abilityTest() {
     });
 
     it('INDADV_cache_tocsLRU_getUpdatesTimestamp_survivesEviction', 0, () => {
-      // IND-ADV: tocs LRU getChapterList后更新时间戳 → 不被淘汰
+      // IND-ADV: tocs 也是 LRU——getChapterList 后时间戳更新，之后的淘汰不动它
       const cache = ContentCache.getInstance();
       cache.clearAll();
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 10; i++) { // MAX_TOCS=10
         cache.putChapterList('indadv_toc_' + i, 'data_' + i);
       }
       cache.getChapterList('indadv_toc_0');
-      cache.putChapterList('indadv_toc_50', 'data_50');
+      cache.putChapterList('indadv_toc_10', 'data_10'); // 11 > 10 → 淘汰未被读过的最旧（toc_1）
       expect('data_0').assertEqual(cache.getChapterList('indadv_toc_0'));
       cache.clearAll();
     });
@@ -5595,9 +5631,8 @@ export default function abilityTest() {
     // 1. fetchChapterListForSource 调用返回结构化结果，不崩溃
     //    设计 §08 §4.2: try/catch 包裹 engine.bookInfo + engine.chapterList
     it('ADV9_fetchChapterListForSource_badSource_returnsStructuredError', 0, async () => {
-      // bad source → engine 抛异常 → catch → {ok:false, error:'换源失败: ...'}
-      // happy path（返回章节列表）需真实书源+WebView，模拟器验证。
-      const r = await fetchChapterListForSource(BookSourceEngine.getInstance(), 'adv9_fake_src', '/book/1');
+      // bad source → 引擎抛异常 → catch → {ok:false, error:'换源失败: ...'}
+      const r = await fetchChapterListForSource(new FailingEngineForTest(), 'adv9_fake_src', '/book/1');
       expect(false).assertEqual(r.ok);
       expect(0).assertEqual(r.chapters.length);
       expect('adv9_fake_src').assertEqual(r.sourceCode); // sourceCode 回显
@@ -5607,8 +5642,8 @@ export default function abilityTest() {
 
     // 2. fetchChapterListForSource 空URL不崩溃
     it('ADV9_fetchChapterListForSource_emptyBookUrl_noCrash', 0, async () => {
-      // 空URL → engine.bookInfo 抛异常 → catch → 返回 error
-      const r = await fetchChapterListForSource(BookSourceEngine.getInstance(), 'adv9_src', '');
+      // 空URL → 引擎抛异常 → catch → 返回 error
+      const r = await fetchChapterListForSource(new FailingEngineForTest(), 'adv9_src', '');
       expect(false).assertEqual(r.ok);
       expect(true).assertEqual(r.error.length > 0);
     });
@@ -5616,7 +5651,7 @@ export default function abilityTest() {
     // 3. fetchChapterListForSource 引擎异常返回错误（含 '换源失败' 前缀）
     it('ADV9_fetchChapterListForSource_engineError_prefixedWith换源失败', 0, async () => {
       // 设计 §08: catch (e) → error = '换源失败: ' + (e as Error).message
-      const r = await fetchChapterListForSource(BookSourceEngine.getInstance(), 'adv9_err_src', '/nonexistent');
+      const r = await fetchChapterListForSource(new FailingEngineForTest(), 'adv9_err_src', '/nonexistent');
       expect(false).assertEqual(r.ok);
       expect(true).assertEqual(r.error.startsWith('换源失败'));
     });
@@ -5993,13 +6028,15 @@ export default function abilityTest() {
       expect('c').assertEqual(result[2].name);
     });
 
-    // splitMergedChapters: name 和 url 数量不匹配 → 不拆分
+    // splitMergedChapters: name 和 url 数量不匹配 → 按 min 对齐拆分（多余项丢弃并记日志）
     it('splitMerged_mismatchedCount', 0, () => {
       const input: ChapterItem[] = [
         { name: 'a\nb\nc', url: 'u1\nu2' }
       ];
       const result = splitMergedChapters(input);
-      expect(1).assertEqual(result.length);
+      expect(2).assertEqual(result.length);
+      expect('a').assertEqual(result[0].name);
+      expect('b').assertEqual(result[1].name);
     });
 
     // splitMergedChapters: 空数组
@@ -6787,10 +6824,10 @@ export default function abilityTest() {
       const content = await engine.chapterContent(MOCK_SOURCE_CODE_NORMAL, chapters[0].url);
       expect('').assertEqual(content);
 
-      // 4. verifyAndLoadChapters: 有章但内容空 → 接受（超放宽不检查内容长度）
+      // 4. verifyAndLoadChapters: 有章但首章内容为空 → 可读性校验不过 → ok=false（不拿空文本进 UI/TTS）
       const result = await verifyAndLoadChapters(engine, MOCK_SOURCE_CODE_NORMAL, '/book/1');
-      expect(true).assertEqual(result.ok);
-      expect(5).assertEqual(result.chapters.length);
+      expect(false).assertEqual(result.ok);
+      expect(0).assertEqual(result.chapters.length);
       expect('').assertEqual(result.firstContent);
 
       // 5. 内容空时 paginate 和 TTS 不崩溃
@@ -8082,9 +8119,13 @@ export default function abilityTest() {
     // 命中 + 探测成功 → onUpdate 带章节数/末章；探测成功不自动关联（不写书架，只展示）
     it('refreshAllSources_hitProbeSuccess_onUpdateWithChapters_noAutoAssociate', 0, async () => {
       seedRefreshTestSources();
+      // 书架是全局单例：别的用例可能留过这本书，先清掉，才能断言「刷新不写书架」
+      BookshelfManager.getInstance().removeBook(BookshelfManager.makeBookKey('剑徒之路', '情何以甚'));
       const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
       const mgr = new SwitchSourceManager();
       mgr.setEngineForTest(engine);
+      // 真机文件存储会残留上次的 done 任务 → 走进缓存回放；必须注入内存存储才能测「刷新」
+      mgr.setTaskStoreForTest(new SwitchTaskStore(new MemorySwitchTaskIoForTest()));
       const removed: string[] = [];
       const updated: string[] = [];
       await mgr.refreshAllSources(makeRefreshTestItem(),
@@ -8095,8 +8136,8 @@ export default function abilityTest() {
       expect(2).assertEqual(updated.length);
       expect('https://srca.com|800|第800章|false|').assertEqual(updated[0]);
       expect('https://srcb.com|800|第800章|false|').assertEqual(updated[1]);
-      // 全或无：探测成功也不落书架（关联只在点选时发生）
-      expect(true).assertEqual(BookshelfManager.getInstance().getItem(BookshelfManager.makeBookKey('剑徒之路', '情何以甚')) === undefined);
+      // 全或无：探测成功也不落书架（关联只在点选时发生）。getItem 缺省返回 null，不是 undefined
+      expect(null).assertEqual(BookshelfManager.getInstance().getItem(BookshelfManager.makeBookKey('剑徒之路', '情何以甚')));
     });
 
     // 命中 + 探测失败（章节数拿不到）→ 移除
@@ -8144,6 +8185,7 @@ export default function abilityTest() {
       const engine = new RefreshTestEngine(() => Promise.resolve(makeRefreshSearchResults(true)));
       const mgr = new SwitchSourceManager();
       mgr.setEngineForTest(engine);
+      mgr.setTaskStoreForTest(new SwitchTaskStore(new MemorySwitchTaskIoForTest()));
       const removed: string[] = [];
       const updated: string[] = [];
       await mgr.refreshAllSources(item,
@@ -8156,10 +8198,9 @@ export default function abilityTest() {
       expect('https://srcb.com|false').assertEqual(updated[1]);
     });
 
-    // 并发参数回归：搜索20并发+探测20并发（拍板#2/#4）；超时兜底在 bridge.html
-    // （EXEC_TIMEOUT_MS=30s 实际执行起算，A0 语义），app 侧无超时常量
-    it('refreshTuning_concurrency20', 0, () => {
-      expect(40).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
+    // 并发参数回归：REFRESH_CONCURRENCY=16（2026-11-19 由 40 降到 16：真机 len 飓风解析把主线程堵 3s）
+    it('refreshTuning_concurrency16', 0, () => {
+      expect(16).assertEqual(REFRESH_CONCURRENCY_FOR_TEST);
     });
 
     // 末章名公告过滤：镜像站把VIP上架公告挂在目录尾，显示层不展示（数据不动）

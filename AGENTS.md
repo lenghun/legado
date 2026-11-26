@@ -56,7 +56,12 @@ export PATH="/e/soft/DevEco Studio/jbr/bin:$PATH"
 "/e/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
 ```
 
-装机：`hdc install -r entry/build/default/outputs/default/entry-default-signed.hap`
+装机（有线 / 模拟器）：`hdc install -r entry/build/default/outputs/default/entry-default-signed.hap`
+
+装机（无线真机）：手机「设置 → 系统和更新 → 开发人员选项 → 无线调试」页上的 `ip:端口`（每次开启都可能变）→
+`hdc tconn <ip>:端口` → `.\install.ps1 -Device phone -Address <ip>:端口`；插 USB 线时直接 `.\install.ps1 -Device auto`。
+签名包只由 `.\build.ps1 -Mode hap` 产出：它把 `jbr\bin` 加进 `PATH`；手调 `hvigorw` 漏了这步会报
+`Init keystore failed / parseAlgParameters … tag = 48`（签名工具拿到错误的 keytool）。
 
 ## 7. Always / Never
 

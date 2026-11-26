@@ -90,6 +90,12 @@ describe('MyTest', () => {
 
 **第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 747（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
 
+**第2层最近一次真机执行（2026-11-27，WiFi `192.168.0.100:34773`，`.\run-all-tests.ps1`）**：
+`Total 857 / Pass 857 / Fail 0`，100%。此前该层因无设备**从未真正执行过**，首跑暴露 20 条过期用例
+（旧排序口径、`MAX_TOCS=50`、并发 20、`getItem` 返回 `null` 却被断言 `undefined` 等），
+逐条分诊与依据见 `tasks/2026-11-27-真机UT分诊.md`。**这只证明第2层用例在真机通过**，
+换源面板/目录加载/书架搜索的**人工操作回归仍未做**（第3层）。
+
 **第2层回填登记（7个真系统能力用例，迁移中发现stub无法保真，明确回填）**：
 - 真BookSourceEngine readyPromise卡Node（4个）：`RELAXED_loadFallback_allSourcesEmpty_noFatalError`、`ULTRA_loadFallback_allSourcesEmpty_noFatalError`、`REG_verifyAndLoadChapters_sourceThrows_okFalse_triggersFallback`、`REG_fetchChapterListForSource_switchFail_reportsError`
 - Storage文件持久化语义（1个）：`e2e_cachePersistenceFlow`（flush→load依赖真文件）
