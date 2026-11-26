@@ -106,6 +106,14 @@ $env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
 ### 安装到设备/模拟器
 
 ```powershell
+# 有线（USB 调试已开）：自动装到 hdc 当前在线的设备
+.\install.ps1 -Device auto
+
+# 无线：手机「设置 → 系统和更新 → 开发人员选项 → 无线调试」页上的 ip:端口（每次开启都可能变）
+hdc tconn 192.168.0.100:34773        # 地址以手机页面为准
+.\install.ps1 -Device phone -Address 192.168.0.100:34773
+
+# 或者直接走 hdc
 $hdc = "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe"
 & $hdc install "entry\build\default\outputs\default\entry-default-signed.hap"
 ```

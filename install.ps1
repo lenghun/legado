@@ -1,17 +1,19 @@
-﻿# install.ps1 - Install HAP to device with version verification
+# install.ps1 - Install HAP to device with version verification
 # Devices:
 #   -Device emulator (default): 127.0.0.1:5555
-#   -Device phone:               6CS9K26108013767 or wireless 192.168.3.26:34773
+#   -Device phone:               -Address 下传的 ip:port（缺省用下方 $PHONE；手机换网络就会变）
 #   -Device all:                 both devices
 # Exit codes: 0 = success, 1 = failure
 # Usage:
-#   .\install.ps1                      # emulator
-#   .\install.ps1 -Device phone        # real phone
-#   .\install.ps1 -Device all          # both
+#   .\install.ps1                                  # emulator
+#   .\install.ps1 -Device phone -Address 192.168.0.105:41099
+#   .\install.ps1 -Device all                      # both
 
 param(
-  [ValidateSet("emulator","phone","all")]
-  [string]$Device = "emulator"
+  [ValidateSet("emulator","phone","all","auto")]
+  [string]$Device = "emulator",
+  # 手机「无线调试」页显示的 ip:port（每次开启都可能变，别再写死在脚本里）
+  [string]$Address = ""
 )
 
 $ErrorActionPreference = "Continue"
@@ -83,8 +85,26 @@ Write-Host ""
 $targets = @()
 switch ($Device) {
   "emulator" { $targets = @($EMULATOR) }
-  "phone"    { $targets = @($PHONE) }
-  "all"      { $targets = @($EMULATOR, $PHONE) }
+  "phone"    { $targets = @(if ($Address) { $Address } else { $PHONE }) }
+  "all"      { $targets = @($EMULATOR, $(if ($Address) { $Address } else { $PHONE })) }
+  # auto：装到 hdc 当前在线的一切设备（USB 或已 tconn 过的无线），不用记序列号/IP
+  "auto" {
+    $found = @()
+    foreach ($raw in (& $HDC list targets 2>&1)) {
+      $s = "$raw".Trim()
+      if (-not $s) { continue }
+      if ($s -match '^\[') { continue }          # [Empty]
+      if ($s -match 'Offline') { continue }      # 只挑在线的
+      $found += ($s -split '\s+')[0]
+    }
+    if ($found.Count -eq 0) {
+      Write-Host "  [FAIL] -Device auto 没找到在线设备。" -ForegroundColor Red
+      Write-Host "  手机：设置 → 系统和更新 → 开发人员选项 → 无线调试，把页面上的 ip:端口 用 -Address 传入；" -ForegroundColor Yellow
+      Write-Host "        或插 USB 线（USB 调试已开）后重跑。" -ForegroundColor Yellow
+      exit 1
+    }
+    $targets = $found
+  }
 }
 
 # ============================================================================
@@ -155,11 +175,12 @@ function InstallToDevice {
   # Verify installed version matches expected
   Write-Host "  Verifying installed version..." -ForegroundColor Yellow
   Start-Sleep -Seconds 1
-  $bmOutput = & $HDC -t $DeviceId shell "bm dump -n $BUNDLE 2>/dev/null" 2>&1
+  $bmOutput = & $HDC -t $DeviceId shell "bm dump -n $BUNDLE" 2>&1
   $installedVersion = ""
   foreach ($line in $bmOutput) {
     $vMatch = [regex]::Match($line, '"versionName"\s*:\s*"([^"]*)"')
-    if ($vMatch.Success) {
+    # bm dump 里有多处 versionName（appQuickFix 等是空串），必须跳过空值再比对
+    if ($vMatch.Success -and $vMatch.Groups[1].Value) {
       $installedVersion = $vMatch.Groups[1].Value
       break
     }
