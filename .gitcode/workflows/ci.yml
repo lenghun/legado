@@ -33,7 +33,21 @@ jobs:
     steps:
       - name: 检出代码
         uses: checkout
+      # 托管 Runner 实测没有 Node/npm（`npm: command not found`，exit 127）：官方预装清单里写了
+      # Node 18/20/22，但 default-bash 下 npm 不在 PATH。这里自给自足，不依赖 setup 插件名。
+      - name: 准备 Node
+        run: |
+          node -v 2>/dev/null && npm -v 2>/dev/null && exit 0
+          echo "runner 未预装 npm，先试 apt"
+          (sudo apt-get update -qq && sudo apt-get install -y -qq nodejs npm) || true
+          command -v npm >/dev/null || {
+            echo "apt 仍无 npm，改用 npmmirror 二进制包"
+            curl -fsSL https://npmmirror.com/mirrors/node/v22.11.0/node-v22.11.0-linux-x64.tar.xz -o /tmp/node.tar.xz
+            sudo mkdir -p /opt/node && sudo tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1
+            for f in node npm npx; do sudo ln -sf /opt/node/bin/$f /usr/local/bin/$f; done
+          }
+          node -v && npm -v
       - name: 安装依赖
-        run: npm ci
+        run: npm ci --no-audit --no-fund || npm ci --no-audit --no-fund --registry=https://registry.npmmirror.com
       - name: 全量门禁（无 SDK 变体）
         run: SKIP_COMPILE=1 bash scripts/ci.sh
