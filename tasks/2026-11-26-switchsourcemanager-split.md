@@ -270,6 +270,14 @@ node tests/node/run.mjs --only switchsplit_
 | 两段 doc comment 叠放 | 调整顺序，`withTimeout` 注释贴回函数 | `SwitchSourceManager.ets` |
 | 3 个测试文件用未解码 `URL.pathname` | 改 `fileURLToPath` | 4 处替换，UT 仍 747 全绿 |
 
+### 远端确认（闭环后）
+
+- commit `cb95e58` 已推送 `origin/master`（`c81fb80..cb95e58`，含 C1–C4）。
+- `workflow_dispatch`（ref=master，inputs.reason=`closure-verify`）→ run `a049b1ab`：12 个 step 全部
+  `COMPLETED`（Node 22 / npm ci / depcruise / **node UT 747** / lint / slop / arkui / doc-blackbox / 一致性）。
+- 该 commit 同时打开 `hvigor-config.json5` 的 `execution.typeCheck: true`，远端 CompileArkTS 仍绿。
+- 口径已写进 `docs/workflow/11-质量门禁.md`「远端流水线」小节。
+
 ### 段 4：异构代码复审
 
 - 复审模型（不得等于实现模型）：`火山 · GLM 5.4`（实现者 DeepSeek V4.1 Flash），新线程只读
