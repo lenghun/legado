@@ -51,5 +51,20 @@ jobs:
           node -v && npm -v
       - name: 安装依赖
         run: npm ci --no-audit --no-fund || npm ci --no-audit --no-fund --registry=https://registry.npmmirror.com
-      - name: 全量门禁（无 SDK 变体）
-        run: SKIP_COMPILE=1 bash scripts/ci.sh
+      # 一项一个 step：托管平台单 step 的日志只能取回第一段（翻页无效），合并成一个 step 时
+      # 失败原因看不全；拆开后「哪个 step 红」就等于「哪项检查没过」。
+      - name: 检查-dependency-cruiser
+        run: bash scripts/ci.sh --only depcruise
+      - name: 检查-node UT
+        run: bash scripts/ci.sh --only node-ut
+      - name: 检查-lint
+        run: bash scripts/ci.sh --only lint
+      - name: 检查-slop
+        run: bash scripts/ci.sh --only slop
+      - name: 检查-arkui
+        run: bash scripts/ci.sh --only arkui
+      - name: 检查-doc-blackbox
+        run: bash scripts/ci.sh --only doc-blackbox
+      - name: 检查-一致性
+        run: bash scripts/ci.sh --only consistency
+

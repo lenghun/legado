@@ -8,6 +8,8 @@
 # 用法：
 #   bash scripts/ci.sh                 # 全量（含编译，需要 DevEco SDK）
 #   SKIP_COMPILE=1 bash scripts/ci.sh  # 无 DevEco 的 runner（仅静态检查 + UT）
+#   bash scripts/ci.sh --list          # 打印检查名清单
+#   bash scripts/ci.sh --only node-ut  # 只跑一项（远端流水线每个 step 调一项，失败靠 step 名定位）
 #
 # 退出码：0 = 全绿；1 = 有检查失败；2 = 环境缺依赖（node/python）。
 # 远端入口：`.gitcode/workflows/ci.yml`（AtomGit Action，托管 Runner 无 DevEco SDK，故远端固定 SKIP_COMPILE=1）。
@@ -17,6 +19,27 @@ cd "$(dirname "$0")/.." || exit 2
 
 export PYTHONUTF8=1
 export PYTHONIOENCODING=utf-8
+
+# 检查名清单：远端流水线按名逐个 step 调用（`--only <name>`），失败时靠 step 名定位，
+# 不依赖读远端日志（托管平台单 step 日志只回第一段，翻页无效）。
+CHECKS="depcruise node-ut lint slop arkui doc-blackbox consistency compile"
+ONLY=""
+case "${1:-}" in
+  --list) echo "$CHECKS"; exit 0 ;;
+  --only)
+    ONLY="${2:-}"
+    if [ -z "$ONLY" ]; then echo "[ci] FATAL: --only 需要一个检查名（--list 查看）"; exit 2; fi
+    case " $CHECKS " in
+      *" $ONLY "*) ;;
+      *) echo "[ci] FATAL: 未知检查名 $ONLY（--list 查看）"; exit 2 ;;
+    esac
+    ;;
+esac
+# 名字对不上时返回 1：调用方必须用 if，不能用 `want x && ...`（流水线以 bash -e 执行，会整段退出）。
+want() {
+  [ -z "$ONLY" ] && return 0
+  [ "$ONLY" = "$1" ]
+}
 
 FAIL=0
 
@@ -55,17 +78,33 @@ for cand in "${DOC_GATE_PYTHON:-}" python python3 py; do
 done
 [ -n "$PY" ] || { echo "[ci] FATAL: 找不到 Python 3"; exit 2; }
 
-run "dependency-cruiser" npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
-run "node UT" node tests/node/run.mjs
-run "lint-check" "$PY" scripts/lint-check.py
-run "slop-scan" bash scripts/slop-scan.sh
-run "arkui-audit" "$PY" scripts/arkui-audit.py
-run "doc-blackbox" "$PY" scripts/doc-blackbox-check.py
-run "consistency + claim-audit" bash scripts/consistency-check.sh
+if want depcruise; then
+  run "dependency-cruiser" npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
+fi
+if want node-ut; then
+  run "node UT" node tests/node/run.mjs
+fi
+if want lint; then
+  run "lint-check" "$PY" scripts/lint-check.py
+fi
+if want slop; then
+  run "slop-scan" bash scripts/slop-scan.sh
+fi
+if want arkui; then
+  run "arkui-audit" "$PY" scripts/arkui-audit.py
+fi
+if want doc-blackbox; then
+  run "doc-blackbox" "$PY" scripts/doc-blackbox-check.py
+fi
+if want consistency; then
+  run "consistency + claim-audit" bash scripts/consistency-check.sh
+fi
 
-if [ "${SKIP_COMPILE:-0}" = "1" ]; then
+if want compile && [ "${SKIP_COMPILE:-0}" = "1" ]; then
   echo ""
   echo "=== compile (skipped: SKIP_COMPILE=1) ==="
+elif ! want compile; then
+  : # --only 指定了别的检查：不碰编译
 else
   echo ""
   echo "=== CompileArkTS ==="
