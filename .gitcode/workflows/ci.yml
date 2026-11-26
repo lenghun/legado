@@ -28,7 +28,7 @@ on:
 
 jobs:
   gates:
-    name: 静态检查 + node UT
+    name: 静态检查与 node UT
     runs-on: [ubuntu-latest, x64, small]
     steps:
       - name: 检出代码
