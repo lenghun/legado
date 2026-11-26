@@ -504,7 +504,17 @@ def check_version_consistency():
     elif version_app:
         checked += 1
         if not version_in_git:
-            error("version", 0, f"git 最近 50 条提交主题中找不到 v{version_app}（版本号未在 VCS 中落地）")
+            # 「最近 50 条」只是快路径：版本提交会被后续日常提交推出窗口（2026-11-26 实测：
+            # 一天十来条提交就把 v2.3.20 挤出 50 条，门禁开始误报）。查不到就退化为全历史检索，
+            # 仍然要求「版本号在 VCS 里存在」，只是不再要求它必须落在最近 50 条里。
+            try:
+                hit = subprocess.run(["git", "log", "--grep", f"v{version_app}", "-1", "--format=%h"],
+                                     cwd=str(PROJECT_ROOT), **GIT_KW)
+                version_in_git = bool((hit.stdout or "").strip())
+            except Exception as e:
+                warn("version", 0, f"版本号全历史检索失败: {e}")
+        if not version_in_git:
+            error("version", 0, f"git 全历史里找不到 v{version_app}（版本号未在 VCS 中落地）")
 
     agents = read_text(PROJECT_ROOT / "AGENTS.md")
     if agents and re.search(r"当前版本状态（\s*v?\d+\.\d+\.\d+", agents):

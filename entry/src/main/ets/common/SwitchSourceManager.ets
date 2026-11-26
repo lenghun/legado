@@ -3,14 +3,19 @@ import { BookSourceManager } from './BookSourceManager';
 import { ContentCache } from './ContentCache';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
-import { BookSource, ChapterItem } from './BookSourceTypes';
+import { BookSource } from './BookSourceTypes';
 import type { IBookSourceEngine } from './IBookSourceEngine';
 import { TimerRegistry } from './TimerRegistry';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from './FileLogger';
 import { isContentRuleScripted } from './ContentRuleSupport';
-import { findChapterByName } from './ChapterMatch';
-import { SwitchTaskStore, SwitchTaskRecord, SwitchTaskSourceEntry } from './SwitchTaskStore';
+import { SwitchTaskStore, SwitchTaskRecord } from './SwitchTaskStore';
+import { buildSourceOptions, upsertTaskSource, appendTaskMiss, planTaskReplay,
+  shouldPersistTaskHit, shouldPersistTaskMiss, sortSourceOptionsFlocked, isStrictNameMatch,
+  pickSwitchChapterIndex, isNoticeChapter, SourceOption, SourceLookup, TaskSourceEntry,
+  ReplayItem, ReplayPlan } from './SwitchSourceFlow';
+import { runSwitchRefreshPipeline, ProbeResult, RefreshSource, RefreshItemInfo,
+  RefreshPorts, RefreshSink, hostOf, groupByHost } from './SwitchRefreshFlow';
 
 const TAG = 'SwitchSourceManager';
 const DOMAIN = 0x9901;
@@ -19,8 +24,6 @@ const DOMAIN = 0x9901;
 // 2026-11-19：40 → 16。真机日志有 `[freeze] loop block 3126ms`：40 个并发同时解析 HTML/JSON
 // 会把 ArkTS 主线程堵成 3 秒长任务，界面点不动。降到 16 后单轮峰值解析量减半，总耗时靠流水线弥补。
 const REFRESH_CONCURRENCY = 16;
-// 阶段2探测并发（同上，无 WebView 串行瓶颈）
-const PROBE_CONCURRENCY = 40;
 /** 单源整体上限：搜索/探测任一挂起都不能长期占住 worker（httpFetch 自身 15s 超时之外的第二道保险） */
 export const SOURCE_TIMEOUT_MS = 12000;
 /** 超过这个章节数就不缓存目录：stringify + 同步写盘会把主线程堵住（真机 29237 章源实测 3.1s 卡顿） */
@@ -59,35 +62,8 @@ export function judgeRefreshSearch(items: BookItem[], targetName: string, target
   return miss;
 }
 
-export interface SourceOption {
-  url: string;
-  name: string;
-  isCurrent: boolean;
-  isAssociated: boolean;
-  status: string;
-  chapterCount: number; // -1 = 未知/未探测
-  lastChapter: string;
-}
-
-/** 探测结果（章节数+最新章名） */
-export interface ProbeResult {
-  chapterCount: number;
-  lastChapter: string;
-  /** 正文规则注定取不到（脚本/空规则）——面板提前标记，避免用户点进去才发现白屏 */
-  contentBlocked: boolean;
-}
-
-/** 全量刷新阶段2的探测目标（搜索严格命中后的中间产物） */
-interface RefreshHit {
-  url: string;
-  bookUrl: string;
-}
-
-/** 排序稳定化包装（携带原下标） */
-interface SortWrap {
-  opt: SourceOption;
-  idx: number;
-}
+/** `SourceOption` / `ProbeResult` 与几个纯函数（排序/书名匹配/章节定位/公告章）都定义在两个 Flow 文件，
+ *  本模块在文件末尾具名重导出，调用方 import 路径与签名不变。 */
 
 /** 任务的面板监听者（attach：面板重开挂到进行中任务上等广播，不重跑） */
 interface SwitchTaskListener {
@@ -154,56 +130,9 @@ export class BatchTaskListener implements SwitchTaskListener {
 }
 
 /**
- * 固定三级分组排序（换源面板全或无制，数据层）：
- * ①isCurrent源置顶（UI高亮）→ ②isAssociated=true组内按chapterCount降序、-1（未探测）沉底
- * → ③isAssociated=false组沉底（组内同样按chapterCount降序——未关联源已通过搜索+探测过滤，
- * 章节数是可比的可靠性信号），-1沉底。
- * 稳定排序（携带原下标），同一份数据排序两次结果一致（幂等），数据更新不会闪跳重排。
+ * 面板排序 / 严格书名匹配 / 章节定位 / 公告章判定都是纯函数，定义已下沉到 SwitchSourceFlow，
+ * 本模块继续具名导出（调用方 import 路径与签名不变）。
  */
-export function sortSourceOptionsFlocked(options: SourceOption[]): SourceOption[] {
-  const wraps: SortWrap[] = [];
-  for (let i = 0; i < options.length; i++) {
-    wraps.push({ opt: options[i], idx: i });
-  }
-  wraps.sort((a: SortWrap, b: SortWrap): number => {
-    // 组0：当前源置顶；组1：已关联；组2：未关联沉底
-    const ag = a.opt.isCurrent ? 0 : (a.opt.isAssociated ? 1 : 2);
-    const bg = b.opt.isCurrent ? 0 : (b.opt.isAssociated ? 1 : 2);
-    if (ag !== bg) { return ag - bg; }
-    if (ag >= 1) {
-      // 已关联/未关联组内统一：章节数降序，-1（未探测）沉底
-      const ac = a.opt.chapterCount;
-      const bc = b.opt.chapterCount;
-      if (ac >= 0 && bc >= 0 && ac !== bc) { return bc - ac; }
-      if (ac >= 0 && bc < 0) { return -1; }
-      if (ac < 0 && bc >= 0) { return 1; }
-    }
-    // 同组同级保持原序（稳定）
-    return a.idx - b.idx;
-  });
-  const out: SourceOption[] = [];
-  for (const w of wraps) { out.push(w.opt); }
-  return out;
-}
-
-/**
- * 严格书名匹配（换源场景专用）：结果书名与目标书名 trim 后完全相等才算命中。
- * 搜书阶段（BookshelfActions.doSearch）的模糊匹配不经过此函数，保持不动。
- */
-export function isStrictNameMatch(resultName: string, targetName: string): boolean {
-  return resultName.trim() === targetName.trim();
-}
-
-/**
- * 换源后定位章节：优先按原章节名精确匹配；匹配不到则夹取原下标。
- * 旧实现直接用旧 currentIdx 写位置，新源章节更少时会越界，且会把位置回退到旧章号。
- */
-export function pickSwitchChapterIndex(chapters: ChapterItem[], savedName: string, oldIdx: number): number {
-  if (chapters.length === 0) { return 0; }
-  const matched = findChapterByName(chapters, savedName);
-  if (matched >= 0) { return matched; }
-  return Math.max(0, Math.min(oldIdx, chapters.length - 1));
-}
 
 /**
  * 给 Promise 套硬超时：到点返回 fallback（原 Promise 继续跑但结果被丢弃）。
@@ -211,28 +140,9 @@ export function pickSwitchChapterIndex(chapters: ChapterItem[], savedName: strin
  * 进度条停在中途不再前进（真机看到过 100/194 长时间不动）。
  */
 /**
- * 取 URL 的主机名（去掉 #分组标签）。同主机并发会触发站点限流——
- * 实测 82 个源分布在 48 个主机上（77dushu 一家占 9 个），并发打过去容易回空被判 miss。
+ * 主机分组（hostOf / groupByHost）定义在 SwitchRefreshFlow —— 分桶调度属于流水线职责，
+ * 本模块继续具名导出（调用方与既有 UT import 路径不变）。
  */
-export function hostOf(url: string): string {
-  const noHash: string = url.split('#')[0];
-  const m = noHash.match(/^https?:\/\/([^\/]+)/i);
-  return m ? m[1].toLowerCase() : noHash.toLowerCase();
-}
-
-/** 按主机分组：同主机的源放同一组（组内串行），组间并行 */
-export function groupByHost<T>(items: T[], urlOf: (x: T) => string): T[][] {
-  const order: string[] = [];
-  const map: Record<string, T[]> = {};
-  for (const it of items) {
-    const h: string = hostOf(urlOf(it));
-    if (!map[h]) { map[h] = []; order.push(h); }
-    map[h].push(it);
-  }
-  const out: T[][] = [];
-  for (const h of order) { out.push(map[h]); }
-  return out;
-}
 
 export function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return new Promise<T>((resolve: (v: T) => void): void => {
@@ -283,25 +193,13 @@ export class SwitchSourceManager {
 
     const srcMgr = BookSourceManager.getInstance();
     const allSources = srcMgr.getSources();
-    const options: SourceOption[] = [];
-    const currentSrc = srcMgr.getSource(item.activeSourceUrl);
-    if (currentSrc) {
-      options.push({ url: item.activeSourceUrl, name: currentSrc.name, isCurrent: true, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' });
-    }
-    for (const url of item.sourceUrls) {
-      if (url === item.activeSourceUrl) continue;
+    const enabled: SourceLookup[] = [];
+    for (const s of allSources) { enabled.push({ url: s.url, name: s.name }); }
+    const lookup = (url: string): SourceLookup | null => {
       const s = srcMgr.getSource(url);
-      if (s) {
-        options.push({ url: url, name: s.name, isCurrent: false, isAssociated: true, status: '', chapterCount: -1, lastChapter: '' });
-      }
-    }
-    for (const s of allSources) {
-      if (!item.sourceUrls.includes(s.url) && s.url !== item.activeSourceUrl) {
-        // 其余启用源：刷新中（UI在刷新完成前不显示，探测成功后逐个出现）
-        options.push({ url: s.url, name: s.name, isCurrent: false, isAssociated: false, status: '刷新中', chapterCount: -1, lastChapter: '' });
-      }
-    }
-    return sortSourceOptionsFlocked(options);
+      return s ? { url: s.url, name: s.name } : null;
+    };
+    return sortSourceOptionsFlocked(buildSourceOptions(item.activeSourceUrl, item.sourceUrls, enabled, lookup));
   }
 
   // ---------------- 后台全量刷新（全或无） ----------------
@@ -391,22 +289,18 @@ export class SwitchSourceManager {
     // 边算边存：worker 回调内即写盘（UI退出不影响任务与落盘），再广播给所有面板监听者
     const wrappedUpdate = (url: string, chapterCount: number, lastChapter: string,
       isAssociated: boolean, status: string): void => {
-      const entry = new SwitchTaskSourceEntry();
-      entry.url = url;
       const src = BookSourceManager.getInstance().getSource(url);
-      entry.name = src ? src.name : '';
-      entry.bookUrl = this.getRefreshBookUrl(item.bookKey, url);
-      entry.chapterCount = chapterCount;
-      entry.lastChapter = lastChapter;
-      const kept: SwitchTaskSourceEntry[] = record.sources.filter((s: SwitchTaskSourceEntry): boolean => s.url !== url);
-      kept.push(entry);
-      record.sources = kept;
-      this.taskStore.save(item.bookKey, record);
+      const entry: TaskSourceEntry = {
+        url: url, name: src ? src.name : '', bookUrl: this.getRefreshBookUrl(item.bookKey, url),
+        chapterCount: chapterCount, lastChapter: lastChapter,
+      };
+      record.sources = upsertTaskSource(record.sources, entry);
+      if (shouldPersistTaskHit('auto', record.sources.length)) { this.taskStore.save(item.bookKey, record); }
       for (const l of live.listeners) { l.onUpdate(url, chapterCount, lastChapter, isAssociated, status); }
     };
     const wrappedMiss = (url: string): void => {
-      if (!record.missedUrls.includes(url)) { record.missedUrls.push(url); }
-      this.taskStore.save(item.bookKey, record);
+      record.missedUrls = appendTaskMiss(record.missedUrls, url);
+      if (shouldPersistTaskMiss('auto')) { this.taskStore.save(item.bookKey, record); }
       for (const l of live.listeners) { l.onMiss(url); }
     };
     // 进度广播给所有面板监听者（attach 的面板同样收到）
@@ -457,22 +351,19 @@ export class SwitchSourceManager {
     // 影子累积：不落盘（旧文件不动）、不广播（界面保持旧结果），只进内存 record
     const shadowUpdate = (url: string, chapterCount: number, lastChapter: string,
       isAssociated: boolean, status: string): void => {
-      const entry = new SwitchTaskSourceEntry();
-      entry.url = url;
       const src = BookSourceManager.getInstance().getSource(url);
-      entry.name = src ? src.name : '';
-      entry.bookUrl = this.getRefreshBookUrl(item.bookKey, url);
-      entry.chapterCount = chapterCount;
-      entry.lastChapter = lastChapter;
-      const kept: SwitchTaskSourceEntry[] = record.sources.filter((s: SwitchTaskSourceEntry): boolean => s.url !== url);
-      kept.push(entry);
-      record.sources = kept;
+      const entry: TaskSourceEntry = {
+        url: url, name: src ? src.name : '', bookUrl: this.getRefreshBookUrl(item.bookKey, url),
+        chapterCount: chapterCount, lastChapter: lastChapter,
+      };
+      record.sources = upsertTaskSource(record.sources, entry);
       // 2026-11-19：每 10 条落一次盘。原来只在全部跑完才写文件，
       // 中途被杀/强退就一条缓存都不剩（用户实测"上次换源缓存没保留，重进又从头搜"）。
-      if (record.sources.length % 10 === 0) { this.taskStore.save(item.bookKey, record); }
+      if (shouldPersistTaskHit('refresh', record.sources.length)) { this.taskStore.save(item.bookKey, record); }
     };
     const shadowMiss = (url: string): void => {
-      if (!record.missedUrls.includes(url)) { record.missedUrls.push(url); }
+      record.missedUrls = appendTaskMiss(record.missedUrls, url);
+      if (shouldPersistTaskMiss('refresh')) { this.taskStore.save(item.bookKey, record); }
     };
     try {
       await this.runRefreshWorker(item, shadowUpdate, shadowMiss, onProgress, onHit);
@@ -491,36 +382,30 @@ export class SwitchSourceManager {
     return true;
   }
 
-  /** 铺任务结果到面板（复用/attach共用）：entry→onUpdate（关联态现场重算），miss 按终态/进行中分别处理 */
+  /** 铺任务结果到面板（复用/attach共用）：plan 给出 updates + misses，本方法只写 fast-path 并回调 */
   private replayTaskRecord(item: BookshelfItem, record: SwitchTaskRecord,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
     onMiss: (url: string) => void): void {
-    const hitUrls: string[] = [];
-    for (const e of record.sources) {
-      hitUrls.push(e.url);
+    const allSources = BookSourceManager.getInstance().getSources();
+    const enabledUrls: string[] = [];
+    for (const s of allSources) { enabledUrls.push(s.url); }
+    const itemInfo: ReplayItem = {
+      activeSourceUrl: item.activeSourceUrl, sourceUrls: item.sourceUrls, enabledUrls: enabledUrls,
+    };
+    const plan: ReplayPlan = planTaskReplay(
+      { status: record.status, sources: record.sources, missedUrls: record.missedUrls }, itemInfo);
+    for (const u of plan.updates) {
       // 恢复 selectSource fast-path 映射（重启/复用后点选未关联源仍免现场搜）
-      this.refreshBookUrls.set(item.bookKey + '|' + e.url, e.bookUrl);
-      const associated = item.sourceUrls.includes(e.url) || item.activeSourceUrl === e.url;
-      onUpdate(e.url, e.chapterCount, e.lastChapter, associated, '');
+      this.refreshBookUrls.set(item.bookKey + '|' + u.url, u.bookUrl);
+      onUpdate(u.url, u.chapterCount, u.lastChapter, u.isAssociated, '');
     }
-    if (record.status === 'done') {
-      // 终态：所有启用源不在结果里=miss（含任务跑完后才启用的源，缓存固定结果）
-      const allSources = BookSourceManager.getInstance().getSources();
-      for (const s of allSources) {
-        if (!hitUrls.includes(s.url)) { onMiss(s.url); }
-      }
-    } else {
-      // 进行中：只补已确认miss的源，pending源留"刷新中"等 listener 广播
-      for (const url of record.missedUrls) { onMiss(url); }
-    }
+    for (const url of plan.misses) { onMiss(url); }
   }
 
   /**
-   * 全或无制刷新主体（自 refreshAllSources 原样搬移，逻辑不变）：
-   * - 阶段1：搜索（书名+作者双trim全等），20并发worker池
-   * - 阶段2：探测章节数+末章名，20并发worker池
-   * 超时兜底在 webview 内（bridge.html _withExecTimeout 30s 从实际执行起算，排队不计时）。
-   * onProgress(done, removed, total)：每源判定完成（搜索miss或探测出结果）回调一次，末次必为 done===total。
+   * 全或无制刷新主体：只做端口接线（引擎搜索/探测、书架 bookUrl、fast-path、日志、yield），
+   * 分桶 / 串并行 / 命中判定 / miss 与进度收束都在 SwitchRefreshFlow.runSwitchRefreshPipeline。
+   * 语义与拆分前一致：搜到即探、同主机串行、单源超时兜底、每源恰好一次进度、末次 done===total。
    */
   private async runRefreshWorker(item: BookshelfItem,
     onUpdate: (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string) => void,
@@ -529,70 +414,47 @@ export class SwitchSourceManager {
     onHit: ((url: string, bookUrl: string) => void) | null = null): Promise<void> {
     const srcMgr = BookSourceManager.getInstance();
     const sources = srcMgr.getSources();
-    const total = sources.length;
-    if (total === 0) return;
-    let judged = 0; // 已判定源数（搜索miss即时判，搜索hit等探测出结果判）
-    let removedCnt = 0; // 已移除源数
-
-    // 2026-11-19：搜索 + 探测合并成**单条流水线**（原来两阶段串行：先全部搜完再全部探测，
-    // 总耗时 = 搜索 + 探测；现在每个源在自己的 worker 里搜到即探，总耗时 ≈ 最慢那条链）。
-    // 同主机仍串行（防单站并发被限流导致误判 miss），异主机并行。
+    if (sources.length === 0) return;
     const buckets: BookSource[][] = groupByHost<BookSource>(sources, (x: BookSource): string => x.url);
-    let bucketIdx = 0;
-    const srcMgrLocal = srcMgr;
-    const searchWorker = async (): Promise<void> => {
-      while (true) {
-        if (bucketIdx >= buckets.length) return;
-        const bucket = buckets[bucketIdx];
-        bucketIdx++;
-        for (const source of bucket) {
-          let hitBookUrl = '';
-          let verdict = 'miss';
-          try {
-            const items: BookItem[] = await withTimeout<BookItem[]>(
-              this.engine.search(source.code, item.bookName, 1), SOURCE_TIMEOUT_MS, []);
-            const v = judgeRefreshSearch(items, item.bookName, item.author);
-            FileLogger.getInstance().log(TAG, `[refresh.search] ${source.name} verdict=${v.verdict} items=${items.length}`);
-            if (v.verdict === 'hit') { verdict = 'hit'; hitBookUrl = v.bookUrl; }
-          } catch (e) {
-            hilog.error(DOMAIN, TAG, 'refresh search error %s: %s', source.url, String(e));
-          }
-          if (verdict !== 'hit') {
-            judged++; removedCnt++;
-            onMiss(source.url);
-            if (onProgress) { onProgress(judged, removedCnt, total); }
-            await yieldToUi();
-            continue;
-          }
-          // 搜到就立刻探（同一 worker 内，不排队等全量搜完）
-          const stored = BookshelfManager.getInstance().getBookUrl(item.bookKey, source.url);
-          const bookUrl = stored || hitBookUrl;
-          const probed = await withTimeout<ProbeResult>(
-            this.probeSourceChapterInfo(srcMgrLocal, source.url, bookUrl, item.bookKey), SOURCE_TIMEOUT_MS,
-            { chapterCount: -1, lastChapter: '', contentBlocked: false });
-          FileLogger.getInstance().log(TAG, `[refresh.probe] ${source.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
-          if (probed.chapterCount >= 0 && probed.lastChapter.trim() !== '') {
-            this.refreshBookUrls.set(item.bookKey + '|' + source.url, bookUrl);
-            const associated = item.sourceUrls.includes(source.url) || item.activeSourceUrl === source.url;
-            if (onHit) { onHit(source.url, bookUrl); }
-            judged++;
-            const rowStatus = probed.contentBlocked ? '正文不可用' : '';
-            onUpdate(source.url, probed.chapterCount, probed.lastChapter, associated, rowStatus);
-            if (onProgress) { onProgress(judged, removedCnt, total); }
-          } else {
-            judged++; removedCnt++;
-            onMiss(source.url);
-            if (onProgress) { onProgress(judged, removedCnt, total); }
-          }
-          await yieldToUi();
-        }
-      }
+    const info: RefreshItemInfo = {
+      bookKey: item.bookKey, bookName: item.bookName, author: item.author,
+      activeSourceUrl: item.activeSourceUrl, sourceUrls: item.sourceUrls,
     };
-    const workers: Promise<void>[] = [];
-    const workerCount = Math.min(Math.max(REFRESH_CONCURRENCY, 1), total);
-    for (let i = 0; i < workerCount; i++) { workers.push(searchWorker()); }
-    await Promise.all(workers);
-    FileLogger.getInstance().log(TAG, `[refresh done] judged=${judged}/${total} removed=${removedCnt}`);
+    const fallbackProbe: ProbeResult = { chapterCount: -1, lastChapter: '', contentBlocked: false };
+    const searchBook = async (source: RefreshSource): Promise<string> => {
+      let hitBookUrl = '';
+      try {
+        const items: BookItem[] = await withTimeout<BookItem[]>(
+          this.engine.search(source.code, item.bookName, 1), SOURCE_TIMEOUT_MS, []);
+        const v = judgeRefreshSearch(items, item.bookName, item.author);
+        FileLogger.getInstance().log(TAG, `[refresh.search] ${source.name} verdict=${v.verdict} items=${items.length}`);
+        if (v.verdict === 'hit') { hitBookUrl = v.bookUrl; }
+      } catch (e) {
+        hilog.error(DOMAIN, TAG, 'refresh search error %s: %s', source.url, String(e));
+      }
+      return hitBookUrl;
+    };
+    const probeSource = async (source: RefreshSource, bookUrl: string): Promise<ProbeResult> => {
+      const probed = await withTimeout<ProbeResult>(
+        this.probeSourceChapterInfo(srcMgr, source.url, bookUrl, item.bookKey), SOURCE_TIMEOUT_MS, fallbackProbe);
+      FileLogger.getInstance().log(TAG, `[refresh.probe] ${source.url} count=${probed.chapterCount} last=${probed.lastChapter}`);
+      return probed;
+    };
+    const storedBookUrl = (source: RefreshSource): string => BookshelfManager.getInstance().getBookUrl(item.bookKey, source.url);
+    const writeHitBookUrl = (sourceUrl: string, bookUrl: string): void => {
+      this.refreshBookUrls.set(item.bookKey + '|' + sourceUrl, bookUrl);
+      if (onHit) { onHit(sourceUrl, bookUrl); }
+    };
+    const logLine = (message: string): void => { FileLogger.getInstance().log(TAG, message); };
+    const ports: RefreshPorts = {
+      searchBook: searchBook, probeSource: probeSource, storedBookUrl: storedBookUrl,
+      onHitBookUrl: writeHitBookUrl, yieldToUi: yieldToUi, log: logLine,
+    };
+    const progressSink = (done: number, removed: number, total: number): void => {
+      if (onProgress) { onProgress(done, removed, total); }
+    };
+    const sink: RefreshSink = { update: onUpdate, miss: onMiss, progress: progressSink };
+    await runSwitchRefreshPipeline(info, buckets, REFRESH_CONCURRENCY, ports, sink);
   }
 
   // ---------------- 移除（纯函数，UT可测） ----------------
@@ -711,12 +573,5 @@ export class SwitchSourceManager {
 /** 具名重导出（UT按具名符号import；本体是SwitchSourceManager静态方法，语义不变） */
 export const removeSourceOption: (options: SourceOption[], url: string) => SourceOption[] = SwitchSourceManager.removeSourceOption;
 
-/**
- * 公告类"末章"不展示：镜像站把VIP上架公告挂在目录尾当最新章节（纯显示层判断，数据不动）
- */
-export function isNoticeChapter(name: string): boolean {
-  const n = name.trim();
-  if (!n) return false;
-  const KW = ['上架', '公告', '订阅', 'vip', 'VIP', '活动', '限免', '通知', '鸣谢'];
-  return KW.some((k: string): boolean => n.includes(k));
-}
+/** 定义已搬到两个 Flow（纯逻辑层），调用方 import 路径与签名保持不变 */
+export { SourceOption, ProbeResult, sortSourceOptionsFlocked, isStrictNameMatch, pickSwitchChapterIndex, isNoticeChapter, hostOf, groupByHost };
