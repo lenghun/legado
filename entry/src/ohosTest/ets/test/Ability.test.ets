@@ -1989,45 +1989,41 @@ export default function abilityTest() {
     //   导致 setPlaying(PAUSE) → 清除 pendingCompleteTimer → engine.stop() → 朗读无声。
     // 修复: 如果刚发生过 onComplete（3秒内），忽略 stop 事件（系统自然结束信号，非用户操作）。
 
+    // 窗口用例只取一次时间戳：两次 Date.now() 之间会被调度器拉长，恰好压在 2999ms 上的断言
+    // 就会翻成「窗口外」而假红（node 侧 40 次并发 UT 实测复现 1 次）。
     it('avsession_stopEvent_ignoredWhenOnCompleteJustFired', 0, () => {
       // TTS 刚完成（17ms 前）→ stop 事件应被忽略（防抖窗口内）
-      const onCompleteTime = Date.now() - 17;
-      const stopTime = Date.now();
-      expect(true).assertEqual(shouldIgnoreStopEvent(onCompleteTime, stopTime));
+      const now = Date.now();
+      expect(true).assertEqual(shouldIgnoreStopEvent(now - 17, now));
     });
 
     it('avsession_stopEvent_ignoredWithin3SecondWindow', 0, () => {
       // 3 秒窗口内均应忽略
-      const onCompleteTime = Date.now() - 2999;
-      const stopTime = Date.now();
-      expect(true).assertEqual(shouldIgnoreStopEvent(onCompleteTime, stopTime));
+      const now = Date.now();
+      expect(true).assertEqual(shouldIgnoreStopEvent(now - 2999, now));
     });
 
     it('avsession_stopEvent_processedAfter3SecondWindow', 0, () => {
       // 超过 3 秒 → 用户操作，正常处理
-      const onCompleteTime = Date.now() - 3001;
-      const stopTime = Date.now();
-      expect(false).assertEqual(shouldIgnoreStopEvent(onCompleteTime, stopTime));
+      const now = Date.now();
+      expect(false).assertEqual(shouldIgnoreStopEvent(now - 3001, now));
     });
 
     it('avsession_stopEvent_processedWhenNoRecentComplete', 0, () => {
       // 没有最近的 onComplete（onCompleteTime = 0 表示从未完成）→ 正常处理
-      const stopTime = Date.now();
-      expect(false).assertEqual(shouldIgnoreStopEvent(0, stopTime));
+      expect(false).assertEqual(shouldIgnoreStopEvent(0, Date.now()));
     });
 
     it('avsession_stopEvent_processedForUserManualStop', 0, () => {
       // 用户手动暂停/停止：onComplete 很久以前（或不存在），正常处理
-      const onCompleteTime = Date.now() - 10000; // 10 秒前
-      const stopTime = Date.now();
-      expect(false).assertEqual(shouldIgnoreStopEvent(onCompleteTime, stopTime));
+      const now = Date.now();
+      expect(false).assertEqual(shouldIgnoreStopEvent(now - 10000, now));
     });
 
     it('avsession_stopEvent_atExact3SecondBoundary_processed', 0, () => {
       // 恰好 3 秒 = 边界外，正常处理（>3000ms 才忽略窗口外）
-      const onCompleteTime = Date.now() - 3000;
-      const stopTime = Date.now();
-      expect(false).assertEqual(shouldIgnoreStopEvent(onCompleteTime, stopTime));
+      const now = Date.now();
+      expect(false).assertEqual(shouldIgnoreStopEvent(now - 3000, now));
     });
   });
 
