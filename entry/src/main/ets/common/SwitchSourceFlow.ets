@@ -1,9 +1,9 @@
 /**
- * 换源面板数据与任务记录的纯变换（从 SwitchSourceManager 拆出：
- * 设计见 tasks/2026-11-26-switchsourcemanager-split.md）。
+ * 换源面板数据与任务记录的纯变换（从 SwitchSourceManager 拆出的纯逻辑层）。
  *
  * 边界：本文件不 import 任何 *Manager / SwitchTaskStore / Storage / 引擎实现 / @kit.*，
  * 只做数据变换；IO、持久化、广播与 UI 回调全部留在 SwitchSourceManager（依赖方向 UI → Manager → Flow）。
+ * 分层口径见 `AGENTS.md`「新增纯函数放 `*Flow/*Parser` 层，Manager 只做编排」。
  */
 
 import { ChapterItem } from './BookSourceTypes';

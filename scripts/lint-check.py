@@ -509,9 +509,11 @@ def check_version_consistency():
             # 一天十来条提交就把 v2.3.20 挤出 50 条，门禁开始误报）。查不到就退化为全历史检索，
             # 仍然要求「版本号在 VCS 里存在」，只是不再要求它必须落在最近 50 条里。
             try:
-                hit = subprocess.run(["git", "log", "--grep", f"v{version_app}", "-1", "--format=%h"],
-                                     cwd=str(PROJECT_ROOT), **GIT_KW)
-                version_in_git = bool((hit.stdout or "").strip())
+                # 只认主题行（`--format=%s`）：`--grep` 会连正文一起匹配，正文里提到版本号也算过，
+                # 口径比「版本号在提交主题里落地」松。
+                hit = subprocess.run(["git", "log", "--format=%s"], cwd=str(PROJECT_ROOT), **GIT_KW)
+                all_subjects = [s for s in (hit.stdout or "").splitlines() if s.strip()]
+                version_in_git = any(f"v{version_app}" in s for s in all_subjects)
             except Exception as e:
                 warn("version", 0, f"版本号全历史检索失败: {e}")
         if not version_in_git:

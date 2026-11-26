@@ -18,6 +18,8 @@ const TASK_KEY = '剑徒之路\u0001情何以甚';
 /** 内存IO（implements SwitchTaskIo，setTaskStoreForTest 注入） */
 class MemorySwitchTaskIo implements SwitchTaskIo {
   files: Map<string, string> = new Map();
+  /** 落盘次数（拆分后用于钉住「首跑每源写 / 手动刷新只在终态写」的接线，读内容看不出节奏） */
+  writes: number = 0;
 
   read(key: string): string {
     const v = this.files.get(key);
@@ -25,6 +27,7 @@ class MemorySwitchTaskIo implements SwitchTaskIo {
   }
 
   write(key: string, data: string): void {
+    this.writes++;
     this.files.set(key, data);
   }
 }
@@ -34,6 +37,8 @@ class TaskEngine implements IBookSourceEngine {
   searchCalls: number = 0;
   searchCallsByCode: Map<string, number> = new Map();
   probeCalls: number = 0; // bookInfo 调用计数（等待"门控探测已挂起"的稳定窗口用）
+  /** 每次探测实际用的 bookUrl（钉「书架已存 bookUrl 优先于本次搜索命中值」这条接线） */
+  probeBookUrls: string[] = [];
   private gated: boolean;
   private results: Map<string, BookItem[]> = new Map();
   private pending: Array<{ code: string; resolve: (v: BookItem[]) => void }> = [];
@@ -104,6 +109,7 @@ class TaskEngine implements IBookSourceEngine {
 
   bookInfo(sourceCode: string, bookUrl: string): Promise<BookInfo> {
     this.probeCalls++;
+    this.probeBookUrls.push(bookUrl);
     return new Promise<BookInfo>((resolve) => {
       const gated = this.gatedProbes.get(sourceCode);
       if (gated !== undefined) {
@@ -780,5 +786,109 @@ describe('SwitchTaskRefreshTest', () => {
     batch.dispose();                        // dispose 兜底 flush
     expect(3).assertEqual(got.length);
     expect('u3').assertEqual(got[2]);
+  });
+});
+
+// ================= 拆分后的接线（段 4 复审变异审计存活项，2026-11-26） =================
+// Flow 层已被 switchsourceflow/switchrefreshflow 覆盖；这里只钉 Manager 的「谁接哪个端口/哪种落盘节奏」，
+// 因为把 'auto' 写成 'refresh' 之类错误在 Flow 单测里完全看不出来。
+describe('SwitchSplitWiringTest', () => {
+  it('switchsplit_wiring_autoTaskPersistsEverySource', 0, async () => {
+    seedTaskSources();
+    try {
+      const io = new MemorySwitchTaskIo();
+      const store = new SwitchTaskStore(io);
+      const engine = new TaskEngine(false);
+      engine.setResult('code-a', taskHitResults());
+      engine.setResult('code-b', taskMismatchResults());
+      engine.setResult('code-c', taskMismatchResults());
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      mgr.setTaskStoreForTest(store);
+      const updated: string[] = [];
+      const missed: string[] = [];
+      // 全量跑时单例里可能还有别的 suite 留下的启用源：期望值按实际源数算，不写死 3。
+      const totalSources = BookSourceManager.getInstance().getSources().length;
+      await mgr.refreshAllSources(makeSwitchTaskItem(), mkUpCollector(updated),
+        (url: string): void => { missed.push(url); });
+      // 首跑节奏：初始 running 1 + 每源一条（hit 或 miss）+ 终态 done 1。
+      // 若把 scope 误接成 'refresh'（只在满 10 条/终态写），这里会掉到 2。
+      expect(io.writes).assertEqual(2 + totalSources);
+      expect(updated.length).assertEqual(1);
+      expect(missed.length).assertEqual(totalSources - 1);
+    } finally {
+      cleanupTaskSources();
+    }
+  });
+
+  it('switchsplit_wiring_autoTaskMissAlsoPersistsImmediately', 0, async () => {
+    seedTaskSources();
+    try {
+      const io = new MemorySwitchTaskIo();
+      const store = new SwitchTaskStore(io);
+      const engine = new TaskEngine(false);
+      engine.setResult('code-a', taskMismatchResults());
+      engine.setResult('code-b', taskMismatchResults());
+      engine.setResult('code-c', taskMismatchResults());
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      mgr.setTaskStoreForTest(store);
+      await mgr.refreshAllSources(makeSwitchTaskItem(), noopUp, noopMiss);
+      // 全 miss：初始 1 + 每源一条 miss + 终态 1。若 miss 不即时落盘、只剩 hit 的整记录写，会掉到 2。
+      const totalSources = BookSourceManager.getInstance().getSources().length;
+      expect(io.writes).assertEqual(2 + totalSources);
+    } finally {
+      cleanupTaskSources();
+    }
+  });
+
+  it('switchsplit_wiring_manualRefreshWritesOnlyAtEndAndFiresOnHit', 0, async () => {
+    seedTaskSources();
+    try {
+      const io = new MemorySwitchTaskIo();
+      const store = new SwitchTaskStore(io);
+      const engine = new TaskEngine(false);
+      engine.setResult('code-a', taskHitResults());
+      engine.setResult('code-b', taskMismatchResults());
+      engine.setResult('code-c', taskMismatchResults());
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      mgr.setTaskStoreForTest(store);
+      const hits: string[] = [];
+      const ok = await mgr.refreshTaskCache(makeSwitchTaskItem(), (): void => {}, noopUp, noopMiss, null,
+        (url: string, bookUrl: string): void => { hits.push(url + '=' + bookUrl); });
+      // 手动刷新：无初始写、每 10 条 hit 才写、终态写 1 次 → 3 源里只有 1 条 hit，落盘应为 1 次。
+      // 若 scope 误接成 'auto'，每个 hit 都会写，这里会变成 4。
+      expect(ok).assertTrue();
+      expect(io.writes).assertEqual(1);
+      // onHit 也要转给 UI（复审指出此前全仓没有断言）
+      expect(hits.length).assertEqual(1);
+      expect(hits[0]).assertEqual(TASK_A + '=https://task.example.com/jt');
+    } finally {
+      cleanupTaskSources();
+    }
+  });
+
+  it('switchsplit_wiring_storedBookUrlWinsOverSearchHit', 0, async () => {
+    seedTaskSources();
+    BookshelfManager.getInstance().addBook('剑徒之路', '情何以甚', TASK_A, 'https://stored.example.com/a', '');
+    try {
+      const io = new MemorySwitchTaskIo();
+      const store = new SwitchTaskStore(io);
+      const engine = new TaskEngine(false);
+      engine.setResult('code-a', taskHitResults()); // 搜索命中给的 bookUrl 是 book.example.com/jt
+      engine.setResult('code-b', taskMismatchResults());
+      engine.setResult('code-c', taskMismatchResults());
+      const mgr = new SwitchSourceManager();
+      mgr.setEngineForTest(engine);
+      mgr.setTaskStoreForTest(store);
+      await mgr.refreshAllSources(makeSwitchTaskItem(), noopUp, noopMiss);
+      // 书架已存 bookUrl 必须优先（否则换源后章节地址会跳到另一个书的详情页）
+      expect(engine.probeBookUrls.length > 0).assertTrue();
+      expect(engine.probeBookUrls[0]).assertEqual('https://stored.example.com/a');
+    } finally {
+      BookshelfManager.getInstance().removeBook(TASK_KEY);
+      cleanupTaskSources();
+    }
   });
 });

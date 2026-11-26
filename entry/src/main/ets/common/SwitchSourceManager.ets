@@ -135,15 +135,15 @@ export class BatchTaskListener implements SwitchTaskListener {
  */
 
 /**
- * 给 Promise 套硬超时：到点返回 fallback（原 Promise 继续跑但结果被丢弃）。
- * 为什么需要：worker 池里若某个源卡住（DNS 挂起/解析超大页面），整个池会少一个 worker，
- * 进度条停在中途不再前进（真机看到过 100/194 长时间不动）。
- */
-/**
  * 主机分组（hostOf / groupByHost）定义在 SwitchRefreshFlow —— 分桶调度属于流水线职责，
  * 本模块继续具名导出（调用方与既有 UT import 路径不变）。
  */
 
+/**
+ * 给 Promise 套硬超时：到点返回 fallback（原 Promise 继续跑但结果被丢弃）。
+ * 为什么需要：worker 池里若某个源卡住（DNS 挂起/解析超大页面），整个池会少一个 worker，
+ * 进度条停在中途不再前进（真机看到过 100/194 长时间不动）。
+ */
 export function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return new Promise<T>((resolve: (v: T) => void): void => {
     let done = false;

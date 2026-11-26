@@ -1,10 +1,10 @@
 /**
- * 换源刷新流水线（从 SwitchSourceManager.runRefreshWorker 拆出：
- * 设计见 tasks/2026-11-26-switchsourcemanager-split.md）。
+ * 换源刷新流水线（从 SwitchSourceManager.runRefreshWorker 拆出的流水线层）。
  *
  * 边界：本文件不 import 引擎 / Manager / Store / @kit.*；搜索、探测、已存 bookUrl、
  * fast-path 写入、日志与让出 UI 全部经 RefreshPorts 注入，生产接线在 SwitchSourceManager，
  * 测试可用 fake ports 驱动同一段流水线（无设备也能证明分支等价）。
+ * 分层口径见 `AGENTS.md`「新增纯函数放 `*Flow/*Parser` 层，Manager 只做编排」。
  *
  * 语义（与拆分前逐条对齐）：
  * - 同主机分桶、桶内串行、桶间并行（并发度由调用方按 REFRESH_CONCURRENCY 传入）；

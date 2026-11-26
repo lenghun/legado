@@ -7,7 +7,7 @@
     // "daemon": true,                          /* Enable daemon compilation. Value: [ true | false ]. Default: true */
     // "incremental": true,                     /* Enable incremental compilation. Value: [ true | false ]. Default: true */
     // "parallel": true,                        /* Enable parallel compilation. Value: [ true | false ]. Default: true */
-    // "typeCheck": false,                      /* Enable typeCheck. Value: [ true | false ]. Default: false */
+    "typeCheck": true,                          /* 严格类型检查：默认 false 只拦 arkts-* 规则，挡不住类型错误（2026-11-26 段4 复审指出） */
     // "optimizationStrategy": "memory"         /* Define the optimization strategy. Value: [ "memory" | "performance" ]. Default: "memory" */
   },
   "logging": {

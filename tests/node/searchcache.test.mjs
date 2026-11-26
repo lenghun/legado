@@ -1,6 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import { loadEtsModule } from './run.mjs';
 
-const storeModule = loadEtsModule(new URL('../../entry/src/main/ets/common/SearchResultStore.ets', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const storeModule = loadEtsModule(fileURLToPath(new URL('../../entry/src/main/ets/common/SearchResultStore.ets', import.meta.url)));
 const { SearchResultStore, filterResultsBySources } = storeModule;
 
 const result = (name, sourceUrl, isLocal = false) => ({

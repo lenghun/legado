@@ -1,6 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import { loadEtsModule } from './run.mjs';
 
-const timerModule = loadEtsModule(new URL('../../entry/src/main/ets/common/TimerRegistry.ets', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const timerModule = loadEtsModule(fileURLToPath(new URL('../../entry/src/main/ets/common/TimerRegistry.ets', import.meta.url)));
 const { TimerRegistry } = timerModule;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

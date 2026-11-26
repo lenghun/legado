@@ -89,9 +89,9 @@
 实现提交必须同时完成：
 
 1. `docs/architecture/line-counts.md` 新增两个 Flow 行、更新 Manager 行、合计改为 94 个 `.ets` 与实测总行数，删除 §4 的 SwitchSourceManager 例外；每行数值与源码 `wc -l` 一致。
-2. `docs/architecture/overview.md` 更新源码文件数 94、源码总行数、最大文件为当前实测值、node UT 为 743、depcruise modules 为 94。
+2. `docs/architecture/overview.md` 更新源码文件数 94、源码总行数、最大文件为当前实测值、node UT 为 747、depcruise modules 为 94。
 3. `docs/architecture/dependencies.md` 更新 depcruise 的 94 modules 与实测 dependencies 数，编排层例外只保留 `TTSManager.ets`。
-4. 根 `README.md` 两处 node UT 读数改为 743；不得改设备 UT 857 的独立口径。
+4. 根 `README.md` 两处 node UT 读数改为 747；不得改设备 UT 857 的独立口径。
 5. 不修改 doc-blackbox 的 `SOURCE_TIMEOUT_MS = 12000` 锚点，不为新依赖添加 `pathNot` 豁免。
 
 ### 1.6 段 1 文档审查留痕（段 1 填写）
@@ -103,7 +103,7 @@
   - N1 三个新测试文件都只在 `it` 内读取/加载目标文件 → 已按此实现（缺模块时是普通 FAIL，不是 fatal）。
   - N2 「每个 .ets 必须登记」的反向断言只在 `lint-check.py`（输出覆盖率 94/94），不在 consistency → A5 证据改按此归属记录。
   - N3 `line-counts.md` §3 的「92 行可对账」陈旧读数 → 已改 94。
-  - N4 `tests/README.md` 的 732 → 已改 743；`HANDOFF.md` 为本地未跟踪文件，不随 C1。
+  - N4 `tests/README.md` 的 732 → 已改 747；`HANDOFF.md` 为本地未跟踪文件，不随 C1。
   - N5 `M05-换源.md:34` 的行号会再漂 → 已改为 `common/SwitchSourceFlow.ets:174`。
   - N6 基线数字本轮未复测的项 → 段 3 已复测并记入 §6。
 - 落盘确认：本任务单之外未改任何文件。
@@ -116,7 +116,7 @@
 node tests/node/run.mjs --only switchsplit_line_budgets
 ```
 
-期望：`switchsplit_line_budgets_and_exception_removed` 为 PASS，汇总 `Total: 743  PASS: 1  FAIL: 0  SKIP: 742`；该测试实测 Manager ≤600、两个新 Flow 各 ≤250，且 `line-counts.md` §4 不再登记 SwitchSourceManager。
+期望：`switchsplit_line_budgets_and_exception_removed` 为 PASS，汇总 `Total: 747  PASS: 1  FAIL: 0  SKIP: 746`；该测试实测 Manager ≤600、两个新 Flow 各 ≤250，且 `line-counts.md` §4 不再登记 SwitchSourceManager。
 
 ### A2 行为等价与公开 API 回归
 
@@ -124,7 +124,7 @@ node tests/node/run.mjs --only switchsplit_line_budgets
 node tests/node/run.mjs
 ```
 
-期望：`Total: 743  PASS: 743  FAIL: 0  SKIP: 0`，退出码 0。732 条既有断言原样保留，新增 11 条覆盖选项构建、hit 去重、miss 去重、两种 replay、两类落盘节奏、hit/miss/progress、stored bookUrl 优先、桶内串行；既有 `stateful.ets` 与 `switchtask.ets` 不改 import 即通过。
+期望：`Total: 747  PASS: 747  FAIL: 0  SKIP: 0`，退出码 0。732 条既有断言原样保留，新增 15 条（11 条拆分用例 + 4 条接线用例，后者按段 4 复审意见补）覆盖选项构建、hit 去重、miss 去重、两种 replay、两类落盘节奏、hit/miss/progress、stored bookUrl 优先、桶内串行；既有 `stateful.ets` 与 `switchtask.ets` 不改 import 即通过。
 
 ### A3 新模块真实加载
 
@@ -151,7 +151,7 @@ python scripts/doc-blackbox-check.py
 bash scripts/consistency-check.sh
 ```
 
-期望：行数表 94 行与源码一一对应、无缺失/陈旧登记、文档测试数为 743、`错误: 0`；末尾 claim-audit 为 `结果：20/20 通过，0 失败`，退出码 0。
+期望：行数表 94 行与源码一一对应、无缺失/陈旧登记、文档测试数为 747、`错误: 0`；末尾 claim-audit 为 `结果：20/20 通过，0 失败`，退出码 0。
 
 ### A6 全量离线 CI（含 CompileArkTS）
 
@@ -175,7 +175,7 @@ bash scripts/ci.sh
 **提交与回退粒度**：
 
 - `C0 = c81fb80`：设计基线。
-- `C1`：一个原子提交，包含两个 Flow、Manager 接线、11 条新测试及全部对账文档；提交前 A1–A6 全绿，避免留下文档或测试半态提交。
+- `C1`：一个原子提交，包含两个 Flow、Manager 接线、11 条新测试及全部对账文档（段 4 复审后另补 4 条接线用例）；提交前 A1–A6 全绿，避免留下文档或测试半态提交。
 - 段 4 的修改单独形成 `C2`；回退时先 `git revert <C2>`，需要退出整个拆分时再 `git revert <C1>`。不得用 `reset --hard` 覆盖未提交工作。
 - 不改任务文件格式，回退代码不需要数据迁移；既有缓存文件继续由原 `SwitchTaskStore` 读取。
 
@@ -197,22 +197,12 @@ node tests/node/run.mjs --only switchsplit_
 
 ## §5 Backlog（NOTE，本轮不做）
 
-> 段 4 复审新增（变异审计 29 个最小变异，杀掉 21 个；以下为存活项与存量缺口，按价值排序）：
+> 段 4 复审的 12 个叶子项已闭环 10 项（见 §6「复审后闭环」），以下仅剩仍开放的部分。
 
-- **本轮新增接线缺用例**（4 个存活变异，都是这次接线没被钉住）：
-  `startTaskAndPersist` 的 hit 节奏误接成 `'refresh'`、首跑 miss 不落盘、手动刷新 hit 误接成 `'auto'`、
-  `storedBookUrl` 端口恒返回空。修法：在 `tests/node/blocks/switchtask.ets` 补 Manager 级用例钉住两个调用点的 scope。
-- **Flow 层 2 个存活变异**：`contentBlocked → '正文不可用'` 全仓无断言；落盘 `% 10` 改成 `% 5` 也能过（只断言了 9 与 10）。
-- **存量缺口**：`onHit` 回调从未被断言；搜索超时只钉了常量 12000，没钉调用点。
-- **门禁盲区**：`ci.sh` 的 CompileArkTS 走 `hvigor-config.json5` 的默认 `typeCheck: false`，只拦 `arkts-*` 规则；
-  本轮 A6 的「严格类型」实际靠复审者临时开 `typeCheck` 的冷编译补证。是否入库开启需另行立项。
-- **A6 取证命令**应写明 Git Bash：PATH 上的 `bash` 是 WSL，看不到 E: 盘，`ci.sh` 的 `/mnt/e` 回退在这台机器上无效。
-- `lint-check.py` 的版本号全历史检索 `git log --grep` 会匹配整条提交信息（含正文），比「主题行」口径松；
-  建议加 `-F` 或限定主题行；该门禁改动宜单独成提交。
-- 两个 Flow 的头注释引用了带日期的任务单路径（过程文档），建议改引 ADR 或删掉。
-- `SwitchSourceManager.ets` 里两段 doc comment 叠在一起（`withTimeout` 的注释被隔开），观感问题。
-- `searchcache.test.mjs` / `timer.test.mjs` / `searchsort.test.mjs` 用未解码的 `URL.pathname` 拼路径，
-  检出路径含空格或 8.3 短名时整轮 fatal（exit 2）；改用 `fileURLToPath`（存量问题）。
+- **搜索超时只钉了常量、没钉调用点**（`SOURCE_TIMEOUT_MS = 12000`）：要离线验证调用点需让 fake 引擎永久挂起，
+  单条用例会跑 12s，不值。等有设备或可注入时钟时补。
+- **门禁改动未单独成提交**：`lint-check.py` 的「版本号窗口」修正并进了 C1（当时 amend 成本更低）。
+  历史已成型，不再重写；后续门禁改动单独提交。
 - `TTSManager.ets` 710 行拆分，独立立项。
 - 真机换源、后台播放、锁屏与安装回归，等设备链路可用后单独验收。
 - 站点限流、网络耗时、主线程卡顿与并发档位调优，需另设可离线复现指标或设备证据。
@@ -237,8 +227,8 @@ node tests/node/run.mjs --only switchsplit_
 - 改动文件及实测行数：`SwitchSourceManager.ets` 722 → **577**；新增 `SwitchSourceFlow.ets` **226**、`SwitchRefreshFlow.ets` **158**；
   合计 94 文件 / 14082 行。
 - `git diff --stat`：见 C1 提交（`SwitchSourceManager` 重构 + 2 新 Flow + 3 测试文件 + 6 处文档对账）。
-- A1：`node tests/node/run.mjs --only switchsplit_line_budgets` → `Total: 743  PASS: 1  FAIL: 0  SKIP: 742`，exit 0。
-- A2：`node tests/node/run.mjs` → `Total: 743  PASS: 743  FAIL: 0  SKIP: 0`，exit 0。
+- A1：`node tests/node/run.mjs --only switchsplit_line_budgets` → `Total: 747  PASS: 1  FAIL: 0  SKIP: 746`，exit 0。
+- A2：`node tests/node/run.mjs` → `Total: 747  PASS: 747  FAIL: 0  SKIP: 0`，exit 0（含段 4 后补的 4 条接线用例）。
 - A3：`node tests/node/run.mjs --module-coverage` → `Module coverage: 72/94 (76.6%)`，未覆盖清单不含两个新 Flow。
 - A4：depcruise `94 modules, 248 dependencies` / 0 违例；lint `32 项通过，0 个警告`（⚠️ 与 A4 期望的 33 有偏差，见下）；
   slop `0 total finding(s)`；doc-blackbox `PASS=88 FAIL=0`；四条退出码均 0。
@@ -265,12 +255,27 @@ node tests/node/run.mjs --only switchsplit_
    本轮十几条提交把 `v2.3.20` 挤出窗口后开始误报。改为 50 条快路径查不到时退化为全历史 `git log --grep`，
    仍然要求版本号在 VCS 中存在，只是不再要求它落在最近 50 条内。
 
+### 复审后闭环（段 4 NOTE 的处理，全部有可复核证据）
+
+| 复审意见 | 处置 | 证据 |
+|---|---|---|
+| 4 个接线变异存活（scope 接错 / 首跑 miss / storedBookUrl） | 在 `switchtask.ets` 新增 `SwitchSplitWiringTest` 4 条 Manager 级用例 | `Total: 747 PASS: 747 FAIL: 0`；同时打三处回退（hit 节奏→refresh、miss 不落盘、storedBookUrl 置空）→ 3/4 FAIL；再打 refresh 侧→auto → 4/4 FAIL；还原后 4/4 PASS |
+| `contentBlocked → '正文不可用'` 无断言 | hit 用例加第二条命中源（blocked），断言行状态 | `update:s-b:7:正文不可用:false` |
+| 落盘 `%10` 改成 `%5` 也能过 | 断言补 `('refresh', 5) === false`、`('refresh', 20) === true` | workflow 用例通过 |
+| `onHit` 从未断言 | 手动刷新用例断言回调内容 | `hits[0] === TASK_A + '=https://task.example.com/jt'` |
+| `ci.sh` 的 typeCheck 盲区 | `hvigor/hvigor-config.json5` 开 `execution.typeCheck: true` | 全量 `ci.sh` 含 `[OK] CompileArkTS` + `[ci] ALL GREEN` |
+| A6 取证命令应写 Git Bash | 写进 `docs/workflow/11-质量门禁.md` CI 段 | 文档内注 + typeCheck 说明 |
+| `git log --grep` 口径偏松 | 改为 `--format=%s` 全历史只认主题行 | lint 通过且仍要求版本号真实存在于主题 |
+| Flow 头注释引用过程文档 | 改引 `AGENTS.md` 分层规则 | 两个 Flow 的头注释 |
+| 两段 doc comment 叠放 | 调整顺序，`withTimeout` 注释贴回函数 | `SwitchSourceManager.ets` |
+| 3 个测试文件用未解码 `URL.pathname` | 改 `fileURLToPath` | 4 处替换，UT 仍 747 全绿 |
+
 ### 段 4：异构代码复审
 
 - 复审模型（不得等于实现模型）：`火山 · GLM 5.4`（实现者 DeepSeek V4.1 Flash），新线程只读
 - 复审范围 `git diff c81fb80..8c5d2ce`（14 文件 / +1079 −255）
-- A1：✅ —— 复审者自数换行符 577/226/158 + `--only switchsplit_line_budgets` → `Total: 743 PASS: 1 FAIL: 0 SKIP: 742`
-- A2：✅ —— `Total: 743 PASS: 743 FAIL: 0 SKIP: 0`；`-- tests/` 只有 3 个新文件与 tests/README 的 732→743；
+- A1：✅ —— 复审者自数换行符 577/226/158 + `--only switchsplit_line_budgets`（当时 743 口径；补 4 条接线用例后为 747/746）
+- A2：✅ —— 当时 `Total: 743 PASS: 743 FAIL: 0 SKIP: 0`；`-- tests/` 只有 3 个新文件与 tests/README 的 732→743；
   把 C1 的 Manager 放回复本并删两个 Flow 后 11 条新用例 `PASS: 0 FAIL: 11`，与 §6 红证据一致
 - A3：✅ —— `Module coverage: 72/94 (76.6%)`，未覆盖清单不含两个新 Flow
 - A4：✅ —— depcruise `94 modules, 248 dependencies`；lint `32 项通过，0 个警告`（与 A4 修正后的期望一致）；
@@ -292,3 +297,4 @@ node tests/node/run.mjs --only switchsplit_
   consistency `命中表行 94、错误 0` + claim-audit `20/20`；lint `32 项通过 / 0 警告`。
   指出的最后一条遗漏（`lint-check.py:460` 注释过时）已在 C3 修掉；NOTE 共 12 个叶子项，10 条进 §5、
   2 条为任务单文字自校（在 C2 直接改正并声明）。
+

@@ -88,7 +88,7 @@ describe('MyTest', () => {
 
 ## 2026-10-11 第2期迁移终态（归档）
 
-**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 743（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
+**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 747（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
 
 **第2层回填登记（7个真系统能力用例，迁移中发现stub无法保真，明确回填）**：
 - 真BookSourceEngine readyPromise卡Node（4个）：`RELAXED_loadFallback_allSourcesEmpty_noFatalError`、`ULTRA_loadFallback_allSourcesEmpty_noFatalError`、`REG_verifyAndLoadChapters_sourceThrows_okFalse_triggersFallback`、`REG_fetchChapterListForSource_switchFail_reportsError`

@@ -8,11 +8,12 @@
  * 测试通过 run.mjs 挂到全局的 describe/it/expect（hypium 兼容签名），
  * 被测模块从 transpile 产物加载。
  */
+import { fileURLToPath } from 'node:url';
 import { loadEtsModule } from './run.mjs';
 
-const m = loadEtsModule(new URL('../../entry/src/main/ets/common/SearchSort.ets', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const m = loadEtsModule(fileURLToPath(new URL('../../entry/src/main/ets/common/SearchSort.ets', import.meta.url)));
 const { sortResults, getMatchType, MatchType, makeSearchKey, isSearchNameUsable, normalizeSearchAuthor } = m;
-const searchStore = loadEtsModule(new URL('../../entry/src/main/ets/common/SearchResultStore.ets', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const searchStore = loadEtsModule(fileURLToPath(new URL('../../entry/src/main/ets/common/SearchResultStore.ets', import.meta.url)));
 const { shouldCacheSearch } = searchStore;
 
 describe('SearchSortTest', () => {

@@ -129,8 +129,10 @@ describe('SwitchSourceFlow', () => {
     expect(m.shouldPersistTaskHit('auto', 3)).assertTrue();
     expect(m.shouldPersistTaskMiss('auto')).assertTrue();
     // 手动刷新（refresh）：每累计 10 条 hit 落一次，miss 不即时落盘
+    expect(m.shouldPersistTaskHit('refresh', 5)).assertFalse();
     expect(m.shouldPersistTaskHit('refresh', 9)).assertFalse();
     expect(m.shouldPersistTaskHit('refresh', 10)).assertTrue();
+    expect(m.shouldPersistTaskHit('refresh', 20)).assertTrue();
     expect(m.shouldPersistTaskMiss('refresh')).assertFalse();
   });
 });

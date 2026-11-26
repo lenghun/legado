@@ -50,15 +50,20 @@ describe('SwitchRefreshFlow', () => {
     const rec = [];
     const ports = {
       searchBook: async (s) => 'bu-' + s.name,
-      probeSource: async () => probeOk(12, '末章'),
+      probeSource: async (s) => (s.name === 'b'
+        ? { chapterCount: 7, lastChapter: '末章', contentBlocked: true } // 正文规则拿不到：行状态要带标记
+        : probeOk(12, '末章')),
       storedBookUrl: () => '',
       onHitBookUrl: (url, bookUrl) => { rec.push('hit:' + url + '=' + bookUrl); },
       yieldToUi: async () => {},
       log: () => {},
     };
-    await m.runSwitchRefreshPipeline(item(), [[source('a')]], 1, ports, makeSink(rec));
+    await m.runSwitchRefreshPipeline(item(), [[source('a'), source('b')]], 1, ports, makeSink(rec));
 
-    expect(rec).toEqual(['hit:s-a=bu-a', 'update:s-a:12::true', 'progress:1/0/1']);
+    expect(rec).toEqual([
+      'hit:s-a=bu-a', 'update:s-a:12::true', 'progress:1/0/2',
+      'hit:s-b=bu-b', 'update:s-b:7:正文不可用:false', 'progress:2/0/2',
+    ]);
   });
 
   it('switchsplit_refresh_searchMissAndProbeMissReportExactlyOnce', 0, async () => {
