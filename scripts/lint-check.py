@@ -457,7 +457,8 @@ def check_version_consistency():
         if versions:
             version_table = versions[-1]
 
-    # git：最近 50 条提交主题里必须有一条带 vX.Y.Z（版本号在 VCS 里真实存在）
+    # git：版本号必须在 VCS 里真实存在。最近 50 条提交主题是快路径；查不到再退化为全历史 grep
+    # （版本提交会被后续日常提交推出 50 条窗口，见本函数下方的回退注释）。
     head_short = None
     head_subject = None
     version_in_git = False

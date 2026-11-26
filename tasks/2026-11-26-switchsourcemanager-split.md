@@ -245,8 +245,9 @@ node tests/node/run.mjs --only switchsplit_
 - A5：`bash scripts/consistency-check.sh` → 行数表 `命中表行 94 条（可对账 94 / 损坏 0）`、`错误: 0  警告: 0`，
   末尾 claim-audit `结果：20/20 通过，0 失败`；反向覆盖率断言在 lint 输出 `覆盖率 94/94`。
 - A6：`bash scripts/ci.sh`（未设 SKIP_COMPILE）→ 含 `[OK] CompileArkTS` 与 `[ci] ALL GREEN`，exit 0；未调用 hdc。
-- C1 / C2 commit：C1 = `8c5d2ce`（重构本体 + 11 条测试 + 文档对账 + 门禁窗口修正，A1–A6 全绿后提交）；
-  C2 = **本任务单所在的那个提交**（段 4 BLOCKER 修正 `line-counts.md` 598→577 + 任务单文字自校 + NOTE 转 §5）。
+- C1 / C2 / C3 commit：C1 = `8c5d2ce`（重构本体 + 11 条测试 + 文档对账 + 门禁窗口修正，A1–A6 全绿后提交）；
+  C2 = `e961c83`（段 4 BLOCKER 修正 `line-counts.md` 598→577 + 任务单文字自校 + NOTE 转 §5）；
+  C3 = HEAD（复核最后一条遗漏：`lint-check.py:460` 的注释与已实现的全历史回退对齐；`git log -1` 取哈希）。
 - 未验证项：设备链路未跑（无设备）；性能未测；不以 node UT 代替真机结论。
 
 ### 偏差记录（实现与设计预算不一致之处，供段 4 判定）
@@ -286,3 +287,8 @@ node tests/node/run.mjs --only switchsplit_
     用对象字面量代替 `new SwitchTaskSourceEntry()`（字段顺序一致，JSON 字节不变）。
   - NOTE（变异审计 + 存量缺口 + 文案）已转 §5 backlog。
 - Codex 第二意见：未执行（GLM 判 FIX，按流程第二意见只在 GLM PASS 后启用；且未确认 Codex 余量 >50%）。
+- 复核（第 2 轮，GLM 5.4 新线程只读）：**VERDICT `PASS`** —— BLOCKER 已修（正文/表格/`wc -l` 三处均为 577，
+  全仓仅任务单里两处提到 598 是在描述该 BLOCKER 本身）；C2 只动 2 个文档文件（三个 `.ets` 的 blob 与 8c5d2ce 相同）；
+  consistency `命中表行 94、错误 0` + claim-audit `20/20`；lint `32 项通过 / 0 警告`。
+  指出的最后一条遗漏（`lint-check.py:460` 注释过时）已在 C3 修掉；NOTE 共 12 个叶子项，10 条进 §5、
+  2 条为任务单文字自校（在 C2 直接改正并声明）。
