@@ -904,6 +904,11 @@ def check_doc_broken_refs():
         for lineno, line in enumerate(text.splitlines(), 1):
             for tok in re.findall(r"`([^`\n]+)`", line):
                 t = tok.strip()
+                # 文档里常写 Windows 路径（如 `.\build.ps1`）：统一成正斜杠并去掉 `./` 前缀再判存在，
+                # 否则同一份文档在 Windows 绿、Linux runner 红（2026-11-27 远端 lint 实测）。
+                t = t.replace("\\", "/")
+                while t.startswith("./"):
+                    t = t[2:]
                 if not t or " " in t or any(c in t for c in "<>*|$=#\";,()"):
                     continue
                 if "（" in t or "…" in t or t.startswith("@") or "://" in t:
