@@ -461,6 +461,9 @@ def check_version_consistency():
     head_short = None
     head_subject = None
     version_in_git = False
+    # 浅克隆（CI 的 depth=1）没有历史：此时「最近 50 条」只有 1 条，不是版本号没落地。
+    # 区分「没历史」和「历史里没有」——否则远端 CI 会因为检出方式假红（2026-11-26 实测）。
+    shallow_clone = False
     # 显式 encoding/errors：GBK 控制台（cp936）下 git 输出的 UTF-8 中文主题会解码失败，
     # stdout 退化成 None → 误报「版本号未在 VCS 中落地」。加不加 PYTHONUTF8 都必须 0 假错。
     GIT_KW = dict(capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
@@ -472,6 +475,8 @@ def check_version_consistency():
         head_subject = subjects[0] if subjects else None
         if version_app:
             version_in_git = any(f"v{version_app}" in s for s in subjects)
+        sh = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=str(PROJECT_ROOT), **GIT_KW)
+        shallow_clone = (sh.stdout or "").strip() == "true"
     except Exception as e:
         warn("version", 0, f"git 取证失败: {e}")
 
@@ -494,7 +499,9 @@ def check_version_consistency():
             error("README.md", 0, f"版本表最后一行 v{version_table} 与 app.json5 v{version_app} 不一致")
     elif not version_table:
         error("README.md", 0, "README 未解析到版本表数据行，无法取证")
-    if version_app:
+    if version_app and shallow_clone:
+        warn("version", 0, "浅克隆无历史（depth=1），跳过「版本号已进 VCS」取证；全量克隆/本机 pre-commit 仍强制")
+    elif version_app:
         checked += 1
         if not version_in_git:
             error("version", 0, f"git 最近 50 条提交主题中找不到 v{version_app}（版本号未在 VCS 中落地）")
