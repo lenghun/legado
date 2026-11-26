@@ -12,6 +12,11 @@
 | **第2层 ohosTest设备相关** | `entry/src/ohosTest/ets/test/Ability.test.ets` | ✅ 需要 | hvigor ohosTest（连真机） | Storage/文件IO/Manager单例/UI驱动/context等系统能力（约40个describe） |
 | **第3层 E2E真机** | `docs/`人工场景 + 第2层E2E用例 | ✅ 真机 | 人工/真机自动化 | 完整用户流程、网络、TTS音频链路 |
 
+> 第3层已做过一次**脚本驱动**的回归（2026-11-27，`uitest` + `hdc`）：书架搜索跑到终态
+> 「已合并 455 条」、目录加载命中缓存（`Cache hit: 2510 chapters`）、换源面板渲染并触发
+> `[refresh.search]/[refresh.probe]` 与 running 任务落盘。取证与局限见
+> `tasks/2026-11-27-真机第3层回归.md`；**人眼视觉/听感验收仍未做**，且 `uitest` 无法注入中文关键词。
+
 **迁移方向**：第2层中识别出的纯逻辑describe逐步迁入第1层（`scripts/ut_layer_classify.py`
 自动分类），迁完的块从Ability.test.ets删除。第2层保留真正需要设备能力的用例。
 
