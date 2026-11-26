@@ -146,6 +146,32 @@ missing = [p for p in listed if not os.path.exists(os.path.join(ROOT, p))]
 ok("索引列出 %d 个路径全部存在" % len(listed), len(listed) > 0 and not missing,
    ("解析到 0 条（空转）" if not listed else ",".join(missing[:3])))
 
+# 4.5) 文档篇数：docs/README 的「文档 N 篇」必须等于 docs/**/*.md 实测（2026-11-25 新增）
+def count_docs_md():
+    base = os.path.join(ROOT, "docs")
+    n = 0
+    for dirpath, _dirs, files in os.walk(base):
+        for name in files:
+            if name.endswith(".md"):
+                n += 1
+    return n
+
+docs_md = count_docs_md()
+m = re.search(r"文档 (\d+) 篇", idx)
+ok("docs/README 文档篇数=%d" % docs_md, bool(m) and int(m.group(1)) == docs_md,
+   m.group(0) if m else "未解析到「文档 N 篇」")
+
+# 4.6) ADR 索引完整性：每个 ADR 文件都要在 adr/README.md 里有条目，反之亦然（2026-11-25 新增）
+adr_dir = os.path.join(ROOT, "docs/adr")
+adr_files = sorted(f for f in os.listdir(adr_dir) if f.startswith("ADR-") and f.endswith(".md"))
+adr_index = read("docs/adr/README.md")
+adr_missing = [f for f in adr_files if f not in adr_index]
+adr_indexed = re.findall(r"\((ADR-[^)]+\.md)\)", adr_index)
+adr_ghosts = [f for f in adr_indexed if not os.path.exists(os.path.join(adr_dir, f))]
+ok("ADR 索引覆盖全部 %d 个文件" % len(adr_files), bool(adr_files) and not adr_missing,
+   ",".join(adr_missing[:3]))
+ok("ADR 索引无失效链接", not adr_ghosts, ",".join(adr_ghosts[:3]))
+
 # 5) 用例文档引用的 UT 用例名真实存在
 m11 = read("docs/usecases/M11-规则引擎.md")
 tests = "".join(read(p) for p in ("tests/node/blocks/ruleengine.ets",

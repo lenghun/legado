@@ -299,6 +299,30 @@ async function main() {
 
   console.log(`\n----------------------------------------`);
   console.log(`Total: ${passed + failed + skipped}  PASS: ${passed}  FAIL: ${failed}  SKIP: ${skipped}`);
+
+  // 可选：模块级覆盖（哪些 .ets 被测试真正加载过）。不是行覆盖，但足以发现「整块没人测」。
+  if (process.argv.includes('--module-coverage')) {
+    const base = path.resolve(PROJECT_ROOT, 'entry/src/main/ets');
+    const all = [];
+    const walk = (dir) => {
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, ent.name);
+        if (ent.isDirectory()) walk(p);
+        else if (ent.name.endsWith('.ets')) all.push(path.resolve(p));
+      }
+    };
+    walk(base);
+    const loaded = new Set(Array.from(transpileCache.keys()).filter((k) => k.startsWith(base)));
+    const covered = all.filter((p) => loaded.has(p));
+    const uncovered = all.filter((p) => !loaded.has(p))
+      .map((p) => path.relative(base, p).split(path.sep).join('/')).sort();
+    const pct = all.length ? ((covered.length * 100) / all.length).toFixed(1) : '0.0';
+    console.log(`Module coverage: ${covered.length}/${all.length} (${pct}%)  [loaded by node UT, not line coverage]`);
+    if (uncovered.length > 0) {
+      console.log(`Uncovered modules (${uncovered.length}):`);
+      for (const u of uncovered) { console.log(`  ${u}`); }
+    }
+  }
   if (failures.length > 0) {
     console.log(`\nFailures:`);
     for (const f of failures) {

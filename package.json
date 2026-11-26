@@ -4,6 +4,7 @@
     "typescript": "^6.0.3"
   },
   "scripts": {
-    "test:node": "node tests/node/run.mjs"
+    "test:node": "node tests/node/run.mjs",
+    "test:coverage": "node tests/node/run.mjs --module-coverage"
   }
 }

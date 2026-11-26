@@ -113,7 +113,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | 源码文件 | **92** 个 `.ets` | `find entry/src/main/ets -name "*.ets" \| wc -l` |
 | 源码行数 | **13843** 行 | `find entry/src/main/ets -name "*.ets" -exec cat {} + \| wc -l` |
 | 最大文件 | `common/SwitchSourceManager.ets` **722** 行（编排层 600 上限已登记豁免，未破 800 硬线） | 见 `line-counts.md` §4 |
-| node UT | **699 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
+| node UT | **732 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
 | 设备 UT | **857** 个 `it()` / **67** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |
 | 用例 | **176** 项 / 11 模块（M01 22 · M02 30 · M03 32 · M04 10 · M05 13 · M06 10 · M07 10 · M08 10 · M09 22 · M10 5 · M11 12） | `for f in docs/usecases/M*.md; do grep -oE '^## [A-Z][0-9]{2}' $f; done \| wc -l` |
 | 文档 | `find docs -name "*.md" \| wc -l`（随收敛变动，不写死） | 同上命令 |

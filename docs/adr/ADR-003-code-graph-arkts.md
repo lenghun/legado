@@ -12,6 +12,10 @@
      grep 复核。
   3. `impact` 的 `0 / UNKNOWN` **不是**「无人调用」的证据；改函数前必须用 grep 确认调用方。
   4. 不在编辑过程中 `analyze`：索引会把未提交改动当基线，之后 `detect-changes` 会漏报。
+- **MCP 现状（2026-11-25）**：DSH `desktop` profile 把 `mcp-gitnexus` 设为 `disabled: true`
+  （2026-11-19 工具瘦身：17 个工具 / 67KB schema 约占全部工具定义的 44%），`acp` profile 未安装该插件；
+  因此本仓日常通过 `scripts/graph.sh`（CLI）访问图谱，不存在 `mcp__gitnexus__*`。
+  要恢复 MCP：把 desktop profile 的 `disabled` 改 false 并重启 DSH，代价是每请求多约 67KB schema。
 - **运行前提（Windows 实测）**：
   - FTS 扩展依赖 OpenSSL 3（`libcrypto-3-x64.dll` / `libssl-3-x64.dll`）。Git for Windows 自带，
     但 Node 只从 PATH 找依赖；`scripts/graph.sh` 会临时把 `C:\Program Files\Git\mingw64\bin`

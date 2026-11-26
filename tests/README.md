@@ -62,6 +62,12 @@ describe('MyTest', () => {
 
 - `searchsort.test.mjs` — SearchSortTest 28个it（迁移试点，2026-10-11全PASS）。
   含 normalizeAuthor/sortResults/aggregateResults 核心修复防护。
+- 模块覆盖基线：`npm run test:coverage`（= `node tests/node/run.mjs --module-coverage`）。
+  它报告「哪些 `.ets` 被测试真正加载过」，**不是行覆盖**；UI 页面（`@Component`）与需要文件 IO 的门面
+  天然不在 node 层，未覆盖属预期。
+- `algorithms.test.mjs` — 分页/搜索排序/正文校验的性质测试：`paginate` 不丢字不重复、`paraStart` 单调；
+  `sortResults` 输出是输入的排列且精确书名置顶、本地书保序；`validateChapterText` 确定性/分数边界/黑名单必失败。
+- `puremodules.test.mjs` — `LazyArray` 数据源契约、`LocalBookImport` URI 解析、`SourceSort` 稳定排序。
 - `ttsproperty.test.mjs` — TTS 三态机性质测试（12 条 `PROP_*`）：纯函数穷举（3×4 / 3×2×2 / 3×2）、
   `TtsMachine` 长度 ≤5 的全部操作序列（9330 条）与参考模型对拍、固定种子随机长序列（300×150 步）不变式。
   口径见 `docs/adr/ADR-007-tts-state-property-tests.md`；**这是性质测试，不是形式化证明**。
@@ -82,7 +88,7 @@ describe('MyTest', () => {
 
 ## 2026-10-11 第2期迁移终态（归档）
 
-**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 699（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
+**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 732（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
 
 **第2层回填登记（7个真系统能力用例，迁移中发现stub无法保真，明确回填）**：
 - 真BookSourceEngine readyPromise卡Node（4个）：`RELAXED_loadFallback_allSourcesEmpty_noFatalError`、`ULTRA_loadFallback_allSourcesEmpty_noFatalError`、`REG_verifyAndLoadChapters_sourceThrows_okFalse_triggersFallback`、`REG_fetchChapterListForSource_switchFail_reportsError`

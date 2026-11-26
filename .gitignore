@@ -48,6 +48,10 @@ decrypt_pwd_debug.js
 .expert-taskboards/
 .expert-lessons.md
 
+# 过程材料（交接文档/会话笔记，未入库；避免污染 git status）
+HANDOFF.md
+.ai-notes/
+
 # Python 缓存
 __pycache__/
 *.pyc
