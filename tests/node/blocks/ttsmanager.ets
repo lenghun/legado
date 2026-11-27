@@ -1061,6 +1061,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       // UT#1: 听书中退后台 → 旧engine.shutdown被调 + 新engine创建 + 重读当前段(targetChunk值不变)
       const tts = TTSManager.getInstance();
       tts['bgProactiveRebuild'] = true; // 本用例验证 legacy 主动重建路径
+      tts.usePcmPlayback = false; // 本用例同时验证旧系统播放语义（onComplete 推进）；PCM 路径由 pcm_* 用例覆盖
       tts.clear();
       const realCreate = tts.createSystemEngine.bind(tts);
       const speaks1: string[] = [];

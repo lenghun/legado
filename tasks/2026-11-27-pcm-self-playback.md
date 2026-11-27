@@ -1,0 +1,38 @@
+# PCM 自渲染：播放完成由自己判定（2026-11-27）
+
+## 问题
+
+`onComplete(type=1)` 只表示「播报结束」，而 `stop()`/被打断也会提前返回它（官方顺序：先 onComplete 后 onStop）。
+旧实现据此 `targetChunk++`，导致「没读完的段被吞」。`reqId` 是最新的也挡不住，因为回调确实属于当前段。
+
+## 方案
+
+- `buildSpeakParams` 支持 `playType` 参数：`0=只合成返回 PCM`、`1=系统播放`（旧路径保留回退）。
+- `PcmPlaybackBuffer`（`TtsPcmPlaybackFlow.ets`）记录 PCM 队列：只有 **合成完成 + 队列被 renderer 取空**
+  才算这段真正播完（`checkFinished()`）。 playedMs 按真实交给 renderer 的字节数算。
+- `PcmAudioRenderer` 用 `AudioRenderer` 播放 `onData` 的 PCM；收尾用 `drain()` 避免削尾音。
+- `TTSListenerFactory`：PCM 模式下 `onComplete(type=1)` **不再推进**；`type=0` 只标记「合成给完」。
+- `TTSManager`：每段一个 `PcmAudioRenderer`，完成回调要求 reqId 仍是当前段才 `onChunkComplete()`；
+  打断/换段/clear/shutdown 同时停 renderer；renderer 起不来时回退系统播放。
+
+## 离线证据
+
+- `tests/node/pcmplayback.test.mjs`：
+  - `pcm_queueTakeSplitsAcrossChunks` / `pcm_notFinishedUntilSynthesisDoneAndQueueEmpty` /
+    `pcm_emptyDataDoesNotAdvanceOrFinish` / `pcm_playedMsUsesRealBytesNotTextLength` / `pcm_resetDropsUnplayedData`
+  - `pcm_onCompleteType1DoesNotAdvance`（stop 语义不再推进）
+  - `pcm_onCompleteType0MarksSynthesisComplete` / `pcm_onDataForwardedOnlyForCurrentRequest` /
+    `pcm_legacyModeStillAdvancesOnComplete`（回退路径不受影响）
+- 全套 node UT：**761 PASS / 0 FAIL**
+- `build.ps1 -Mode hap`：编译签名通过（含 typeCheck）
+- `bash scripts/ci.sh`：ALL GREEN；depcruise 96 modules / 250 deps / 0 违例
+
+## 未验证
+
+- 真机连续听不跳段、退后台/锁屏恢复（当前手机离线，未拿到截图与日志）
+- `AudioRenderer` 真机背压与尾音（`drain`）表现
+- `onData` 实际返回的采样率/格式是否与 16kHz 单声道 S16LE 完全一致（实现按现有常量创建 renderer）
+
+## 回退
+
+`PCM_SELF_PLAYBACK = false`（`TTSManager.ets`）可切回旧系统播放；renderer 启动失败自动回退。

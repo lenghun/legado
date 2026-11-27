@@ -30,11 +30,13 @@
 
 ## 2. 运行时黑盒
 
-### BB-01 · 系统 TTS 引擎（Core Speech Kit，`playType:1`）
+### BB-01 · 系统 TTS 引擎（Core Speech Kit，`playType:0/1`）
 
-**① 黑盒名**：HarmonyOS 系统 TTS 引擎（`@kit.CoreSpeechKit` 的 `textToSpeech`），以 `playType:1`（系统播放）模式使用。
+**① 黑盒名**：HarmonyOS 系统 TTS 引擎（`@kit.CoreSpeechKit` 的 `textToSpeech`）。当前默认 `playType:0`（只合成、App 自渲染），保留 `playType:1`（系统播放）作回退。
 
-**② 为什么是黑盒**：我们调用 `createEngine({language:'zh-CN', person:0, online:1, extraParams:{style,locate}})`（`TTSManager.ets:159-166`）→ `setListener(...)` 四回调（`:403/409/423/438`）→ `speak(text, buildSpeakParams(...))`（`TTSChunker.ets:48`，`'playType':1` 写死在 `:58`）。边界：合成与播放都在**系统 TTS 服务进程**内完成，`playType:1` 下 App 侧**没有真实音频流**（不回调 `onData`）——**不能 seek、不能读 PCM、看不到引擎内部状态**；`online:1` 还意味着合成走云端，网络侧不可观测。
+**② 为什么是黑盒**：我们调用 `createEngine({language:'zh-CN', person:0, online:1, extraParams:{style,locate}})` → `setListener(...)` 四回调 → `speak(text, buildSpeakParams(...))`（`TTSChunker.ets`，`playType` 由调用方注入）。边界：
+- `playType:1` 下合成与播放都在**系统 TTS 服务进程**内完成，App 侧**没有真实音频流**（不回调 `onData`），`onComplete(type=1)` 只能表示「播报结束」，`stop()` 时会先 `onComplete` 后 `onStop`，**不等于这段真的读完**；
+- `playType:0` 下只合成不播报，`onData` 返回 PCM，`onComplete(type=0)` 只表示「文本已全部合成给完」，**播放完成由 `PcmPlaybackBuffer` 判定（合成完成 + 队列耗尽）**，不由系统 `onComplete` 决定；`online:1` 还意味着合成走云端，网络侧不可观测。
 
 **③ 可观测边界行为**
 
@@ -50,7 +52,7 @@
 | 单 chunk 上限 | 8000 字 | 【代码实测】`TTSManager.ets:21` |
 | 合成采样率 | 代码按 16kHz 推导（`PCM_BYTES_PER_MS=32`），真实值只看 `onStart sr=` | 半核实 |
 
-**④ 对 App 的硬约束**：1) 禁止估算时长推进（v1 已证伪），只认 `type=1`；2) `stop()` 后不可立即 `speak()`，必须走 STOPPING 停稳窗口（`STOP_SETTLE_MS=300`，`TTSManager.ets`），否则余波打到新请求 → 读两遍/跳段；3) `playType:1` 不支持断点续读，锁屏/后台恢复只能从 chunk 开头重播；4) 引擎会哑死 → `doSpeak` 后 4s 无 `onStart` 必须销毁重建（`START_WATCHDOG_MS=4000`，`TTSWatchdog.armStart`），且每段最多重建 1 次（`TTSWatchdog.resetRebuildBudget`）；5) 更狠的形态是"onStart 之后也不推进"→ 必须有推进看门狗（`TTSWatchdog.armProgress` / `checkProgress`，巡检 5s、预算=字数×300ms÷语速×2、下限 60s）。不满足 → 静默漏段、跳章、锁屏重读、或"系统在播/用户无声"的假活态。
+**④ 对 App 的硬约束**：1) `playType:1` 下禁止把 `onComplete(type=1)` 当自然读完（stop 也会提前到），该路径只作回退；默认 `playType:0` 的推进只认「合成完成 + PCM 队列耗尽」（`PcmPlaybackBuffer.checkFinished`），renderer 收尾必须 `drain()`，否则削尾音；2) `stop()` 后不可立即 `speak()`，必须走 STOPPING 停稳窗口（`STOP_SETTLE_MS=300`，`TTSManager.ets`），否则余波打到新请求 → 读两遍/跳段；3) `playType:1` 不支持断点续读，锁屏/后台恢复只能从 chunk 开头重播；4) 引擎会哑死 → `doSpeak` 后 4s 无 `onStart` 必须销毁重建（`START_WATCHDOG_MS=4000`，`TTSWatchdog.armStart`），且每段最多重建 1 次（`TTSWatchdog.resetRebuildBudget`）；5) 更狠的形态是"onStart 之后也不推进"→ 必须有推进看门狗（`TTSWatchdog.armProgress` / `checkProgress`，巡检 5s、预算=字数×300ms÷语速×2、下限 60s）。不满足 → 静默漏段、跳章、锁屏重读、或"系统在播/用户无声"的假活态。
 
 **⑤ 取证方法**
 ```bash
@@ -64,17 +66,17 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 
 **⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜｜｜｜｜`tests/node/ttsmanager.test.mjs` → `tests/node/blocks/ttsmanager.ets`
 
-**⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（常量/回调/两级看门狗接线全部命中）+ 文档交叉；**未真机复测引擎时序**（设备依赖，属测试执行范围）。
+**⑦ 最近核验日期**：2026-11-27｜方式：只读代码复核 + node UT（`pcm_*` 队列/完成判定、`pcm_onCompleteType1DoesNotAdvance` 等）；`playType:0` 真机连续播放与退后台时序**未复测**（设备依赖，属测试执行范围）。
 
 **⑧ 失效信号**（任一成立 → 本条过期，T5 机器检查）
-- `S1` `grep -q "'playType': 1" entry/src/main/ets/common/TTSChunker.ets` → 改 0（自持 AudioRenderer）则「App 内无音频流」整体推翻
+- `S1` `grep -q "'playType': playType" entry/src/main/ets/common/TTSChunker.ets` → 若退回写死 1 或移除 0 自渲染，则「App 内无音频流 / 由 PCM 队列判定完成」的边界被推翻，须重写本条
 - `S2` `grep -q "START_WATCHDOG_MS = 4000" …/TTSManager.ets` → 哑死守护阈值/机制变动，须重新取证
 - `S3` `grep -q "STOP_SETTLE_MS = 300" …/TTSManager.ets` → 停稳协议改动，约束 2 失效
 - `S4` `grep -q "response.type === 0" …/TTSManager.ets` → `type` 语义实现变动，观测表第 2/4 行失效
 - `S5` `test -f docs/analysis/06-TTS锁屏问题架构分析.md` → 改名/删除则锁屏时序与 DUCK 历史失去唯一出处
 - `S6` `grep -q "this.checkProgress()" …/TTSWatchdog.ets` → 推进看门狗被移除，退回 22 号审计 C2 的假活风险
 
-**代码触点**：`TTSManager`（`speak` 调 `watchdog.armStart` / `armProgress`、状态机、`recreateEngine`、`forceRefresh`）、`TTSWatchdog`（哑死守护 / `checkProgress` / `recreateForStall`）、`TTSListenerFactory`（唯一回调入口）、`TTSEngineFactory`（`createSystemEngine`：`online:1`）、`TTSChunker`（`buildSpeakParams` / `playType:1` / 16kHz 假设）
+**代码触点**：`TTSManager`（`speak` 调 `watchdog.armStart` / `armProgress`、状态机、`recreateEngine`、`startPcmPlayer`）、`TTSWatchdog`（哑死守护 / `checkProgress` / `recreateForStall`）、`TTSListenerFactory`（唯一回调入口）、`TTSEngineFactory`（`createSystemEngine`：`online:1`）、`TTSChunker`（`buildSpeakParams` / `playType` 注入 / 16kHz 假设）、`PcmAudioRenderer`（`onData` → `AudioRenderer`，收尾 `drain`）、`TtsPcmPlaybackFlow`（队列与完成判定）
 
 ### BB-02 · WebView / Chromium 书源执行内核
 

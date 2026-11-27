@@ -35,6 +35,12 @@ export interface TTSListenerHost {
   settleFromStop(trigger: string): void;
   /** 合成失败：宿主自己做"重试 ≤2 次 / 放弃并暂停"，返回后监听器不再处理 */
   onSynthError(reqId: string, code: number): void;
+  /** 是否走 PCM 自渲染（playType:0）；true 时 onComplete 不再决定推进 */
+  usesPcmPlayback(): boolean;
+  /** onData 到 PCM：交给宿主的播放队列 */
+  onPcmData(reqId: string, audioData: ArrayBuffer): void;
+  /** 合成已全部给完（type=0）。真正的播放完成由宿主在队列耗尽后自行判定 */
+  onPcmSynthesisComplete(reqId: string): void;
 }
 
 export function createTTSListener(host: TTSListenerHost): textToSpeech.SpeakListener {
@@ -49,13 +55,24 @@ export function createTTSListener(host: TTSListenerHost): textToSpeech.SpeakList
       host.notifyState();
     },
     onComplete: (reqId: string, response: textToSpeech.CompleteResponse): void => {
-      if (response.type === 0) { return; } // 合成完成，忽略
+      if (response.type === 0) {
+        // 合成完成：自渲染模式下这是「文本已全部给完」的信号；播放完成由队列耗尽决定
+        if (host.usesPcmPlayback()) { host.onPcmSynthesisComplete(reqId); }
+        return;
+      }
       if (reqId !== host.getRequestId()) {
         FileLogger.getInstance().log(TAG, `onComplete ignored (stale reqId=${reqId} current=${host.getRequestId()})`);
         return;
       }
       FileLogger.getInstance().logCritical(TAG,
         `onComplete type=1 state=${host.getMachineState()} isListening=${host.getIsListening()} ${host.describeProgress(reqId)}`);
+      if (host.usesPcmPlayback()) {
+        // 自渲染模式：type=1 可能是系统 stop 序列里的"结束"，不代表这段真的读完。
+        // 只把它当作合成侧信号；推进由宿主在「合成完成 + PCM 队列耗尽」时决定。
+        if (response.type === 0) { host.onPcmSynthesisComplete(reqId); }
+        FileLogger.getInstance().logCritical(TAG, `onComplete → synthOnly (pcm mode, no auto-advance)`);
+        return;
+      }
       const d = dispatchCallback(host.getMachineState(), 'onComplete', host.getIsListening());
       FileLogger.getInstance().logCritical(TAG, `onComplete → ${d.action} (${d.reason})`);
       if (d.action === 'advance') { host.onAdvance(reqId); }
@@ -75,7 +92,13 @@ export function createTTSListener(host: TTSListenerHost): textToSpeech.SpeakList
         host.settleFromStop('onStop');
       }
     },
-    onData: (_reqId: string, _audioData: ArrayBuffer, _response: textToSpeech.SynthesisResponse): void => {},
+    onData: (reqId: string, audioData: ArrayBuffer, _response: textToSpeech.SynthesisResponse): void => {
+      if (reqId !== host.getRequestId()) {
+        FileLogger.getInstance().log(TAG, `onData ignored (stale reqId=${reqId})`);
+        return;
+      }
+      host.onPcmData(reqId, audioData);
+    },
     onError: (reqId: string, errorCode: number, errorMessage: string): void => {
       FileLogger.getInstance().logCritical(TAG,
         `onError code=${errorCode} msg=${errorMessage} reqId=${reqId} state=${host.getMachineState()}`);
@@ -107,6 +130,9 @@ export class ListenerHost implements TTSListenerHost {
   fReplay: () => void = (): void => {};
   fSettle: (trigger: string) => void = (_t: string): void => {};
   fSynthError: (reqId: string, code: number) => void = (_r: string, _c: number): void => {};
+  fUsesPcm: () => boolean = (): boolean => false;
+  fPcmData: (reqId: string, audioData: ArrayBuffer) => void = (_r: string, _d: ArrayBuffer): void => {};
+  fPcmSynthDone: (reqId: string) => void = (_r: string): void => {};
 
   getRequestId(): string { return this.fRequestId(); }
   getMachineState(): TtsState { return this.fState(); }
@@ -120,4 +146,7 @@ export class ListenerHost implements TTSListenerHost {
   stopThenReplay(): void { this.fReplay(); }
   settleFromStop(trigger: string): void { this.fSettle(trigger); }
   onSynthError(reqId: string, code: number): void { this.fSynthError(reqId, code); }
+  usesPcmPlayback(): boolean { return this.fUsesPcm(); }
+  onPcmData(reqId: string, audioData: ArrayBuffer): void { this.fPcmData(reqId, audioData); }
+  onPcmSynthesisComplete(reqId: string): void { this.fPcmSynthDone(reqId); }
 }

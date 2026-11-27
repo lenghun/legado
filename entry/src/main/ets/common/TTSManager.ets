@@ -12,6 +12,7 @@ import { createSystemEngine as createEngineViaKit } from './TTSEngineFactory';
 import { TTSPreloadBuffer, PreloadTake } from './TTSPreloadBuffer';
 import { TimerRegistry } from './TimerRegistry';
 import { createTTSListener, ListenerHost } from './TTSListenerFactory';
+import { PcmAudioRenderer } from './PcmAudioRenderer';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
 export { TtsState as TtsMachineState } from './TTSStateMachineFlow';
@@ -34,6 +35,9 @@ const MAX_ERROR_RETRY = 2;
  *         引擎真哑由 startWatchdog(4s) / 推进看门狗(5s) 兜底（它们才是失效判据）。
  */
 const BG_PROACTIVE_REBUILD = false;
+/** true = 自渲染（playType:0 + onData → AudioRenderer），播放完成由 PCM 队列判定；
+ *  false = 旧的系统播放路径（保留作回退；onComplete 在 stop 时会提前到，可能吞字）。 */
+const PCM_SELF_PLAYBACK = true;
  // 单段合成失败重试上限（错误≠读完）
 
 /**
@@ -74,6 +78,9 @@ const BG_PROACTIVE_REBUILD = false;
   private isWatchdogReread: boolean = false; // watchdog重读标记（其doSpeak不重置重建预算）
   private errorRetryCount: number = 0; // 当前段合成错误已重试次数
   private abortCallback: ((reason: string) => void) | null = null; // 自动恢复放弃时通知上层收尾
+  /** 当前段的自渲染播放器（null = 这段走系统播放）。onComplete 是否推进由它是否存在决定 */
+  private pcmPlayer: PcmAudioRenderer | null = null;
+  private usePcmPlayback: boolean = PCM_SELF_PLAYBACK;
 
   private constructor() { this.watchdog = new TTSWatchdog(this); }
 
@@ -153,6 +160,7 @@ const BG_PROACTIVE_REBUILD = false;
    * @param name   动作名（日志用）
    */
   private requestStopThen(action: (() => void) | null, name: string): void {
+    this.stopPcmPlayer();
     const decision = shouldEnterStopping(this.machine.getState(), this.engine !== null);
     if (!decision.needStopPhase) {
       FileLogger.getInstance().logCritical(TAG,
@@ -307,7 +315,9 @@ const BG_PROACTIVE_REBUILD = false;
       this.notifyState(); return;
     }
     this.requestId = Date.now().toString() + '-' + this.targetChunk;
-    const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId);
+    const playType = this.usePcmPlayback ? 0 : 1;
+    const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId, 0, playType);
+    if (this.usePcmPlayback) { this.startPcmPlayer(this.requestId); }
     this.machine.markSpeaking();
     this.watchdog.markChunk(this.chunks[this.targetChunk].length);
      // 起算点等onStart（doSpeak→onStart由startWatchdog兜底）
@@ -324,11 +334,44 @@ const BG_PROACTIVE_REBUILD = false;
   }
 
   /**
+   * 自渲染：每段一个 PcmAudioRenderer。它的完成回调只在这段「合成完成 + PCM 队列耗尽」时触发，
+   * 而且要求 reqId 仍是当前段——防止用户已翻页/换段后，旧段的收尾把新段再推进一次。
+   */
+  private startPcmPlayer(reqId: string): void {
+    if (this.pcmPlayer) { this.pcmPlayer.stop(); this.pcmPlayer = null; }
+    const player = new PcmAudioRenderer(16000, 1, 2, (): void => {
+      if (this.requestId !== reqId) {
+        FileLogger.getInstance().logCritical(TAG, `[pcm] finish ignored (stale reqId=${reqId} current=${this.requestId})`);
+        return;
+      }
+      FileLogger.getInstance().logCritical(TAG, `[pcm] playback drained → advance chunk=${this.targetChunk}`);
+      this.onChunkComplete();
+    });
+    this.pcmPlayer = player;
+    player.start().catch((e: Error): void => {
+      // renderer 起不来（设备音频服务异常/离线 UT 无音频硬件）：本段按系统播放语义继续，
+      // 不把 isListening 掐掉；后续段落回退到系统播放路径，避免无声卡死。
+      FileLogger.getInstance().logCritical(TAG, `[pcm] renderer start FAILED: ${String(e)} → fallback system playback`);
+      this.pcmPlayer = null;
+      this.usePcmPlayback = false;
+    });
+  }
+
+  /** 停当前段的自渲染（打断/换段/清空都要走这里，不能只停引擎） */
+  private stopPcmPlayer(): void {
+    if (this.pcmPlayer) {
+      this.pcmPlayer.stop();
+      this.pcmPlayer = null;
+    }
+  }
+
+  /**
    * onChunkComplete: SPEAKING态一段真读完了 → targetChunk++ → 读下一段。
    * 调用前已由状态机确认当前处于SPEAKING且isListening=true。
    */
   onChunkComplete(): void {
     FileLogger.getInstance().log(TAG, `[onChunkComplete] targetChunk=${this.targetChunk}/${this.chunks.length} isListening=${this.isListening}`);
+    this.stopPcmPlayer();
     this.errorRetryCount = 0; // 真推进了 → 错误重试预算与看门狗阶梯都清零
     this.watchdog.onAdvance();
     this.targetChunk++;
@@ -375,6 +418,13 @@ const BG_PROACTIVE_REBUILD = false;
     };
     host.fSettle = (trigger: string): void => this.settleFromStopping(trigger);
     host.fSynthError = (reqId: string, code: number): void => this.handleSynthError(reqId, code);
+    host.fUsesPcm = (): boolean => this.pcmPlayer !== null;
+    host.fPcmData = (reqId: string, audioData: ArrayBuffer): void => {
+      if (this.pcmPlayer) { this.pcmPlayer.push(audioData); }
+    };
+    host.fPcmSynthDone = (_reqId: string): void => {
+      if (this.pcmPlayer) { this.pcmPlayer.markSynthesisComplete(); }
+    };
     return createTTSListener(host);
   }
 
@@ -658,6 +708,7 @@ const BG_PROACTIVE_REBUILD = false;
   clear(): void {
     if (this.chunks.length === 0 && this.targetChunk === 0 && !this.isListening && this.requestId === '' && this.machine.getState() === TtsState.IDLE) return;
     FileLogger.getInstance().log(TAG, `[clear] chunks=${this.chunks.length} targetChunk=${this.targetChunk} isListening=${this.isListening} state=${this.machine.getState()}`);
+    this.stopPcmPlayer();
     const from: TtsState = this.machine.getState();
     this.watchdog.disarmStart();
     this.watchdog.disarmProgress();
@@ -692,6 +743,7 @@ const BG_PROACTIVE_REBUILD = false;
 
   shutdown(): void {
     FileLogger.getInstance().logCritical(TAG, 'shutdown: engine shutting down');
+    this.stopPcmPlayer();
     this.settleTimers.cancel('settle');
     this.watchdog.disarmStart();
     this.watchdog.disarmProgress();
