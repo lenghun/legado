@@ -30,7 +30,7 @@
   - `pcm_onCompleteType1DoesNotAdvance`（stop 语义不再推进）
   - `pcm_onCompleteType0MarksSynthesisComplete` / `pcm_onDataForwardedOnlyForCurrentRequest` /
     `pcm_legacyModeStillAdvancesOnComplete`（回退路径不受影响）
-- 全套 node UT：**766 PASS / 0 FAIL**
+- 全套 node UT：**769 PASS / 0 FAIL**
 - `build.ps1 -Mode hap`：编译签名通过（含 typeCheck）
 - `bash scripts/ci.sh`：ALL GREEN；depcruise 96 modules / 250 deps / 0 违例
 

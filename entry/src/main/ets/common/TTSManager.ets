@@ -12,7 +12,7 @@ import { createSystemEngine as createEngineViaKit } from './TTSEngineFactory';
 import { TTSPreloadBuffer, PreloadTake } from './TTSPreloadBuffer';
 import { TimerRegistry } from './TimerRegistry';
 import { createTTSListener, ListenerHost } from './TTSListenerFactory';
-import { PcmAudioRenderer } from './PcmAudioRenderer';
+import { PcmAudioRenderer, PcmInterruptPort, PcmRendererLike } from './PcmAudioRenderer';
 
 export { TTSState, TTSStateCallback } from './TTSTypes';
 export { TtsState as TtsMachineState } from './TTSStateMachineFlow';
@@ -28,6 +28,12 @@ const REBUILD_SETTLE_MS = 200;
 const START_WATCHDOG_MS = 4000; // doSpeak→onStart正常<200ms，4秒=30倍余量（_briefs/14）
 const PROGRESS_CHECK_MS = 5000; // 推进看门狗巡检周期
 const MAX_ERROR_RETRY = 2;
+
+/** 未注入中断端口时的空实现：不产生 TTSManager→PcmAudioRenderer→AudioInterruptHandler→TTSManager 的环 */
+class NoopPcmInterruptPort implements PcmInterruptPort {
+  attach(_renderer: PcmRendererLike): void {}
+  detach(): void {}
+}
 /**
  * 退后台是否主动销毁重建引擎。
  * true  = 旧策略（2026-10-28 拍板）：退后台就重建，代价是重建引擎 1~3s + settle 200ms 的静默空档；
@@ -77,6 +83,7 @@ const BG_PROACTIVE_REBUILD = false;
   private abortCallback: ((reason: string) => void) | null = null; // 自动恢复放弃时通知上层收尾
   /** 当前段的自渲染播放器（null = 这段走系统播放）。onComplete 是否推进由它是否存在决定 */
   private pcmPlayer: PcmAudioRenderer | null = null;
+  private pcmInterrupts: PcmInterruptPort = new NoopPcmInterruptPort();
 
   private constructor() { this.watchdog = new TTSWatchdog(this); }
 
@@ -333,6 +340,9 @@ const BG_PROACTIVE_REBUILD = false;
    * 自渲染：每段一个 PcmAudioRenderer。它的完成回调只在这段「合成完成 + PCM 队列耗尽」时触发，
    * 而且要求 reqId 仍是当前段——防止用户已翻页/换段后，旧段的收尾把新段再推进一次。
    */
+  /** 由 AVSessionManager 注入真实中断端口（避免在 PcmAudioRenderer 里反向 import AudioInterruptHandler） */
+  setPcmInterruptPort(port: PcmInterruptPort): void { this.pcmInterrupts = port; }
+
   private startPcmPlayer(reqId: string): void {
     if (this.pcmPlayer) { this.pcmPlayer.stop(); this.pcmPlayer = null; }
     const player = new PcmAudioRenderer(16000, 1, 2, (): void => {
@@ -342,12 +352,17 @@ const BG_PROACTIVE_REBUILD = false;
       }
       FileLogger.getInstance().logCritical(TAG, `[pcm] playback drained → advance chunk=${this.targetChunk}`);
       this.onChunkComplete();
-    });
+    }, undefined, this.pcmInterrupts);
     this.pcmPlayer = player;
-    player.start().catch((e: Error): void => {
-      // renderer 起不来（设备音频服务异常/离线 UT 无音频硬件）：本段按系统播放语义继续，
-      // 不把 isListening 掐掉；后续段落回退到系统播放路径，避免无声卡死。
-      FileLogger.getInstance().logCritical(TAG, `[pcm] renderer start FAILED: ${String(e)} → fallback system playback`);
+    // 不在这里启动 renderer：等 onStart 拿到真实采样率后再 start（见 startPcmRenderer）。
+  }
+
+  /** onStart 到达：用引擎返回的真实采样率启动自渲染；onData 若先到则先排队。 */
+  private startPcmRenderer(sampleRate: number): void {
+    const player = this.pcmPlayer;
+    if (!player) return;
+    player.start(sampleRate).catch((e: Error): void => {
+      FileLogger.getInstance().logCritical(TAG, `[pcm] renderer start FAILED: ${String(e)}`);
       this.pcmPlayer = null;
       if (this.errorRetryCount >= 1) {
         FileLogger.getInstance().logCritical(TAG, '[pcm] renderer retry exhausted → stop listening');
@@ -412,7 +427,10 @@ const BG_PROACTIVE_REBUILD = false;
     host.fTargetChunk = (): number => this.targetChunk;
     host.fTotalChunks = (): number => this.chunks.length;
     host.fDescribe = (reqId: string): string => this.buildProgressLine(reqId);
-    host.fStartArrived = (): void => { this.watchdog.markStart(); };
+    host.fStartArrived = (sampleRate: number): void => {
+      this.watchdog.markStart();
+      this.startPcmRenderer(sampleRate > 0 ? sampleRate : 16000);
+    };
     host.fNotify = (): void => this.notifyState();
     host.fReplay = (): void => {
       this.requestStopThen((): void => { this.speakTargetChunk(); }, `replay@${this.targetChunk}`);

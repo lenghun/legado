@@ -16,7 +16,7 @@ function fakeRenderer() {
     stopped: 0,
     released: 0,
     drained: 0,
-    on(_e, cb) { this.writer = cb; },
+    on(event, cb) { if (event === 'writeData') this.writer = cb; },
     async start() { this.started++; },
     async stop() { this.stopped++; },
     async release() { this.released++; },
@@ -31,6 +31,48 @@ function pcm(n) {
 }
 
 describe('PcmAudioRendererLifecycleTest', () => {
+  it('pcm_renderer_startUsesActualSampleRate', 0, async () => {
+    const fake = fakeRenderer();
+    let usedRate = 0;
+    const p = new PcmAudioRenderer(16000, 1, 2, () => {}, async (rate) => { usedRate = rate; return fake; });
+    await p.start(44100);
+    expect(usedRate).assertEqual(44100);
+    p.push(pcm(176));
+    fake.writer(new ArrayBuffer(88));
+    fake.writer(new ArrayBuffer(88));
+    // 44100Hz 单声道 S16LE = 88.2 bytes/ms；若误用 16k 常量会得到 5ms
+    expect(p.getPlayedMs()).assertEqual(1);
+  });
+
+  it('pcm_renderer_attachDetachOnStartAndStop', 0, async () => {
+    const fake = fakeRenderer();
+    let attaches = 0;
+    let detaches = 0;
+    const port = { attach: () => { attaches++; }, detach: () => { detaches++; } };
+    const p = new PcmAudioRenderer(16000, 1, 2, () => {}, async () => fake, port);
+    await p.start();
+    expect(attaches).assertEqual(1);
+    p.stop();
+    expect(detaches).assertEqual(1);
+  });
+
+  it('pcm_renderer_finishWaitsForDrain', 0, async () => {
+    const fake = fakeRenderer();
+    let releaseDrain;
+    fake.drain = () => new Promise((resolve) => { releaseDrain = resolve; });
+    let finished = 0;
+    const p = new PcmAudioRenderer(16000, 1, 2, () => { finished++; }, async () => fake);
+    await p.start();
+    p.push(pcm(4));
+    p.markSynthesisComplete();
+    fake.writer(new ArrayBuffer(4));
+    await tick();
+    expect(finished).assertEqual(0); // drain 未完成不能推进下一段，避免尾音重叠
+    releaseDrain();
+    await tick();
+    expect(finished).assertEqual(1);
+  });
+
   it('pcm_renderer_finishDeferredOutsideWriteData', 0, async () => {
     const fake = fakeRenderer();
     let finished = 0;

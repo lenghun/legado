@@ -35,7 +35,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 **2026-11-27 实测输出**：
 
 ```
-✔ no dependency violations found (96 modules, 250 dependencies cruised)
+✔ no dependency violations found (96 modules, 251 dependencies cruised)
 ```
 
 **当前配置的两条规则**（`.dependency-cruiser.cjs:1-23`）：
@@ -96,7 +96,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 | 类别 | 上限 | 超限后 |
 |------|-----:|--------|
-| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤600 行** | 拆分；仅 `TTSManager.ets` 762 登记例外 |
+| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤600 行** | 拆分；仅 `TTSManager.ets` 780 登记例外 |
 | 新代码文件默认（Helper/Parser/Types/Logger/ability） | **≤450 行** | 拆分后再交 |
 | 纯函数 Flow（`common/*Flow.ets`） | **≤250 行** | 拆分 |
 | UI 页面（`pages/*.ets`） | **≤800 行** | 拆分 |

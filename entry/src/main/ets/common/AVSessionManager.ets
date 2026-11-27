@@ -9,12 +9,23 @@ import { TimerRegistry } from './TimerRegistry';
 import { startBackground, stopBackground, BgStateHolder, registerSuspendListener } from './AVSessionBg';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
 import { AudioInterruptHandler } from './AudioInterruptHandler';
+import { PcmInterruptPort, PcmRendererLike } from './PcmAudioRenderer';
 import { window } from '@kit.ArkUI';
 import { slimMemory } from './MemorySlimmer';
 import { formatMemDetailLine, formatMemVMLine, buildMemLimitReport, formatCpuLine,
   NativeMemSnapshot, VMMemSnapshot, MemLimitSnapshot } from './MemWatermark';
 import { keepaliveHalfPeriod, KEEPALIVE_TONE_HZ, shouldReleaseBackgroundTask } from './MaintenanceFlow';
+
 import { shouldReuseFocusRenderer } from './AVSessionFlow';
+
+/** 把已有的 AudioInterruptHandler 注入 PCM 自渲染，避免在 renderer 里反向 import 造成依赖环 */
+class AVPcmInterruptPort implements PcmInterruptPort {
+  attach(renderer: PcmRendererLike): void {
+    AudioInterruptHandler.getInstance().attach(renderer as audio.AudioRenderer);
+  }
+
+  detach(): void { AudioInterruptHandler.getInstance().detach(); }
+}
 
 const TAG = 'AVSessionManager';
 const DOMAIN = 0x9902;
@@ -52,6 +63,7 @@ export class AVSessionManager {
     this.context = context;
     try {
       this.session = await avSession.createAVSession(context, '开源听书', 'audio');
+      this.tts.setPcmInterruptPort(new AVPcmInterruptPort());
 
       // setLaunchAbility: 点击通知栏可拉起 EntryAbility
       try {

@@ -24,8 +24,8 @@ export interface TTSListenerHost {
   getTargetChunk(): number;
   getTotalChunks(): number;
   describeProgress(reqId: string): string;
-  /** onStart 到达：撤哑死守护 + 重置推进起算点 */
-  onStartArrived(): void;
+  /** onStart 到达：撤哑死守护 + 重置推进起算点，并带上引擎返回的真实采样率 */
+  onStartArrived(sampleRate: number): void;
   notifyState(): void;
   /** 停稳后重读当前段（replay 路径） */
   stopThenReplay(): void;
@@ -46,7 +46,7 @@ export function createTTSListener(host: TTSListenerHost): textToSpeech.SpeakList
         FileLogger.getInstance().log(TAG, `onStart ignored (stale reqId=${reqId} current=${host.getRequestId()})`);
         return;
       }
-      host.onStartArrived();
+      host.onStartArrived(response.sampleRate);
       FileLogger.getInstance().log(TAG, `onStart sr=${response.sampleRate} ${host.describeProgress(reqId)}`);
       host.notifyState();
     },
@@ -112,7 +112,7 @@ export class ListenerHost implements TTSListenerHost {
   fTargetChunk: () => number = (): number => 0;
   fTotalChunks: () => number = (): number => 0;
   fDescribe: (reqId: string) => string = (_r: string): string => '';
-  fStartArrived: () => void = (): void => {};
+  fStartArrived: (sampleRate: number) => void = (_sampleRate: number): void => {};
   fNotify: () => void = (): void => {};
   fReplay: () => void = (): void => {};
   fSettle: (trigger: string) => void = (_t: string): void => {};
@@ -126,7 +126,7 @@ export class ListenerHost implements TTSListenerHost {
   getTargetChunk(): number { return this.fTargetChunk(); }
   getTotalChunks(): number { return this.fTotalChunks(); }
   describeProgress(reqId: string): string { return this.fDescribe(reqId); }
-  onStartArrived(): void { this.fStartArrived(); }
+  onStartArrived(sampleRate: number): void { this.fStartArrived(sampleRate); }
   notifyState(): void { this.fNotify(); }
   stopThenReplay(): void { this.fReplay(); }
   settleFromStop(trigger: string): void { this.fSettle(trigger); }

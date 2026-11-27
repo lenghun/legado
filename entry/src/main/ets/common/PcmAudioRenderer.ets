@@ -14,12 +14,41 @@ export interface PcmRendererLike {
   drain(): Promise<void>;
 }
 
-export type PcmRendererFactory = () => Promise<PcmRendererLike>;
+export type PcmRendererFactory = (sampleRate: number) => Promise<PcmRendererLike>;
 
-async function createSystemRenderer(): Promise<PcmRendererLike> {
+/** 音频中断端口：生产走 AudioInterruptHandler；UT 可断言 attach/detach 成对 */
+export interface PcmInterruptPort {
+  attach(renderer: PcmRendererLike): void;
+  detach(): void;
+}
+
+/** 默认不直接挂 AudioInterruptHandler：那会形成 TTSManager→PcmAudioRenderer→AudioInterruptHandler→TTSManager 的环。
+ *  真正的端口由 AVSessionManager 注入（它已持有中断处理器）；未注入时由现有 holdFocus 流兜底。 */
+class NoopPcmInterruptPort implements PcmInterruptPort {
+  attach(_renderer: PcmRendererLike): void {}
+  detach(): void {}
+}
+
+const defaultInterrupts: PcmInterruptPort = new NoopPcmInterruptPort();
+
+function samplingRateOf(sampleRate: number): audio.AudioSamplingRate {
+  switch (sampleRate) {
+    case 8000: return audio.AudioSamplingRate.SAMPLE_RATE_8000;
+    case 11025: return audio.AudioSamplingRate.SAMPLE_RATE_11025;
+    case 12000: return audio.AudioSamplingRate.SAMPLE_RATE_12000;
+    case 22050: return audio.AudioSamplingRate.SAMPLE_RATE_22050;
+    case 24000: return audio.AudioSamplingRate.SAMPLE_RATE_24000;
+    case 32000: return audio.AudioSamplingRate.SAMPLE_RATE_32000;
+    case 44100: return audio.AudioSamplingRate.SAMPLE_RATE_44100;
+    case 48000: return audio.AudioSamplingRate.SAMPLE_RATE_48000;
+    default: return audio.AudioSamplingRate.SAMPLE_RATE_16000;
+  }
+}
+
+async function createSystemRenderer(sampleRate: number): Promise<PcmRendererLike> {
   const r = await audio.createAudioRenderer({
     streamInfo: {
-      samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_16000,
+      samplingRate: samplingRateOf(sampleRate),
       channels: audio.AudioChannel.CHANNEL_1,
       sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE,
       encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW,
@@ -41,22 +70,25 @@ export class PcmAudioRenderer {
   private stopped: boolean = false;
   private onFinished: () => void;
   private factory: PcmRendererFactory;
+  private interrupts: PcmInterruptPort;
 
   constructor(sampleRate: number, channels: number, bytesPerSample: number, onFinished: () => void,
-    factory: PcmRendererFactory = createSystemRenderer) {
+    factory: PcmRendererFactory = createSystemRenderer, interrupts: PcmInterruptPort = defaultInterrupts) {
     this.bytesPerMs = pcmBytesPerMs(sampleRate, channels, bytesPerSample);
     this.onFinished = onFinished;
     this.factory = factory;
+    this.interrupts = interrupts;
   }
 
-  async start(): Promise<void> {
+  async start(sampleRate: number = 16000): Promise<void> {
     if (this.renderer || this.stopped) return;
-    const r = await this.factory();
+    const r = await this.factory(sampleRate);
     // createAudioRenderer 期间可能被 stop（翻页/暂停）：恢复后必须立刻释放，不能留下野流
     if (this.stopped) {
       await r.release();
       return;
     }
+    this.bytesPerMs = pcmBytesPerMs(sampleRate, 1, 2); // 实际采样率以 onStart 为准，不沿用硬编码
     this.renderer = r;
     r.on('writeData', (data: ArrayBuffer): void => {
       if (this.stopped) {
@@ -74,6 +106,7 @@ export class PcmAudioRenderer {
     });
     try {
       await r.start();
+      this.interrupts.attach(r);
     } catch (e) {
       // start 失败也必须 release，否则 renderer 资源泄漏
       this.renderer = null;
@@ -99,20 +132,28 @@ export class PcmAudioRenderer {
     setTimeout((): void => {
       if (this.finishedNotified || this.stopped) return;
       this.finishedNotified = true;
-      // 数据交给 renderer 不代表硬件播完；收尾必须 drain，直接 stop 会削掉尾音
-      this.drainInternal();
-      this.onFinished();
+      // 数据交给 renderer 不代表硬件播完；只有 drain 结束后才通知推进，避免尾音与新段首音重叠
+      this.drainThenFinish();
     }, 0);
   }
 
-  private drainInternal(): void {
-    if (!this.renderer) return;
+  private drainThenFinish(): void {
+    if (!this.renderer) {
+      this.onFinished();
+      return;
+    }
     const r = this.renderer;
     this.renderer = null;
-    r.drain().then((): Promise<void> => r.stop()).then((): Promise<void> => r.release())
+    this.interrupts.detach();
+    r.drain()
+      .then((): Promise<void> => r.stop())
+      .then((): Promise<void> => r.release())
+      .then((): void => { this.onFinished(); })
       .catch((e: Error): void => {
         hilog.error(DOMAIN, TAG, 'renderer drain failed, fallback stop: %s', String(e));
-        r.stop().then((): Promise<void> => r.release()).catch((): void => {});
+        r.stop().then((): Promise<void> => r.release())
+          .then((): void => { this.onFinished(); })
+          .catch((): void => {});
       });
   }
 
@@ -120,6 +161,7 @@ export class PcmAudioRenderer {
     if (this.renderer) {
       const r = this.renderer;
       this.renderer = null;
+      this.interrupts.detach();
       r.stop().then((): Promise<void> => r.release()).catch((e: Error): void => {
         hilog.error(DOMAIN, TAG, 'renderer stop/release failed: %s', String(e));
       });
