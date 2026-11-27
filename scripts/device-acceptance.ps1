@@ -11,8 +11,15 @@ $HAP = 'entry\build\default\outputs\default\entry-default-signed.hap'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 function Shot([string]$name) {
-  & $HDC shell 'uitest screenCap' 2>&1 | Out-Null
-  & $HDC file recv '/data/local/tmp/screenCap.png' (Join-Path $OutDir "$name.png") 2>&1 | Out-Null
+  $remote = "/data/local/tmp/$name.png"
+  & $HDC shell "uitest screenCap -p $remote" 2>&1 | Out-Null
+  & $HDC file recv $remote (Join-Path $OutDir "$name.png") 2>&1 | Out-Null
+}
+
+function Dump([string]$name) {
+  $remote = "/data/local/tmp/$name.json"
+  & $HDC shell "uitest dumpLayout -p $remote" 2>&1 | Out-Null
+  & $HDC file recv $remote (Join-Path $OutDir "$name.json") 2>&1 | Out-Null
 }
 
 function Log([string]$text) {
@@ -22,12 +29,12 @@ function Log([string]$text) {
 Log "address=$Address time=$(Get-Date -Format o)"
 & $HDC tconn $Address
 
-# build.ps1 已负责 ohpm install --all 与签名；这里只安装产物
-& $HDC file send $HAP '/data/local/tmp/entry-default-signed.hap'
-& $HDC shell 'bm install -r -p /data/local/tmp/entry-default-signed.hap'
+# 安装走已有 install.ps1（含 bm 校验/版本输出）；这里只负责旅程与证据采集
+.\install.ps1 -Device phone -Address $Address
 & $HDC shell "aa start -b $Bundle -a EntryAbility"
 Start-Sleep -Seconds 3
 Shot '01-bookshelf'
+Dump '01-bookshelf'
 
 # 书源页与操作区（控件坐标可能随机型变化，必要时改用 dumpLayout 定位）
 & $HDC shell 'uitest uiInput click 900 180' 2>&1 | Out-Null
@@ -41,6 +48,7 @@ Shot '03-source-more-actions'
 & $HDC shell 'uitest uiInput click 200 400' 2>&1 | Out-Null
 Start-Sleep -Seconds 2
 Shot '04-reader'
+Dump '04-reader'
 
 # 听书：显示控制栏 → 播放 → 暂停/恢复；退后台再回前台
 & $HDC shell 'uitest uiInput click 500 1200' 2>&1 | Out-Null
