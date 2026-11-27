@@ -33,6 +33,11 @@
 - `AudioRenderer` 真机背压与尾音（`drain`）表现
 - `onData` 实际返回的采样率/格式是否与 16kHz 单声道 S16LE 完全一致（实现按现有常量创建 renderer）
 
+## 远端确认
+
+- 提交 `9de1701` 已推送 `origin/master`（force-with-lease：先移除了误入的调试文件并修正 UT 计数）。
+- `workflow_dispatch`（reason=`pcm-self-playback`）→ run `dc64437b`：**12 个 step 全部 COMPLETED**。
+
 ## 回退
 
 `PCM_SELF_PLAYBACK = false`（`TTSManager.ets`）可切回旧系统播放；renderer 启动失败自动回退。
