@@ -1,11 +1,11 @@
-import { BookItem, BookInfo, ChapterItem } from './BookSourceTypes';
+import { BookItem, BookInfo, ChapterItem } from '@audiobook/source-core';
 import {
   DomNode, RuleRoot, applyRule, parseHtml, queryAll, fullUrl, parseSearchUrl, applyItemTemplate, textContent, innerHtml, docTitle,
-} from './RuleEngineCore';
+} from '@audiobook/source-core';
 import { httpFetch } from './HttpHelper';
-import { FileLogger } from './FileLogger';
+import { FileLogger } from '@audiobook/shared-infra';
 import { util } from '@kit.ArkTS';
-import { primeAjaxCache, clearAjaxCache } from './JsExprFlow';
+import { primeAjaxCache, clearAjaxCache } from '@audiobook/source-core';
 
 const TAG = 'ArkBookSourceEngine';
 

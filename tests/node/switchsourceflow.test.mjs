@@ -6,7 +6,7 @@ import { loadEtsModule } from './run.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..', '..');
-const FLOW = path.join(ROOT, 'entry/src/main/ets/common/SwitchSourceFlow.ets');
+const FLOW = path.join(ROOT, 'modules/source-core/src/main/ets/SwitchSourceFlow.ets');
 
 /** 模块缺失时返回 null：让断言普通 FAIL，而不是 import 期 fatal */
 function loadFlow() {

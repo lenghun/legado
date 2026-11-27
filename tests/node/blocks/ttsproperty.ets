@@ -10,7 +10,7 @@ import { describe, it, expect } from 'hypium';
 import {
   TtsState, TtsEvent, TtsMachine,
   reduceTtsState, dispatchCallback, shouldEnterStopping, CallbackDispatch, RequestStopDecision,
-} from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
+} from '../../../modules/playback-core/src/main/ets/TTSStateMachineFlow';
 
 const STATES: TtsState[] = [TtsState.IDLE, TtsState.SPEAKING, TtsState.STOPPING];
 const EVENTS: TtsEvent[] = [TtsEvent.SPEAK_START, TtsEvent.STOP_REQUEST, TtsEvent.STOP_SETTLE, TtsEvent.RESET];

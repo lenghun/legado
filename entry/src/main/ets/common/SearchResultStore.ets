@@ -11,9 +11,9 @@
  *   { "<keyword>": { "ts": 1795xxxxxxxx, "results": [SearchResult...] } }
  * 只保留最近 MAX_KEYWORDS 个关键词；关键词与结果同寿，超过 SEARCH_CACHE_TTL_MS 自动老化。
  */
-import { Storage } from './Storage';
-import { SearchResult } from './SearchSort';
-import { TimerRegistry } from './TimerRegistry';
+import { Storage } from '@audiobook/shared-infra';
+import { SearchResult } from '@audiobook/source-core';
+import { TimerRegistry } from '@audiobook/shared-infra';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'SearchResultStore';

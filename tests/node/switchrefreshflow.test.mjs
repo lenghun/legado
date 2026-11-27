@@ -6,7 +6,7 @@ import { loadEtsModule } from './run.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..', '..');
-const FLOW = path.join(ROOT, 'entry/src/main/ets/common/SwitchRefreshFlow.ets');
+const FLOW = path.join(ROOT, 'modules/source-core/src/main/ets/SwitchRefreshFlow.ets');
 
 function loadFlow() {
   if (!fs.existsSync(FLOW)) return null;

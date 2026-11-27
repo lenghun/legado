@@ -1,7 +1,7 @@
 import { fileIo, picker } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from './FileLogger';
+import { FileLogger } from '@audiobook/shared-infra';
 
 const TAG = 'LogExporter';
 const DOMAIN = 0x9901;

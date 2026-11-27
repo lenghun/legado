@@ -11,7 +11,7 @@
  * 另外加一条播放心跳（默认 20s）：下次再断流时，最后一条心跳与断点的间隔就是死亡时刻。
  */
 import { hiAppEvent, hidebug, hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from './FileLogger';
+import { FileLogger } from '@audiobook/shared-infra';
 
 const TAG = 'CrashForensics';
 const DOMAIN = 0x9906;

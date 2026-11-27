@@ -1,6 +1,6 @@
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { Storage } from './Storage';
+import { Storage } from '@audiobook/shared-infra';
 
 const DOMAIN = 0x9903;
 const TAG = 'HttpHelper';

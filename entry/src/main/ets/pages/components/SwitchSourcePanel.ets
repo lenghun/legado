@@ -1,5 +1,5 @@
 import { SourceOption, isNoticeChapter } from '../../common/SwitchSourceManager';
-import { splitPanelRows, PanelRows } from '../../common/SwitchPanelFlow';
+import { splitPanelRows, PanelRows } from '@audiobook/source-core';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE,
   BTN_UNIFORM_RADIUS,
   TOP_BAR_PADDING_H, SOURCE_NAME_FONT_SIZE,

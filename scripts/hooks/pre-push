@@ -26,7 +26,7 @@ node tests/node/run.mjs >/tmp/_prepush_ut.log 2>&1 || { echo "[pre-push] FAIL: n
 echo "[pre-push]   $(tail -1 /tmp/_prepush_ut.log)"
 
 echo "[pre-push] dependency-cruiser..."
-npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs || {
+npx dependency-cruiser "entry/src/main/ets/**/*.ets" "modules/*/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs || {
   echo "[pre-push] FAIL: 架构不变量违规"; exit 1; }
 
 echo "[pre-push] lint-check..."

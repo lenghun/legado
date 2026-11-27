@@ -1,8 +1,8 @@
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { Storage } from './Storage';
+import { Storage } from '@audiobook/shared-infra';
 import { BookSourceEngine, BookSource } from './BookSourceEngine';
-import { parseSourceCode as parseSourceCodePure } from './SourceParser';
+import { parseSourceCode as parseSourceCodePure } from '@audiobook/source-core';
 import { SearchResultStore } from './SearchResultStore';
 export { BookSource };
 export type { ImportResult };

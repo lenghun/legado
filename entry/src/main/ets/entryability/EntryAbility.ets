@@ -2,8 +2,8 @@ import { AbilityConstant, ConfigurationConstant, UIAbility, Want, errorManager }
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
-import { FileLogger } from '../common/FileLogger';
-import { TTSManager } from '../common/TTSManager';
+import { FileLogger } from '@audiobook/shared-infra';
+import { TTSManager } from '@audiobook/playback-tts';
 import { ContentCache } from '../common/ContentCache';
 import { installCrashWatcher } from '../common/CrashForensics';
 

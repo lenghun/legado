@@ -1,0 +1,9 @@
+{
+  "name": "@audiobook/shared-infra",
+  "version": "1.0.0",
+  "description": "开源听书共享基础设施：日志、存储、计时器、内存指标",
+  "main": "Index.ets",
+  "author": "",
+  "license": "MIT",
+  "dependencies": {}
+}

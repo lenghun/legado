@@ -1,7 +1,7 @@
 import { verifyAndLoadChapters } from '../../../entry/src/main/ets/common/ChapterLoader';
 import { MockBookSourceEngine, MockScenario, MOCK_SOURCE_CODE_NORMAL, MOCK_SEARCH_RESULTS, MOCK_BOOK_INFO, MOCK_CHAPTER_LIST, MOCK_CHAPTER_CONTENT } from '../../../entry/src/main/ets/common/MockBookSourceEngine';
 import { validateChapterResult } from '../../../entry/src/main/ets/common/ChapterLoader';
-import { ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
+import { ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('ChapterLoaderTest', () => {
     it('validate_validInput_returnsTrue', 0, () => {
@@ -55,7 +55,7 @@ import { ContentCache } from '../../../entry/src/main/ets/common/ContentCache';
 import { BookSourceEngine } from '../../../entry/src/main/ets/common/BookSourceEngine';
 import { validateChapterResult } from '../../../entry/src/main/ets/common/ChapterLoader';
 import { loadChapterListWithFallback } from '../../../entry/src/main/ets/common/ChapterListLoader';
-import { ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
+import { ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('RelaxedChapterValidationTest', () => {
     // 1. 章节数=1时应接受（之前要求≥2才接受）
@@ -109,7 +109,7 @@ import { ContentCache } from '../../../entry/src/main/ets/common/ContentCache';
 import { BookSourceEngine } from '../../../entry/src/main/ets/common/BookSourceEngine';
 import { validateChapterResult } from '../../../entry/src/main/ets/common/ChapterLoader';
 import { loadChapterListWithFallback } from '../../../entry/src/main/ets/common/ChapterListLoader';
-import { ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
+import { ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('UltraRelaxedChapterValidationTest', () => {
     // 1. 章节数=0 → 接受（不再返回 false）
@@ -197,7 +197,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   });
 
 import { MOCK_CHAPTER_CONTENT } from '../../../entry/src/main/ets/common/MockBookSourceEngine';
-import { validateChapterText, cleanForMeasure , isExternalLinkOnly } from '../../../entry/src/main/ets/common/ContentValidator';
+import { validateChapterText, cleanForMeasure , isExternalLinkOnly } from '../../../modules/source-core/src/main/ets/ContentValidator';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('ContentValidatorTest', () => {
     // --- 正常正文通过 ---

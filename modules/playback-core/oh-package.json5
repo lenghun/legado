@@ -1,0 +1,9 @@
+{
+  "name": "@audiobook/playback-core",
+  "version": "1.0.0",
+  "description": "开源听书播放纯逻辑：分块、状态机、PCM 队列、翻页",
+  "main": "Index.ets",
+  "author": "",
+  "license": "MIT",
+  "dependencies": { "@audiobook/shared-infra": "file:../shared-infra" }
+}

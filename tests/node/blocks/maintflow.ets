@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'hypium';
 import { isLegacyPrefKey, pickLegacyPrefKeys, keepBookSourceKeys, shouldRotateLog,
   MAX_SOURCES_PER_BOOK, keepaliveHalfPeriod, shouldReleaseBackgroundTask, KEEPALIVE_TONE_HZ,
-  BG_RELEASE_IDLE_MS } from '../../../entry/src/main/ets/common/MaintenanceFlow';
+  BG_RELEASE_IDLE_MS } from '../../../modules/shared-infra/src/main/ets/MaintenanceFlow';
 
 describe('MaintenanceFlowTest', () => {
   it('isLegacyPrefKey_prefixKeys_true', 0, () => {

@@ -3,11 +3,11 @@ import { window } from '@kit.ArkUI';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { CacheService } from '../common/CacheService';
-import { TTSManager } from '../common/TTSManager';
-import { Storage } from '../common/Storage';
-import { AVSessionManager } from '../common/AVSessionManager';
+import { TTSManager } from '@audiobook/playback-tts';
+import { Storage } from '@audiobook/shared-infra';
+import { AVSessionManager } from '@audiobook/playback-tts';
 import { LocalBookManager } from '../common/LocalBookManager';
-import { FileLogger } from '../common/FileLogger';
+import { FileLogger } from '@audiobook/shared-infra';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BUTTON_FONT_SIZE,
   TAB_BAR_HEIGHT, TAB_BAR_MARGIN_H, TAB_BAR_MARGIN_BOTTOM,

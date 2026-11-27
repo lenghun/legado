@@ -14,7 +14,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
-    includeOnly: { path: "^entry/src/main/ets" },
+    includeOnly: { path: "^(entry/src/main/ets|modules/.*/src/main/ets)" },
     moduleSystems: ["es6"],
     tsPreCompilationDeps: true,
     enhancedResolveOptions: { extensions: [".ets", ".ts"] },

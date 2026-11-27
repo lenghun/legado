@@ -1,6 +1,6 @@
-import { Storage } from './Storage';
+import { Storage } from '@audiobook/shared-infra';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { TimerRegistry } from './TimerRegistry';
+import { TimerRegistry } from '@audiobook/shared-infra';
 
 const TAG = 'ContentCache';
 const DOMAIN = 0x9901;

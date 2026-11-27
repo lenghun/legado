@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { loadEtsModule } from './run.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const mod = loadEtsModule(path.join(here, '..', '..', 'entry/src/main/ets/common/PcmAudioRenderer.ets'));
+const mod = loadEtsModule(path.join(here, '..', '..', 'modules/playback-tts/src/main/ets/PcmAudioRenderer.ets'));
 const { PcmAudioRenderer } = mod;
 
 const tick = () => new Promise((r) => setTimeout(r, 0));

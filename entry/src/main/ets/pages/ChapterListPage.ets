@@ -1,5 +1,5 @@
 import { router, window } from '@kit.ArkUI';
-import { ChapterItem } from '../common/BookSourceTypes';
+import { ChapterItem } from '@audiobook/source-core';
 import { CacheService } from '../common/CacheService';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';

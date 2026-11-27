@@ -1,5 +1,5 @@
 import { ContentCache } from './ContentCache';
-import { ChapterItem } from './BookSourceTypes';
+import { ChapterItem } from '@audiobook/source-core';
 
 /**
  * 页面访问章节缓存的唯一入口（INV-01）。

@@ -26,6 +26,29 @@ from pathlib import Path
 PROJECT_ROOT = Path(os.environ.get("LINT_ROOT") or Path(__file__).resolve().parent.parent)
 ETS_DIR = Path(os.environ.get("LINT_ETS_DIR") or (PROJECT_ROOT / "entry/src/main/ets"))
 
+
+def iter_source_ets():
+    """entry + modules/*/src/main/ets：HAR 拆分后行数/严格模式检查必须覆盖全部源码。"""
+    bases = [ETS_DIR]
+    modules_dir = PROJECT_ROOT / "modules"
+    if modules_dir.exists():
+        for p in sorted(modules_dir.glob("*/src/main/ets")):
+            bases.append(p)
+    seen = set()
+    for base in bases:
+        if not base.exists():
+            continue
+        for f in sorted(base.rglob("*.ets")):
+            if f in seen:
+                continue
+            seen.add(f)
+            yield f
+    if modules_dir.exists():
+        for f in sorted(modules_dir.glob("*/Index.ets")):
+            if f not in seen:
+                seen.add(f)
+                yield f
+
 # 行数上限口径（唯一出处 docs/architecture/dependencies.md §5；本脚本只执行，不解释）
 LIMIT_DEFAULT = 450          # 新代码文件（Helper/Parser/Types/Logger/ability）
 LIMIT_FLOW = 250             # common/*Flow.ets 纯函数
@@ -169,11 +192,11 @@ def check_file_lines():
 
     scanned = 0
     scanned_keys = set()
-    for f in sorted(ETS_DIR.rglob("*.ets")):
+    for f in iter_source_ets():
         if "ohosTest" in str(f) or "node_modules" in str(f) or "build" in str(f):
             continue
         rel = rel_to_root(f)
-        # 上限与豁免清单都按「相对 entry/src/main/ets 的路径」判定（line-counts.md 的口径）
+        # entry 内沿用 common/pages 相对路径；HAR 用仓库根相对路径，行数表按同一 key 对账
         key = str(f.resolve().relative_to(ETS_DIR.resolve())).replace("\\", "/") if ETS_DIR in f.resolve().parents else rel
         scanned += 1
         scanned_keys.add(key)
@@ -217,7 +240,7 @@ def check_arkts_strict():
         (r'@ts-ignore', "禁止 @ts-ignore"),
         (r'as\s+any', "禁止 as any"),
     ]
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
@@ -232,7 +255,7 @@ def check_arkts_strict():
 
 def check_file_io_pairs():
     """3. openSync 必须在 try/finally 中有 closeSync"""
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
@@ -252,7 +275,7 @@ def check_file_io_pairs():
 
 def check_timer_pairs():
     """4. 定时器必须有对应清理；只统计「存入变量」的定时器，Promise/一次性 UI 调度不算"""
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
@@ -272,7 +295,7 @@ def check_timer_pairs():
 def check_hardcoded_urls():
     """5. 硬编码 URL 检查（跳过注释与测试桩域名）"""
     safe_urls = ['test.example', 'test.com', 'tauri.test', 'example.com', 'atomgit.com', 'mock-source.test']
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f) or "SelfTest" in f.name:
             continue
         with open(f, encoding='utf-8') as fh:
@@ -289,7 +312,7 @@ def check_hardcoded_urls():
 
 def check_url_protocol():
     """6. HTTP 请求必须校验 URL 协议"""
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
@@ -304,7 +327,7 @@ def check_url_protocol():
 
 def check_json_parse_type():
     """7. JSON.parse 返回值必须有类型标注"""
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
@@ -324,7 +347,7 @@ def check_catch_type():
 
 def check_imports_used():
     """9. 检查未使用的 import（支持 import { x as y }，按本地名判定）"""
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
@@ -348,7 +371,7 @@ def check_method_consistency():
     # 检查 updatePositionAndPage 是否完全替代了 updatePosition+updatePage
     # 如果存在 updatePositionAndPage 定义，但还有裸 updatePosition+updatePage 连续调用
     all_content = ""
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
@@ -356,7 +379,7 @@ def check_method_consistency():
     
     if 'updatePositionAndPage' in all_content:
         # 检查是否还有连续的 updatePosition + updatePage 调用
-        for f in ETS_DIR.rglob("*.ets"):
+        for f in iter_source_ets():
             if "ohosTest" in str(f):
                 continue
             with open(f, encoding='utf-8') as fh:
@@ -372,7 +395,7 @@ def check_method_consistency():
 
 def check_console_log():
     """11. 检查 console.log 残留"""
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         if "ohosTest" in str(f):
             continue
         with open(f, encoding='utf-8') as fh:
@@ -385,19 +408,19 @@ def check_console_log():
 def check_test_only_modules():
     """12. 仅测试可达模块台账 — 每条必须"文件存在 + 生产零 import"（接回生产就删台账行）"""
     ledger = {
-        "common/QRImport.ets": "二维码导入未接线（仅 UT）",
+        "modules/source-core/src/main/ets/QRImport.ets": "二维码导入未接线（仅 UT）",
         "common/BatchEdit.ets": "批量编辑选择判定（仅 UT）",
-        "common/FlipDebounce.ets": "翻页去抖判定（仅 UT）",
+        "modules/playback-core/src/main/ets/FlipDebounce.ets": "翻页去抖判定（仅 UT）",
         "common/MockBookSourceEngine.ets": "设备 UT 假引擎",
     }
     prod_blobs = []
-    for f in ETS_DIR.rglob("*.ets"):
-        if "ohosTest" in str(f):
+    for f in iter_source_ets():
+        if "ohosTest" in str(f) or f.name == "Index.ets":
             continue
         prod_blobs.append(read_text(f) or "")
     blob = "\n".join(prod_blobs)
     for rel, reason in sorted(ledger.items()):
-        p = ETS_DIR / rel
+        p = (PROJECT_ROOT / rel) if rel.startswith("modules/") else (ETS_DIR / rel)
         if not p.is_file():
             error(rel, 0, f"仅测试可达台账登记的文件不存在（{reason}）")
             continue
@@ -539,7 +562,7 @@ def check_permissions_consistency():
     
     # 检查代码中实际使用的权限
     all_code = ""
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         with open(f, encoding='utf-8') as fh:
             all_code += fh.read()
     
@@ -611,7 +634,7 @@ def check_doc_code_consistency():
     # ── 代码标识符词表：.ets + 门禁脚本 + node UT（只看「这个词在全仓代码里出现过没有」）──
     code_words = set()
     corpus = []
-    for f in ETS_DIR.rglob("*.ets"):
+    for f in iter_source_ets():
         corpus.append(read_text(f) or "")
     for f in list((PROJECT_ROOT / "scripts").rglob("*.py")) + list((PROJECT_ROOT / "scripts").rglob("*.sh")):
         corpus.append(read_text(f) or "")

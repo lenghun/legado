@@ -1,4 +1,4 @@
-﻿{
+{
   "app": {
     "signingConfigs": [
       {
@@ -56,6 +56,54 @@
     {
       "name": "entry",
       "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shared_infra",
+      "srcPath": "./modules/shared-infra",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "playback_core",
+      "srcPath": "./modules/playback-core",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "source_core",
+      "srcPath": "./modules/source-core",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "playback_tts",
+      "srcPath": "./modules/playback-tts",
       "targets": [
         {
           "name": "default",

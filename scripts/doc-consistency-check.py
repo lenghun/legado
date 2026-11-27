@@ -155,19 +155,28 @@ def strip_cell(cell):
 
 
 def build_ets_index():
-    """basename -> [相对路径]，兜底用（前缀命中优先）。"""
+    """basename -> [相对路径]，兜底用（前缀命中优先）。entry 与 HAR 都纳入。"""
     index = {}
-    base = ROOT / "entry" / "src" / "main" / "ets"
-    if not base.is_dir():
-        return index
-    for dirpath, _dirnames, filenames in os.walk(base):
-        for name in filenames:
-            if name.endswith(".ets"):
-                index.setdefault(name, []).append(str(Path(dirpath) / name))
+    bases = [ROOT / "entry" / "src" / "main" / "ets"]
+    modules_dir = ROOT / "modules"
+    if modules_dir.is_dir():
+        bases.extend(sorted(modules_dir.glob("*/src/main/ets")))
+        for idx in sorted(modules_dir.glob("*/Index.ets")):
+            index.setdefault(idx.name, []).append(str(idx))
+    for base in bases:
+        if not base.is_dir():
+            continue
+        for dirpath, _dirnames, filenames in os.walk(base):
+            for name in filenames:
+                if name.endswith(".ets"):
+                    index.setdefault(name, []).append(str(Path(dirpath) / name))
     return index
 
 
 def resolve_ets(filename, ets_index):
+    direct = ROOT / filename
+    if direct.is_file():
+        return direct
     for prefix in ETS_PREFIXES:
         cand = ROOT / (prefix + filename)
         if cand.is_file():
@@ -440,6 +449,10 @@ def check_code_trace(rep):
 
     doc_files = [p for p in usecase_dir.glob("*.md")]
     src_files = [p for p in source_dir.rglob("*.ets")]
+    modules_dir = ROOT / "modules"
+    if modules_dir.is_dir():
+        for base in sorted(modules_dir.glob("*/src/main/ets")):
+            src_files.extend(base.rglob("*.ets"))
     doc_blobs = {}
     for p in doc_files:
         t = read_text(p)

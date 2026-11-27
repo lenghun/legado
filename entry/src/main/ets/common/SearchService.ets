@@ -1,5 +1,5 @@
 import { BookSourceEngine } from './BookSourceEngine';
-import { BookItem } from './BookSourceTypes';
+import { BookItem } from '@audiobook/source-core';
 
 /**
  * 页面发起书源搜索的唯一入口（INV-01）。

@@ -1,6 +1,6 @@
-import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent } from '../../../entry/src/main/ets/common/AVSessionFlow';
-import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../../../entry/src/main/ets/common/ReadingFlow';
-import { findChapterHeadings, parseChapters } from '../../../entry/src/main/ets/common/TxtParser';
+import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent } from '../../../modules/playback-core/src/main/ets/AVSessionFlow';
+import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
+import { findChapterHeadings, parseChapters } from '../../../modules/source-core/src/main/ets/TxtParser';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AVSessionFlowTest', () => {
     // Test the lockscreen notification fix: pause should NOT stop background
@@ -89,7 +89,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { stopButtonAction, shouldUpdateMetadata } from '../../../entry/src/main/ets/common/AVSessionFlow';
+import { stopButtonAction, shouldUpdateMetadata } from '../../../modules/playback-core/src/main/ets/AVSessionFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AVSessionStopSyncTest', () => {
     // Regression: stop callback must sync playback state
@@ -132,7 +132,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { sleepTimerNextState } from '../../../entry/src/main/ets/common/ReadingFlow';
+import { sleepTimerNextState } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SleepTimerTest', () => {
     // 定时循环状态机（J02 回归：曾因 stopSleepTimer 先重置导致 if-chain 失效）

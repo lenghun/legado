@@ -1,8 +1,8 @@
 import { APP_VERSION } from '../../../entry/src/main/ets/common/StyleSpec';
 import { shouldSearchButtonBeEnabled, getNoSourceHint, shouldShowEmptyChapterState, shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar, shouldShowReaderOverlay } from '../../../entry/src/main/ets/common/UiVisibility';
-import { sanitizeChapterHtml } from '../../../entry/src/main/ets/common/HtmlSanitizer';
+import { sanitizeChapterHtml } from '../../../modules/source-core/src/main/ets/HtmlSanitizer';
 import { isValidImportUrl } from '../../../entry/src/main/ets/common/BookSourceManager';
-import { parseSourceCode as parseSourceCodePure } from '../../../entry/src/main/ets/common/SourceParser';
+import { parseSourceCode as parseSourceCodePure } from '../../../modules/source-core/src/main/ets/SourceParser';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('UrlValidationTest', () => {
     // isValidImportUrl: 合法http URL → 通过

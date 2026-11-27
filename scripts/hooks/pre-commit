@@ -37,7 +37,7 @@ echo "[pre-commit] changed: code=${CODE_CHANGED} doc=${DOC_CHANGED}"
 if [ "$CODE_CHANGED" -eq 1 ]; then
 echo "[pre-commit] architecture invariants (dependency-cruiser)..."
 if command -v npx >/dev/null 2>&1; then
-  npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
+  npx dependency-cruiser "entry/src/main/ets/**/*.ets" "modules/*/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
   if [ $? -ne 0 ]; then
     echo "[pre-commit] FAIL: architecture invariant violation (see docs/architecture/dependencies.md §2)."
     echo "[pre-commit] Commit blocked. Fix violations or update invariants with justification."

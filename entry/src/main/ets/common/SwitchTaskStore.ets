@@ -1,4 +1,4 @@
-import { Storage } from './Storage';
+import { Storage } from '@audiobook/shared-infra';
 
 /**
  * 换源任务缓存存储（设计: docs/design/换源当日任务缓存机制-2026-10-24.md，9号简报修正：永不过期+手动刷新）：

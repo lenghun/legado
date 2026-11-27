@@ -1,0 +1,7 @@
+{
+  "module": {
+    "name": "source_core",
+    "type": "har",
+    "deviceTypes": ["phone", "tablet"]
+  }
+}

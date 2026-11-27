@@ -6,6 +6,10 @@
   "author": "",
   "license": "",
   "dependencies": {
-    "@ohos/hypium": "1.0.25"
+    "@ohos/hypium": "1.0.25",
+    "@audiobook/shared-infra": "file:../modules/shared-infra",
+    "@audiobook/playback-core": "file:../modules/playback-core",
+    "@audiobook/source-core": "file:../modules/source-core",
+    "@audiobook/playback-tts": "file:../modules/playback-tts"
   }
 }

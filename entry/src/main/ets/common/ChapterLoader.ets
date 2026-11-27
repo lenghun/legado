@@ -1,6 +1,6 @@
-import type { IBookSourceEngine } from './IBookSourceEngine';
+import type { IBookSourceEngine } from '@audiobook/source-core';
 import { BookInfo, ChapterItem } from './BookSourceEngine';
-import { validateChapterText } from './ContentValidator';
+import { validateChapterText } from '@audiobook/source-core';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterLoader';

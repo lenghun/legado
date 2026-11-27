@@ -77,7 +77,7 @@ for line in lc.split("\n"):
     stated = re.sub(r"[^0-9]", "", cells[-2])
     if not stated:
         continue
-    real = lines("entry/src/main/ets/" + rel)
+    real = lines(rel if rel.startswith("modules/") else "entry/src/main/ets/" + rel)
     checked_rows += 1
     if int(stated) != real:
         bad_rows.append("%s 文档=%s 实测=%d" % (rel, stated, real))
@@ -85,14 +85,25 @@ ok("line-counts 全部 %d 行与实测一致" % checked_rows, not bad_rows, "; "
 
 # 3.5) 规模事实：文件数 / 总行数（2026-11-25 新增；此前靠人手同步，忘改不会红）
 def count_ets():
-    base = os.path.join(ROOT, "entry/src/main/ets")
     n, total = 0, 0
-    for dirpath, _dirs, files in os.walk(base):
-        for name in files:
-            if not name.endswith(".ets"):
-                continue
-            n += 1
-            total += read(os.path.join(dirpath, name)).count("\n")
+    bases = [os.path.join(ROOT, "entry/src/main/ets")]
+    modules_dir = os.path.join(ROOT, "modules")
+    if os.path.isdir(modules_dir):
+        for name in os.listdir(modules_dir):
+            base = os.path.join(modules_dir, name, "src/main/ets")
+            if os.path.isdir(base):
+                bases.append(base)
+            idx = os.path.join(modules_dir, name, "Index.ets")
+            if os.path.isfile(idx):
+                n += 1
+                total += read(idx).count("\n")
+    for base in bases:
+        for dirpath, _dirs, files in os.walk(base):
+            for name in files:
+                if not name.endswith(".ets"):
+                    continue
+                n += 1
+                total += read(os.path.join(dirpath, name)).count("\n")
     return n, total
 
 ets_files, ets_lines = count_ets()
@@ -112,7 +123,7 @@ ok("line-counts 合计=%d 文件/%d 行" % (ets_files, ets_lines),
 try:
     proc = subprocess.run(
         ["node", "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs",
-         "entry/src/main/ets/**/*.ets", "--config", ".dependency-cruiser.cjs"],
+         "entry/src/main/ets/**/*.ets", "modules/*/src/main/ets/**/*.ets", "--config", ".dependency-cruiser.cjs"],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     dc_out = (proc.stdout or "") + (proc.stderr or "")
     m = re.search(r"\((\d+) modules, (\d+) dependencies cruised\)", dc_out)

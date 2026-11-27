@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'hypium';
-import { analyzeContentRule, emptyContentHint, isContentRuleBlocked, isContentRuleScripted } from '../../../entry/src/main/ets/common/ContentRuleSupport';
+import { analyzeContentRule, emptyContentHint, isContentRuleBlocked, isContentRuleScripted } from '../../../modules/source-core/src/main/ets/ContentRuleSupport';
 
 function jsonSource(contentRule: string): string {
   const src: Record<string, Object> = {

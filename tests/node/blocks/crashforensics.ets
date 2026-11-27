@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 describe('CrashForensicsTest', () => {
   // UT1: 内存分布心跳行格式——mock hidebug三组输入，断言[memDetail]/[memVM]/[memLimit]行含全部字段名
   it('memWatermark_lines_containAllFields', 0, () => {
-    const mod = require('../../../entry/src/main/ets/common/MemWatermark.ets');
+    const mod = require('../../../modules/shared-infra/src/main/ets/MemWatermark.ets');
     const detail = mod.formatMemDetailLine({ pss: 101, vss: 102, rss: 103, sharedDirty: 104, privateDirty: 105, sharedClean: 106, privateClean: 107 });
     expect(true).assertEqual(detail.includes('[memDetail]'));
     expect(true).assertEqual(detail.includes('pss=101'));
@@ -36,7 +36,7 @@ describe('CrashForensicsTest', () => {
 
   // UT2: rss超配额80% → CRITICAL通道（critical=true + 行内logCritical标记存在）
   it('memLimit_rssOver80pct_goesCritical', 0, () => {
-    const mod = require('../../../entry/src/main/ets/common/MemWatermark.ets');
+    const mod = require('../../../modules/shared-infra/src/main/ets/MemWatermark.ets');
     const limit = { rssLimit: 100000, vssLimit: 0, vmHeapLimit: 0, vmTotalHeapSize: 0 };
     const over = mod.buildMemLimitReport(limit, 90000); // 90%超阈
     expect(true).assertEqual(over.critical);

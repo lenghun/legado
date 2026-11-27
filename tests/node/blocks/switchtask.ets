@@ -6,8 +6,8 @@ import { SwitchTaskStore, SwitchTaskRecord, SwitchTaskSourceEntry, SwitchTaskIo,
 import { SwitchSourceManager, BatchTaskListener } from '../../../entry/src/main/ets/common/SwitchSourceManager';
 import { BookSourceManager, BookSource } from '../../../entry/src/main/ets/common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../../../entry/src/main/ets/common/BookshelfManager';
-import { BookItem, BookInfo, ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
-import { IBookSourceEngine } from '../../../entry/src/main/ets/common/IBookSourceEngine';
+import { BookItem, BookInfo, ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
+import { IBookSourceEngine } from '../../../modules/source-core/src/main/ets/IBookSourceEngine';
 import { describe, it, expect } from 'hypium';
 
 const TASK_A = 'https://task-a.com';

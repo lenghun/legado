@@ -34,7 +34,7 @@ bash scripts/consistency-check.sh
 python scripts/lint-check.py
 python scripts/doc-blackbox-check.py
 bash scripts/slop-scan.sh
-npx depcruise "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
+npx depcruise "entry/src/main/ets/**/*.ets" "modules/*/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
 ```
 
 ## 5. 文档地图（详见 `docs/README.md`）
@@ -60,7 +60,7 @@ export PATH="/e/soft/DevEco Studio/jbr/bin:$PATH"
 
 装机（无线真机）：手机「设置 → 系统和更新 → 开发人员选项 → 无线调试」页上的 `ip:端口`（每次开启都可能变）→
 `hdc tconn <ip>:端口` → `.\install.ps1 -Device phone -Address <ip>:端口`；插 USB 线时直接 `.\install.ps1 -Device auto`。
-签名包只由 `.\build.ps1 -Mode hap` 产出：它把 `jbr\bin` 加进 `PATH`；手调 `hvigorw` 漏了这步会报
+签名包只由 `.\build.ps1 -Mode hap` 产出：它先跑 `ohpm install --all` 安装 HAR 本地依赖链接，再把 `jbr\bin` 加进 `PATH`；手调 `hvigorw` 漏了这步会报
 `Init keystore failed / parseAlgParameters … tag = 48`（签名工具拿到错误的 keytool）。
 
 ## 7. Always / Never

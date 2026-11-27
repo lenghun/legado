@@ -1,17 +1,17 @@
 import { picker, fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { router } from '@kit.ArkUI';
-import { BookItem, BookSource } from '../common/BookSourceTypes';
+import { BookItem, BookSource } from '@audiobook/source-core';
 import { searchSourceBooks } from '../common/SearchService';
 import { BookshelfManager } from '../common/BookshelfManager';
 import { LocalBookManager } from '../common/LocalBookManager';
-import { extractBookNameFromUri } from '../common/LocalBookImport';
-import { sortResults, SearchResult, makeSearchKey, isSearchNameUsable, normalizeSearchAuthor } from '../common/SearchSort';
+import { extractBookNameFromUri } from '@audiobook/source-core';
+import { sortResults, SearchResult, makeSearchKey, isSearchNameUsable, normalizeSearchAuthor } from '@audiobook/source-core';
 import { showAlert } from '../common/AlertDialogHelper';
 import { SourceInfo } from '../common/BookshelfNavHelper';
-import { ChunkedTextDecoder, looksLikeGbk } from '../common/TxtStreamFlow';
+import { ChunkedTextDecoder, looksLikeGbk } from '@audiobook/source-core';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from '../common/FileLogger';
+import { FileLogger } from '@audiobook/shared-infra';
 import { SearchResultStore, shouldCacheSearch, CachedSource } from '../common/SearchResultStore';
 
 const TAG = 'BookshelfActions';

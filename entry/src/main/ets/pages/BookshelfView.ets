@@ -1,8 +1,8 @@
 import { router, window } from '@kit.ArkUI';
-import { BookSource } from '../common/BookSourceTypes';
+import { BookSource } from '@audiobook/source-core';
 import { BookSourceManager } from '../common/BookSourceManager';
 import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
-import { SearchResult } from '../common/SearchSort';
+import { SearchResult } from '@audiobook/source-core';
 import { LazyArray } from '../common/LazyArray';
 import { showAlert } from '../common/AlertDialogHelper';
 import { BookshelfNavHelper, SourceInfo } from '../common/BookshelfNavHelper';
@@ -10,7 +10,7 @@ import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/UiVisibi
 import { SearchResultsList } from './components/SearchResultsList';
 import { inputMethod } from '@kit.IMEKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from '../common/FileLogger';
+import { FileLogger } from '@audiobook/shared-infra';
 import { pickLocalFile, doSearch, SearchSession } from './BookshelfActions';
 import { SearchResultStore } from '../common/SearchResultStore';
 import { BACK_BUTTON_TEXT,

@@ -1,5 +1,5 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { paginate } from '../../../entry/src/main/ets/common/Pagination';
+import { paginate } from '../../../modules/playback-core/src/main/ets/Pagination';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('ReaderPageLogicTest', () => {
     // Real runtime constants (verified via hilog: calcPageLayout screen=361x804vp)
@@ -94,8 +94,8 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { getNextReadingTarget } from '../../../entry/src/main/ets/common/ReadingFlow';
-import { getFlipTtsAction } from '../../../entry/src/main/ets/common/FlipTtsAction';
+import { getNextReadingTarget } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
+import { getFlipTtsAction } from '../../../modules/playback-core/src/main/ets/FlipTtsAction';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('PageTransitionTest', () => {
     // P5: Page/chapter transition logic — getNextReadingTarget edge cases
@@ -150,7 +150,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { clampChapterIndex } from '../../../entry/src/main/ets/common/ReadingFlow';
+import { clampChapterIndex } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SetChapterClampTest', () => {
     it('clampChapterIndex_normalInRange_unchanged', 0, () => {
@@ -188,7 +188,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { shouldExecuteFlip, getFlipTarget, FLIP_LOCK_DURATION_MS } from '../../../entry/src/main/ets/common/FlipDebounce';
+import { shouldExecuteFlip, getFlipTarget, FLIP_LOCK_DURATION_MS } from '../../../modules/playback-core/src/main/ets/FlipDebounce';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('FlipDebounceTest', () => {
     it('shouldExecuteFlip_true_whenNotSwipping', 0, () => {

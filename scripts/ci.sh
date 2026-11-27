@@ -79,7 +79,7 @@ done
 [ -n "$PY" ] || { echo "[ci] FATAL: 找不到 Python 3"; exit 2; }
 
 if want depcruise; then
-  run "dependency-cruiser" npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
+  run "dependency-cruiser" npx dependency-cruiser "entry/src/main/ets/**/*.ets" "modules/*/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
 fi
 if want node-ut; then
   run "node UT" node tests/node/run.mjs
@@ -115,6 +115,11 @@ else
     export JAVA_HOME="E:/soft/DevEco Studio/jbr"
   fi
   HVIGORW="${HVIGORW:-E:/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat}"
+  OHPM="${OHPM:-E:/soft/DevEco Studio/tools/ohpm/bin/ohpm.bat}"
+  # HAR 模块化：先安装本地依赖链接；没有 ohpm 的环境（Linux CI）不影响其余检查
+  if [ -f "$OHPM" ]; then
+    "$OHPM" install --all
+  fi
   # Git Bash 直接认 E:/...；WSL 的 bash 认 /mnt/e/...。两种入口都要能跑，否则门禁在 WSL 下假失败。
   if [ ! -f "$HVIGORW" ]; then
     HVIGORW_WSL="/mnt/$(printf '%s' "$HVIGORW" | sed -E 's#^([A-Za-z]):#\L\1#' | tr '\\' '/')"

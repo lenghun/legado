@@ -5,10 +5,10 @@
 //   sortResults    ：输出是输入的排列、精确书名置顶、本地书恒后置且保序、幂等、同键保序
 //   validateChapterText：确定性、分数边界、黑名单必失败、纯符号必失败、正常中文必通过
 import { describe, it, expect } from 'hypium';
-import { paginate, PageResult } from '../../../entry/src/main/ets/common/Pagination';
-import { sortResults, SearchResult, parseChapterNumber } from '../../../entry/src/main/ets/common/SearchSort';
+import { paginate, PageResult } from '../../../modules/playback-core/src/main/ets/Pagination';
+import { sortResults, SearchResult, parseChapterNumber } from '../../../modules/source-core/src/main/ets/SearchSort';
 import { validateChapterText, cleanForMeasure, isExternalLinkOnly,
-  ContentValidationResult } from '../../../entry/src/main/ets/common/ContentValidator';
+  ContentValidationResult } from '../../../modules/source-core/src/main/ets/ContentValidator';
 
 /** 固定种子 LCG：失败可复现，不用 Math.random */
 function makeRng(seed: number): () => number {

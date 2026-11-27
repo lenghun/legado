@@ -3,19 +3,19 @@ import { BookSourceManager } from './BookSourceManager';
 import { ContentCache } from './ContentCache';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
-import { BookSource } from './BookSourceTypes';
-import type { IBookSourceEngine } from './IBookSourceEngine';
-import { TimerRegistry } from './TimerRegistry';
+import { BookSource } from '@audiobook/source-core';
+import type { IBookSourceEngine } from '@audiobook/source-core';
+import { TimerRegistry } from '@audiobook/shared-infra';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from './FileLogger';
-import { isContentRuleScripted } from './ContentRuleSupport';
+import { FileLogger } from '@audiobook/shared-infra';
+import { isContentRuleScripted } from '@audiobook/source-core';
 import { SwitchTaskStore, SwitchTaskRecord } from './SwitchTaskStore';
 import { buildSourceOptions, upsertTaskSource, appendTaskMiss, planTaskReplay,
   shouldPersistTaskHit, shouldPersistTaskMiss, sortSourceOptionsFlocked, isStrictNameMatch,
   pickSwitchChapterIndex, isNoticeChapter, SourceOption, SourceLookup, TaskSourceEntry,
-  ReplayItem, ReplayPlan } from './SwitchSourceFlow';
+  ReplayItem, ReplayPlan, updateSourceOptionStatus } from '@audiobook/source-core';
 import { runSwitchRefreshPipeline, ProbeResult, RefreshSource, RefreshItemInfo,
-  RefreshPorts, RefreshSink, hostOf, groupByHost } from './SwitchRefreshFlow';
+  RefreshPorts, RefreshSink, hostOf, groupByHost } from '@audiobook/source-core';
 
 const TAG = 'SwitchSourceManager';
 const DOMAIN = 0x9901;
@@ -555,18 +555,7 @@ export class SwitchSourceManager {
   }
 
   static updateSourceStatus(options: SourceOption[], idx: number, status: string, isAssociated?: boolean, chapterCount?: number, lastChapter?: string): SourceOption[] {
-    return options.map((s: SourceOption, i: number) => {
-      if (i === idx) {
-        return {
-          url: s.url, name: s.name, isCurrent: s.isCurrent,
-          isAssociated: isAssociated !== undefined ? isAssociated : s.isAssociated,
-          status: status,
-          chapterCount: chapterCount !== undefined ? chapterCount : s.chapterCount,
-          lastChapter: lastChapter !== undefined ? lastChapter : s.lastChapter,
-        };
-      }
-      return s;
-    });
+    return updateSourceOptionStatus(options, idx, status, isAssociated, chapterCount, lastChapter);
   }
 }
 

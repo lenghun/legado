@@ -112,13 +112,14 @@ describe('CacheTrimFlowTest', () => {
   });
 
   it('memorySlimmer_slimsRebuildableCachesOnly', 0, () => {
-    const src = readSource('entry/src/main/ets/common/MemorySlimmer.ets');
-    // 2026-11-19 修正：低内存路径不得 clearAll（会把持久化章节缓存一起清空 → 重启后无缓存）
+    const src = readSource('modules/shared-infra/src/main/ets/MemorySlimmer.ets');
+    // 2026-11-27 模块化：shared-infra 不直接依赖业务缓存，改由应用壳注入三个清理动作
+    expect(src.includes('configureMemorySlimmer')).assertTrue();
+    expect(src.includes('runAction(reason')).assertTrue();
     expect(src.includes('ContentCache.getInstance().clearAll()')).assertFalse();
-    expect(src.includes('ContentCache.getInstance().trim(')).assertTrue();
-    expect(src.includes('trimCaches(CHAPTER_CACHE_MAX, INDEX_CACHE_MAX)')).assertTrue();
-    // 只清预读队列，绝不 clear()（那会打断当前播放段）
-    expect(src.includes('clearPreload()')).assertTrue();
+    expect(src.includes("from './ContentCache'")).assertFalse();
+    expect(src.includes("from './TTSManager'")).assertFalse();
+    expect(src.includes('clearPreload')).assertTrue();
     expect(src.includes('TTSManager.getInstance().clear()')).assertFalse();
   });
 

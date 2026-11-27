@@ -1,11 +1,11 @@
-import { BookItem, BookInfo, ChapterItem, BookSource } from './BookSourceTypes';
-import { extractArray, splitMergedChapters } from './SourceFormatCompat';
-import type { IBookSourceEngine } from './IBookSourceEngine';
+import { BookItem, BookInfo, ChapterItem, BookSource } from '@audiobook/source-core';
+import { extractArray, splitMergedChapters } from '@audiobook/source-core';
+import type { IBookSourceEngine } from '@audiobook/source-core';
 import { ArkBookSourceEngine } from './ArkBookSourceEngine';
 
-export { BookItem, BookInfo, ChapterItem, BookSource } from './BookSourceTypes';
-export { extractArray, splitMergedChapters } from './SourceFormatCompat';
-export type { IBookSourceEngine } from './IBookSourceEngine';
+export { BookItem, BookInfo, ChapterItem, BookSource } from '@audiobook/source-core';
+export { extractArray, splitMergedChapters } from '@audiobook/source-core';
+export type { IBookSourceEngine } from '@audiobook/source-core';
 
 const TAG = 'BookSourceEngine';
 

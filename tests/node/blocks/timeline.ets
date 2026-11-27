@@ -1,4 +1,4 @@
-import { TTSManager, TtsMachineState } from '../../../entry/src/main/ets/common/TTSManager';
+import { TTSManager, TtsMachineState } from '../../../modules/playback-tts/src/main/ets/TTSManager';
 import { describe, it, expect } from 'hypium';
 
 function sleep(ms: number): Promise<void> {

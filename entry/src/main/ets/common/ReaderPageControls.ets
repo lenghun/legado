@@ -1,17 +1,17 @@
 import { router } from '@kit.ArkUI';
 import { BookSourceEngine } from './BookSourceEngine';
-import { ChapterItem } from './BookSourceTypes';
-import { TTSManager } from './TTSManager';
+import { ChapterItem } from '@audiobook/source-core';
+import { TTSManager } from '@audiobook/playback-tts';
 import { BookshelfManager } from './BookshelfManager';
 import { BookSourceManager } from './BookSourceManager';
 import { ContentCache } from './ContentCache';
-import { AVSessionManager } from './AVSessionManager';
+import { AVSessionManager } from '@audiobook/playback-tts';
 import { SwitchSourceManager, SourceOption, pickSwitchChapterIndex } from './SwitchSourceManager';
 import { fetchChapterListForSource, ChapterListLoadResult, loadChapterListWithFallback,
   preloadAdjacentChapters } from './ChapterListLoader';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { getTogglePlayAction } from './FlipTtsAction';
-import { FileLogger } from './FileLogger';
+import { getTogglePlayAction } from '@audiobook/playback-core';
+import { FileLogger } from '@audiobook/shared-infra';
 
 const TAG = 'ReaderPageControls';
 

@@ -1,5 +1,5 @@
-import { Storage } from './Storage';
-import { keepBookSourceKeys, MAX_SOURCES_PER_BOOK } from './MaintenanceFlow';
+import { Storage } from '@audiobook/shared-infra';
+import { keepBookSourceKeys, MAX_SOURCES_PER_BOOK } from '@audiobook/shared-infra';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfManager';

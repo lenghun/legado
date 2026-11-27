@@ -1,4 +1,4 @@
-import { SearchResult, makeSearchKey } from '../../common/SearchSort';
+import { SearchResult, makeSearchKey } from '@audiobook/source-core';
 import { LazyArray } from '../../common/LazyArray';
 import { BookshelfManager } from '../../common/BookshelfManager';
 import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE,

@@ -2,8 +2,8 @@
 import { router } from '@kit.ArkUI';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
 import { BookSourceManager } from './BookSourceManager';
-import { BookSource, ChapterItem } from './BookSourceTypes';
-import { SearchResult } from './SearchSort';
+import { BookSource, ChapterItem } from '@audiobook/source-core';
+import { SearchResult } from '@audiobook/source-core';
 import { showAlert } from './AlertDialogHelper';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 

@@ -1,5 +1,5 @@
 import { audio } from '@kit.AudioKit';
-import { AudioInterruptHandler } from '../../../entry/src/main/ets/common/AudioInterruptHandler';
+import { AudioInterruptHandler } from '../../../modules/playback-tts/src/main/ets/AudioInterruptHandler';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AudioInterruptHandlerUnduckTest', () => {
     it('interruptHint_unduck_doesNotTouchTts', 0, () => {
@@ -92,11 +92,11 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 // 拍板：书名+作者双trim全等命中；无作者=异常数据同miss；搜索/探测任一步失败→移除；
 // 探测成功不自动关联（点选才addBook）；无bookUrl例外现场搜一次仅取bookUrl不校验。
 import { SwitchSourceManager, SourceOption, judgeRefreshSearch, REFRESH_CONCURRENCY_FOR_TEST, withTimeout, SOURCE_TIMEOUT_MS, hostOf, groupByHost } from '../../../entry/src/main/ets/common/SwitchSourceManager';
-import { splitPanelRows, STATUS_MISS, STATUS_PENDING } from '../../../entry/src/main/ets/common/SwitchPanelFlow';
+import { splitPanelRows, STATUS_MISS, STATUS_PENDING } from '../../../modules/source-core/src/main/ets/SwitchPanelFlow';
 import { BookshelfManager, BookshelfItem } from '../../../entry/src/main/ets/common/BookshelfManager';
 import { BookSourceManager, BookSource } from '../../../entry/src/main/ets/common/BookSourceManager';
-import { BookItem, BookInfo, ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
-import { IBookSourceEngine } from '../../../entry/src/main/ets/common/IBookSourceEngine';
+import { BookItem, BookInfo, ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
+import { IBookSourceEngine } from '../../../modules/source-core/src/main/ets/IBookSourceEngine';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
 /** node UT：探测返回结构（与 ProbeResult 字段一致，避免为测试导出生产类型） */
@@ -524,7 +524,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { SleepTimerHelper } from '../../../entry/src/main/ets/common/SleepTimerHelper';
+import { SleepTimerHelper } from '../../../modules/playback-tts/src/main/ets/SleepTimerHelper';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SleepTimerHelperTest', () => {
     it('initialState_notRunning', 0, () => {
@@ -583,7 +583,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   });
 
 import { audio } from '@kit.AudioKit';
-import { AudioInterruptHandler } from '../../../entry/src/main/ets/common/AudioInterruptHandler';
+import { AudioInterruptHandler } from '../../../modules/playback-tts/src/main/ets/AudioInterruptHandler';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AudioInterruptHandlerTest', () => {
     it('wasPlayingBeforeInterrupt_defaultFalse', 0, () => {
@@ -721,7 +721,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { AVSessionManager } from '../../../entry/src/main/ets/common/AVSessionManager';
+import { AVSessionManager } from '../../../modules/playback-tts/src/main/ets/AVSessionManager';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AVSessionSilenceBufferTest', () => {
     it('silenceBuffer_preallocated_notNull', 0, () => {
@@ -751,7 +751,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { AVSessionManager } from '../../../entry/src/main/ets/common/AVSessionManager';
+import { AVSessionManager } from '../../../modules/playback-tts/src/main/ets/AVSessionManager';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AVSessionDestroyTest', () => {
     // Node-only：transpile后private可直达；fake session为本测试自建对象（非@kit stub，await安全）
@@ -873,9 +873,9 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   });
 
 import { BookshelfManager } from '../../../entry/src/main/ets/common/BookshelfManager';
-import { getMatchType, MatchType, makeSearchKey } from '../../../entry/src/main/ets/common/SearchSort';
-import { findChapterByName } from '../../../entry/src/main/ets/common/ChapterMatch';
-import { ChapterItem } from '../../../entry/src/main/ets/common/BookSourceTypes';
+import { getMatchType, MatchType, makeSearchKey } from '../../../modules/source-core/src/main/ets/SearchSort';
+import { findChapterByName } from '../../../modules/source-core/src/main/ets/ChapterMatch';
+import { ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SwitchSourceMatchTest', () => {
     // 换源按章节名匹配位置
@@ -976,7 +976,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   });
 
 import { BookshelfManager } from '../../../entry/src/main/ets/common/BookshelfManager';
-import { getMatchType, MatchType, makeSearchKey } from '../../../entry/src/main/ets/common/SearchSort';
+import { getMatchType, MatchType, makeSearchKey } from '../../../modules/source-core/src/main/ets/SearchSort';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     describe('EdgeAndRegressionTest', () => {
       // 5a: Edge tests — boundary inputs must not crash
@@ -1017,8 +1017,8 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       });
     });
 
-import { formatStLine, formatEvLine, snapshotCtx, FileLogger } from '../../../entry/src/main/ets/common/FileLogger';
-import { TtsState, dispatchCallback, TtsMachine, TtsEvent, reduceTtsState } from '../../../entry/src/main/ets/common/TTSStateMachineFlow';
+import { formatStLine, formatEvLine, snapshotCtx, FileLogger } from '../../../modules/shared-infra/src/main/ets/FileLogger';
+import { TtsState, dispatchCallback, TtsMachine, TtsEvent, reduceTtsState } from '../../../modules/playback-core/src/main/ets/TTSStateMachineFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('PlayerStateEventLogTest', () => {
     // v2.2.9 播放状态机事件溯源日志（设计: docs/design/播放状态机与事件溯源日志设计.md §4/§7）
@@ -1228,11 +1228,11 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 import { describe as d2, it as it2, expect as e2 } from 'hypium';
 import { pickSwitchChapterIndex as pickIdx } from '../../../entry/src/main/ets/common/SwitchSourceManager';
 import { resolveOpenTarget as resolveTarget, SourceInfo as SInfo } from '../../../entry/src/main/ets/common/BookshelfNavHelper';
-import { chapterKey as chKey } from '../../../entry/src/main/ets/common/ChapterMatch';
-import { SearchResult as SR } from '../../../entry/src/main/ets/common/SearchSort';
-import { BookSource as BS, ChapterItem as CI } from '../../../entry/src/main/ets/common/BookSourceTypes';
+import { chapterKey as chKey } from '../../../modules/source-core/src/main/ets/ChapterMatch';
+import { SearchResult as SR } from '../../../modules/source-core/src/main/ets/SearchSort';
+import { BookSource as BS, ChapterItem as CI } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { BookshelfItem as BI } from '../../../entry/src/main/ets/common/BookshelfManager';
-import { shouldReuseFocusRenderer as reuseFocus } from '../../../entry/src/main/ets/common/AVSessionFlow';
+import { shouldReuseFocusRenderer as reuseFocus } from '../../../modules/playback-core/src/main/ets/AVSessionFlow';
 import { cacheEntryUsable as cacheOk, isSearchCacheExpired as cacheExpired,
   selectSearchHistory as pickHistory, shouldCacheSearch as shouldCache, SearchResultStore as Store,
   entryUsedAt as usedAt, SEARCH_CACHE_TTL_MS as TTL } from '../../../entry/src/main/ets/common/SearchResultStore';
@@ -1397,8 +1397,8 @@ function shelf(active: string, bookUrl: string): BI {
 
 import { describe, it, expect } from 'hypium';
 import { SourceOption } from '../../../entry/src/main/ets/common/SwitchSourceManager';
-import { SwitchUpdate, SwitchUpdateBuffer, applySwitchRow } from '../../../entry/src/main/ets/common/SwitchPanelBatch';
-import { STATUS_MISS } from '../../../entry/src/main/ets/common/SwitchPanelFlow';
+import { SwitchUpdate, SwitchUpdateBuffer, applySwitchRow } from '../../../modules/source-core/src/main/ets/SwitchPanelBatch';
+import { STATUS_MISS } from '../../../modules/source-core/src/main/ets/SwitchPanelFlow';
 
 describe('SwitchPanelBatchTest', () => {
   function row(url: string, assoc: boolean, chapters: number, last: string): SourceOption {

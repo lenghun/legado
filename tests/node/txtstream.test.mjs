@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const COMMON = path.join(here, '..', '..', 'entry', 'src', 'main', 'ets', 'common');
+const COMMON = path.join(here, '..', '..', 'modules', 'source-core', 'src', 'main', 'ets');
 const flow = loadEtsModule(path.join(COMMON, 'TxtStreamFlow.ets'));
 const parser = loadEtsModule(path.join(COMMON, 'TxtParser.ets'));
 

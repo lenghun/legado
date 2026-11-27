@@ -1,4 +1,4 @@
-import { parseHtml, applyRule, applyJsonPath, fullUrl, parseSearchUrl, applyUrlTemplate, normalizeSelector, textContent, innerHtml, queryAll, DomNode } from '../../../entry/src/main/ets/common/RuleEngineCore';
+import { parseHtml, applyRule, applyJsonPath, fullUrl, parseSearchUrl, applyUrlTemplate, normalizeSelector, textContent, innerHtml, queryAll, DomNode } from '../../../modules/source-core/src/main/ets/RuleEngineCore';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
 const HTML = '<html><body>'

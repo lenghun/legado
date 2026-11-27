@@ -20,6 +20,7 @@ $ErrorActionPreference = "Continue"
 # === Config ===
 # ============================================================================
 $HVIGORW      = "E:\soft\DevEco Studio\tools\hvigor\bin\hvigorw.bat"
+$OHPM         = "E:\soft\DevEco Studio\tools\ohpm\bin\ohpm.bat"
 $HDC          = "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe"
 $APPDIR       = "E:\workspace\read-listen"
 $LOG_DIR      = "$APPDIR\test-reports"
@@ -53,6 +54,10 @@ Write-Host "  LOG_DIR         = $LOG_DIR"
 Write-Host ""
 
 Set-Location $APPDIR
+
+# HAR 模块化后必须先安装本地依赖链接，否则 @audiobook/* 在干净工作区无法解析
+Write-Host "[Step 0.5] ohpm install --all (local HAR links)..." -ForegroundColor Yellow
+& $OHPM install --all | Out-Host
 
 # ============================================================================
 # === Step 1: Build ===

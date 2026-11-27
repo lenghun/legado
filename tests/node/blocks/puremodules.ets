@@ -4,9 +4,9 @@
 //   SourceSort        ：书源排序（稳定性 + 不改入参）
 import { describe, it, expect } from 'hypium';
 import { LazyArray } from '../../../entry/src/main/ets/common/LazyArray';
-import { extractBookNameFromUri } from '../../../entry/src/main/ets/common/LocalBookImport';
-import { sortByRespondTime, sortByWeightAndTime } from '../../../entry/src/main/ets/common/SourceSort';
-import { BookSource } from '../../../entry/src/main/ets/common/BookSourceTypes';
+import { extractBookNameFromUri } from '../../../modules/source-core/src/main/ets/LocalBookImport';
+import { sortByRespondTime, sortByWeightAndTime } from '../../../modules/source-core/src/main/ets/SourceSort';
+import { BookSource } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 
 describe('LazyArrayTest', () => {
   it('lazy_initialCountAndData', 0, () => {

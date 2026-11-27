@@ -1,4 +1,4 @@
-import { progressBudgetMs, describeProgress, safeSpeed, MS_PER_CHAR, PROGRESS_MIN_BUDGET_MS, SUSPECT_SHORT_RATIO } from '../../../entry/src/main/ets/common/TTSProgressFlow';
+import { progressBudgetMs, describeProgress, safeSpeed, MS_PER_CHAR, PROGRESS_MIN_BUDGET_MS, SUSPECT_SHORT_RATIO } from '../../../modules/playback-core/src/main/ets/TTSProgressFlow';
 import { describe, it, expect } from 'hypium';
 
 describe('TTSProgressFlow', () => {

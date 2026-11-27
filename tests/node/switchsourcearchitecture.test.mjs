@@ -16,8 +16,8 @@ function lineCount(rel) {
 describe('SwitchSplitArchitecture', () => {
   it('switchsplit_line_budgets_and_exception_removed', 0, () => {
     const managerLines = lineCount('entry/src/main/ets/common/SwitchSourceManager.ets');
-    const sourceFlowLines = lineCount('entry/src/main/ets/common/SwitchSourceFlow.ets');
-    const refreshFlowLines = lineCount('entry/src/main/ets/common/SwitchRefreshFlow.ets');
+    const sourceFlowLines = lineCount('modules/source-core/src/main/ets/SwitchSourceFlow.ets');
+    const refreshFlowLines = lineCount('modules/source-core/src/main/ets/SwitchRefreshFlow.ets');
 
     // 编排层上限 600；两个新 Flow 上限 250（与 lint-check.py 的 LIMIT_* 一致）
     expect(managerLines > 0 && managerLines <= 600).assertTrue();

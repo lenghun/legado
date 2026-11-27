@@ -68,8 +68,15 @@ def bad(desc):
 
 
 def read(rel):
+    path = ROOT / rel
+    if not path.is_file() and rel.startswith(ETS + "/common/"):
+        # HAR 拆分后，原 common/<File>.ets 证据按 basename 在 modules/*/src/main/ets 中定位
+        for candidate in sorted((ROOT / "modules").glob("*/src/main/ets/" + Path(rel).name)):
+            if candidate.is_file():
+                path = candidate
+                break
     try:
-        return (ROOT / rel).read_text(encoding="utf-8", errors="replace")
+        return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
 

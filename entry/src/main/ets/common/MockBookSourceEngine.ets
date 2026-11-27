@@ -1,5 +1,5 @@
-import { IBookSourceEngine } from './IBookSourceEngine';
-import { BookItem, BookInfo, ChapterItem } from './BookSourceTypes';
+import { IBookSourceEngine } from '@audiobook/source-core';
+import { BookItem, BookInfo, ChapterItem } from '@audiobook/source-core';
 
 export type MockScenario =
   | 'normal'

@@ -193,6 +193,19 @@ function loadEtsModule(absEtsPath) {
       // 测试框架本体→globalThis上的兼容实现
       return { describe, it, expect, beforeAll, beforeEach };
     }
+    if (spec === '@audiobook/shared-infra') {
+      // HAR 包：Node UT 通过 Index.ets 复用同一套导出，编译期与运行期口径一致
+      return loadEtsModule(path.join(PROJECT_ROOT, 'modules/shared-infra/Index.ets'));
+    }
+    if (spec === '@audiobook/playback-core') {
+      return loadEtsModule(path.join(PROJECT_ROOT, 'modules/playback-core/Index.ets'));
+    }
+    if (spec === '@audiobook/source-core') {
+      return loadEtsModule(path.join(PROJECT_ROOT, 'modules/source-core/Index.ets'));
+    }
+    if (spec === '@audiobook/playback-tts') {
+      return loadEtsModule(path.join(PROJECT_ROOT, 'modules/playback-tts/Index.ets'));
+    }
     if (spec.startsWith('@')) {
       // @ohos.* / @kit.* / @kit.*.*（点分或斜分）等OpenHarmony系统能力 → stub
       return getOhosStub(spec);

@@ -1,7 +1,7 @@
-import { ChapterItem } from '../../common/BookSourceTypes';
-import { TimerRegistry } from '../../common/TimerRegistry';
+import { ChapterItem } from '@audiobook/source-core';
+import { TimerRegistry } from '@audiobook/shared-infra';
 import { LazyArray } from '../../common/LazyArray';
-import { chapterKey } from '../../common/ChapterMatch';
+import { chapterKey } from '@audiobook/source-core';
 import { CHAPTER_ITEM_FONT_SIZE,
   CHAPTER_INDEX_FONT_SIZE,
   PAGE_PADDING, DIVIDER_COLOR } from '../../common/StyleSpec';

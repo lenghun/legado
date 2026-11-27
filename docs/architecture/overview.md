@@ -12,11 +12,26 @@
 | App 名 / Bundle | 开源听书 / `com.opensource.audiobook` | `AppScope/app.json5`（bundleName） |
 | 平台 | HarmonyOS NEXT，API 24 | `entry/src/main/module.json5`（deviceTypes + compileSdkVersion） |
 | 语言 | ArkTS 严格模式（禁 any/unknown/delete/Set） | `docs/architecture/constraints.md` §二 |
-| 版本号 | **2.3.15 / versionCode 1002125** | `grep -E "versionName\|versionCode" AppScope/app.json5` |
-| 当前 HEAD | **5fcca35** | `git rev-parse --short HEAD` |
+| 版本号 | **2.3.20 / versionCode 1002129** | `grep -E "versionName\|versionCode" AppScope/app.json5` |
+| 当前 HEAD | 现取 | `git rev-parse --short HEAD` |
 | 工程根 | 仓库根 = DevEco 工程根（`build-profile.json5`、`hvigorfile.ts`、`AppScope/`、`entry/`） | `ls` 根目录 |
 
 > 版本历史见根 `README.md` 的版本表；本文件不复制历史，只在上面写当前值（当前值由 app.json5 派生，改版本时两处同时改或只信 app.json5）。
+
+---
+
+## 1.1 构建模块（当前：entry + 4 个 HAR）
+
+| 模块 | 职责 | 依赖 |
+|---|---|---|
+| `entry` | 页面、UI 中间层、应用编排与组装 | 其余 HAR |
+| `modules/shared-infra` | 日志、存储、计时器、内存指标与瘦身端口 | 无 |
+| `modules/playback-core` | 分块、状态机、PCM 队列、翻页、分页 | shared-infra |
+| `modules/source-core` | 书源规则/校验/选择器/换源纯逻辑/TXT | shared-infra |
+| `modules/playback-tts` | TTS、PCM 自渲染、AVSession、音频中断 | shared-infra + playback-core |
+
+依赖方向：`entry → feature → core → shared-infra`。各 HAR 只通过根 `Index.ets` 暴露接口；
+构建前必须 `ohpm install --all` 安装本地 `file:../modules/*` 链接（`build.ps1` 与 `ci.sh` 已内置）。
 
 ---
 
@@ -110,8 +125,8 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 
 | 指标 | 值 | 取法（可复跑） |
 |------|----|----------------|
-| 源码文件 | **96** 个 `.ets` | `find entry/src/main/ets -name "*.ets" \| wc -l` |
-| 源码行数 | **14499** 行 | `find entry/src/main/ets -name "*.ets" -exec cat {} + \| wc -l` |
+| 源码文件 | **100** 个 `.ets` | `find entry/src/main/ets modules -name "*.ets" \| wc -l` |
+| 源码行数 | **14565** 行 | `find entry/src/main/ets modules -name "*.ets" -exec cat {} + \| wc -l` |
 | 最大文件 | `common/TTSManager.ets` **780** 行（编排层 600 上限已登记豁免，未破 800 硬线） | 见 `line-counts.md` §4 |
 | node UT | **769 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
 | 设备 UT | **857** 个 `it()` / **67** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |

@@ -1,7 +1,7 @@
 import { display } from '@kit.ArkUI';
-import { paginate } from '../common/Pagination';
-import { TTSManager } from '../common/TTSManager';
-import { AVSessionManager } from '../common/AVSessionManager';
+import { paginate } from '@audiobook/playback-core';
+import { TTSManager } from '@audiobook/playback-tts';
+import { AVSessionManager } from '@audiobook/playback-tts';
 import { preloadAdjacentChapters } from '../common/ChapterListLoader';
 import { BookSourceEngine, ChapterItem } from '../common/BookSourceEngine';
 import { ReaderPageControls } from '../common/ReaderPageControls';
