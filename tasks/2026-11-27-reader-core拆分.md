@@ -34,6 +34,10 @@ entry 保留：
 - `bash scripts/ci.sh`：**ALL GREEN**（含 CompileArkTS）
 - 行数对账：**105 个 .ets / 14684 行**
 
+## 远端确认
+
+- 提交 `03a9dfd` 已推送 `origin/master`；`workflow_dispatch`（reason=`reader-core`）→ run `d9f39d7d`：**12 个 step 全部 COMPLETED**。
+
 ## 未验证
 
 - 真机阅读页冒烟与视觉复核（手机离线）：分页/小字号空白改善仍只有离线 UT，没有真机截图。
