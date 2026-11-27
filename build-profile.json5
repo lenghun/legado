@@ -112,6 +112,18 @@
           ]
         }
       ]
+    },
+    {
+      "name": "reader_core",
+      "srcPath": "./modules/reader-core",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,8 +1,8 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
 import { TestContext } from './TestContext';
-import { paginate } from '@audiobook/playback-core';
-import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState, clampChapterIndex } from '@audiobook/playback-core';
+import { paginate } from '@audiobook/reader-core';
+import { shouldAdvanceOnComplete, getNextReadingTarget, sleepTimerNextState, clampChapterIndex } from '@audiobook/reader-core';
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent } from '@audiobook/playback-core';
 import { Storage } from '@audiobook/shared-infra';
 import { ContentCache } from '../../../main/ets/common/ContentCache';

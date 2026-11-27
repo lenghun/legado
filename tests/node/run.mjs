@@ -206,6 +206,9 @@ function loadEtsModule(absEtsPath) {
     if (spec === '@audiobook/playback-tts') {
       return loadEtsModule(path.join(PROJECT_ROOT, 'modules/playback-tts/Index.ets'));
     }
+    if (spec === '@audiobook/reader-core') {
+      return loadEtsModule(path.join(PROJECT_ROOT, 'modules/reader-core/Index.ets'));
+    }
     if (spec.startsWith('@')) {
       // @ohos.* / @kit.* / @kit.*.*（点分或斜分）等OpenHarmony系统能力 → stub
       return getOhosStub(spec);

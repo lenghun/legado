@@ -348,7 +348,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { shouldAdvanceOnComplete } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
+import { shouldAdvanceOnComplete } from '../../../modules/reader-core/src/main/ets/ReadingFlow';
 import { getTogglePlayAction } from '../../../modules/playback-core/src/main/ets/FlipTtsAction';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('TTSCallbackTest', () => {

@@ -1,5 +1,5 @@
 import { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent } from '../../../modules/playback-core/src/main/ets/AVSessionFlow';
-import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
+import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '../../../modules/reader-core/src/main/ets/ReadingFlow';
 import { findChapterHeadings, parseChapters } from '../../../modules/source-core/src/main/ets/TxtParser';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('AVSessionFlowTest', () => {
@@ -132,7 +132,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { sleepTimerNextState } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
+import { sleepTimerNextState } from '../../../modules/reader-core/src/main/ets/ReadingFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SleepTimerTest', () => {
     // 定时循环状态机（J02 回归：曾因 stopSleepTimer 先重置导致 if-chain 失效）

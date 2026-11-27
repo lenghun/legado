@@ -1,6 +1,6 @@
 import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, BG_BUTTON_TOKEN, BG_CARD_TOKEN, BG_MAIN_TOKEN, BODY_FONT_WEIGHT, BODY_LINE_HEIGHT, BUTTON_DISABLED_OPACITY, BUTTON_PRESSED_OPACITY, BUTTON_RADIUS, CARD_PRESSED_OPACITY, CHAPTER_INDEX_FONT_SIZE, CHAPTER_ITEM_FONT_SIZE, READER_LINE_HEIGHT, STATUS_BAR_INSET_DEFAULT, SUBTITLE_FONT_SIZE, TITLE_FONT_SIZE, TITLE_FONT_WEIGHT, TITLE_LINE_HEIGHT, isChapterListStyleConsistent, isChapterListStyleConsistent, isDesignAuditComplete } from '../../../entry/src/main/ets/common/StyleSpec';
-import { paginate } from '../../../modules/playback-core/src/main/ets/Pagination';
-import { shouldAdvanceOnComplete, getNextReadingTarget } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
+import { paginate } from '../../../modules/reader-core/src/main/ets/Pagination';
+import { shouldAdvanceOnComplete, getNextReadingTarget } from '../../../modules/reader-core/src/main/ets/ReadingFlow';
 import { ContentCache } from '../../../entry/src/main/ets/common/ContentCache';
 import { BookshelfManager } from '../../../entry/src/main/ets/common/BookshelfManager';
 import { BookSourceManager } from '../../../entry/src/main/ets/common/BookSourceManager';

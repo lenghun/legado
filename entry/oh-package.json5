@@ -10,6 +10,7 @@
     "@audiobook/shared-infra": "file:../modules/shared-infra",
     "@audiobook/playback-core": "file:../modules/playback-core",
     "@audiobook/source-core": "file:../modules/source-core",
-    "@audiobook/playback-tts": "file:../modules/playback-tts"
+    "@audiobook/playback-tts": "file:../modules/playback-tts",
+    "@audiobook/reader-core": "file:../modules/reader-core"
   }
 }

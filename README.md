@@ -64,6 +64,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── shared-infra/     ← 日志/存储/计时器/内存
 │   ├── playback-core/    ← 分块/状态机/PCM 队列/翻页
 │   ├── source-core/      ← 书源规则/换源纯逻辑
+│   ├── reader-core/      ← 分页/阅读流程/排版字号
 │   └── playback-tts/     ← TTS/PCM 自渲染/AVSession
 ├── entry/                ← 主模块（页面 + 应用编排）
 │   └── src/

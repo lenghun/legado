@@ -3,7 +3,7 @@ import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SPEED_LABEL_FONT_SIZE, PLAY_BUTTON_FONT_SIZE, TIMER_FONT_SIZE,
   PAGE_PADDING, FLOAT_MENU_BG_ALPHA,
   BUTTON_DISABLED_OPACITY, READER_FONT_MIN, READER_FONT_MAX, READER_FONT_STEP } from '../../common/StyleSpec';
-import { stepFontSize } from '../../common/ReaderPageHelper';
+import { stepFontSize } from '@audiobook/reader-core';
 
 const BTN_GAP: number = 8; // 按钮间距，紧凑不超出
 const AA_BORDER_COLOR: string = '#66ffffff'; // TEXT_ON_BUTTON 40% 透明（次级入口描边/滑杆底色）

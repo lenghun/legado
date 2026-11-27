@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
-const MODULES = ['shared-infra', 'playback-core', 'source-core', 'playback-tts'];
+const MODULES = ['shared-infra', 'playback-core', 'source-core', 'playback-tts', 'reader-core'];
 
 describe('ModuleBoundaryTest', () => {
   it('module_indexes_have_no_wildcard_exports', 0, () => {

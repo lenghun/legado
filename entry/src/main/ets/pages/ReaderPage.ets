@@ -5,7 +5,7 @@ import { BookshelfManager } from '../common/BookshelfManager';
 import { sanitizeChapterHtml } from '@audiobook/source-core';
 import { emptyContentHint } from '@audiobook/source-core';
 import { validateChapterText, isExternalLinkOnly } from '@audiobook/source-core';
-import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '@audiobook/playback-core';
+import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '@audiobook/reader-core';
 import { SleepTimerHelper } from '@audiobook/playback-tts';
 import { startPlaybackHeartbeat, stopPlaybackHeartbeat } from '../common/CrashForensics';
 import { AVSessionManager } from '@audiobook/playback-tts';
@@ -13,9 +13,9 @@ import { LocalBookManager } from '../common/LocalBookManager';
 import { SourceOption } from '../common/SwitchSourceManager';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
-  speakChapterPage, preloadNextPageText,
-  PageState, lineHeightForFontSize, clampFontSize, parseStoredFontSize,
-  locatePageByParagraph, captureReadingAnchor, shouldCommitFontSize, READER_FONT_SIZE_KEY } from '../common/ReaderPageHelper';
+  speakChapterPage, preloadNextPageText, PageState } from '../common/ReaderPageHelper';
+import { lineHeightForFontSize, clampFontSize, parseStoredFontSize,
+  locatePageByParagraph, captureReadingAnchor, shouldCommitFontSize, READER_FONT_SIZE_KEY } from '@audiobook/reader-core';
 import { ProgressBar } from './components/ProgressBar';
 import { SwitchSourcePanel } from './components/SwitchSourcePanel';
 import { ReaderTopBar } from './components/ReaderTopBar';

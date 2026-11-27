@@ -1,5 +1,5 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { paginate } from '../../../modules/playback-core/src/main/ets/Pagination';
+import { paginate } from '../../../modules/reader-core/src/main/ets/Pagination';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('ReaderPageLogicTest', () => {
     // Real runtime constants (verified via hilog: calcPageLayout screen=361x804vp)
@@ -94,7 +94,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { getNextReadingTarget } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
+import { getNextReadingTarget } from '../../../modules/reader-core/src/main/ets/ReadingFlow';
 import { getFlipTtsAction } from '../../../modules/playback-core/src/main/ets/FlipTtsAction';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('PageTransitionTest', () => {
@@ -150,7 +150,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { clampChapterIndex } from '../../../modules/playback-core/src/main/ets/ReadingFlow';
+import { clampChapterIndex } from '../../../modules/reader-core/src/main/ets/ReadingFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SetChapterClampTest', () => {
     it('clampChapterIndex_normalInRange_unchanged', 0, () => {
@@ -274,7 +274,8 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 // === v2.3 字号调节（设计27，简报16）— TDD RED 先行 ===
 import { lineHeightForFontSize, clampFontSize, stepFontSize, parseStoredFontSize,
   locatePageByParagraph, captureReadingAnchor, calcLayoutForScreen, READER_FONT_SIZE_KEY,
-  buildPages, PageState, shouldCommitFontSize } from '../../../entry/src/main/ets/common/ReaderPageHelper';
+  shouldCommitFontSize } from '../../../modules/reader-core/src/main/ets/ReaderLayoutFlow';
+import { buildPages, PageState } from '../../../entry/src/main/ets/common/ReaderPageHelper';
 import { READER_FONT_MIN, READER_FONT_MAX, READER_FONT_STEP, READER_FONT_DEFAULT }
   from '../../../entry/src/main/ets/common/StyleSpec';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';

@@ -64,7 +64,7 @@
 | `common/CacheService.ets` | 页面访问章节缓存的唯一门面（INV-01） | 450 | 47 ✅ |
 | `common/SearchService.ets` | 页面发起书源搜索的唯一门面（INV-01） | 450 | 13 ✅ |
 | `modules/playback-tts/src/main/ets/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）幂等处理 | 450 | 182 ✅ |
-| `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页 / 前进宽度估算） | 450 | 178 ✅ |
+| `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页 / 前进宽度估算） | 450 | 93 ✅ |
 | `modules/source-core/src/main/ets/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 450 | 157 ✅ |
 | `common/LogExporter.ets` | 日志导出（纯函数拼接） | 450 | 92 ✅ |
 | `modules/playback-core/src/main/ets/TTSStateMachineFlow.ets` | 三态机决策纯函数（dispatchCallback / shouldEnterStopping） | 250 | 181 ✅ |
@@ -72,7 +72,7 @@
 | `modules/shared-infra/src/main/ets/MaintenanceFlow.ets` | 存储卫生判定（prefs 死键 / 书架源裁剪 / 日志轮转） | 250 | 89 ✅ |
 | `common/CacheTrimFlow.ets` | 缓存上限裁剪判定（保留最近写入） | 250 | 55 ✅ |
 | `modules/shared-infra/src/main/ets/MemWatermark.ets` | 内存水位判定（纯函数） | 450 | 82 ✅ |
-| `modules/playback-core/src/main/ets/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart + 可选宽度测量） | 450 | 82 ✅ |
+| `modules/reader-core/src/main/ets/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart + 可选宽度测量） | 450 | 82 ✅ |
 | `modules/playback-core/src/main/ets/TTSChunker.ets` | 分块 + speak 参数构建（playType 注入）+ PCM 时长估算 | 450 | 63 ✅ |
 | `modules/source-core/src/main/ets/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 450 | 119 ✅ |
 | `common/SearchResultStore.ets` | 搜索历史与结果缓存（1 天 TTL / ≤5 词） | 450 | 263 ✅ |
@@ -80,11 +80,11 @@
 | `common/ChapterListLoader.ets` | 章节列表加载 + 自动换源回退 | 450 | 122 ✅ |
 | `common/ChapterLoader.ets` | 章节加载验证逻辑 | 450 | 44 ✅ |
 | `modules/source-core/src/main/ets/ChapterMatch.ets` | 章节按名匹配 | 450 | 18 ✅ |
-| `modules/playback-core/src/main/ets/ReadingFlow.ets` | 翻页与睡眠定时决策（纯函数） | 250 | 58 ✅ |
+| `modules/reader-core/src/main/ets/ReadingFlow.ets` | 翻页与睡眠定时决策（纯函数） | 250 | 58 ✅ |
 | `modules/playback-core/src/main/ets/AVSessionFlow.ets` | AVSession 决策纯函数 | 250 | 30 ✅ |
 | `modules/source-core/src/main/ets/SourceSort.ets` | 书源排序规则 | 450 | 41 ✅ |
 | `modules/source-core/src/main/ets/SourceFormatCompat.ets` | 书源格式兼容层 | 450 | 72 ✅ |
-| `common/StyleSpec.ets` | UI 常量 token（颜色/字号/间距） | 450 | 163 ✅ |
+| `common/StyleSpec.ets` | UI 常量 token（颜色/字号/间距） | 450 | 160 ✅ |
 | `modules/source-core/src/main/ets/BookSourceTypes.ets` | 书源类型定义 | 450 | 35 ✅ |
 | `modules/playback-core/src/main/ets/TTSTypes.ets` | TTS 状态与回调类型 | 450 | 12 ✅ |
 | `modules/source-core/src/main/ets/IBookSourceEngine.ets` | 书源引擎接口（可替换点） | 600 | 8 ✅ |
@@ -125,12 +125,14 @@
 | `modules/playback-tts/src/main/ets/TTSEngineFactory.ets` | 系统 TTS 引擎创建参数与错误日志 | 450 | 25 ✅ |
 | `modules/playback-core/src/main/ets/TTSPreloadBuffer.ets` | 下一页预加载缓冲与 token 校验 | 450 | 40 ✅ |
 | `modules/shared-infra/Index.ets` | HAR 对外出口（只 re-export） | 450 | 7 ✅ |
-| `modules/playback-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 12 ✅ |
+| `modules/playback-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 10 ✅ |
 | `modules/source-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 22 ✅ |
 | `modules/playback-tts/Index.ets` | HAR 对外出口（只 re-export） | 450 | 6 ✅ |
+| `modules/reader-core/src/main/ets/ReaderLayoutFlow.ets` | 纯函数/阅读域逻辑 | 250 | 81 ✅ |
+| `modules/reader-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 8 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：103 个 `.ets` / 14685 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：105 个 `.ets` / 14684 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 

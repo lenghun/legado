@@ -248,7 +248,7 @@ def main():
         (f"{ETS}/common/TxtParser.ets", "parseChapters"),
         (f"{ETS}/common/MemWatermark.ets", "buildMemLimitReport"),
         (f"{ETS}/common/CacheTrimFlow.ets", "keysToTrim"),
-        (f"{ETS}/common/ReaderPageHelper.ets", "stepFontSize"),
+        ("modules/reader-core/src/main/ets/ReaderLayoutFlow.ets", "stepFontSize"),
         (f"{ETS}/pages/components/ReaderControls.ets", "onFontSizeChange"),
     ]
     for rel, sym in touchpoints:

@@ -7,6 +7,7 @@
   "license": "MIT",
   "dependencies": {
     "@audiobook/shared-infra": "file:../shared-infra",
-    "@audiobook/playback-core": "file:../playback-core"
+    "@audiobook/playback-core": "file:../playback-core",
+    "@audiobook/reader-core": "file:../reader-core"
   }
 }

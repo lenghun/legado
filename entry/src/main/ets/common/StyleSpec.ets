@@ -109,10 +109,7 @@ export const BODY_LINE_HEIGHT: number = 20; // 14 * 1.43 ≈ 20
 export const READER_LINE_HEIGHT: number = 80; // 50 * 1.6
 
 // === v2.3 阅读页字号调节（设计27） ===
-export const READER_FONT_MIN: number = 16;
-export const READER_FONT_MAX: number = 32;
-export const READER_FONT_STEP: number = 2;
-export const READER_FONT_DEFAULT: number = 24;
+export { READER_FONT_MIN, READER_FONT_MAX, READER_FONT_STEP, READER_FONT_DEFAULT } from '@audiobook/reader-core';
 
 export const BUTTON_PRESSED_OPACITY: number = 0.7;
 

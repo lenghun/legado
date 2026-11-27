@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { loadEtsModule } from './run.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const pagination = loadEtsModule(path.join(here, '..', '..', 'modules/playback-core/src/main/ets/Pagination.ets'));
-const helper = loadEtsModule(path.join(here, '..', '..', 'entry/src/main/ets/common/ReaderPageHelper.ets'));
+const pagination = loadEtsModule(path.join(here, '..', '..', 'modules/reader-core/src/main/ets/Pagination.ets'));
+const helper = loadEtsModule(path.join(here, '..', '..', 'modules/reader-core/src/main/ets/ReaderLayoutFlow.ets'));
 
 const { paginate } = pagination;
 const { estimateAdvance } = helper;

@@ -35,6 +35,12 @@ module.exports = {
       severity: "error",
       from: { path: "^modules/playback-tts" },
       to: { path: "^(entry|modules/source-core)" }
+    },
+    {
+      name: "reader-core-no-business-deps",
+      severity: "error",
+      from: { path: "^modules/reader-core" },
+      to: { path: "^(entry|modules/(playback-core|playback-tts|source-core))" }
     }
   ],
   options: {

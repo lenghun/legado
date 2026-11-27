@@ -2,8 +2,6 @@
 export { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent, shouldReuseFocusRenderer } from './src/main/ets/AVSessionFlow';
 export { shouldExecuteFlip, FLIP_LOCK_DURATION_MS, getFlipTarget } from './src/main/ets/FlipDebounce';
 export { getFlipTtsAction, getTogglePlayAction } from './src/main/ets/FlipTtsAction';
-export { paginate } from './src/main/ets/Pagination';
-export { sleepTimerNextState, getNextReadingTarget, shouldAdvanceOnComplete, clampChapterIndex, MAX_EMPTY_SKIP, decideEmptyChapterAction } from './src/main/ets/ReadingFlow';
 export { splitTextIntoChunks, hardSplit, getParagraphIdx, estimatePcmDurationMs, buildSpeakParams } from './src/main/ets/TTSChunker';
 export { PcmPlaybackBuffer, pcmBytesPerMs, playedMs } from './src/main/ets/TtsPcmPlaybackFlow';
 export { PreloadTake, TTSPreloadBuffer } from './src/main/ets/TTSPreloadBuffer';
