@@ -36,7 +36,7 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 6. **docs/analysis/02-架构约束.md** —— 行数红线+委托边界
 7. **docs/analysis/06（锁屏/保活）+ 09（音频知识）** —— 最难的音频架构专题
 8. **docs/analysis/03踩坑 + 04错题** —— 历史教训（别再踩）
-9. **tests/node/** —— node UT **769** 全绿；设备 ohosTest **857**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
+9. **tests/node/** —— node UT **771** 全绿；设备 ohosTest **857**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
 10. **entry/src/main/ets/** —— 代码本体（common/纯逻辑 → pages/薄UI）
 
 ## 功能
@@ -83,7 +83,7 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
 │   ├── reports/          ← 验证报告（覆盖率/验证结果）
 │   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
-├── tests/                ← node UT **769** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
+├── tests/                ← node UT **771** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
 │   └── node/blocks/      ← 测试块（stateful/ttsmanager/ruleengine/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 └── README.md             ← 本文件

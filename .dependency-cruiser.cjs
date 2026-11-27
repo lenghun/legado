@@ -10,7 +10,32 @@ module.exports = {
       to: { path: "^entry/src/main/ets/common/(BookSourceEngine|HttpHelper|ContentCache|SourceParser)\\.ets$" }
     },
     // INV-02: 依赖图无环
-    { name: "no-circular", severity: "warn", from: {}, to: { circular: true } }
+    { name: "no-circular", severity: "warn", from: {}, to: { circular: true } },
+    // HAR 边界：shared-infra 最底层，core 不得依赖适配层或应用壳
+    {
+      name: "infra-no-business-deps",
+      severity: "error",
+      from: { path: "^modules/shared-infra" },
+      to: { path: "^(entry|modules/(playback-core|source-core|playback-tts))" }
+    },
+    {
+      name: "playback-core-no-tts-or-entry",
+      severity: "error",
+      from: { path: "^modules/playback-core" },
+      to: { path: "^(entry|modules/playback-tts)" }
+    },
+    {
+      name: "source-core-no-tts-or-entry",
+      severity: "error",
+      from: { path: "^modules/source-core" },
+      to: { path: "^(entry|modules/playback-tts)" }
+    },
+    {
+      name: "playback-tts-no-source-or-entry",
+      severity: "error",
+      from: { path: "^modules/playback-tts" },
+      to: { path: "^(entry|modules/source-core)" }
+    }
   ],
   options: {
     doNotFollow: { path: "node_modules" },

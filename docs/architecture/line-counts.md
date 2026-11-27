@@ -40,7 +40,10 @@
 | `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 62 ✅ |
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
-| `modules/playback-tts/src/main/ets/TTSManager.ets` | TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出 | 600 | 780 ⚠️ |
+| `modules/playback-tts/src/main/ets/TTSManager.ets` | TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出 | 600 | 591 ✅ |
+| `modules/playback-tts/src/main/ets/TtsRecovery.ets` | 引擎重建/前后台/看门狗恢复编排 | 450 | 163 ✅ |
+| `modules/playback-tts/src/main/ets/TtsPcmController.ets` | PCM 播放器生命周期与有限重试 | 450 | 72 ✅ |
+| `modules/playback-tts/src/main/ets/TtsListenerBinder.ets` | 回调装配/进度行/合成错误处理 | 450 | 80 ✅ |
 | `modules/playback-tts/src/main/ets/PcmAudioRenderer.ets` | PCM 自渲染（onData→AudioRenderer，drain 收尾） | 450 | 181 ✅ |
 | `modules/playback-core/src/main/ets/TtsPcmPlaybackFlow.ets` | PCM 队列与完成判定（纯函数） | 250 | 84 ✅ |
 | `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 600 | 566 ✅ |
@@ -122,12 +125,12 @@
 | `modules/playback-tts/src/main/ets/TTSEngineFactory.ets` | 系统 TTS 引擎创建参数与错误日志 | 450 | 25 ✅ |
 | `modules/playback-core/src/main/ets/TTSPreloadBuffer.ets` | 下一页预加载缓冲与 token 校验 | 450 | 40 ✅ |
 | `modules/shared-infra/Index.ets` | HAR 对外出口（只 re-export） | 450 | 7 ✅ |
-| `modules/playback-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 11 ✅ |
-| `modules/source-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 26 ✅ |
-| `modules/playback-tts/Index.ets` | HAR 对外出口（只 re-export） | 450 | 9 ✅ |
+| `modules/playback-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 12 ✅ |
+| `modules/source-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 22 ✅ |
+| `modules/playback-tts/Index.ets` | HAR 对外出口（只 re-export） | 450 | 6 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：100 个 `.ets` / 14565 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：103 个 `.ets` / 14685 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 
@@ -179,7 +182,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 
 > 用列表而非表格：校验器会把「首列以 .ets 结尾的表格行」一律当成行数表数据行来对账，登记表混进去会污染解析结果。
 
-- `modules/playback-tts/src/main/ets/TTSManager.ets`（780 行）——超编排层 600 上限，未破 800 硬线；watchdog/预读/引擎工厂已拆出，剩余引擎回调与后台绑定编排保持单点。
+
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）；
 > `common/SwitchSourceManager.ets`（2026-11-26 拆出 `SwitchSourceFlow` / `SwitchRefreshFlow` 后 577 行，落回 600 以内）。
