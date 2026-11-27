@@ -7,8 +7,8 @@
 
 ## 方案
 
-> **默认状态（自检后修正）**：`PCM_SELF_PLAYBACK = false`，即默认仍是系统播放；PCM 自渲染仅作可选实验路径。
-> 原因：它尚未拿到真机连续播放/打断恢复证据，且仓库历史文档记载 v1 自播曾因断续被 v2 系统播放替代。
+> **当前状态（用户拍板）**：只保留 PCM 自渲染，`playType:0` 固定；**系统播放回退已删除**。
+> 此前的「默认关闭/可回退」是验证不足时的临时止血，已被最新架构决策取代。
 
 - `buildSpeakParams` 支持 `playType` 参数：`0=只合成返回 PCM`、`1=系统播放`（默认）。
 - `PcmPlaybackBuffer`（`TtsPcmPlaybackFlow.ets`）记录 PCM 队列：只有 **合成完成 + 队列被 renderer 取空**

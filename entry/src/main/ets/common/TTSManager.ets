@@ -35,10 +35,6 @@ const MAX_ERROR_RETRY = 2;
  *         引擎真哑由 startWatchdog(4s) / 推进看门狗(5s) 兜底（它们才是失效判据）。
  */
 const BG_PROACTIVE_REBUILD = false;
-/** true = 自渲染（playType:0 + onData → AudioRenderer），播放完成由 PCM 队列判定；
- *  false = 系统播放（当前默认）。自渲染尚未拿到真机连续播放/打断恢复证据，先默认关闭，
- *  仅作可回退的实验路径；开启前必须复核 constraints.md 对 v1 自播断续的历史结论。 */
-const PCM_SELF_PLAYBACK = false;
  // 单段合成失败重试上限（错误≠读完）
 
 /**
@@ -81,7 +77,6 @@ const PCM_SELF_PLAYBACK = false;
   private abortCallback: ((reason: string) => void) | null = null; // 自动恢复放弃时通知上层收尾
   /** 当前段的自渲染播放器（null = 这段走系统播放）。onComplete 是否推进由它是否存在决定 */
   private pcmPlayer: PcmAudioRenderer | null = null;
-  private usePcmPlayback: boolean = PCM_SELF_PLAYBACK;
 
   private constructor() { this.watchdog = new TTSWatchdog(this); }
 
@@ -316,9 +311,8 @@ const PCM_SELF_PLAYBACK = false;
       this.notifyState(); return;
     }
     this.requestId = Date.now().toString() + '-' + this.targetChunk;
-    const playType = this.usePcmPlayback ? 0 : 1;
-    const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId, 0, playType);
-    if (this.usePcmPlayback) { this.startPcmPlayer(this.requestId); }
+    const params = buildSpeakParams(this.speed, 0.8, 1.0, this.requestId);
+    this.startPcmPlayer(this.requestId);
     this.machine.markSpeaking();
     this.watchdog.markChunk(this.chunks[this.targetChunk].length);
      // 起算点等onStart（doSpeak→onStart由startWatchdog兜底）
@@ -355,9 +349,17 @@ const PCM_SELF_PLAYBACK = false;
       // 不把 isListening 掐掉；后续段落回退到系统播放路径，避免无声卡死。
       FileLogger.getInstance().logCritical(TAG, `[pcm] renderer start FAILED: ${String(e)} → fallback system playback`);
       this.pcmPlayer = null;
-      this.usePcmPlayback = false;
-      // playType:0 已下发时系统不会播；必须显式重读一次（走 playType:1），否则本段静默到看门狗
-      this.requestStopThen((): void => { this.speakTargetChunk(); }, 'pcmFallback');
+      if (this.errorRetryCount >= 1) {
+        FileLogger.getInstance().logCritical(TAG, '[pcm] renderer retry exhausted → stop listening');
+        this.isListening = false;
+        this.machine.markIdle();
+        this.notifyState();
+        if (this.abortCallback) { this.abortCallback('音频播放器启动失败'); }
+        return;
+      }
+      // renderer 起不来：当前段只重试一次，仍走 PCM 架构，不切到系统播放
+      this.errorRetryCount++;
+      this.requestStopThen((): void => { this.speakTargetChunk(); }, 'pcmRendererRetry');
     });
   }
 
@@ -412,17 +414,11 @@ const PCM_SELF_PLAYBACK = false;
     host.fDescribe = (reqId: string): string => this.buildProgressLine(reqId);
     host.fStartArrived = (): void => { this.watchdog.markStart(); };
     host.fNotify = (): void => this.notifyState();
-    host.fAdvance = (reqId: string): void => {
-      FileLogger.getInstance().logEvent('EV', 'advance', '', 'SYSTEM', 'advance',
-        `chunk=${this.targetChunk}/${this.chunks.length} reqId=${reqId}`);
-      this.onChunkComplete();
-    };
     host.fReplay = (): void => {
       this.requestStopThen((): void => { this.speakTargetChunk(); }, `replay@${this.targetChunk}`);
     };
     host.fSettle = (trigger: string): void => this.settleFromStopping(trigger);
     host.fSynthError = (reqId: string, code: number): void => this.handleSynthError(reqId, code);
-    host.fUsesPcm = (): boolean => this.pcmPlayer !== null;
     host.fPcmData = (reqId: string, audioData: ArrayBuffer): void => {
       if (this.pcmPlayer) { this.pcmPlayer.push(audioData); }
     };

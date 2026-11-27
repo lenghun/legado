@@ -18,7 +18,7 @@
 
 | ID | 黑盒 | 类别 | 主代码触点 | 头号证据 | 失效信号 |
 |----|------|------|-----------|---------|---------|
-| BB-01 | 系统 TTS 引擎（Core Speech Kit，默认 `playType:1`，可选 `playType:0` 自渲染默认关闭） | 运行时 | `TTSManager.ets`、`TTSChunker.ets` | `analysis/06`、`design/11/26`、 | 6 条 |
+| BB-01 | 系统 TTS 引擎（Core Speech Kit，`playType:0` 自渲染） | 运行时 | `TTSManager.ets`、`TTSChunker.ets` | `analysis/06`、`design/11/26`、 | 6 条 |
 | BB-02 | ~~WebView / Chromium 书源执行内核~~（2026-11-05 L4 已移除） | 运行时 | `BookSourceEngine.ets`（门面）、`ArkBookSourceEngine.ets` | `design/34`、`reference/bridge-engine.html` | 4 条 |
 | BB-03 | AVSession / 音频焦点 / 长时任务 | 运行时 | `AVSessionManager.ets`、`AudioInterruptHandler.ets`、`AVSessionBg.ets` | `analysis/09`、`design/15`、 | 6 条 |
 | BB-04 | Legado 书源规则运行时（声明式，不执行脚本） | 运行时 | `RuleEngineCore.ets`、`ArkBookSourceEngine.ets`、`SourceParser.ets` | `design/34`、`usecases/M11` | 5 条 |
@@ -32,7 +32,7 @@
 
 ### BB-01 · 系统 TTS 引擎（Core Speech Kit，`playType:0/1`）
 
-**① 黑盒名**：HarmonyOS 系统 TTS 引擎（`@kit.CoreSpeechKit` 的 `textToSpeech`）。默认 `playType:1`（系统播放）；`playType:0`（只合成、App 自渲染）代码保留为可选实验路径，默认关闭。
+**① 黑盒名**：HarmonyOS 系统 TTS 引擎（`@kit.CoreSpeechKit` 的 `textToSpeech`）。当前架构为 `playType:0`（只合成返回 PCM）+ `PcmAudioRenderer` 自渲染；不存在系统播放回退路径。
 
 **② 为什么是黑盒**：我们调用 `createEngine({language:'zh-CN', person:0, online:1, extraParams:{style,locate}})` → `setListener(...)` 四回调 → `speak(text, buildSpeakParams(...))`（`TTSChunker.ets`，`playType` 由调用方注入）。边界：
 - `playType:1` 下合成与播放都在**系统 TTS 服务进程**内完成，App 侧**没有真实音频流**（不回调 `onData`），`onComplete(type=1)` 只能表示「播报结束」，`stop()` 时会先 `onComplete` 后 `onStop`，**不等于这段真的读完**；
@@ -52,7 +52,7 @@
 | 单 chunk 上限 | 8000 字 | 【代码实测】`TTSManager.ets:21` |
 | 合成采样率 | 代码按 16kHz 推导（`PCM_BYTES_PER_MS=32`），真实值只看 `onStart sr=` | 半核实 |
 
-**④ 对 App 的硬约束**：1) 默认 `playType:1` 下禁止把 `onComplete(type=1)` 当自然读完（stop 也会提前到），这是系统播放路径的已知风险；可选 `playType:0` 的推进只认「合成完成 + PCM 队列耗尽」（`PcmPlaybackBuffer.checkFinished`），renderer 收尾必须 `drain()`，否则削尾音，且该路径默认关闭、真机未验；2) `stop()` 后不可立即 `speak()`，必须走 STOPPING 停稳窗口（`STOP_SETTLE_MS=300`，`TTSManager.ets`），否则余波打到新请求 → 读两遍/跳段；3) `playType:1` 不支持断点续读，锁屏/后台恢复只能从 chunk 开头重播；4) 引擎会哑死 → `doSpeak` 后 4s 无 `onStart` 必须销毁重建（`START_WATCHDOG_MS=4000`，`TTSWatchdog.armStart`），且每段最多重建 1 次（`TTSWatchdog.resetRebuildBudget`）；5) 更狠的形态是"onStart 之后也不推进"→ 必须有推进看门狗（`TTSWatchdog.armProgress` / `checkProgress`，巡检 5s、预算=字数×300ms÷语速×2、下限 60s）。不满足 → 静默漏段、跳章、锁屏重读、或"系统在播/用户无声"的假活态。
+**④ 对 App 的硬约束**：1) 当前只有 `playType:0` 自渲染：`onComplete(type=1)` 永不推进，推进只认「合成完成 + PCM 队列耗尽」（`PcmPlaybackBuffer.checkFinished`），renderer 收尾必须 `drain()`，否则削尾音；2) `stop()` 后不可立即 `speak()`，必须走 STOPPING 停稳窗口（`STOP_SETTLE_MS=300`，`TTSManager.ets`），否则余波打到新请求 → 读两遍/跳段；3) 系统播放路径（`playType:1`，已移除）不支持断点续读，自渲染恢复按 PCM 队列位置处理；4) 引擎会哑死 → `doSpeak` 后 4s 无 `onStart` 必须销毁重建（`START_WATCHDOG_MS=4000`，`TTSWatchdog.armStart`），且每段最多重建 1 次（`TTSWatchdog.resetRebuildBudget`）；5) 更狠的形态是"onStart 之后也不推进"→ 必须有推进看门狗（`TTSWatchdog.armProgress` / `checkProgress`，巡检 5s、预算=字数×300ms÷语速×2、下限 60s）。不满足 → 静默漏段、跳章、锁屏重读、或"系统在播/用户无声"的假活态。
 
 **⑤ 取证方法**
 ```bash

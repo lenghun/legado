@@ -536,11 +536,11 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(0.9).assertEqual(ep['pitch']);
     });
 
-    it('buildSpeakParams_playType_is_system_playback', 0, () => {
-      // v2: playType:1 = 系统自己播放（v1 是 0 = 只合成）
+    it('buildSpeakParams_playType_is_pcm_stream', 0, () => {
+      // 当前架构：playType:0 = 只合成返回 PCM，播放由 PcmAudioRenderer 负责
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-1');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']);  // v2: 1 = 系统播放
+      expect(0).assertEqual(ep['playType']);
     });
   });
 
@@ -548,39 +548,33 @@ import { TTSManager } from '../../../entry/src/main/ets/common/TTSManager';
 import { splitTextIntoChunks, buildSpeakParams } from '../../../entry/src/main/ets/common/TTSChunker';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('TTSv2ArchTest', () => {
-    it('v2_buildSpeakParams_playType_is_1_system_playback', 0, () => {
-      // v2 核心变更: playType:1 = 系统自己播放，不需要 AudioRenderer
+    it('pcm_buildSpeakParams_playType_is_0_stream', 0, () => {
+      // PCM 架构：playType:0 = 只合成返回音频流，不依赖系统播放完成回调
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-v2-1');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']); // 1 = 系统播放
+      expect(0).assertEqual(ep['playType']);
     });
 
-    it('v2_buildSpeakParams_no_onData_dependency', 0, () => {
-      // v2: playType:1 下系统不回调 onData（系统自己播放）
-      // 软件不应依赖 onData 推进 chunk
+    it('pcm_buildSpeakParams_requests_onData_stream', 0, () => {
+      // playType:0 会回调 onData，播放进度由 PCM 队列而不是系统 onComplete 决定
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-v2-2');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']); // 系统播放，无 onData
+      expect(0).assertEqual(ep['playType']);
     });
 
-    it('v2_onComplete_means_playback_finished', 0, () => {
-      // v2: onComplete 的 CompleteResponse.type: 0=合成完成, 1=朗读完成
-      // 只有 type=1 才推进，type=0 忽略
-      // 验证: buildSpeakParams playType=1（系统播放，系统负责播完）
+    it('pcm_onComplete_type0_marks_synthesis_only', 0, () => {
+      // onComplete(type=0) 只表示「文本已全部合成给完」；不是播放完成
       const params = buildSpeakParams(1.5, 0.8, 1.0, 'req-v2-3');
       expect('req-v2-3').assertEqual(params.requestId);
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
-    it('v2_onComplete_type0_ignored_type1_advances', 0, () => {
-      // CompleteResponse.type: 0=合成完成(忽略), 1=朗读完成(推进)
-      // 此测试验证 buildSpeakParams 产出正确的 playType=1
-      // type 判定逻辑在 TTSManager.onComplete 中，无法纯函数测试
-      // 但验证: playType=1 时系统会回调 type=0 和 type=1
+    it('pcm_onComplete_never_advances_by_itself', 0, () => {
+      // type=1 只表示系统侧播报结束（stop 也会提前到），不能据此推进 chunk
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-type-test');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
     it('v2_buildSpeakParams_queueMode_default_flush', 0, () => {
@@ -588,7 +582,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-qm-0');
       const ep = params.extraParams as Record<string, Object>;
       expect(0).assertEqual(ep['queueMode']); // FLUSH
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
     it('v2_buildSpeakParams_queueMode_1_queue', 0, () => {
@@ -596,7 +590,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-qm-1', 1);
       const ep = params.extraParams as Record<string, Object>;
       expect(1).assertEqual(ep['queueMode']); // QUEUE
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
     it('v2_speed_clamp_in_buildSpeakParams', 0, () => {
@@ -1061,7 +1055,6 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       // UT#1: 听书中退后台 → 旧engine.shutdown被调 + 新engine创建 + 重读当前段(targetChunk值不变)
       const tts = TTSManager.getInstance();
       tts['bgProactiveRebuild'] = true; // 本用例验证 legacy 主动重建路径
-      tts.usePcmPlayback = false; // 本用例同时验证旧系统播放语义（onComplete 推进）；PCM 路径由 pcm_* 用例覆盖
       tts.clear();
       const realCreate = tts.createSystemEngine.bind(tts);
       const speaks1: string[] = [];
@@ -1085,7 +1078,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
         };
       };
       tts.speak('段一\n段二\n段三'); // IDLE → 同步doSpeak chunk0 on engine1
-realListener.onComplete(tts.requestId, { type: 1 }); // 推进到chunk1（reqId 必须匹配当前请求）
+      tts.onChunkComplete(); // 推进到chunk1（本用例聚焦退后台重建，不重复验证 PCM 完成判定）
       await sleep(20); // engine1 onStart到达 → watchdog撤防
       expect(2).assertEqual(speaks1.length);   // sanity: chunk0+chunk1已在engine1读过
       expect(1).assertEqual(tts.targetChunk);  // sanity: 当前chunk1

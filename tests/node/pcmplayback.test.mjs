@@ -19,7 +19,6 @@ function bytes(n, fill = 1) {
 function pcmHost() {
   const h = new ListenerHost();
   h.fRequestId = () => 'r1';
-  h.fUsesPcm = () => true;
   h.fState = () => 'SPEAKING';
   h.fIsListening = () => true;
   return h;
@@ -118,13 +117,12 @@ describe('PcmListenerContractTest', () => {
     expect(got[0]).assertEqual('r1:4');
   });
 
-  it('pcm_legacyModeStillAdvancesOnComplete', 0, () => {
+  it('pcm_onCompleteType1DoesNotMarkSynthesisComplete', 0, () => {
     const h = pcmHost();
-    h.fUsesPcm = () => false;
-    let advances = 0;
-    h.fAdvance = () => { advances++; };
+    let synthDone = 0;
+    h.fPcmSynthDone = () => { synthDone++; };
     const l = createTTSListener(h);
     l.onComplete('r1', { type: 1 });
-    expect(advances).assertEqual(1);
+    expect(synthDone).assertEqual(0);
   });
 });

@@ -167,7 +167,7 @@ def main():
         file_exists(rel)
 
     _out("\n=== 2. BB-01 系统 TTS 引擎 ===")
-    grep_q("S1 playType 由 buildSpeakParams 注入（0=自渲染 / 1=系统播放）", "'playType': playType", f"{ETS}/common/TTSChunker.ets")
+    grep_q("S1 playType:0（只合成返回 PCM，播放由 App 自渲染）", "'playType': 0", f"{ETS}/common/TTSChunker.ets")
     grep_q("S2 哑死守护 4000ms", "START_WATCHDOG_MS = 4000", f"{ETS}/common/TTSManager.ets")
     grep_q("S3 停稳窗口 300ms", "STOP_SETTLE_MS = 300", f"{ETS}/common/TTSManager.ets")
     grep_q("S4 onComplete type=0 语义", "response.type === 0", f"{ETS}/common/TTSListenerFactory.ets")

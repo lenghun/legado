@@ -76,11 +76,12 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 ---
 
-## 七、TTS 回调约束（2026-11-27：默认 `playType:1` 系统播放；`playType:0` 自渲染为可选实验路径，默认关闭）
+## 七、TTS 回调约束（2026-11-27：当前仅 `playType:0` + PCM 自渲染，无系统播放回退）
 
-> 默认路径：系统播放（`buildSpeakParams(..., playType=1)`）。`onComplete(type=0)` 视为合成完成并忽略，`type=1` 按状态机推进。
-> 注意：`type=1` 只表示「播报结束」，`stop()` 时也可能先 `onComplete` 后 `onStop`，**不等于这段真的读完**——这是当前系统播放路径的已知风险。
-> 可选路径：`playType:0` + `onData` → `PcmAudioRenderer` 自渲染（`PCM_SELF_PLAYBACK` 开关，默认 false），播放完成由 PCM 队列判定；该路径真机连续播放/打断恢复**尚未验证**，不得当作现行默认架构。
+> 当前架构：`buildSpeakParams` 固定 `playType:0`（只合成返回 PCM），`onData` 交给 `PcmAudioRenderer` 播放。
+> `onComplete(type=0)` 只表示「文本已全部合成给完」；`onComplete(type=1)` 只表示系统侧播报结束，**永不据此推进**。
+> 一段是否播完由 `PcmPlaybackBuffer.checkFinished()` 判定：合成完成 + PCM 队列耗尽。
+> 历史系统播放路径（`playType:1`）已删除，不再保留为回退。
 
 ### 回调模型
 

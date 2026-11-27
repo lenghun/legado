@@ -76,8 +76,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 |------|------|------------------------------|----------|------|
 | 书源执行 | Legado 规则（声明式） | `ArkBookSourceEngine` + `RuleEngineCore`（纯 ArkTS，不执行脚本） | 无外部依赖 | `common/ArkBookSourceEngine.ets` |
 | HTTP | `@ohos.net.http`（封装） | `BookSourceEngine.fetchUrl` / `HttpHelper` | 低 | `common/BookSourceEngine.ets` |
-| TTS 语音 | `@kit.CoreSpeechKit`（默认系统播放 `playType:1`；可选 `playType:0` 自渲染，默认关闭） | `TTSEngineFactory` + `TTSManager` + `TTSChunker.buildSpeakParams`；自渲染隔离在 `PcmAudioRenderer` / `TtsPcmPlaybackFlow` | 中（改参数与状态机） | `common/TTSEngineFactory.ets` |
-| PCM 自渲染（可选） | `@kit.AudioKit`（`AudioRenderer`） | `PcmAudioRenderer`（仅 PCM 实验路径使用，默认关闭） | 中 | `common/PcmAudioRenderer.ets` |
+| TTS 语音 | `@kit.CoreSpeechKit`（`playType:0` 只合成返回 PCM） + `@kit.AudioKit`（自渲染） | `TTSEngineFactory` + `TTSManager` + `TTSChunker.buildSpeakParams`；自渲染在 `PcmAudioRenderer` / `TtsPcmPlaybackFlow`，无系统播放回退 | 中（改参数与状态机） | `common/TTSEngineFactory.ets` |
 | 音频焦点 | `@ohos.multimedia.audio` | `AudioInterruptHandler`、`AVSessionManager.holdFocus` | 低 | `common/AudioInterruptHandler.ets:37` |
 | 存储 | `@ohos.data.preferences` + `@ohos.file.fs` | `Storage` | 低（统一接口） | `common/Storage.ets:26` |
 | 后台播放 | `backgroundModes: audioPlayback` + 长时任务 | `module.json5` + `AVSessionBg` | 中 | `entry/src/main/module.json5:35` |
@@ -85,7 +84,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | ~~WebView~~ | 已移除（L4, 2026-11-05） | — | — | `docs/adr/ADR-001-rule-engine-arkts.md` |
 | 测试 | `@ohos/hypium`（设备）+ 自建 node runner | `entry/src/ohosTest/ets/`、`tests/node/` | — | `npm run test:node` |
 
-**隔离原则**：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import `ohos.*`（类型除外）。依据：原 `docs/architecture/overview.md` §六（同表迁移），已按当前代码校正（默认 `playType:1`，可选 `playType:0` 自渲染默认关闭）。
+**隔离原则**：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import `ohos.*`（类型除外）。依据：原 `docs/architecture/overview.md` §六（同表迁移），已按当前代码校正（`playType:0` 自渲染，无系统播放回退）。
 
 ---
 
@@ -97,7 +96,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 | 类别 | 上限 | 超限后 |
 |------|-----:|--------|
-| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤600 行** | 拆分；仅 `TTSManager.ets` 766 登记例外 |
+| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤600 行** | 拆分；仅 `TTSManager.ets` 762 登记例外 |
 | 新代码文件默认（Helper/Parser/Types/Logger/ability） | **≤450 行** | 拆分后再交 |
 | 纯函数 Flow（`common/*Flow.ets`） | **≤250 行** | 拆分 |
 | UI 页面（`pages/*.ets`） | **≤800 行** | 拆分 |

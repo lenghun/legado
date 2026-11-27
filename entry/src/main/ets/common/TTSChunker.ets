@@ -45,7 +45,7 @@ export function estimatePcmDurationMs(pcmBytes: number): number {
   return Math.ceil(pcmBytes / PCM_BYTES_PER_MS) + PLAYBACK_SAFETY_MS;
 }
 
-export function buildSpeakParams(speed: number, volume: number, pitch: number, requestId: string, queueMode: number = 0, playType: number = 1): textToSpeech.SpeakParams {
+export function buildSpeakParams(speed: number, volume: number, pitch: number, requestId: string, queueMode: number = 0): textToSpeech.SpeakParams {
   const safeSpeed = Math.max(0.5, Math.min(2.0, speed));
   const extraParam: Record<string, Object> = {
     'queueMode': queueMode,
@@ -55,9 +55,8 @@ export function buildSpeakParams(speed: number, volume: number, pitch: number, r
     'languageContext': 'zh-CN',
     'audioType': 'pcm',
     'soundChannel': 3,
-    // 1 = 系统播放（onComplete type=1 被当成"朗读完成"，stop 时也会提前来）；
-    // 0 = 只合成不播报、返回 PCM 流，播放完成由 App 自己判定（见 PcmAudioRenderer）
-    'playType': playType,
+    // 只合成不播报、返回 PCM 流；播放由 PcmAudioRenderer 负责，完成由 PCM 队列判定
+    'playType': 0,
   };
   const params: textToSpeech.SpeakParams = { requestId: requestId, extraParams: extraParam };
   return params;

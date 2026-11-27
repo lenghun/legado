@@ -6,7 +6,7 @@
  *
  * 契约（与旧内联实现逐行一致，改动必须同步 UT `tests/node/blocks/ttsmanager.ets`）：
  *  - onStart：陈旧 reqId 丢弃 → 撤哑死守护 + 记起算点 → 刷新状态
- *  - onComplete(type=1)：陈旧 reqId 丢弃 → dispatchCallback 决定是否推进
+ *  - onComplete(type=0)：文本已全部合成给完（标记合成完成）；type=1 只记录，不推进
  *  - onStop：陈旧 reqId 丢弃 → replay（重读当前段）/ settle（停稳）
  *  - onError：非 SPEAKING 或未在听 → 忽略；陈旧 reqId → 忽略；否则交给宿主做"重试或放弃"
  */
@@ -27,16 +27,12 @@ export interface TTSListenerHost {
   /** onStart 到达：撤哑死守护 + 重置推进起算点 */
   onStartArrived(): void;
   notifyState(): void;
-  /** 段落真读完：推进（EV 行 + onChunkComplete） */
-  onAdvance(reqId: string): void;
   /** 停稳后重读当前段（replay 路径） */
   stopThenReplay(): void;
   /** STOPPING 窗口收到 onStop → 停稳 */
   settleFromStop(trigger: string): void;
   /** 合成失败：宿主自己做"重试 ≤2 次 / 放弃并暂停"，返回后监听器不再处理 */
   onSynthError(reqId: string, code: number): void;
-  /** 是否走 PCM 自渲染（playType:0）；true 时 onComplete 不再决定推进 */
-  usesPcmPlayback(): boolean;
   /** onData 到 PCM：交给宿主的播放队列 */
   onPcmData(reqId: string, audioData: ArrayBuffer): void;
   /** 合成已全部给完（type=0）。真正的播放完成由宿主在队列耗尽后自行判定 */
@@ -60,21 +56,14 @@ export function createTTSListener(host: TTSListenerHost): textToSpeech.SpeakList
         return;
       }
       if (response.type === 0) {
-        // 合成完成：自渲染模式下这是「文本已全部给完」的信号；播放完成由队列耗尽决定
-        if (host.usesPcmPlayback()) { host.onPcmSynthesisComplete(reqId); }
+        // 合成完成：只表示「文本已全部给完」；播放完成由 PCM 队列耗尽决定
+        host.onPcmSynthesisComplete(reqId);
         return;
       }
       FileLogger.getInstance().logCritical(TAG,
         `onComplete type=1 state=${host.getMachineState()} isListening=${host.getIsListening()} ${host.describeProgress(reqId)}`);
-      if (host.usesPcmPlayback()) {
-        // 自渲染模式：type=1 可能是系统 stop 序列里的"结束"，不代表这段真的读完。
-        // 只把它当作合成侧信号；推进由宿主在「合成完成 + PCM 队列耗尽」时决定。
-        FileLogger.getInstance().logCritical(TAG, `onComplete → synthOnly (pcm mode, no auto-advance)`);
-        return;
-      }
-      const d = dispatchCallback(host.getMachineState(), 'onComplete', host.getIsListening());
-      FileLogger.getInstance().logCritical(TAG, `onComplete → ${d.action} (${d.reason})`);
-      if (d.action === 'advance') { host.onAdvance(reqId); }
+      // type=1 只表示系统侧的「播报结束」（stop 也会提前到），不是这段真的读完；永不据此推进。
+      FileLogger.getInstance().logCritical(TAG, `onComplete → synthOnly (no auto-advance)`);
     },
     onStop: (reqId: string, response: textToSpeech.StopResponse): void => {
       if (reqId !== host.getRequestId()) {
@@ -125,11 +114,9 @@ export class ListenerHost implements TTSListenerHost {
   fDescribe: (reqId: string) => string = (_r: string): string => '';
   fStartArrived: () => void = (): void => {};
   fNotify: () => void = (): void => {};
-  fAdvance: (reqId: string) => void = (_r: string): void => {};
   fReplay: () => void = (): void => {};
   fSettle: (trigger: string) => void = (_t: string): void => {};
   fSynthError: (reqId: string, code: number) => void = (_r: string, _c: number): void => {};
-  fUsesPcm: () => boolean = (): boolean => false;
   fPcmData: (reqId: string, audioData: ArrayBuffer) => void = (_r: string, _d: ArrayBuffer): void => {};
   fPcmSynthDone: (reqId: string) => void = (_r: string): void => {};
 
@@ -141,11 +128,9 @@ export class ListenerHost implements TTSListenerHost {
   describeProgress(reqId: string): string { return this.fDescribe(reqId); }
   onStartArrived(): void { this.fStartArrived(); }
   notifyState(): void { this.fNotify(); }
-  onAdvance(reqId: string): void { this.fAdvance(reqId); }
   stopThenReplay(): void { this.fReplay(); }
   settleFromStop(trigger: string): void { this.fSettle(trigger); }
   onSynthError(reqId: string, code: number): void { this.fSynthError(reqId, code); }
-  usesPcmPlayback(): boolean { return this.fUsesPcm(); }
   onPcmData(reqId: string, audioData: ArrayBuffer): void { this.fPcmData(reqId, audioData); }
   onPcmSynthesisComplete(reqId: string): void { this.fPcmSynthDone(reqId); }
 }

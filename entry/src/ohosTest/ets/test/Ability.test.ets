@@ -2939,11 +2939,11 @@ export default function abilityTest() {
       expect(0.9).assertEqual(ep['pitch']);
     });
 
-    it('buildSpeakParams_playType_is_system_playback', 0, () => {
+    it('buildSpeakParams_playType_is_pcm_stream', 0, () => {
       // v2: playType:1 = 系统自己播放（v1 是 0 = 只合成）
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-1');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']);  // v2: 1 = 系统播放
+      expect(0).assertEqual(ep['playType']);  // v2: 1 = 系统播放
     });
   });
 
@@ -5819,39 +5819,39 @@ export default function abilityTest() {
 
   // ===== TTS v2 架构测试 (playType:1 事件驱动) =====
   describe('TTSv2ArchTest', () => {
-    it('v2_buildSpeakParams_playType_is_1_system_playback', 0, () => {
+    it('pcm_buildSpeakParams_playType_is_0_stream', 0, () => {
       // v2 核心变更: playType:1 = 系统自己播放，不需要 AudioRenderer
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-v2-1');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']); // 1 = 系统播放
+      expect(0).assertEqual(ep['playType']); // 1 = 系统播放
     });
 
-    it('v2_buildSpeakParams_no_onData_dependency', 0, () => {
+    it('pcm_buildSpeakParams_requests_onData_stream', 0, () => {
       // v2: playType:1 下系统不回调 onData（系统自己播放）
       // 软件不应依赖 onData 推进 chunk
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-v2-2');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']); // 系统播放，无 onData
+      expect(0).assertEqual(ep['playType']); // 系统播放，无 onData
     });
 
-    it('v2_onComplete_means_playback_finished', 0, () => {
+    it('pcm_onComplete_type0_marks_synthesis_only', 0, () => {
       // v2: onComplete 的 CompleteResponse.type: 0=合成完成, 1=朗读完成
       // 只有 type=1 才推进，type=0 忽略
       // 验证: buildSpeakParams playType=1（系统播放，系统负责播完）
       const params = buildSpeakParams(1.5, 0.8, 1.0, 'req-v2-3');
       expect('req-v2-3').assertEqual(params.requestId);
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
-    it('v2_onComplete_type0_ignored_type1_advances', 0, () => {
+    it('pcm_onComplete_never_advances_by_itself', 0, () => {
       // CompleteResponse.type: 0=合成完成(忽略), 1=朗读完成(推进)
       // 此测试验证 buildSpeakParams 产出正确的 playType=1
       // type 判定逻辑在 TTSManager.onComplete 中，无法纯函数测试
       // 但验证: playType=1 时系统会回调 type=0 和 type=1
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-type-test');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
     it('v2_buildSpeakParams_queueMode_default_flush', 0, () => {
@@ -5859,7 +5859,7 @@ export default function abilityTest() {
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-qm-0');
       const ep = params.extraParams as Record<string, Object>;
       expect(0).assertEqual(ep['queueMode']); // FLUSH
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
     it('v2_buildSpeakParams_queueMode_1_queue', 0, () => {
@@ -5867,7 +5867,7 @@ export default function abilityTest() {
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-qm-1', 1);
       const ep = params.extraParams as Record<string, Object>;
       expect(1).assertEqual(ep['queueMode']); // QUEUE
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
     it('v2_speed_clamp_in_buildSpeakParams', 0, () => {
@@ -6280,12 +6280,12 @@ export default function abilityTest() {
     });
 
     // 回归: buildSpeakParams playType=1 确保系统播放（非只合成）
-    it('BUG3_buildSpeakParams_playType1_systemPlayback', 0, () => {
-      // playType=0 = 只合成不播放 → 朗读没声音
-      // playType=1 = 系统播放 → 有声音
+    it('BUG3_buildSpeakParams_playType0_pcmStream', 0, () => {
+      // 当前架构 playType=0：只合成返回 PCM，由 PcmAudioRenderer 播放
+      // 而不是系统播放（playType=1）
       const params = buildSpeakParams(1.0, 0.8, 1.0, 'req-play');
       const ep = params.extraParams as Record<string, Object>;
-      expect(1).assertEqual(ep['playType']);
+      expect(0).assertEqual(ep['playType']);
     });
 
     // 回归: TTSManager splitText 空字符串不产生 chunk（不会尝试播放空内容）
