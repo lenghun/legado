@@ -55,13 +55,13 @@ export function createTTSListener(host: TTSListenerHost): textToSpeech.SpeakList
       host.notifyState();
     },
     onComplete: (reqId: string, response: textToSpeech.CompleteResponse): void => {
+      if (reqId !== host.getRequestId()) {
+        FileLogger.getInstance().log(TAG, `onComplete ignored (stale reqId=${reqId} current=${host.getRequestId()})`);
+        return;
+      }
       if (response.type === 0) {
         // 合成完成：自渲染模式下这是「文本已全部给完」的信号；播放完成由队列耗尽决定
         if (host.usesPcmPlayback()) { host.onPcmSynthesisComplete(reqId); }
-        return;
-      }
-      if (reqId !== host.getRequestId()) {
-        FileLogger.getInstance().log(TAG, `onComplete ignored (stale reqId=${reqId} current=${host.getRequestId()})`);
         return;
       }
       FileLogger.getInstance().logCritical(TAG,
@@ -69,7 +69,6 @@ export function createTTSListener(host: TTSListenerHost): textToSpeech.SpeakList
       if (host.usesPcmPlayback()) {
         // 自渲染模式：type=1 可能是系统 stop 序列里的"结束"，不代表这段真的读完。
         // 只把它当作合成侧信号；推进由宿主在「合成完成 + PCM 队列耗尽」时决定。
-        if (response.type === 0) { host.onPcmSynthesisComplete(reqId); }
         FileLogger.getInstance().logCritical(TAG, `onComplete → synthOnly (pcm mode, no auto-advance)`);
         return;
       }

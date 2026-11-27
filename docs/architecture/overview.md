@@ -27,7 +27,7 @@ App 的 7 类关键行为里有 4 类发生在**本进程之外**；跨进程行
 | # | 边界 | 本进程能做什么 / 不能做什么 | 依据 |
 |---|------|----------------------------|------|
 | B1 | **App 主进程**（ArkTS/ArkUI） | 全部业务逻辑、UI、文件与 preferences IO；UIAbility `EntryAbility` + UI 页面 `pages/MainPage` | `entry/src/main/ets/entryability/EntryAbility.ets:11`、`:90` |
-| B2 | **系统 TTS 服务进程**（Core Speech Kit，`playType:1`） | 只发 speak 请求 + 收回调（`onStart/onComplete/onStop/onError`）；**App 内没有真实音频流**，无法读波形、无法感知系统侧静音 | `entry/src/main/ets/common/TTSChunker.ets:58`（`'playType': 1`）、`TTSListenerFactory.ets:52`（`onComplete type=1`） |
+| B2 | **系统 TTS 服务进程**（Core Speech Kit，默认 `playType:1`） | 只发 speak 请求 + 收回调（`onStart/onComplete/onStop/onError`）；默认系统播放时 **App 内没有真实音频流**。另有可选 `playType:0` 自渲染（默认关闭），才有 `onData` PCM | `entry/src/main/ets/common/TTSChunker.ets`（`playType` 注入）、`TTSListenerFactory.ets`（`onComplete` 分派）、`PcmAudioRenderer.ets`（可选自渲染） |
 | B3 | **ArkWeb 渲染进程**（书源 JS 执行内核） | 通过 1×1 隐藏 `Web` + `bridge://` URL 拦截通信；渲染进程被回收/冻结时搜索与抓正文全挂 | `entry/src/main/ets/pages/MainPage.ets:97`、`:104`（`onUrlLoadIntercept`） |
 | B4 | **系统媒体会话服务**（AVSession） | 声明会话、发布 metadata/playbackState、收 5 类控制回调；锁屏/通知栏展示不由 App 控制 | `entry/src/main/ets/common/AVSessionManager.ets:53` |
 | B5 | **后台任务管理**（continuous task） | 申请 `audioPlayback` 长时任务；是否被系统挂起由系统判定 | `entry/src/main/module.json5:35`、`common/AVSessionBg.ets:25` |
@@ -111,9 +111,9 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | 指标 | 值 | 取法（可复跑） |
 |------|----|----------------|
 | 源码文件 | **96** 个 `.ets` | `find entry/src/main/ets -name "*.ets" \| wc -l` |
-| 源码行数 | **14406** 行 | `find entry/src/main/ets -name "*.ets" -exec cat {} + \| wc -l` |
-| 最大文件 | `common/TTSManager.ets` **710** 行（编排层 600 上限已登记豁免，未破 800 硬线） | 见 `line-counts.md` §4 |
-| node UT | **761 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
+| 源码行数 | **14447** 行 | `find entry/src/main/ets -name "*.ets" -exec cat {} + \| wc -l` |
+| 最大文件 | `common/TTSManager.ets` **766** 行（编排层 600 上限已登记豁免，未破 800 硬线） | 见 `line-counts.md` §4 |
+| node UT | **766 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
 | 设备 UT | **857** 个 `it()` / **67** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |
 | 用例 | **176** 项 / 11 模块（M01 22 · M02 30 · M03 32 · M04 10 · M05 13 · M06 10 · M07 10 · M08 10 · M09 22 · M10 5 · M11 12） | `for f in docs/usecases/M*.md; do grep -oE '^## [A-Z][0-9]{2}' $f; done \| wc -l` |
 | 文档 | `find docs -name "*.md" \| wc -l`（随收敛变动，不写死） | 同上命令 |
@@ -126,7 +126,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 
 | 事实 | 旧文档说法 | 代码实测 | 依据 |
 |------|-----------|----------|------|
-| TTS 播放模式 | `playType:0` + AudioRenderer 自播（design/01 ADR-3、analysis/02 §七） | **`playType:1` 系统播放**，`onComplete type=1` = 朗读完成 | `common/TTSChunker.ets:58`、`common/TTSListenerFactory.ets:52` |
+| TTS 播放模式 | `playType:0` + AudioRenderer 自播（design/01 ADR-3、analysis/02 §七） | **默认 `playType:1` 系统播放**；`onComplete type=1` = 播报结束（stop 也会提前到，不等于真读完）。`playType:0` 自渲染代码保留但默认关闭、真机未验 | `common/TTSChunker.ets`（`playType` 注入）、`common/TTSListenerFactory.ets`（`onComplete` 分派）、`TTSManager.ets`（`PCM_SELF_PLAYBACK=false`） |
 | TTS 单次上限 | 10,000 字符（原 design/00 §7） | **8000** 字符（`MAX_CHUNK_LENGTH`） | `common/TTSManager.ets:21` |
 | INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | **实测 0 违例，且已无 `pathNot` 豁免**：页面改经 `CacheService` / `SearchService` / `ReaderPageControls` 访问引擎与缓存（2026-11-25 收敛，原 6 个直连文件已清零） | `npx dependency-cruiser …` → `✔ no dependency violations found (96 modules)`；`.dependency-cruiser.cjs` 无 `pathNot` |
 

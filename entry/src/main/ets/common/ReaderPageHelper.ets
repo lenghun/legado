@@ -56,7 +56,9 @@ export function estimateAdvance(text: string): number {
     if (code >= 0x2E80 && code <= 0x9FFF) { units += 1; }        // CJK 表意/假名/谚文
     else if (code >= 0xFF00 && code <= 0xFF60) { units += 1; }   // 全角 ASCII/标点
     else if (code >= 0x3000 && code <= 0x303F) { units += 1; }   // CJK 标点（。、，等）
-    else if (code >= 0x2000 && code <= 0x206F) { units += 0.6; } // 常用标点（破折号/引号/省略号）
+    else if (code >= 0x2018 && code <= 0x201D) { units += 1; }     // 中文弯引号在正文里按全角
+    else if (code === 0x2014 || code === 0x2026) { units += 1; }   // 破折号/省略号（中文排版全角）
+    else if (code >= 0x2000 && code <= 0x206F) { units += 0.6; }   // 其余常用标点
     else if (code === 0x20) { units += 0.5; }                    // 空格
     else if (code < 0x80) { units += 0.52; }                     // 半角字母/数字/符号
     else { units += 1; }                                         // 其它按全角兜底（保守）

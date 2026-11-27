@@ -7,13 +7,20 @@
 
 ## 方案
 
-- `buildSpeakParams` 支持 `playType` 参数：`0=只合成返回 PCM`、`1=系统播放`（旧路径保留回退）。
+> **默认状态（自检后修正）**：`PCM_SELF_PLAYBACK = false`，即默认仍是系统播放；PCM 自渲染仅作可选实验路径。
+> 原因：它尚未拿到真机连续播放/打断恢复证据，且仓库历史文档记载 v1 自播曾因断续被 v2 系统播放替代。
+
+- `buildSpeakParams` 支持 `playType` 参数：`0=只合成返回 PCM`、`1=系统播放`（默认）。
 - `PcmPlaybackBuffer`（`TtsPcmPlaybackFlow.ets`）记录 PCM 队列：只有 **合成完成 + 队列被 renderer 取空**
   才算这段真正播完（`checkFinished()`）。 playedMs 按真实交给 renderer 的字节数算。
 - `PcmAudioRenderer` 用 `AudioRenderer` 播放 `onData` 的 PCM；收尾用 `drain()` 避免削尾音。
-- `TTSListenerFactory`：PCM 模式下 `onComplete(type=1)` **不再推进**；`type=0` 只标记「合成给完」。
+- `TTSListenerFactory`：PCM 模式下 `onComplete(type=1)` **不再推进**；`type=0` 只标记「合成给完」；
+  所有 type 分支先过陈旧 reqId 闸门（含旧段 type=0 不得误标新段）。
 - `TTSManager`：每段一个 `PcmAudioRenderer`，完成回调要求 reqId 仍是当前段才 `onChunkComplete()`；
-  打断/换段/clear/shutdown 同时停 renderer；renderer 起不来时回退系统播放。
+  打断/换段/clear/shutdown 同时停 renderer；renderer 起不来时显式 `requestStopThen` 重读，回退系统播放。
+- `PcmAudioRenderer` 生命周期（自检复审后补）：`writeData` 回调内只写数据，完成通知/drain/下一段 speak
+  延后到回调外；create 期间被 stop 会 release 不 start；start 失败 release；stop 后 writer 补零。
+  由 `tests/node/pcmrenderer.test.mjs` 用可注入 fake renderer 覆盖。
 
 ## 离线证据
 
@@ -23,7 +30,7 @@
   - `pcm_onCompleteType1DoesNotAdvance`（stop 语义不再推进）
   - `pcm_onCompleteType0MarksSynthesisComplete` / `pcm_onDataForwardedOnlyForCurrentRequest` /
     `pcm_legacyModeStillAdvancesOnComplete`（回退路径不受影响）
-- 全套 node UT：**761 PASS / 0 FAIL**
+- 全套 node UT：**766 PASS / 0 FAIL**
 - `build.ps1 -Mode hap`：编译签名通过（含 typeCheck）
 - `bash scripts/ci.sh`：ALL GREEN；depcruise 96 modules / 250 deps / 0 违例
 

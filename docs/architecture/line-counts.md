@@ -40,8 +40,8 @@
 | `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 62 ✅ |
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
-| `common/TTSManager.ets` | TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出 | 600 | 762 ⚠️ |
-| `common/PcmAudioRenderer.ets` | PCM 自渲染（onData→AudioRenderer，drain 收尾） | 450 | 103 ✅ |
+| `common/TTSManager.ets` | TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出 | 600 | 766 ⚠️ |
+| `common/PcmAudioRenderer.ets` | PCM 自渲染（onData→AudioRenderer，drain 收尾） | 450 | 139 ✅ |
 | `common/TtsPcmPlaybackFlow.ets` | PCM 队列与完成判定（纯函数） | 250 | 84 ✅ |
 | `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 600 | 577 ✅ |
 | `common/SwitchSourceFlow.ets` | 换源：选项构建 / 任务记录变换 / 回放计划 / 面板排序与章节定位（纯函数） | 250 | 226 ✅ |
@@ -61,7 +61,7 @@
 | `common/CacheService.ets` | 页面访问章节缓存的唯一门面（INV-01） | 450 | 47 ✅ |
 | `common/SearchService.ets` | 页面发起书源搜索的唯一门面（INV-01） | 450 | 13 ✅ |
 | `common/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）幂等处理 | 450 | 182 ✅ |
-| `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页 / 前进宽度估算） | 450 | 176 ✅ |
+| `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页 / 前进宽度估算） | 450 | 178 ✅ |
 | `common/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 450 | 157 ✅ |
 | `common/LogExporter.ets` | 日志导出（纯函数拼接） | 450 | 92 ✅ |
 | `common/TTSStateMachineFlow.ets` | 三态机决策纯函数（dispatchCallback / shouldEnterStopping） | 250 | 181 ✅ |
@@ -105,7 +105,7 @@
 | `common/MemorySlimmer.ets` | 内存预警处置：清 ContentCache/章节缓存/预读队列 | 450 | 56 ✅ |
 | `common/RuleEngineCore.ets` | 规则执行门面：JSONPath/模板/正则链/URL（DOM 与选择器已外提） | 450 | 431 ✅ |
 | `common/TTSProgressFlow.ets` | TTS 进度与预算纯函数（可离线单测） | 250 | 62 ✅ |
-| `common/TTSListenerFactory.ets` | TTS 回调监听器装配（reqId 闸门 + 分派 + PCM 转发） | 450 | 152 ✅ |
+| `common/TTSListenerFactory.ets` | TTS 回调监听器装配（reqId 闸门 + 分派 + PCM 转发） | 450 | 151 ✅ |
 | `common/SwitchPanelFlow.ets` | 换源面板行可见性策略（纯函数） | 250 | 55 ✅ |
 | `common/SwitchPanelBatch.ets` | 换源面板逐源回调的攒批缓冲与按 url 写回 | 450 | 56 ✅ |
 | `pages/components/SourceHelpDialog.ets` | 书源帮助弹窗 | 300 | 103 ✅ |
@@ -123,7 +123,7 @@
 | `common/TTSPreloadBuffer.ets` | 下一页预加载缓冲与 token 校验 | 450 | 40 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：96 个 `.ets` / 14406 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：96 个 `.ets` / 14447 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 
@@ -175,7 +175,7 @@ LC_ALL=C.UTF-8 bash scripts/consistency-check.sh     # [1/3] 段：本表 vs 实
 
 > 用列表而非表格：校验器会把「首列以 .ets 结尾的表格行」一律当成行数表数据行来对账，登记表混进去会污染解析结果。
 
-- `common/TTSManager.ets`（762 行）——超编排层 600 上限，未破 800 硬线；watchdog/预读/引擎工厂已拆出，剩余引擎回调与后台绑定编排保持单点。
+- `common/TTSManager.ets`（766 行）——超编排层 600 上限，未破 800 硬线；watchdog/预读/引擎工厂已拆出，剩余引擎回调与后台绑定编排保持单点。
 
 > 已移出登记：`common/BookSourceEngine.ets`（L4 后 55 行门面，不再超限）；`BridgeProtocol`（已删除）；
 > `common/SwitchSourceManager.ets`（2026-11-26 拆出 `SwitchSourceFlow` / `SwitchRefreshFlow` 后 577 行，落回 600 以内）。

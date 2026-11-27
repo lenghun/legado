@@ -5,49 +5,81 @@ import { PcmPlaybackBuffer, pcmBytesPerMs, playedMs } from './TtsPcmPlaybackFlow
 const TAG = 'PcmAudioRenderer';
 const DOMAIN = 0x9902;
 
+/** 可注入的音频端口：UT 用 fake renderer 覆盖生命周期，避免依赖设备音频服务 */
+export interface PcmRendererLike {
+  on(event: string, callback: (data: ArrayBuffer) => void): void;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  release(): Promise<void>;
+  drain(): Promise<void>;
+}
+
+export type PcmRendererFactory = () => Promise<PcmRendererLike>;
+
+async function createSystemRenderer(): Promise<PcmRendererLike> {
+  const r = await audio.createAudioRenderer({
+    streamInfo: {
+      samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_16000,
+      channels: audio.AudioChannel.CHANNEL_1,
+      sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE,
+      encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW,
+    },
+    rendererInfo: { usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK, rendererFlags: 0 },
+  });
+  return r as PcmRendererLike;
+}
+
 /**
  * 用 AudioRenderer 播放 onData 送来的 PCM。
  * 「合成完成」和「播放完成」在这里被分开：只有队列被取空且合成完成，才回调 onPlaybackFinished。
  */
 export class PcmAudioRenderer {
-  private renderer: audio.AudioRenderer | null = null;
+  private renderer: PcmRendererLike | null = null;
   private buffer: PcmPlaybackBuffer = new PcmPlaybackBuffer();
   private bytesPerMs: number;
   private finishedNotified: boolean = false;
   private stopped: boolean = false;
   private onFinished: () => void;
+  private factory: PcmRendererFactory;
 
-  constructor(sampleRate: number, channels: number, bytesPerSample: number, onFinished: () => void) {
+  constructor(sampleRate: number, channels: number, bytesPerSample: number, onFinished: () => void,
+    factory: PcmRendererFactory = createSystemRenderer) {
     this.bytesPerMs = pcmBytesPerMs(sampleRate, channels, bytesPerSample);
     this.onFinished = onFinished;
+    this.factory = factory;
   }
 
   async start(): Promise<void> {
-    if (this.renderer) return;
-    const r = await audio.createAudioRenderer({
-      streamInfo: {
-        samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_16000,
-        channels: audio.AudioChannel.CHANNEL_1,
-        sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE,
-        encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW,
-      },
-      rendererInfo: { usage: audio.StreamUsage.STREAM_USAGE_AUDIOBOOK, rendererFlags: 0 },
-    });
+    if (this.renderer || this.stopped) return;
+    const r = await this.factory();
+    // createAudioRenderer 期间可能被 stop（翻页/暂停）：恢复后必须立刻释放，不能留下野流
+    if (this.stopped) {
+      await r.release();
+      return;
+    }
     this.renderer = r;
     r.on('writeData', (data: ArrayBuffer): void => {
-      if (this.stopped) return;
+      if (this.stopped) {
+        new Uint8Array(data).fill(0);
+        return;
+      }
       const out = this.buffer.take(data.byteLength);
       if (out.length > 0) {
         new Uint8Array(data).set(out);
-        // 剩余部分必须补零，否则上一段尾部会被当成这一段的尾巴继续播
         if (out.length < data.byteLength) { new Uint8Array(data).fill(0, out.length); }
       } else {
         new Uint8Array(data).fill(0);
       }
-      // 没数据可给时也要检查：可能是最后一块已被取走后的收尾回调
-      this.maybeFinish();
+      this.scheduleFinish();
     });
-    await r.start();
+    try {
+      await r.start();
+    } catch (e) {
+      // start 失败也必须 release，否则 renderer 资源泄漏
+      this.renderer = null;
+      await r.release().catch((): void => {});
+      throw new Error(String(e));
+    }
   }
 
   push(data: ArrayBuffer): void {
@@ -57,16 +89,20 @@ export class PcmAudioRenderer {
 
   markSynthesisComplete(): void {
     this.buffer.markSynthesisComplete();
-    this.maybeFinish();
+    this.scheduleFinish();
   }
 
-  private maybeFinish(): void {
+  /** writeData 回调只许写数据：drain/下一段 speak/notifyState 一律挪到回调外执行 */
+  private scheduleFinish(): void {
     if (this.finishedNotified || this.stopped) return;
     if (!this.buffer.checkFinished()) return;
-    this.finishedNotified = true;
-    // 收尾必须 drain：数据已交给 renderer 不代表硬件已经播完，直接 stop 会削掉最后一段尾音
-    this.drainInternal();
-    this.onFinished();
+    setTimeout((): void => {
+      if (this.finishedNotified || this.stopped) return;
+      this.finishedNotified = true;
+      // 数据交给 renderer 不代表硬件播完；收尾必须 drain，直接 stop 会削掉尾音
+      this.drainInternal();
+      this.onFinished();
+    }, 0);
   }
 
   private drainInternal(): void {

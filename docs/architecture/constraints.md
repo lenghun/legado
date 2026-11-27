@@ -76,10 +76,11 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 ---
 
-## 七、TTS 回调约束（**2026-11-03 按代码校正**：`playType:1` 系统播放）
+## 七、TTS 回调约束（2026-11-27：默认 `playType:1` 系统播放；`playType:0` 自渲染为可选实验路径，默认关闭）
 
-> 旧版本此处写的是 `playType:0` 仅合成 + AudioRenderer 自播，**已作废**。当前代码：`common/TTSChunker.ets:58`（`'playType': 1`）、`common/TTSListenerFactory.ets:52`（`response.type === 0` 视为合成完成并忽略，其余按朗读完成推进）。
-> 含义变了：**App 内没有真实音频流**，播放发生在系统 TTS 服务进程；`onComplete` 是**朗读完成**而不是「合成完成」。
+> 默认路径：系统播放（`buildSpeakParams(..., playType=1)`）。`onComplete(type=0)` 视为合成完成并忽略，`type=1` 按状态机推进。
+> 注意：`type=1` 只表示「播报结束」，`stop()` 时也可能先 `onComplete` 后 `onStop`，**不等于这段真的读完**——这是当前系统播放路径的已知风险。
+> 可选路径：`playType:0` + `onData` → `PcmAudioRenderer` 自渲染（`PCM_SELF_PLAYBACK` 开关，默认 false），播放完成由 PCM 队列判定；该路径真机连续播放/打断恢复**尚未验证**，不得当作现行默认架构。
 
 ### 回调模型
 

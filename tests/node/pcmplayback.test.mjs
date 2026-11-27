@@ -96,6 +96,17 @@ describe('PcmListenerContractTest', () => {
     expect(synthDone).assertEqual(1);
   });
 
+  it('pcm_staleOnCompleteType0DoesNotMarkSynthesisComplete', 0, () => {
+    const h = pcmHost();
+    let synthDone = 0;
+    h.fPcmSynthDone = () => { synthDone++; };
+    const l = createTTSListener(h);
+    l.onComplete('stale', { type: 0 }); // 旧段的"合成给完"不得作用到当前段
+    expect(synthDone).assertEqual(0);
+    l.onComplete('r1', { type: 0 });
+    expect(synthDone).assertEqual(1);
+  });
+
   it('pcm_onDataForwardedOnlyForCurrentRequest', 0, () => {
     const h = pcmHost();
     const got = [];

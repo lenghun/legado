@@ -36,8 +36,9 @@ const MAX_ERROR_RETRY = 2;
  */
 const BG_PROACTIVE_REBUILD = false;
 /** true = 自渲染（playType:0 + onData → AudioRenderer），播放完成由 PCM 队列判定；
- *  false = 旧的系统播放路径（保留作回退；onComplete 在 stop 时会提前到，可能吞字）。 */
-const PCM_SELF_PLAYBACK = true;
+ *  false = 系统播放（当前默认）。自渲染尚未拿到真机连续播放/打断恢复证据，先默认关闭，
+ *  仅作可回退的实验路径；开启前必须复核 constraints.md 对 v1 自播断续的历史结论。 */
+const PCM_SELF_PLAYBACK = false;
  // 单段合成失败重试上限（错误≠读完）
 
 /**
@@ -325,6 +326,7 @@ const PCM_SELF_PLAYBACK = true;
       this.engine.speak(this.chunks[this.targetChunk], params);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'engine.speak failed: %s', String(e));
+      this.stopPcmPlayer();
       this.isListening = false; this.machine.markIdle(); this.notifyState();
     }
     FileLogger.getInstance().log(TAG, `[doSpeak] targetChunk=${this.targetChunk}/${this.chunks.length} reqId=${this.requestId}`);
@@ -354,6 +356,8 @@ const PCM_SELF_PLAYBACK = true;
       FileLogger.getInstance().logCritical(TAG, `[pcm] renderer start FAILED: ${String(e)} → fallback system playback`);
       this.pcmPlayer = null;
       this.usePcmPlayback = false;
+      // playType:0 已下发时系统不会播；必须显式重读一次（走 playType:1），否则本段静默到看门狗
+      this.requestStopThen((): void => { this.speakTargetChunk(); }, 'pcmFallback');
     });
   }
 

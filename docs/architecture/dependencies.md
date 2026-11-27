@@ -61,9 +61,9 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | INV-01 | UI 层（`pages/`）不得直接 import 引擎实现（`BookSourceEngine`/`HttpHelper`/`ContentCache`/`SourceParser`），必须走中间层 | error，pre-commit 拦截 | depcruiser `pages-not-import-engines`（无 `pathNot`） | 0 违例（2026-11-25 收敛：原 6 个直连文件改经 CacheService / ReaderPageControls / SearchService） |
 | INV-02 | 模块依赖图无环 | warn | depcruiser `no-circular` | 0 环（同上实测输出） |
 | INV-03 | `BookSourceEngine` 是唯一探测/搜索管线入口，禁止为同一职责开第二条管线（历史教训：`probeAssoc` 重复管线） | code review + grep | 人工 + 计划文件「不可违反约束区」 | 遵守 |
-| INV-04 | 换源白名单制：搜索超时/异常/探测失败一律**保留**源条目；唯一移除路径 = `judgeRefreshSearch` 判定 `miss` | UT 红 | `Ability.test.ets` 换源白名单用例（设备 UT） | 遵守 |
+| INV-04 | 换源白名单制：只有「搜索严格命中（`judgeRefreshSearch`）且探测可用（`isProbeUsable`：章节数 ≥0、末章非空）」才保留；搜索 miss、探测失败/超时/空末章统一走 miss 出口；`isCurrent` 的源永不移除（`removeSourceOption`） | UT 红 | `judgeRefreshSearch` / `refreshAllSources_hitProbeFail_removed` / `removeSourceOption` 用例 | 遵守 |
 | INV-05 | TTS 状态机（`TTSManager`/`TTSStateMachineFlow`）内部状态流转只许在 `requestStopThen` 统一入口驱动 | code review | 委托铁律禁碰区 | 遵守 |
-| INV-06 | 版本号三处同步：`AppScope/app.json5` + `StyleSpec.ets` + `Ability.test.ets` 断言 | 编译/UT 失败 | `scripts/lint-check.py` 的 `check_version_consistency()` + `scripts/doc-consistency-check.py` [2/3] | 2.3.15 / 1002125 一致 |
+| INV-06 | 版本号三处同步：`AppScope/app.json5` + `StyleSpec.ets` + `Ability.test.ets` 断言 | 编译/UT 失败 | `scripts/lint-check.py` 的 `check_version_consistency()` + `scripts/doc-consistency-check.py` [2/3] | 2.3.20 / 1002129 一致 |
 | INV-07 | 匹配双规：搜书模糊、换源严格（`isStrictNameMatch` trim 全等） | UT 红 | `judgeRefreshSearch` 用例 | 遵守 |
 
 **违例处理**：error 级不许绕过（禁止 `--no-verify` 提交违例代码）；确需豁免必须在 `.dependency-cruiser.cjs` 里注释原因，并同步更新本表 §2 的豁免清单。
@@ -76,7 +76,8 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 |------|------|------------------------------|----------|------|
 | 书源执行 | Legado 规则（声明式） | `ArkBookSourceEngine` + `RuleEngineCore`（纯 ArkTS，不执行脚本） | 无外部依赖 | `common/ArkBookSourceEngine.ets` |
 | HTTP | `@ohos.net.http`（封装） | `BookSourceEngine.fetchUrl` / `HttpHelper` | 低 | `common/BookSourceEngine.ets` |
-| TTS 语音 | `@kit.CoreSpeechKit`（系统播放 `playType:1`） | `TTSEngineFactory` + `TTSManager` + `TTSChunker.buildSpeakParams` | 中（改参数与状态机） | `common/TTSEngineFactory.ets` |
+| TTS 语音 | `@kit.CoreSpeechKit`（默认系统播放 `playType:1`；可选 `playType:0` 自渲染，默认关闭） | `TTSEngineFactory` + `TTSManager` + `TTSChunker.buildSpeakParams`；自渲染隔离在 `PcmAudioRenderer` / `TtsPcmPlaybackFlow` | 中（改参数与状态机） | `common/TTSEngineFactory.ets` |
+| PCM 自渲染（可选） | `@kit.AudioKit`（`AudioRenderer`） | `PcmAudioRenderer`（仅 PCM 实验路径使用，默认关闭） | 中 | `common/PcmAudioRenderer.ets` |
 | 音频焦点 | `@ohos.multimedia.audio` | `AudioInterruptHandler`、`AVSessionManager.holdFocus` | 低 | `common/AudioInterruptHandler.ets:37` |
 | 存储 | `@ohos.data.preferences` + `@ohos.file.fs` | `Storage` | 低（统一接口） | `common/Storage.ets:26` |
 | 后台播放 | `backgroundModes: audioPlayback` + 长时任务 | `module.json5` + `AVSessionBg` | 中 | `entry/src/main/module.json5:35` |
@@ -84,7 +85,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | ~~WebView~~ | 已移除（L4, 2026-11-05） | — | — | `docs/adr/ADR-001-rule-engine-arkts.md` |
 | 测试 | `@ohos/hypium`（设备）+ 自建 node runner | `entry/src/ohosTest/ets/`、`tests/node/` | — | `npm run test:node` |
 
-**隔离原则**：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import `ohos.*`（类型除外）。依据：原 `docs/architecture/overview.md` §六（同表迁移），已按当前代码校正（`playType:1`）。
+**隔离原则**：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import `ohos.*`（类型除外）。依据：原 `docs/architecture/overview.md` §六（同表迁移），已按当前代码校正（默认 `playType:1`，可选 `playType:0` 自渲染默认关闭）。
 
 ---
 
@@ -96,7 +97,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 | 类别 | 上限 | 超限后 |
 |------|-----:|--------|
-| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤600 行** | 拆分；仅 `TTSManager.ets` 710 登记例外 |
+| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤600 行** | 拆分；仅 `TTSManager.ets` 766 登记例外 |
 | 新代码文件默认（Helper/Parser/Types/Logger/ability） | **≤450 行** | 拆分后再交 |
 | 纯函数 Flow（`common/*Flow.ets`） | **≤250 行** | 拆分 |
 | UI 页面（`pages/*.ets`） | **≤800 行** | 拆分 |

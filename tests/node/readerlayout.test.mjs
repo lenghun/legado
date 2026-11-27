@@ -18,6 +18,9 @@ describe('ReaderLayoutAdvanceTest', () => {
     expect(estimateAdvance('汉字')).assertEqual(2);
     expect(estimateAdvance('ab')).assertEqual(1.04);
     expect(estimateAdvance('，')).assertEqual(1);
+    expect(estimateAdvance('“')).assertEqual(1);
+    expect(estimateAdvance('—')).assertEqual(1);
+    expect(estimateAdvance('…')).assertEqual(1);
     expect(estimateAdvance(' ')).assertEqual(0.5);
   });
 
@@ -44,14 +47,22 @@ describe('ReaderLayoutAdvanceTest', () => {
   });
 
   it('advance_estimatedLinesNeverExceedPageBudget', 0, () => {
-    // 每一页（除最后一页）按估算行数都应接近 linesPerPage，而不是只装了一半
+    // 每一页按「估算行数」都不能超页预算；不能拿 split('\n') 的段落数冒充行数
     const paras = ['a'.repeat(300), '汉'.repeat(120), 'b'.repeat(80) + '汉'.repeat(40)];
     const r = paginate(paras, CPL, LPP, 0, estimateAdvance);
     expect(r.content.length > 1).assertTrue();
-    for (let i = 0; i < r.content.length - 1; i++) {
-      const lines = r.content[i].split('\n').filter((s) => s.length > 0).length;
+    let sawFullPage = false;
+    for (let i = 0; i < r.content.length; i++) {
+      const entries = r.content[i].split('\n').filter((s) => s.length > 0);
+      let lines = 0;
+      for (const entry of entries) {
+        const adv = estimateAdvance(entry);
+        lines += adv <= CPL ? 1 : Math.ceil(adv / CPL);
+      }
       expect(lines <= LPP).assertTrue();
+      if (lines === LPP) sawFullPage = true;
     }
+    expect(sawFullPage).assertTrue();
   });
 
   it('advance_defaultBehaviorUnchangedWithoutMeasurer', 0, () => {
