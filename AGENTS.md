@@ -77,6 +77,15 @@ export PATH="/e/soft/DevEco Studio/jbr/bin:$PATH"
 - 用 `--no-verify` 绕过门禁
 - 新增模块实现手册（属于代码图谱的职责，见 ADR-002）
 
+## 8. 验收报告口径（用户拍板 2026-11-27，别再让 TA 重复）
+
+给用户看的验收/回归报告必须：**说人话**（不写提交号堆砌、不堆术语）、**从用户用例出发**
+（搜书 → 开书 → 换源 → 听书这条使用旅程逐站标注已验/未验）、**可视化**
+（`html_preview` + `html_render` 出 HTML，前后对比用条形图，时间线标失败原因）、
+**写清使用流程与效果变化**（行为有没有变、哪里变快/变稳/没变，不写无法验证的性能形容词）。
+每份必须含：证据路径（任务单/日志/截图）、**未做清单**（不拿脚本驱动冒充人眼验收）、可复现命令。
+通用做法与模板见 hermes-skills 的 `software-development/user-journey-acceptance-report`。
+
 <!-- gitnexus:start -->
 ## 代码图谱（GitNexus）
 
