@@ -28,7 +28,7 @@
 | `pages/MainPage.ets` | 入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序 | 800 | 102 ✅ |
 | `pages/ReaderPage.ets` | 阅读页：阅读 + TTS 控制 + 翻页 + 换源面板 + 异步章节加载 | 800 | 701 ✅ |
 | `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 800 | 360 ✅ |
-| `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关 | 800 | 266 ✅ |
+| `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关（操作区等宽按钮） | 800 | 278 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 800 | 169 ✅ |
 | `pages/ChapterListPage.ets` | 目录页：薄查看器（router.back + onPageShow） | 800 | 107 ✅ |
 | `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 800 | 277 ✅ |
@@ -59,7 +59,7 @@
 | `common/CacheService.ets` | 页面访问章节缓存的唯一门面（INV-01） | 450 | 47 ✅ |
 | `common/SearchService.ets` | 页面发起书源搜索的唯一门面（INV-01） | 450 | 13 ✅ |
 | `common/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）幂等处理 | 450 | 182 ✅ |
-| `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页） | 450 | 154 ✅ |
+| `common/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 朗读页 / 前进宽度估算） | 450 | 176 ✅ |
 | `common/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 450 | 157 ✅ |
 | `common/LogExporter.ets` | 日志导出（纯函数拼接） | 450 | 92 ✅ |
 | `common/TTSStateMachineFlow.ets` | 三态机决策纯函数（dispatchCallback / shouldEnterStopping） | 250 | 181 ✅ |
@@ -67,7 +67,7 @@
 | `common/MaintenanceFlow.ets` | 存储卫生判定（prefs 死键 / 书架源裁剪 / 日志轮转） | 250 | 89 ✅ |
 | `common/CacheTrimFlow.ets` | 缓存上限裁剪判定（保留最近写入） | 250 | 55 ✅ |
 | `common/MemWatermark.ets` | 内存水位判定（纯函数） | 450 | 82 ✅ |
-| `common/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart） | 450 | 62 ✅ |
+| `common/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart + 可选宽度测量） | 450 | 82 ✅ |
 | `common/TTSChunker.ets` | 分块 + speak 参数构建 + PCM 时长估算 | 450 | 62 ✅ |
 | `common/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 450 | 119 ✅ |
 | `common/SearchResultStore.ets` | 搜索历史与结果缓存（1 天 TTL / ≤5 词） | 450 | 263 ✅ |
@@ -121,7 +121,7 @@
 | `common/TTSPreloadBuffer.ets` | 下一页预加载缓冲与 token 校验 | 450 | 40 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：94 个 `.ets` / 14082 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：94 个 `.ets` / 14136 行（`find entry/src/main/ets -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 

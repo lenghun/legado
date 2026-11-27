@@ -36,10 +36,32 @@ export interface PageState {
 
 export function buildPages(state: PageState, paragraphs: string[], charsPerLine: number,
   linesPerPage: number, indentChars: number): void {
-  const result = paginate(paragraphs, charsPerLine, linesPerPage, indentChars);
+  const result = paginate(paragraphs, charsPerLine, linesPerPage, indentChars, estimateAdvance);
   state.pageContent = result.content;
   state.pageParaStart = result.paraStart;
   state.totalPages = state.pageContent.length;
+}
+
+/**
+ * 排版前进宽度估算（以全角字宽 = 1.0 为单位）。
+ * 为什么不再用「字符数 = 行宽」：中文全角字宽 ≈ fontSize，但 ASCII 字母/数字/半角标点
+ * 实际只有约一半宽。旧算法把它们也按全角算，等于高估了每行所需行数，
+ * 于是「小字号 + 大量英文/数字/标点」的书每页都填不满，底部空出约 1/4。
+ * 这里按字符类别给出保守（偏宽）的估计：宁可少排一行，也不能把行撑破。
+ */
+export function estimateAdvance(text: string): number {
+  let units = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code >= 0x2E80 && code <= 0x9FFF) { units += 1; }        // CJK 表意/假名/谚文
+    else if (code >= 0xFF00 && code <= 0xFF60) { units += 1; }   // 全角 ASCII/标点
+    else if (code >= 0x3000 && code <= 0x303F) { units += 1; }   // CJK 标点（。、，等）
+    else if (code >= 0x2000 && code <= 0x206F) { units += 0.6; } // 常用标点（破折号/引号/省略号）
+    else if (code === 0x20) { units += 0.5; }                    // 空格
+    else if (code < 0x80) { units += 0.52; }                     // 半角字母/数字/符号
+    else { units += 1; }                                         // 其它按全角兜底（保守）
+  }
+  return units;
 }
 
 export function updatePageParas(pageContent: string[], currentPage: number,

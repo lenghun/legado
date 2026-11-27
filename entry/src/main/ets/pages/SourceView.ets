@@ -117,26 +117,37 @@ export struct SourceView {
       }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
 
       if (this.showMoreActions && !this.batchMode) {
-        Flex({ wrap: FlexWrap.Wrap }) {
-          Button('网络导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
-            .onClick(() => { this.showMoreActions = false; this.networkImportUrl = ''; this.showImportInput = true; })
-          Button('文件导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
-            .onClick(() => { this.showMoreActions = false; this.startFileImport(); })
-          Button('二维码导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
-            .onClick(() => { this.showMoreActions = false; this.startScanQRCode(); })
-          Button('检测清除', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
-            .onClick(() => { this.showMoreActions = false; this.doCheckClean(); })
-          Button('批量编辑', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
-            .onClick(() => { this.showMoreActions = false; this.batchMode = true; this.selectedUrls = []; })
-          Button('帮助', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).margin(4)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_hint')).borderRadius(BTN_UNIFORM_RADIUS)
-            .onClick(() => { this.showMoreActions = false; this.helpDialog.open(); })
-        }.width('100%').padding({ left: 4, right: 4, bottom: 4 })
+        // 操作区：三行两列等宽按钮（layoutWeight 均分），8pt 间距、统一 44vp 触控高度与 14 字号。
+        // 不再用「宽度不一 + margin(4)」的 Flex 换行，避免按钮长短不一、换行错位。
+        // 主操作只有一个（网络导入用 accent），其余保持同一视觉层级。
+        Column({ space: 8 }) {
+          Row({ space: 8 }) {
+            Button('网络导入', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
+              .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .onClick(() => { this.showMoreActions = false; this.networkImportUrl = ''; this.showImportInput = true; })
+            Button('文件导入', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
+              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .onClick(() => { this.showMoreActions = false; this.startFileImport(); })
+          }.width('100%')
+          Row({ space: 8 }) {
+            Button('二维码导入', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
+              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .onClick(() => { this.showMoreActions = false; this.startScanQRCode(); })
+            Button('批量编辑', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
+              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .onClick(() => { this.showMoreActions = false; this.batchMode = true; this.selectedUrls = []; })
+          }.width('100%')
+          Row({ space: 8 }) {
+            Button('检测清除', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
+              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .onClick(() => { this.showMoreActions = false; this.doCheckClean(); })
+            Button('帮助', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
+              .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_hint')).borderRadius(BTN_UNIFORM_RADIUS)
+              .onClick(() => { this.showMoreActions = false; this.helpDialog.open(); })
+          }.width('100%')
+        }
+        .width('100%')
+        .padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 8 })
       }
 
       if (this.showImportInput) {
@@ -177,19 +188,20 @@ export struct SourceView {
       }
 
       if (this.batchMode) {
-        Row({ space: TOP_BAR_PADDING_H }) {
-          Text(`已选 ${this.selectedUrls.length} 项`).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).layoutWeight(1)
-          Button('全选', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
+        // 批量操作栏：三个动作等宽（layoutWeight），字号从 10 提到 13，间距统一 8
+        Row({ space: 8 }) {
+          Text(`已选 ${this.selectedUrls.length} 项`).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).layoutWeight(1.4)
+          Button('全选', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(13).layoutWeight(1)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { const all: string[] = []; for (const s of this.filteredSources) { all.push(s.url); } this.selectedUrls = all; })
-          Button('删除', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
+          Button('删除', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(13).layoutWeight(1)
             .backgroundColor($r('app.color.danger_red')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { if (this.selectedUrls.length === 0) return; const count = this.selectedUrls.length;
               showAlert('批量删除', `确定删除选中的 ${count} 个书源？`, '删除', () => {
                 for (const url of this.selectedUrls) { this.srcMgr.removeSource(url); BookshelfManager.getInstance().removeSourceFromBooks(url); }
                 this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); this.batchMode = false; this.selectedUrls = [];
               }, '取消', true); })
-          Button('完成', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(TAG_SMALL_FONT_SIZE)
+          Button('完成', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(13).layoutWeight(1)
             .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.batchMode = false; this.selectedUrls = []; })
         }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
