@@ -1,15 +1,10 @@
+import { ReaderContentController, ReaderContentHost, ReaderParams, ReaderContentUi } from '../common/ReaderContentController';
 import { router, window } from '@kit.ArkUI';
-import { ChapterItem } from '@audiobook/source-core';
 import { TTSManager, TTSState } from '@audiobook/playback-tts';
 import { BookshelfManager } from '../common/BookshelfManager';
-import { sanitizeChapterHtml } from '@audiobook/source-core';
-import { emptyContentHint } from '@audiobook/source-core';
-import { validateChapterText, isExternalLinkOnly } from '@audiobook/source-core';
-import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '@audiobook/reader-core';
 import { SleepTimerHelper } from '@audiobook/playback-tts';
 import { startPlaybackHeartbeat, stopPlaybackHeartbeat } from '../common/CrashForensics';
 import { AVSessionManager } from '@audiobook/playback-tts';
-import { LocalBookManager } from '../common/LocalBookManager';
 import { SourceOption } from '../common/SwitchSourceManager';
 import { ReaderPageControls } from '../common/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
@@ -23,8 +18,7 @@ import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { FileLogger } from '@audiobook/shared-infra';
 import { shouldShowReaderOverlay } from '../common/UiVisibility';
-import { SwitchUpdate, SwitchUpdateBuffer, applySwitchRow } from '@audiobook/source-core';
-import { STATUS_MISS } from '@audiobook/source-core';
+import { SwitchUpdate, SwitchUpdateBuffer } from '@audiobook/source-core';
 import { TimerRegistry } from '@audiobook/shared-infra';
 import { Storage } from '@audiobook/shared-infra';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -32,16 +26,8 @@ import { PAGE_INDICATOR_FONT_SIZE,
   BTN_UNIFORM_RADIUS, PAGE_PADDING, READER_FONT_DEFAULT } from '../common/StyleSpec';
 
 const TAG = 'ReaderPage';
-/** 换源面板批量刷新间隔（首开逐源结果每 5s 合并刷一次） */
-const SWITCH_REFRESH_BATCH_MS = 5000;
 const SPEEDS: number[] = [1.0, 1.5, 2.0];
 const FONT_COMMIT_DEBOUNCE_MS: number = 200; // 松手静默期：拖动中只预览，静默后一次落盘+重排（简报19 B4）
-
-interface ReaderParams {
-  chapterIndex: number; chapterName: string; chapterUrl: string;
-  bookUrl: string; bookName: string; bookKey: string; sourceCode: string;
-  totalChapters: number; chapterList: ChapterItem[]; startChunk: number; startPage: number;
-}
 
 @Entry
 @Component
@@ -51,9 +37,8 @@ struct ReaderPage {
   @State statusMsg: string = ''; @State isListening: boolean = false;
   @State speedIdx: number = 0; @State sleepMinutes: number = 0;
   @State sleepRemaining: number = 0; @State showControls: boolean = false;
-  /** 自动跳空章进行中：期间不渲染 loading/空态，避免界面连闪（真机实测 5.6s 闪 63 次） */
+
   @State isAutoSkipping: boolean = false;
-  /** 连续空章计数（读到正文即归零） */
   private emptySkipCount: number = 0;
   @State showSwitchPanel: boolean = false;
   /** 面板更新攒批：换源/回放时会有几十上百次回调，逐条 setState 会把 UI 卡住 */
@@ -84,9 +69,9 @@ struct ReaderPage {
   private isAlive: boolean = true; private preloadForward: boolean = true;
   private lastPreloadedPage: number = -1; // 上次触发预读的页码（审计A4：防同一页重复切分）
   private pageState: PageState = { paragraphs: [], pageContent: [], pageParaStart: [], totalPages: 0 };
+  private contentController: ReaderContentController = new ReaderContentController(new ReaderContentHostImpl(this));
 
   async aboutToAppear() {
-    // 2026-11-19：播放心跳（20s）。被杀时最后一条 [hb] 与断点的间隔即死亡时刻
     startPlaybackHeartbeat((): string => {
       if (!this.tts.isCurrentlyListening()) { return ''; }
       return `listening chunk=${this.tts.getCurrentChunk()}/${this.tts.getTotalChunks()}`;
@@ -101,7 +86,6 @@ struct ReaderPage {
         this.autoContinue = false; this.tts.pause(); this.tts.clear();
         this.isListening = false; this.statusMsg = '定时结束';
         this.sleepMinutes = 0; this.sleepRemaining = 0;
-        // 2026-11-02审计A5：定时停必须同步 AVSession/长时任务，否则心跳仍每15s刷PLAY（通知栏卡播放、任务不释放）
         AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
           FileLogger.getInstance().logCritical(TAG, `[onExpire] setPlaying(false) failed: ${e.message}`);
         });
@@ -130,7 +114,6 @@ struct ReaderPage {
         this.readingParaIdx = this.ttsPageStartPara + this.tts.getCurrentParagraphIdx()
           - (this.pageState.pageParaStart[this.currentPage] || 0);
         this.applyHighlight();
-        // 2026-11-02审计A4：旧条件 totalChunks>1 让"只有1段的页"永不预读，
         // 页末 speakPreloaded 必失败 → 回落 speakChapter 重读刚读完的当前页（整页复读）。
         // lastPreloadedPage 去重，避免每次状态变化都重切下一页。
         if (state.currentChunk >= Math.max(0, state.totalChunks - 2) && this.lastPreloadedPage !== this.currentPage) {
@@ -143,7 +126,6 @@ struct ReaderPage {
       FileLogger.getInstance().log(TAG, `[onChapterComplete] → handlePageComplete currentPage=${this.currentPage}/${this.totalPages} currentIdx=${this.currentIdx}/${this.params.totalChapters} isListening=${this.isListening} autoContinue=${this.autoContinue}`);
       this.handlePageComplete();
     });
-    // 2026-11-02审计A3/B1：自动恢复放弃时必须收尾，否则 UI 与通知栏仍显示"播放中"而实际无声
     this.tts.onAbort((reason: string) => {
       FileLogger.getInstance().logCritical(TAG, `[TTS abort] ${reason}`);
       this.isListening = false; this.statusMsg = `朗读已停止：${reason}`;
@@ -154,21 +136,28 @@ struct ReaderPage {
     AVSessionManager.getInstance().onChapterNavigate(() => { this.nextChapter(); }, () => { this.prevChapter(); });
   }
 
+  /** ReaderContentHost：把页面状态与设备编排暴露给 Controller，Controller 不碰组件树 */
+  ui(): ReaderContentUi { return this; }
+  readerParams(): ReaderParams { return this.params; }
+  readerControls(): ReaderPageControls { return this.controls; }
+  isPageAlive(): boolean { return this.isAlive; }
+  getAutoContinue(): boolean { return this.autoContinue; }
+  setAutoContinue(v: boolean): void { this.autoContinue = v; }
+  getEmptySkipCount(): number { return this.emptySkipCount; }
+  setEmptySkipCount(v: number): void { this.emptySkipCount = v; }
+  completePageNow(): void { this.handlePageComplete(); }
+  buildPagesAndSetPage(savedPage: number): void {
+    this.buildPages(); this.setPage(Math.min(savedPage, Math.max(0, this.totalPages - 1))); this.savedPage = 0;
+  }
+  preloadAdjacentNow(): void { this.preloadAdjacent(); }
+  updateAVSessionNow(): void { this.updateAVSession(); }
+  speakChapterNow(): void { this.speakChapter(); }
+  stopPlaybackBeforeLoad(): void { this.tts.pause(); this.tts.clear(); }
+  getSwitchBatch(): SwitchUpdateBuffer { return this.switchBatch; }
+  getTimers(): TimerRegistry { return this.timers; }
+
   private async loadChapterList(): Promise<void> {
-    this.listLoading = true; this.errorMsg = '';
-    try {
-      const r = await this.controls.loadChapterList(this.params.sourceCode, this.params.bookUrl, this.params.bookKey);
-      if (!this.isAlive) return;
-      if (r.ok) {
-        this.params.chapterList = r.chapters; this.params.totalChapters = r.chapters.length;
-        this.params.sourceCode = r.sourceCode; this.params.bookUrl = r.bookUrl;
-        if (r.chapters.length === 0) { this.loading = false; this.content = ''; this.paragraphs = []; }
-        else { this.currentIdx = Math.min(this.currentIdx, r.chapters.length - 1); this.loadContent(); }
-      } else { this.errorMsg = ''; }
-    } catch (e) {
-      if (!this.isAlive) return; this.errorMsg = ''; this.loading = false; this.content = ''; this.paragraphs = [];
-      hilog.error(0x9901, TAG, 'loadChapterList failed: %s', (e as Error).message);
-    } finally { if (this.isAlive) this.listLoading = false; }
+    return this.contentController.loadChapterList();
   }
 
   onPageShow(): void {
@@ -183,7 +172,7 @@ struct ReaderPage {
       this.setChapter(item.lastChapterIndex); this.savedPage = item.lastPageIndex || 0; this.loadContent();
     }
   }
-  private setChapter(idx: number): void {
+  setChapter(idx: number): void {
     const clamped = Math.max(0, Math.min(idx, Math.max(0, this.params.totalChapters - 1)));
     FileLogger.getInstance().log(TAG, `[setChapter] ${this.currentIdx}→${clamped} (req=${idx})`);
     this.currentIdx = clamped; this.savedPage = 0;
@@ -194,16 +183,10 @@ struct ReaderPage {
     }
   }
   private nextChapter(): void {
-    this.emptySkipCount = 0; this.isAutoSkipping = false;
-    if (this.currentIdx >= this.params.totalChapters - 1) { return; }
-    this.autoContinue = this.isListening; // 锁屏/通知栏下一章：在播则继续播
-    this.setChapter(this.currentIdx + 1); this.loadContent();
+    this.contentController.nextChapter();
   }
   private prevChapter(): void {
-    this.emptySkipCount = 0; this.isAutoSkipping = false;
-    if (this.currentIdx <= 0) { return; }
-    this.autoContinue = this.isListening;
-    this.setChapter(this.currentIdx - 1); this.loadContent();
+    this.contentController.prevChapter();
   }
   onBackPress(): boolean {
     FileLogger.getInstance().log(TAG, `[onBackPress] showSwitchPanel=${this.showSwitchPanel} showControls=${this.showControls} isListening=${this.isListening} ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages}`);
@@ -219,105 +202,17 @@ struct ReaderPage {
     this.timers.cancelAll();
     this.tts.onChapterComplete(() => {}); this.tts.onStateChange(() => {});
     this.tts.onAbort(() => {});
-    // 2026-11-05(D5)：单例持有本页回调会让整个页面对象（含整本目录）退出后不释放
     AVSessionManager.getInstance().clearChapterNavigate();
   }
 
   async loadContent() {
-    this.loading = true; this.errorMsg = ''; this.tts.pause(); this.tts.clear();
-    try {
-      const url = this.params.chapterList[this.currentIdx].url;
-      let text: string = '';
-      if (this.params.sourceCode === 'local') {
-        const chName = this.params.chapterList[this.currentIdx].name;
-        this.statusMsg = `正在加载：${chName}`;
-        text = await LocalBookManager.getInstance().getChapterContentAsync(this.params.bookUrl || this.params.bookKey, this.currentIdx);
-        this.statusMsg = '';
-      } else {
-        text = await this.controls.readChapterText(this.params.sourceCode, url);
-      }
-      if (!this.isAlive) { FileLogger.getInstance().log(TAG, `[loadContent] abort isAlive=false ch=${this.currentIdx}`); return; }
-      FileLogger.getInstance().log(TAG, `[loadContent] ok ch=${this.currentIdx} len=${text.length} src=${this.params.sourceCode}`);
-      text = sanitizeChapterHtml(text);
-      // A 类源（正文就是章节链接）：不能拿去朗读，否则 TTS 会把 URL 一字一句念出来
-      if (isExternalLinkOnly(text)) {
-        this.errorMsg = `本章是外部链接（音视频/下载），当前版本不朗读链接章节：\n${text.trim()}`;
-        FileLogger.getInstance().logCritical(TAG, `[loadContent] LINK_ONLY ch=${this.currentIdx} url=${text.trim()}`);
-        text = '';
-      }
-      // 连续空章自动跳过（听书自动连播时）。
-      // 2026-11-05 真机日志实证：某源连续 63 章正文为空，旧逻辑每章都 setChapter→loadContent→置 errorMsg，
-      // 界面 5.6 秒内闪 63 次才落到有内容的章。这里改为：静默跳（不置 errorMsg、不渲染空页），
-      // 连续 MAX_EMPTY_SKIP 章仍空就停下来提示换源，不再无限跳。
-      if (!text.trim()) {
-        this.emptySkipCount++;
-        const skipAction = decideEmptyChapterAction(false, this.autoContinue, this.emptySkipCount);
-        if (skipAction === 'skip') {
-          this.isAutoSkipping = true;
-          this.loading = false;
-          FileLogger.getInstance().logCritical(TAG,
-            `[skipEmpty] #${this.emptySkipCount} ch=${this.currentIdx + 1} 空正文 → 静默跳下一章`);
-          this.timers.after('pageComplete', 0, (): void => { this.handlePageComplete(); });
-          return;
-        }
-        if (skipAction === 'stop') {
-          this.isAutoSkipping = false;
-          if (this.emptySkipCount > MAX_EMPTY_SKIP) {
-            this.isListening = false;
-            this.autoContinue = false;
-            FileLogger.getInstance().logCritical(TAG,
-              `[skipEmpty] STOP 连续 ${MAX_EMPTY_SKIP} 章无正文，停在 ch=${this.currentIdx + 1}`);
-          }
-        }
-      }
-      if (text.trim()) { this.emptySkipCount = 0; this.isAutoSkipping = false; }
-      // 空正文 / 反爬页：不再静默渲染空白，给出可解释的原因
-      const verdictNow = validateChapterText(text);
-      if (this.errorMsg) {
-        // 链接型已在上面给出更贴切的提示，不再被「空正文」文案覆盖
-      } else if (!text.trim()) {
-        if (this.emptySkipCount > MAX_EMPTY_SKIP) {
-          this.errorMsg = `连续 ${MAX_EMPTY_SKIP} 章都没取到正文（源站可能失效或改版），请换源或重试`;
-        } else {
-          this.errorMsg = this.params.sourceCode === 'local'
-            ? '本地文件该章为空' : emptyContentHint(this.params.sourceCode);
-        }
-        FileLogger.getInstance().logCritical(TAG, `[loadContent] EMPTY ch=${this.currentIdx} → ${this.errorMsg}`);
-      } else if (!verdictNow.ok) {
-        this.errorMsg = `正文疑似反爬/错误页（${verdictNow.reason}），可重试或换源`;
-        FileLogger.getInstance().logCritical(TAG, `[loadContent] SUSPECT ch=${this.currentIdx} reason=${verdictNow.reason}`);
-      }
-      this.content = text;
-      // ArkUI 规则：@State 数组必须整体替换引用；先在局部数组拼好章节标题再一次赋值
-      // （旧写法先赋值再 unshift 同一实例，UI 可能看不到标题行 —— 2026-11-08 审查发现）
-      const chName = this.params.chapterList[this.currentIdx].name;
-      const paras: string[] = text ? text.split(/[\n]+/).filter((p: string) => p.trim().length > 0) : [];
-      paras.unshift((this.params.sourceCode === 'local' || chName.startsWith('第')) ? chName : `第${this.currentIdx + 1}章 ${chName}`);
-      this.paragraphs = paras;
-      this.buildPages(); this.setPage(Math.min(this.savedPage, Math.max(0, this.totalPages - 1))); this.savedPage = 0;
-      this.preloadAdjacent();
-      if (this.params.bookKey) {
-        BookshelfManager.getInstance().updatePositionAndPage(this.params.bookKey, this.currentIdx, this.params.chapterList[this.currentIdx].name, 0, this.currentPage);
-      }
-      this.updateAVSession();
-      if (this.autoContinue && this.content) { this.speakChapter(); this.isListening = true; }
-      // 空章已在上面的 [skipEmpty] 分支处理（静默跳/超限停止），这里不再无条件翻页
-    } catch (e) {
-      FileLogger.getInstance().logCritical(TAG, `[loadContent] CATCH ch=${this.currentIdx} url=${this.params.chapterList[this.currentIdx]?.url || ''} err=${(e as Error).message}`);
-      // 2026-11-02审计A7：失败不能静默——旧代码把 errorMsg 清空，用户听不到也看不到任何提示，
-      // 本地书还会永久卡在"正在加载"。这里置错误文案，走已有覆盖层的"重试/换源"
-      this.errorMsg = `第${this.currentIdx + 1}章加载失败，请重试或换源`;
-      this.statusMsg = '';
-      this.content = ''; this.paragraphs = []; this.autoContinue = false;
-    }
-    finally { this.loading = false; }
+    return this.contentController.loadContent();
   }
 
   private handlePageComplete(): void {
     if (this.sleepMinutes === -1) {
       this.autoContinue = false; this.stopSleepTimer(); this.tts.pause(); this.tts.clear();
       this.isListening = false; this.statusMsg = '本节已播完，定时停止';
-      // 2026-11-02审计A5：同上，定时停要同步 AVSession，不能留着心跳继续报 PLAY
       AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
         FileLogger.getInstance().logCritical(TAG, `[handlePageComplete] setPlaying(false) failed: ${e.message}`);
       });
@@ -325,7 +220,6 @@ struct ReaderPage {
     }
     if (this.currentPage < this.totalPages - 1) {
       this.isListening = true;
-      // 2026-11-02审计A4：顺序改为「先翻页 → 设新页高亮基准 → 再读」。
       // 旧序是「先读后翻」：预读失效时 speakChapter 读的是刚读完的当前页（整页复读），
       // 且 ttsPageStartPara 用 currentPage+1 计算、翻页后基准错位一页。
       const nextPageIdx: number = this.currentPage + 1;
@@ -389,7 +283,6 @@ struct ReaderPage {
     this.readingParaIdx = this.readingParaIdx >= 0
       ? anchor - (this.pageState.pageParaStart[newPage] || 0) : -1;
     this.setPage(newPage);
-    // 2026-11-02 审计B8：分页变了但 TTS 的 chunks 还是旧版式的，页边界会错位（重复/漏段）。
     // 正在朗读时直接按新页重读一次（重读量=当前页），比"继续读旧 chunks 再消费新预读"可控。
     if (this.isListening) {
       this.tts.clearPreload();
@@ -545,135 +438,37 @@ struct ReaderPage {
     }.width('100%').height('100%').expandSafeArea()
   }
   private openSwitchPanel(): void {
-    FileLogger.getInstance().log(TAG, `[openSwitchPanel] bookKey=${this.params.bookKey} ch=${this.currentIdx}`);
-    if (!this.params.bookKey) { return; }
-    const bookKey = this.params.bookKey;
-    const item = BookshelfManager.getInstance().getItem(bookKey);
-    // 每次打开现构建（无缓存）：当前源+已关联源立即显示，其余源刷新完成（搜索命中+探测成功）后逐个出现
-    this.sourceOptions = this.controls.buildOptions(bookKey);
-    this.switchProbeDone = 0; this.switchProbeTotal = 0; // 进度行每次打开重置（完成即隐藏）
-    if (!item) { return; }
-    this.showSwitchPanel = true;
-    // 首次/非首次分流（2026-11-08 用户拍板）：
-    //   · 首次（无缓存）：后台全量刷新，**每 5s 批量刷新一次**面板
-    //   · 非首次（有缓存）：先显示上期结果，不逐条刷新；新结果跑完整表替换
-    const hasCache = this.controls.hasSwitchCache(bookKey);
-    if (hasCache) {
-      this.replaySwitchUpdates(bookKey);
-      FileLogger.getInstance().log(TAG, `[openSwitchPanel] replay cache + silent bg refresh bookKey=${bookKey}`);
-      // 2026-11-19 用户口径：有缓存时**前台只显示缓存、不逐条刷新**；
-      // 后台仍然继续搜索（静默），结果写进任务缓存；只有用户点"缓存刷新"时，
-      // 新结果才整表覆盖当前界面。
-      this.controls.refreshAllSources(bookKey,
-        (): void => { /* 静默：不更新前台 */ },
-        (): void => { /* 静默：不更新前台 */ },
-        null,
-        0,
-        null);
-      return;
-    }
-    this.controls.refreshAllSources(bookKey,
-      (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-        this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
-      },
-      (url: string): void => { this.markSwitchMiss(url); },
-      (done: number, removed: number, total: number): void => {
-        this.switchProbeDone = done; this.switchProbeTotal = total;
-      },
-      SWITCH_REFRESH_BATCH_MS,
-      (): void => {
-        // 后台任务跑完（例如面板打开时已有 attach 的任务）：整表重置 + 回放新结果
-        this.sourceOptions = this.controls.buildOptions(bookKey);
-        this.replaySwitchUpdates(bookKey);
-      });
+    this.contentController.openSwitchPanel();
   }
 
-  /** 面板"缓存刷新"：旧结果保持显示，新任务全部跑完才原子替换缓存文件，随后整表重置+逐源重铺 */
   private async refreshSwitchCache(): Promise<void> {
-    const bookKey = this.params.bookKey;
-    if (!bookKey || this.switchRefreshing) { return; } // 刷新中重复点击：忽略（同书单任务实例）
-    FileLogger.getInstance().log(TAG, `[refreshSwitchCache] bookKey=${bookKey}`);
-    this.switchRefreshing = true;
-    try {
-      const started = await this.controls.refreshTaskCache(bookKey,
-        (): void => {
-          // 缓存文件已原子替换：整表重置（当前源+已关联源+其余"刷新中"），随后 manager replay 逐源重铺
-          this.switchRefreshing = false;
-          this.sourceOptions = this.controls.buildOptions(bookKey);
-        },
-        (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-          this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
-        },
-        (url: string): void => { this.markSwitchMiss(url); },
-        (done: number, removed: number, total: number): void => {
-          this.switchProbeDone = done; this.switchProbeTotal = total;
-        },
-        // 命中即回写「源→书URL」：一本书的关联源随刷新自然恢复，不再只有手动切换过的那几个
-        (url: string, bookUrl: string): void => {
-          BookshelfManager.getInstance().associateSource(bookKey, url, bookUrl);
-        });
-      if (!started) { this.switchRefreshing = false; } // 有任务/刷新在跑被忽略
-    } catch (e) {
-      this.switchRefreshing = false;
-      hilog.error(0x9901, TAG, 'refreshSwitchCache failed: %s', String(e));
-    }
+    return this.contentController.refreshSwitchCache();
   }
 
-  /** 攒批：把散落的逐条回调合并成每 120ms 一次整表重建（249 条回调 → 约 3 次重建） */
   private queueSwitchUpdate(url: string, status: string, isAssociated: boolean, chapterCount: number, lastChapter: string): void {
-    const u: SwitchUpdate = { url: url, status: status, isAssociated: isAssociated,
-      chapterCount: chapterCount, lastChapter: lastChapter };
-    this.switchBatch.enqueue(u);
-    if (!this.timers.has('switchFlush')) {
-      this.timers.after('switchFlush', 120, (): void => { this.flushSwitchUpdates(); });
-    }
+    this.contentController.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
   }
 
   private flushSwitchUpdates(): void {
-    for (const u of this.switchBatch.drain()) { this.applySwitchUpdate(u); }
+    this.contentController.flushSwitchUpdates();
   }
 
-  /** 缓存重铺：面板已有缓存时逐源回放（首开刷新/后台跑完/整表重置三处共用） */
   private replaySwitchUpdates(bookKey: string): void {
-    this.controls.replaySwitchCache(bookKey,
-      (url: string, chapterCount: number, lastChapter: string, isAssociated: boolean, status: string): void => {
-        this.queueSwitchUpdate(url, status, isAssociated, chapterCount, lastChapter);
-      },
-      (url: string): void => { this.markSwitchMiss(url); });
+    this.contentController.replaySwitchUpdates(bookKey);
   }
 
-  /** 换源面板源行更新：判定与写回在 SwitchPanelBatch（按 url 定位 + 重排序），这里只负责 @State 赋值 */
   private applySwitchUpdate(u: SwitchUpdate): void {
-    const next = applySwitchRow(this.sourceOptions, u.url, u.status, u.isAssociated, u.chapterCount, u.lastChapter);
-    if (next !== this.sourceOptions) { this.sourceOptions = next; }
+    this.contentController.applySwitchUpdate(u);
   }
 
-  /**
-   * 刷新未命中的源：**保留在列表**、只把状态标成「本书未命中」（2026-11-07 用户反馈：
-   * 原来直接删行，面板里几十个源瞬间消失，用户以为"书源丢了"）。
-   */
   private markSwitchMiss(url: string): void {
-    const next = applySwitchRow(this.sourceOptions, url, STATUS_MISS);
-    if (next !== this.sourceOptions) { this.sourceOptions = next; }
+    this.contentController.markSwitchMiss(url);
   }
   private async selectSource(opt: SourceOption): Promise<void> {
-    await this.controls.selectSource(opt, this.params.bookKey, () => this.sourceOptions,
-      (opts: SourceOption[]) => { this.sourceOptions = opts; },
-      (bookKey: string, url: string) => { this.switchSource(bookKey, url); },
-      () => { this.showSwitchPanel = false; });
+    return this.contentController.selectSource(opt);
   }
   private async switchSource(bookKey: string, newSourceUrl: string): Promise<void> {
-    FileLogger.getInstance().log(TAG, `[switchSource] begin bookKey=${bookKey} newUrl=${newSourceUrl} fromCh=${this.currentIdx} name=${this.params.chapterList?.[this.currentIdx]?.name || ''}`);
-    const savedChapterName = this.params.chapterList?.[this.currentIdx]?.name || '';
-    await this.controls.switchSource(bookKey, newSourceUrl, this.params.sourceCode, this.params.bookUrl,
-      this.currentIdx, this.params.chapterList, savedChapterName, this.isAlive,
-      (sourceCode: string, bookUrl: string, chapters: ChapterItem[], total: number) => {
-        this.params.sourceCode = sourceCode; this.params.bookUrl = bookUrl;
-        this.params.chapterList = chapters; this.params.totalChapters = total;
-      },
-      (idx: number) => { this.setChapter(idx); }, () => { this.loadContent(); },
-      (loading: boolean) => { this.listLoading = loading; },
-      (msg: string) => { this.errorMsg = msg; }, (msg: string) => { this.statusMsg = msg; });
+    return this.contentController.switchSource(bookKey, newSourceUrl);
   }
   private togglePlay() {
     if (this.isToggling) return; this.isToggling = true;
@@ -698,4 +493,29 @@ struct ReaderPage {
     this.sleepTimerHelper.stop();
     this.sleepMinutes = this.sleepTimerHelper.getMinutes(); this.sleepRemaining = this.sleepTimerHelper.getRemaining();
   }
+}
+
+/** ArkUI struct 不能 implements 接口，用适配类把页面包装成 Controller 的宿主。 */
+class ReaderContentHostImpl implements ReaderContentHost {
+  private page: ReaderPage;
+
+  constructor(page: ReaderPage) { this.page = page; }
+
+  ui(): ReaderContentUi { return this.page as ReaderContentUi; }
+  readerParams(): ReaderParams { return this.page.readerParams(); }
+  readerControls(): ReaderPageControls { return this.page.readerControls(); }
+  isPageAlive(): boolean { return this.page.isPageAlive(); }
+  getAutoContinue(): boolean { return this.page.getAutoContinue(); }
+  setAutoContinue(v: boolean): void { this.page.setAutoContinue(v); }
+  getEmptySkipCount(): number { return this.page.getEmptySkipCount(); }
+  setEmptySkipCount(v: number): void { this.page.setEmptySkipCount(v); }
+  setChapter(idx: number): void { this.page.setChapter(idx); }
+  completePageNow(): void { this.page.completePageNow(); }
+  buildPagesAndSetPage(savedPage: number): void { this.page.buildPagesAndSetPage(savedPage); }
+  preloadAdjacentNow(): void { this.page.preloadAdjacentNow(); }
+  updateAVSessionNow(): void { this.page.updateAVSessionNow(); }
+  speakChapterNow(): void { this.page.speakChapterNow(); }
+  stopPlaybackBeforeLoad(): void { this.page.stopPlaybackBeforeLoad(); }
+  getSwitchBatch(): SwitchUpdateBuffer { return this.page.getSwitchBatch(); }
+  getTimers(): TimerRegistry { return this.page.getTimers(); }
 }
