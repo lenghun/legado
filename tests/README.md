@@ -93,7 +93,7 @@ describe('MyTest', () => {
 
 ## 2026-10-11 第2期迁移终态（归档）
 
-**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 772（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
+**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 776（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
 
 **第2层最近一次真机执行（2026-11-27，WiFi `192.168.0.100:34773`，`.\run-all-tests.ps1`）**：
 `Total 857 / Pass 857 / Fail 0`，100%。此前该层因无设备**从未真正执行过**，首跑暴露 20 条过期用例
