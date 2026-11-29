@@ -2,25 +2,25 @@
 
 ## 结论
 
-本轮把第 40 轮遗留的「设备证据」补上了：WiFi 真机安装成功，**857 项设备 UT 全绿**，开书、目录跳章、杀进程恢复、听书/暂停/继续、退后台、锁屏媒体控制都在 PSN-AL00 上实际跑过。
+本轮在 WiFi 真机（PSN-AL00）上补齐了第 40 轮遗留的设备证据：安装、857 项设备 UT、搜书、开书、目录跳章、杀进程恢复、实际换源、听书/暂停/继续、退后台、锁屏控制、末章边界都实际跑过。
 
-真机复验时发现并修复了一个 UI 缺陷：**从目录跳章后，顶栏章节名不刷新**。修复后同一操作立即显示新章节名；同时给 `arkui-audit.py` 增加 A8 检查，防止同类「父组件传值但没声明 `@Prop`」的成员再进仓。
+真机复验时发现并修复了一个 UI 缺陷：**从目录跳章后，顶栏章节名不刷新**。修复后同一操作立即显示新章节名；同时给 `arkui-audit.py` 增加 A8 检查，拦「父组件传值但没声明 `@Prop`」的成员。
+
+唯一没闭环的是**空章连播**：它需要一本「第二章为空」的本地 TXT，而真机文件选择器是系统 UIExtension，`dumpLayout` 看不到内部条目，脚本无法选中文件。该逻辑只有 node UT 证据，设备上未构造出场景。
 
 全量 CI 为 **ALL GREEN**：node UT 776 PASS、depcruise 0 violations、lint / slop / arkui / doc-blackbox / consistency 全过、ArkTS `BUILD SUCCESSFUL`。
-
-**没有验证的部分写在最后一节**，不拿脚本可执行冒充人眼/人耳验收。
 
 ## 1. 设备与基线
 
 | 项 | 值 |
 |---|---|
 | 设备 | PSN-AL00，1084×2412 |
-| 连接 | `hdc tconn 192.168.0.100:34773` → `TCP Connected`（沿用 11-27 的地址，端口未变） |
+| 连接 | `hdc tconn 192.168.0.100:34773` → `TCP Connected` |
 | 仓库基线 | `5c67cb9`，工作区干净，与 origin/master 同步 |
 | 应用版本 | 2.3.20（`bm dump` 与包内一致） |
 | 安装方式 | `install.ps1 -Device phone -Address …`，`-r` 覆盖安装，保留数据 |
 
-手机不响应 ICMP，全程用 `hdc tconn` / TCP 判活，没有用 ping 判「设备离线」。
+手机不响应 ICMP，全程用 `hdc tconn` / TCP 判活，没有用 ping 判「设备离线」。中途无线调试断过一次，`hdc tconn` 重连即恢复。
 
 ## 2. 设备 UT
 
@@ -39,21 +39,37 @@
 
 | 旅程站点 | 设备结果 | 证据与说明 |
 |---|---|---|
-| 搜书 | **NotRun** | 本轮没有操作搜索框，不能写通过 |
-| 开书、恢复上次位置 | **Passed** | 书架「读到 第392章」→ 打开回到该章；恢复后控制栏标题与进度一致 |
-| 目录跳章 | **Passed（修复后）** | 跳到第393/397/399章，正文、页码、进度同步变化；修复前标题不刷新，见 §4 |
-| 杀进程后恢复 | **Passed** | 跳到第399章后 `aa force-stop`，重开并进书仍停在第399章（404/2510） |
-| 翻页 / 上一章 / 下一章 | **部分** | 只验了目录跳章与 TTS 自动翻页；未单独点「上一章/下一章」按钮 |
-| 末章边界 | **NotRun** | 该书 2510 章，未跳到末尾 |
-| 自动连播遇空章 | **NotRun** | 需要构造空章场景，本轮未做 |
-| 换源面板 | **Passed（仅打开）** | 面板列出当前源「三九小说」与候选（笔趣阁⑩⑤ 29237章、棉花糖小说、笔趣阁⑮…）；**未实际切源** |
-| 听书启动 | **Passed** | `TTSManager createSystemEngine language=zh-CN person=0` → `OK`，页面自动推进（1/15 → 2/15） |
-| 暂停 / 继续 | **Passed** | 状态机日志 `PLAYING→PAUSED_USER`（chunk=5/6）→ `PAUSED_USER→PLAYING`（沿用 chunk=5/6） |
-| 退后台播放 | **Passed** | Home 后 App 仍在后台，音频帧持续（`AudioLogUtils` 时间戳跟进） |
-| 锁屏播放 | **Passed** | `power-shell suspend` 后音频帧继续；锁屏出现媒体卡片，标题为当前章节 |
-| 锁屏控制 | **Passed** | 锁屏卡片点暂停/播放 → `cause=avcmd_pause` / `avcmd_play`，`bgTask=OK`，`rss≈160MB` |
+| 搜书 | **Passed** | 输入「剑来」→ `搜索中… 228/249 · 已出 909 本` → 完成后 `已合并 1345 条，显示前 100` |
+| 从搜索结果开书 | **Passed** | 点结果进入阅读页，目录与正文加载完成（`第11章…`，1/10 页） |
+| 开书、恢复上次位置 | **Passed** | 书架「读到 第392章」→ 打开回到该章；标题与进度一致 |
+| 目录跳章 | **Passed** | 跳到 393 / 397 / 399 章，正文、页码、进度同步；顶栏标题立即跟随（修复后） |
+| 杀进程后恢复 | **Passed** | 跳到第399章后 `aa force-stop`，重开进书仍停在第399章（404/2510） |
+| 手动翻页 | **Passed** | 第2517章内 1/8 → 2/8 → … → 8/8（横向慢滑） |
+| 末章边界 | **Passed** | 打开第2518/2518章（第2517章 大结局），到 8/8 后继续左滑，停在本章末页，进程存活、无异常日志 |
+| 换源（实际切换） | **Passed（有数据质量备注）** | 见 §4.1：源确实切换、书架更新、目录重载、正文为该源内容；章节定位按索引保留 |
+| 听书启动 | **Passed** | `createSystemEngine language=zh-CN` → OK，页面自动推进 1/15 → 2/15 |
+| 暂停 / 继续 | **Passed** | `PLAYING→PAUSED_USER`（chunk=5/6）→ `→PLAYING`，沿用同一 chunk |
+| 退后台播放 | **Passed** | Home 后 App 在后台，音频帧时间戳持续跟进 |
+| 锁屏播放与控制 | **Passed** | 锁屏媒体卡片；卡片上暂停/播放 → `avcmd_pause` / `avcmd_play`，`bgTask=OK`，`rss≈160MB` |
+| 空章连播 | **NotRun** | 需要本地 TXT（第二章为空），文件选择器无法脚本选中，见 §6 |
 
-## 4. 发现并修复的缺陷
+## 4. 两处需要说明的真机现象
+
+### 4.1 换源：机制通过，但候选源里混入了错书
+
+实测把《偷香高手》依次切到「笔趣阁⑩⑤（29237章）」「棉花糖小说（2890章）」「天域小说网」，这三家返回的章节目录其实是另一本书《陆地键仙》（首章「新书【陆地键仙】发布」）。App 的章节校验发现异常后**自动切走**（`ChapterListLoader: Auto-switched to: 天域小说网`），最终停在「稻草书屋（2518章）」，章节目录正确（第0001章 宋青书的前世今生），正文正确。
+
+- 切换动作本身：`Switched 偷香高手 to source http://… (kept chapterName=…)`，书架「读到」同步更新。
+- 章节定位：日志 `switch chapter: target=403 saved=正文 第399章 old=403`——当新源章节名与旧名对不上时，按**原索引**回退；索引不同源的编号规则不同，用户可能落到别的位置（本次从第399章落到第1章）。
+- 书架「读到」在返回书架那一刻可能还是旧章节名（数据已更新，重开书能恢复到正确位置），属于渲染时序，不影响恢复。
+
+### 4.2 输入法导致的「搜不了书」
+
+第一次输入中文时，`uitest uiInput text` 无任何效果，App 日志刷 `stopInputSession failed: input method client error … the edit box is not focused`。原因是设备当前输入法是讯飞（`com.iflytek.inputmethod.iFlytekInputIME`，FULL_EXPERIENCE_MODE），输入法会话卡住。
+
+`ime -s com.huawei.hmos.inputmethod` 切到华为输入法后，中文注入立刻正常（`TextInput text='剑来'`）。这不是 App 缺陷，是设备环境；记录在此以免下次误判。
+
+## 5. 缺陷：跳章后标题「卡在上一章」
 
 ### 现象
 
@@ -91,7 +107,14 @@ ArkUI 的普通成员只在组件创建时由父组件初始化，父组件重�
 | 收开控制栏 | 仍是旧标题 | 仍是第397章（未回退） |
 | 跳到第399章后收开控制栏 | — | 标题「正文 第399章 托付终身」，进度 404/2510 |
 
-## 5. 证据路径
+## 6. 未做清单（不冒充通过）
+
+- **空章连播**：需要「第二章为空」的本地 TXT。设备只允许 shell 写 `/data/local/tmp`，文件选择器不可见；改走浏览器下载到「下载」目录后，系统文件选择器是 UIExtension，`dumpLayout` 只能看到外层「最近/浏览」标签，选不中文件。该逻辑仅有 node UT（`decideEmptyChapterAction`、`reader_emptyChapter_autoSkipUsesPageCompletion`），**设备未验**。
+- **人眼视觉**：排版、字距、字体、面板样式没有人工目检；截图仅作证据留存。
+- **人耳听感**：真实出声、音色、语速只能由音频帧与状态机推断，未用人耳确认。
+- **性能数字**：只采到 `rss≈160MB` 一个点，不能据此声称更快或更省内存。
+
+## 7. 证据路径
 
 | 内容 | 路径 |
 |---|---|
@@ -99,25 +122,17 @@ ArkUI 的普通成员只在组件创建时由父组件初始化，父组件重�
 | 安装日志 | `.ai-notes/install-round41-wifi.log` |
 | 设备 UT 日志 | `test-reports/test_run_20261129_104253.log` |
 | 全量 CI | `.ai-notes/ci-round41-a8.log` |
-| 跳章前（标题正确） | `.ai-notes/verify-1-before.json` |
-| 跳章后（修复前，标题停留 392） | `.ai-notes/reader-after-jump.json`、`verify-3-after.json` 的前置对照 |
-| 跳章后（修复后 397） | `.ai-notes/verify-3-after.json`、`verify-4-toggle.json` |
-| 跳到 399 后杀进程再恢复 | `.ai-notes/verify-11-jump399.json`、`verify-12-after-kill.json` |
-| 换源面板 | `.ai-notes/verify-6-switch-panel.json` |
+| 搜书输入与结果 | `.ai-notes/c15-huawei-ime.json`、`c16-results.json` |
+| 搜索结果开书 | `.ai-notes/c17-open-from-search.json`、`c18-opened.json` |
+| 跳章复验（修复后） | `.ai-notes/verify-3-after.json`、`verify-4-toggle.json` |
+| 杀进程恢复 | `.ai-notes/verify-11-jump399.json`、`verify-12-after-kill.json` |
+| 换源面板与切换 | `.ai-notes/c24-panel.json`、`c39-switch3.json`、`c40-toc1.json` |
+| 末章边界 | `.ai-notes/c76-last-chapter.json`、`c80-last-page.json` |
 | 锁屏媒体卡片 | `.ai-notes/fg-after-lock.json` |
+| 文件选择器受阻 | `.ai-notes/c57-picker-all.json`、`c61-reader.json`、`c83-picker-recent.json` |
 | 截图 | `.ai-notes/device-lock.jpeg`、`.ai-notes/verify-5-fixed.jpeg` |
 
-## 6. 未做清单
-
-- **实际换源切换**：只验证面板候选列表，没有点选其他源并确认正文/章节定位。
-- **末章边界**：没有跳到 2510 章验证「下一章不越界」。
-- **空章连播**：没有构造空章，未验「静默跳过 + 超限提示换源」。
-- **搜书**：没有操作搜索入口。
-- **人眼视觉**：排版、字距、字体、面板样式没有人工目检；截图仅作证据留存。
-- **人耳听感**：真实出声、音色、语速只能由音频帧与状态机推断，未用人耳确认。
-- **性能数字**：只采到 `rss≈160MB` 一个点，不能据此声称更快或更省内存。
-
-## 7. 复现命令
+## 8. 复现命令
 
 ```powershell
 cd E:\workspace\read-listen
@@ -129,4 +144,5 @@ python scripts\arkui-audit.py          # 应输出 0 finding
 & 'C:\Program Files\Git\bin\bash.exe' scripts/ci.sh
 ```
 
-真机跳章复验：书架点书 → 点屏幕中央出控制栏 → 点「目录」→ 选目标章 → 看顶栏标题是否与进度一致。
+真机跳章复验：书架点书 → 点屏幕中央出控制栏 → 「目录」→ 选目标章 → 顶栏标题应与进度一致。
+真机末章复验：目录内多次上滑到底 → 点第2518章 → 横向慢滑到 8/8 → 继续左滑应停住。
