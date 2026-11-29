@@ -1,4 +1,4 @@
-﻿# run-all-tests.ps1 - One-click full pipeline automated test script
+# run-all-tests.ps1 - One-click full pipeline automated test script
 # Build main module -> Build test module -> Install -> Run tests -> Output summary
 # Exit code: 0 = all pass, 1 = any failure
 # Usage: .\run-all-tests.ps1 [-DeviceId 127.0.0.1:5555]
@@ -163,29 +163,35 @@ Write-Host "  [OK] App stopped" -ForegroundColor Green
 Write-Host ""
 
 # ============================================================================
-# === Step 5: Install main hap ===
+# === Step 5/6: Install haps（失败即卸载重试，仍失败则退出）===
 # ============================================================================
-Write-Host "[Step 5] Install main hap..." -ForegroundColor Yellow
-$installMainOutput = & $HDC -t $DeviceId install -r $MAIN_HAP 2>&1
-foreach ($line in $installMainOutput) { Write-Host "  $line" }
-if ($installMainOutput -match "install\s+(successfully|success)" -or $LASTEXITCODE -eq 0) {
-  Write-Host "  [OK] Main hap installed" -ForegroundColor Green
-} else {
-  Write-Host "  [WARN] Main hap install uncertain, continuing..." -ForegroundColor Yellow
+# 为什么不再用 `$LASTEXITCODE -eq 0` 判成功：hdc install 打印 error 行时退出码也可能是 0，
+# 旧写法会在安装失败后继续跑测试，最后报「module name is not found」，把安装问题伪装成测试问题。
+function Install-Hap([string]$Path, [string]$Label) {
+  $out = & $HDC -t $DeviceId install -r $Path 2>&1
+  foreach ($line in $out) { Write-Host "  $line" }
+  $ok = (($out -join "`n") -match 'install bundle successfully|install\s+success')
+  if (-not $ok) {
+    Write-Host "  [WARN] $Label install failed; uninstall + retry once (覆盖安装签名不一致常见于换签名/换设备)" -ForegroundColor Yellow
+    & $HDC -t $DeviceId uninstall $BUNDLE 2>&1 | Out-Null
+    Start-Sleep -Seconds 2
+    $out = & $HDC -t $DeviceId install -r $Path 2>&1
+    foreach ($line in $out) { Write-Host "  $line" }
+    $ok = (($out -join "`n") -match 'install bundle successfully|install\s+success')
+  }
+  if (-not $ok) {
+    Write-Host "  [FAIL] $Label install failed" -ForegroundColor Red
+    exit 1
+  }
+  Write-Host "  [OK] $Label installed" -ForegroundColor Green
 }
+
+Write-Host "[Step 5] Install main hap..." -ForegroundColor Yellow
+Install-Hap $MAIN_HAP "Main hap"
 Write-Host ""
 
-# ============================================================================
-# === Step 6: Install test hap ===
-# ============================================================================
 Write-Host "[Step 6] Install test hap..." -ForegroundColor Yellow
-$installTestOutput = & $HDC -t $DeviceId install -r $TEST_HAP 2>&1
-foreach ($line in $installTestOutput) { Write-Host "  $line" }
-if ($installTestOutput -match "install\s+(successfully|success)" -or $LASTEXITCODE -eq 0) {
-  Write-Host "  [OK] Test hap installed" -ForegroundColor Green
-} else {
-  Write-Host "  [WARN] Test hap install uncertain, continuing..." -ForegroundColor Yellow
-}
+Install-Hap $TEST_HAP "Test hap"
 Write-Host ""
 
 # ============================================================================
