@@ -1,4 +1,4 @@
-import { picker, fileIo } from '@kit.CoreFileKit';
+import { picker, fileIo, fileUri } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { router } from '@kit.ArkUI';
 import { BookItem, BookSource } from '@audiobook/source-core';
@@ -44,11 +44,12 @@ const LOCAL_TXT_YIELD_CHUNKS = 16; // 每 16 块（1MB）让出一次事件循�
  * 分段让出事件循环，让点击/渲染有机会插空，避免整本书导入时界面卡死数秒。
  */
 async function readLocalTxtContent(uri: string): Promise<string> {
-  const fileStream = fileIo.createStreamSync(uri, 'r');
+  const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
+  const fd = file.fd;
   try {
     const readBuffer = new ArrayBuffer(LOCAL_TXT_READ_CHUNK);
     const readView = new Uint8Array(readBuffer);
-    let bytesRead = fileStream.readSync(readBuffer);
+    let bytesRead = fileIo.readSync(fd, readBuffer);
 
     // 编码探测：语义与旧实现完全一致（先看 BOM，再用首 4KB 按 UTF-8 试解码数 U+FFFD）
     let encoding = 'utf-8';
@@ -80,11 +81,11 @@ async function readLocalTxtContent(uri: string): Promise<string> {
         // 让出 UI 线程：setTimeout(0) 排到下一轮事件循环，期间可处理点击和界面刷新
         await new Promise<void>((resolve) => { setTimeout(() => { resolve(); }, 0); });
       }
-      bytesRead = fileStream.readSync(readBuffer);
+      bytesRead = fileIo.readSync(fd, readBuffer);
     }
     return chunked.finish();
   } finally {
-    try { fileStream.closeSync(); } catch (e) { hilog.error(0x9901, TAG, 'closeSync failed: %s', (e as Error).message); }
+    try { fileIo.closeSync(file); } catch (e) { hilog.error(0x9901, TAG, 'closeSync failed: %s', (e as Error).message); }
   }
 }
 
@@ -96,13 +97,26 @@ export async function pickLocalFile(refreshBookshelf: () => void): Promise<void>
     const documentPicker = new picker.DocumentViewPicker();
     const uris: string[] = await documentPicker.select(options);
     if (uris.length === 0) return;
-    const stat = fileIo.statSync(uris[0]);
-    if (stat.size > LOCAL_TXT_MAX_BYTES) {
+    // picker 返回的是 file://docs/... 形式的 URI。statSync 只认路径/fd，
+    // 且部分设备上 fileIo.openSync(uri) 也解析不了该 URI，所以先按 URI 打开，
+    // 失败就转成本地路径再打开（picker 的临时授权同样覆盖该路径）。
+    let target: string = uris[0];
+    let fileSize = -1;
+    try {
+      const probe = fileIo.openSync(target, fileIo.OpenMode.READ_ONLY);
+      try { fileSize = fileIo.statSync(probe.fd).size; } finally { fileIo.closeSync(probe); }
+    } catch (e) {
+      hilog.warn(0x9901, TAG, 'open(uri) failed: %s, fallback to path', (e as Error).message);
+      target = new fileUri.FileUri(uris[0]).path;
+      const probe = fileIo.openSync(target, fileIo.OpenMode.READ_ONLY);
+      try { fileSize = fileIo.statSync(probe.fd).size; } finally { fileIo.closeSync(probe); }
+    }
+    if (fileSize > LOCAL_TXT_MAX_BYTES) {
       showAlert('文件过大', 'TXT文件不能超过50MB', '知道了', () => {});
       return;
     }
-    const content = await readLocalTxtContent(uris[0]);
-    const bookName = extractBookNameFromUri(uris[0]);
+    const content = await readLocalTxtContent(target);
+    const bookName = extractBookNameFromUri(target);
     const result = await LocalBookManager.getInstance().importBook(bookName, content);
     const bookKey = result.bookKey;
     const chapters = result.chapters;

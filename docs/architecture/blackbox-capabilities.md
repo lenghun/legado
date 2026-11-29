@@ -212,17 +212,17 @@ grep -n "SEARCH_CONCURRENCY\|SEARCH_REFRESH_MS\|SEARCH_RESULT_MAX" entry/src/mai
 
 **① 黑盒名**：HarmonyOS `util.TextDecoder` + `fileIo` 流的字节解码行为，以及用户 TXT 的实际编码分布（UTF-8 / UTF-8+BOM / GBK）。
 
-**② 为什么是黑盒**：我们调用 `fileIo.createStreamSync(uri,'r')` + `util.TextDecoder.create(enc).decodeWithStream(bytes,{stream:true})`（`BookshelfActions.ets:35-72`）。边界：**用户给什么编码事先不知道**；`TextDecoder` 对不完整多字节序列的处理、GBK 与 UTF-8 的判定边界（大量字节在两者下都"能解"但结果不同）都是系统/数据侧语义，App 只能靠探测阈值猜。
+**② 为什么是黑盒**：我们调用 `fileIo.openSync(uri, READ_ONLY)` 拿到 fd，再 `fileIo.readSync(fd, buf)` 分块读 + `util.TextDecoder.create(enc).decodeWithStream(bytes,{stream:true})`（`BookshelfActions.ets:46-89`）。picker 返回 `file://docs/...`，`statSync(uri)`/`createStreamSync(uri)` 在该设备上解析不了（ENOENT），所以大小也走 `statSync(fd)`。边界：**用户给什么编码事先不知道**；`TextDecoder` 对不完整多字节序列的处理、GBK 与 UTF-8 的判定边界（大量字节在两者下都"能解"但结果不同）都是系统/数据侧语义，App 只能靠探测阈值猜。
 
 **③ 可观测边界行为**
 
 | 观测项 | 数值 | 证据强度 |
 |---|---|---|
-| 导入大小上限 / 单块读取 | **50MB** / **64KB** | 【代码实测】`BookshelfActions.ets:19-20` |
-| 编码探测窗口 | 首 **4KB** | 【代码实测】`:21` |
+| 导入大小上限 / 单块读取 | **50MB** / **64KB** | 【代码实测】`BookshelfActions.ets:30-31` |
+| 编码探测窗口 | 首 **4KB** | 【代码实测】`:32` |
 | GBK 判定阈值 | 探测前 1000 字符中 U+FFFD **> 10** 即判 GBK | 【代码实测】`TxtStreamFlow.ets:61-71` |
-| 让出事件循环 | 每 **16 块（1MB）** `setTimeout(0)` | 【代码实测】`BookshelfActions.ets:22/68-70` |
-| BOM 处理 | `EF BB BF` → 直接按 utf-8 | 【代码实测】`:44-45` |
+| 让出事件循环 | 每 **16 块（1MB）** `setTimeout(0)` | 【代码实测】`BookshelfActions.ets:33/79-82` |
+| BOM 处理 | `EF BB BF` → 直接按 utf-8 | 【代码实测】`:55-56` |
 | 跨块多字节 | UTF-8 中文 3B / GBK 2B / emoji 4B 都可能跨块 → 必须 `stream:true`，末尾 `stream:false` 冲刷 | 【代码实测】`TxtStreamFlow.ets:24-31/45-52` |
 | 旧实现峰值 | 整文件读入 → 峰值 90~120MB（50MB 书） | 【文档二手】 D1 |
 
@@ -239,7 +239,7 @@ node tests/node/run.mjs 2>&1 | grep -iE "txt|gbk|编码" | head -20
 
 **⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜ §D1｜ §3-C2｜`tests/node/txtstream.test.mjs`｜`tests/node/blocks/cachetrim.ets`
 
-**⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（五个常量与探测阈值全部命中）+ **实跑 601 项 node UT 全绿**；未做真机 GBK 大文件导入（设备依赖）。
+**⑦ 最近核验日期**：2026-11-29｜方式：真机 PSN-AL00 走 picker 导入本地 TXT 成功（修复 `statSync(uri)`/`createStreamSync(uri)` 在 `file://docs/...` 上 ENOENT 的缺陷）；2026-11-03 曾只读复核五个常量与探测阈值 + 实跑 601 项 node UT 全绿；未做真机 GBK 大文件导入。
 
 **⑧ 失效信号**（T5 机器检查）
 - `S1` `grep -q "looksLikeGbk" …/TxtStreamFlow.ets` → 探测函数被删/改名，阈值与局限描述过期
@@ -248,7 +248,7 @@ node tests/node/run.mjs 2>&1 | grep -iE "txt|gbk|编码" | head -20
 - `S4` `test -f tests/node/txtstream.test.mjs` → 行为锁定测试消失，本条无机器防线
 - `S5` `grep -q "new ChunkedTextDecoder" …/BookshelfActions.ets` → 回到整文件解码，约束 1 被破坏（内存回归）
 
-**代码触点**：`BookshelfActions.ets:19-22`（四常量）、`:35-72`（BOM→探测→流式解码→让出）、`TxtStreamFlow.ets:27-52`（`ChunkedTextDecoder` push/finish）、`:61-71`（`looksLikeGbk`）、`:78-112`（行游标四函数）、`TxtParser.ets:8/42/74/183`（章节正则/`isHeading`/尾部目录/`parseChapters`）
+**代码触点**：`BookshelfActions.ets:30-33`（四常量）、`:46-89`（fd 读取→BOM→探测→流式解码→让出）、`TxtStreamFlow.ets:27-52`（`ChunkedTextDecoder` push/finish）、`:61-71`（`looksLikeGbk`）、`:78-112`（行游标四函数）、`TxtParser.ets:8/42/74/183`（章节正则/`isHeading`/尾部目录/`parseChapters`）
 
 ### BB-07 · HarmonyOS 后台管理 / 内存回收
 

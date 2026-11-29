@@ -32,7 +32,7 @@
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关（操作区等宽按钮） | 800 | 278 ✅ |
 | `pages/SettingsView.ets` | 设置页：缓存 + 自测 + 测试书 | 800 | 169 ✅ |
 | `pages/ChapterListPage.ets` | 目录页：薄查看器（router.back + onPageShow） | 800 | 107 ✅ |
-| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 800 | 277 ✅ |
+| `pages/BookshelfActions.ets` | 书架动作纯函数（pickLocalFile / doSearch） | 800 | 291 ✅ |
 | `pages/SourceActions.ets` | 书源动作纯函数（doNetworkImport / scanQRCode） | 800 | 141 ✅ |
 | `pages/components/ReaderControls.ets` | 阅读页控制栏（含字号 A± 内联实现） | 300 | 105 ✅ |
 | `pages/components/SwitchSourcePanel.ets` | 换源面板 | 300 | 129 ✅ |
@@ -133,7 +133,7 @@
 | `modules/reader-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 8 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：106 个 `.ets` / 14804 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：106 个 `.ets` / 14818 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 

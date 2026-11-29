@@ -127,7 +127,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | 指标 | 值 | 取法（可复跑） |
 |------|----|----------------|
 | 源码文件 | **106** 个 `.ets` | `find entry/src/main/ets modules -name "*.ets" \| wc -l` |
-| 源码行数 | **14804** 行 | `find entry/src/main/ets modules -name "*.ets" -exec cat {} + \| wc -l` |
+| 源码行数 | **14818** 行 | `find entry/src/main/ets modules -name "*.ets" -exec cat {} + \| wc -l` |
 | 最大文件 | `common/ArkBookSourceEngine.ets` **592** 行（编排层 600 上限内） | 见 `line-counts.md` §4 |
 | node UT | **776 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
 | 设备 UT | **857** 个 `it()` / **67** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |
