@@ -14,7 +14,7 @@ export struct ReaderTopBar {
   @Prop currentIdx: number;
   @Prop totalChapters: number;
   @Prop bookName: string;
-  chapterName: string = '';
+  @Prop chapterName: string = '';
   onBack: () => void = () => {};
   onChapterList: () => void = () => {};
   onSwitchSource: () => void = () => {};

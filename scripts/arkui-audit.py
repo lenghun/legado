@@ -10,6 +10,7 @@
   A5 硬编码中文文案（Text('中文')）
   A6 @Prop 字段被直接赋值（@Prop 单向）
   A7 @State 对象属性直接赋值（嵌套更新需 @Observed + @ObjectLink）
+  A8 父组件传值的标量成员没有 @Prop/@Link（只在创建时赋值，之后不跟随父组件刷新）
 
 用法：
   python scripts/arkui-audit.py            # 有 finding 退出码 1
@@ -38,6 +39,10 @@ PROP_ASSIGN = re.compile(r'this\.(\w+)\s*=\s*[^=]')
 NESTED_ASSIGN = re.compile(r'this\.(\w+)\.(\w+)\s*=\s*[^=]')
 HARDCODED_TEXT = re.compile(r"\bText\(\s*'([^']*[\u4e00-\u9fa5][^']*)'")
 STRUCT_DECL = re.compile(r'\bstruct\s+\w+')
+STRUCT_NAME = re.compile(r'\bstruct\s+(\w+)\s*\{')
+PLAIN_SCALAR = re.compile(r'^\s*([A-Za-z_]\w*)\s*:\s*(string|number|boolean)\b')
+CALL_KEY = re.compile(r'^\s*([A-Za-z_]\w*)\s*:')
+CALL_SHORTHAND = re.compile(r'^\s*([A-Za-z_]\w*)\s*,?\s*$')
 
 
 def iter_files():
@@ -114,6 +119,77 @@ def find_nested_assign(src, states):
     return out
 
 
+def struct_body(src, start):
+    """从 start 起找到 struct/调用参数的 '{'，返回 (体内文本, 花括号索引)。"""
+    i = src.find('{', start)
+    if i < 0:
+        return '', start
+    depth = 0
+    for j in range(i, len(src)):
+        if src[j] == '{':
+            depth += 1
+        elif src[j] == '}':
+            depth -= 1
+            if depth == 0:
+                return src[i + 1:j], i
+    return src[i + 1:], i
+
+
+def plain_scalar_members(body, base_line):
+    """struct 体第一层的标量成员（无装饰器），返回 (行号, 成员名)。"""
+    out = []
+    depth = 0
+    for offset, line in enumerate(body.split(NL)):
+        stripped = line.strip()
+        if depth == 0 and stripped and not stripped.startswith('@') and not stripped.startswith('//'):
+            m = PLAIN_SCALAR.match(line)
+            if m:
+                out.append((base_line + offset, m.group(1)))
+        depth += line.count('{') - line.count('}')
+    return out
+
+
+def call_site_keys(src, struct_name):
+    """父组件以 `Struct({ key: ... })` 传入的顶层参数名。"""
+    keys = set()
+    for m in re.finditer(r'\b' + struct_name + r'\s*\(\s*\{', src):
+        body, _ = struct_body(src, m.end() - 1)
+        depth = 0
+        for line in body.split(NL):
+            stripped = line.strip()
+            if depth == 0 and stripped:
+                km = CALL_KEY.match(line) or CALL_SHORTHAND.match(line)
+                if km:
+                    keys.add(km.group(1))
+            depth += line.count('{') - line.count('}')
+    return keys
+
+
+def find_undecorated_parent_props(files):
+    """A8：被父组件传值、却没声明 @Prop/@Link 的标量成员——只在创建时初始化，之后不刷新。"""
+    declared = []  # (path, line_no, struct, member)
+    for path in files:
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            src = fh.read()
+        for m in STRUCT_NAME.finditer(src):
+            body, brace = struct_body(src, m.end() - 1)
+            base_line = src[:brace].count(NL) + 1
+            for line_no, member in plain_scalar_members(body, base_line):
+                declared.append((path, line_no, m.group(1), member))
+    hits = set()
+    for path in files:
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            src = fh.read()
+        for struct in set(d[2] for d in declared):
+            keys = call_site_keys(src, struct)
+            if not keys:
+                continue
+            for mpath, line_no, sname, member in declared:
+                if sname == struct and member in keys:
+                    hits.add('%s:%d  %s.%s' % (mpath, line_no, sname, member))
+    return sorted(hits)
+
+
 def load_allowlist():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arkui-audit-allowlist.json')
     if not os.path.exists(path):
@@ -133,13 +209,15 @@ def is_allowed(check, item, allow):
 
 KEYS = ('A1_timer_leak', 'A2_build_side_effect', 'A3_state_mutation',
         'A4_foreach_biglist', 'A5_hardcoded_text', 'A6_prop_direct_assign',
-        'A7_nested_state_assign')
+        'A7_nested_state_assign', 'A8_undecorated_parent_prop')
 
 
 def main():
     findings = {k: [] for k in KEYS}
     scanned = 0
-    for path in iter_files():
+    files = list(iter_files())
+    findings['A8_undecorated_parent_prop'] = find_undecorated_parent_props(files)
+    for path in files:
         scanned += 1
         with open(path, encoding='utf-8', errors='replace') as fh:
             src = fh.read()
