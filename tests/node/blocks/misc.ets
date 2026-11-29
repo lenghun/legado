@@ -564,6 +564,6 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
 
     it('APP_VERSION_isCurrentVersion_2_3_20', 0, () => {
-          expect('2.3.20').assertEqual(APP_VERSION);
+          expect('2.3.21').assertEqual(APP_VERSION);
     });
   });

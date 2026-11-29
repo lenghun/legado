@@ -63,7 +63,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | INV-03 | `BookSourceEngine` 是唯一探测/搜索管线入口，禁止为同一职责开第二条管线（历史教训：`probeAssoc` 重复管线） | code review + grep | 人工 + 计划文件「不可违反约束区」 | 遵守 |
 | INV-04 | 换源白名单制：只有「搜索严格命中（`judgeRefreshSearch`）且探测可用（`isProbeUsable`：章节数 ≥0、末章非空）」才保留；搜索 miss、探测失败/超时/空末章统一走 miss 出口；`isCurrent` 的源永不移除（`removeSourceOption`） | UT 红 | `judgeRefreshSearch` / `refreshAllSources_hitProbeFail_removed` / `removeSourceOption` 用例 | 遵守 |
 | INV-05 | TTS 状态机（`TTSManager`/`TTSStateMachineFlow`）内部状态流转只许在 `requestStopThen` 统一入口驱动 | code review | 委托铁律禁碰区 | 遵守 |
-| INV-06 | 版本号三处同步：`AppScope/app.json5` + `StyleSpec.ets` + `Ability.test.ets` 断言 | 编译/UT 失败 | `scripts/lint-check.py` 的 `check_version_consistency()` + `scripts/doc-consistency-check.py` [2/3] | 2.3.20 / 1002129 一致 |
+| INV-06 | 版本号三处同步：`AppScope/app.json5` + `StyleSpec.ets` + `Ability.test.ets` 断言 | 编译/UT 失败 | `scripts/lint-check.py` 的 `check_version_consistency()` + `scripts/doc-consistency-check.py` [2/3] | 2.3.21 / 1002130 一致 |
 | INV-07 | 匹配双规：搜书模糊、换源严格（`isStrictNameMatch` trim 全等） | UT 红 | `judgeRefreshSearch` 用例 | 遵守 |
 
 **违例处理**：error 级不许绕过（禁止 `--no-verify` 提交违例代码）；确需豁免必须在 `.dependency-cruiser.cjs` 里注释原因，并同步更新本表 §2 的豁免清单。

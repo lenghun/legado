@@ -7450,8 +7450,8 @@ export default function abilityTest() {
       expect(true).assertEqual(/^\d+\.\d+\.\d+$/.test(APP_VERSION));
     });
 
-    it('APP_VERSION_isCurrentVersion_2_3_20', 0, () => {
-          expect('2.3.20').assertEqual(APP_VERSION);
+    it('APP_VERSION_isCurrentVersion_2_3_21', 0, () => {
+          expect('2.3.21').assertEqual(APP_VERSION);
     });
   });
 

@@ -12,7 +12,7 @@
 | App 名 / Bundle | 开源听书 / `com.opensource.audiobook` | `AppScope/app.json5`（bundleName） |
 | 平台 | HarmonyOS NEXT，API 24 | `entry/src/main/module.json5`（deviceTypes + compileSdkVersion） |
 | 语言 | ArkTS 严格模式（禁 any/unknown/delete/Set） | `docs/architecture/constraints.md` §二 |
-| 版本号 | **2.3.20 / versionCode 1002129** | `grep -E "versionName\|versionCode" AppScope/app.json5` |
+| 版本号 | **2.3.21 / versionCode 1002130** | `grep -E "versionName\|versionCode" AppScope/app.json5` |
 | 当前 HEAD | 现取 | `git rev-parse --short HEAD` |
 | 工程根 | 仓库根 = DevEco 工程根（`build-profile.json5`、`hvigorfile.ts`、`AppScope/`、`entry/`） | `ls` 根目录 |
 
