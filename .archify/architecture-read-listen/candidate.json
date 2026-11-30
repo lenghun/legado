@@ -237,47 +237,6 @@
       ]
     }
   ],
-  "boundaries": [
-    {
-      "kind": "region",
-      "label": "UI 层",
-      "wraps": [
-        "mainpage",
-        "reader"
-      ]
-    },
-    {
-      "kind": "region",
-      "label": "编排层（common）",
-      "wraps": [
-        "bookshelf",
-        "search",
-        "readerctl",
-        "chapterloader"
-      ]
-    },
-    {
-      "kind": "region",
-      "label": "共享 HAR",
-      "wraps": [
-        "sourcecore",
-        "playcore",
-        "readercore",
-        "shared"
-      ]
-    },
-    {
-      "kind": "security-group",
-      "label": "系统与外部",
-      "wraps": [
-        "net",
-        "tts",
-        "avsession",
-        "store",
-        "ttsmgr"
-      ]
-    }
-  ],
   "connections": [
     {
       "id": "user-main",

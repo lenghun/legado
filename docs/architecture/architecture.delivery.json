@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "dd29029d-f6a1-43e3-aafd-58332025bdeb",
+  "receiptId": "ff90a799-26e8-4a35-bdc4-34fa36805cbf",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
   "input": "E:\\workspace\\read-listen\\.archify\\architecture-read-listen\\candidate.json",
   "output": "E:\\workspace\\read-listen\\docs\\architecture\\architecture.html",
   "specification": {
-    "sha256": "2a902c3986b6aeb3ffa2e329ed0c2c8a51bab784ff07d6ab001e066cb6dabb41",
-    "bytes": 7481
+    "sha256": "89db0032a41c563cc4f58fce6d634907980cdcb8190da16b3023e80dfb5995bf",
+    "bytes": 6747
   },
   "artifact": {
-    "sha256": "be864bde2900f287379c5f9b92a689364bf46383fe6ac9ada821b6b38fd9e090",
-    "bytes": 957317
+    "sha256": "f045a7e74cfe1965214fef4a5e30f9e32b1afee87f74b965b347c7bef75e9eb9",
+    "bytes": 954625
   }
 }

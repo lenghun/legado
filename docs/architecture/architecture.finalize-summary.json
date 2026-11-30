@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "E:\\workspace\\read-listen\\.archify\\architecture-read-listen\\candidate.json",
-    "sha256": "2a902c3986b6aeb3ffa2e329ed0c2c8a51bab784ff07d6ab001e066cb6dabb41",
-    "bytes": 7481
+    "sha256": "89db0032a41c563cc4f58fce6d634907980cdcb8190da16b3023e80dfb5995bf",
+    "bytes": 6747
   },
   "artifact": {
     "path": "E:\\workspace\\read-listen\\docs\\architecture\\architecture.html",
-    "sha256": "be864bde2900f287379c5f9b92a689364bf46383fe6ac9ada821b6b38fd9e090",
-    "bytes": 957317
+    "sha256": "f045a7e74cfe1965214fef4a5e30f9e32b1afee87f74b965b347c7bef75e9eb9",
+    "bytes": 954625
   },
   "gates": {
     "validate": "pass",
@@ -43,9 +43,57 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 10232,
+  "durationMs": 9866,
   "browserCheck": {
     "requested": true,
     "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "routesOverSuggestedBends": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [],
+      "detours": [
+        {
+          "relationship": {
+            "id": "book-store",
+            "from": "bookshelf",
+            "to": "store",
+            "label": "读写",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "bends": 4,
+          "stretch": 1.126,
+          "directCorridorBlockers": [
+            {
+              "id": "sourcecore",
+              "label": "source-core",
+              "box": [
+                40,
+                400,
+                240,
+                64
+              ]
+            },
+            {
+              "id": "net",
+              "label": "网络书源",
+              "box": [
+                40,
+                570,
+                240,
+                64
+              ]
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
   }
 }

@@ -6221,7 +6221,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
-      <svg viewBox="0 0 1350 892" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="blueprint" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
+      <svg viewBox="0 0 1320 872" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="blueprint" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
         <title id="archify-diagram-title">开源听书 · 系统架构</title>
         <desc id="archify-diagram-description">entry → 编排层 → 5 个 HAR → 系统能力</desc>
         <!-- Definitions -->
@@ -6268,13 +6268,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="UI 层" x="330" y="30" width="660" height="114" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="编排层（common）" x="10" y="200" width="1300" height="114" rx="12" class="c-region" stroke-width="1"/>
-
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="共享 HAR" x="10" y="370" width="1300" height="114" rx="12" class="c-region" stroke-width="1"/>
-
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="security-group" data-composition-frame-id="3" data-composition-frame-label="系统与外部" x="10" y="540" width="1300" height="284" rx="8" class="c-security-group" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
@@ -6302,8 +6296,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <path data-edge-from="search" data-edge-to="sourcecore" data-edge-label="规则" data-edge-key="5" data-edge-id="search-src" data-composition-points="360,262;320,262;320,432;280,432" data-composition-crossover="halo" data-composition-independent="true" d="M 360 262 L 328 262 Q 320 262 320 270 L 320 424 Q 320 432 312 432 L 280 432" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 40 262 L 30 262 Q 22 262 22 270 L 22 764 Q 22 772 30 772 L 40 772" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bookshelf" data-edge-to="store" data-edge-label="读写" data-edge-key="6" data-edge-id="book-store" data-composition-points="40,262;22,262;22,772;40,772" data-composition-crossover="halo" data-composition-independent="true" d="M 40 262 L 30 262 Q 22 262 22 270 L 22 764 Q 22 772 30 772 L 40 772" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 65 294 L 65 388 Q 65 396 57 396 L 45 396 Q 37 396 37 404 L 37 708 Q 37 716 45 716 L 57 716 Q 65 716 65 724 L 65 740" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bookshelf" data-edge-to="store" data-edge-label="读写" data-edge-key="6" data-edge-id="book-store" data-composition-points="65,294;65,396;37,396;37,716;65,716;65,740" data-composition-crossover="halo" data-composition-independent="true" d="M 65 294 L 65 388 Q 65 396 57 396 L 45 396 Q 37 396 37 404 L 37 708 Q 37 716 45 716 L 57 716 Q 65 716 65 724 L 65 740" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
           <path data-graph-role="automatic-crossover-underlay" d="M 830 124 L 830 230" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -6346,8 +6340,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="160" y="106" class="t-muted" font-size="10.5" text-anchor="middle">搜书 / 听书</text>
         </g>
 
-        <g id="node-mainpage" data-node-id="mainpage" data-node-label="MainPage" tabindex="0" role="button" aria-label="聚焦MainPage，书架 · 搜索 · 书源, UI 层" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="书架 · 搜索 · 书源" data-node-context="UI 层">
-          <title>MainPage · 书架 · 搜索 · 书源 · UI 层</title>
+        <g id="node-mainpage" data-node-id="mainpage" data-node-label="MainPage" tabindex="0" role="button" aria-label="聚焦MainPage，书架 · 搜索 · 书源, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="书架 · 搜索 · 书源" data-node-context="架构组件">
+          <title>MainPage · 书架 · 搜索 · 书源 · 架构组件</title>
           <rect x="360" y="60" width="260" height="64" rx="8" class="c-mask"/>
           <rect x="360" y="60" width="260" height="64" rx="8" class="c-frontend" data-animate="node" style="--step:1" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(366 66) scale(0.6875)">
@@ -6360,8 +6354,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="490" y="106" class="t-muted" font-size="10.5" text-anchor="middle">书架 · 搜索 · 书源</text>
         </g>
 
-        <g id="node-reader" data-node-id="reader" data-node-label="ReaderPage" tabindex="0" role="button" aria-label="聚焦ReaderPage，翻页 · 目录 · 听书, UI 层" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="翻页 · 目录 · 听书" data-node-context="UI 层">
-          <title>ReaderPage · 翻页 · 目录 · 听书 · UI 层</title>
+        <g id="node-reader" data-node-id="reader" data-node-label="ReaderPage" tabindex="0" role="button" aria-label="聚焦ReaderPage，翻页 · 目录 · 听书, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="翻页 · 目录 · 听书" data-node-context="架构组件">
+          <title>ReaderPage · 翻页 · 目录 · 听书 · 架构组件</title>
           <rect x="700" y="60" width="260" height="64" rx="8" class="c-mask"/>
           <rect x="700" y="60" width="260" height="64" rx="8" class="c-frontend" data-animate="node" style="--step:2" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(706 66) scale(0.6875)">
@@ -6374,8 +6368,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="830" y="106" class="t-muted" font-size="10.5" text-anchor="middle">翻页 · 目录 · 听书</text>
         </g>
 
-        <g id="node-bookshelf" data-node-id="bookshelf" data-node-label="BookshelfManager" tabindex="0" role="button" aria-label="聚焦BookshelfManager，书架 / 进度 / 导入, 编排层（common）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="书架 / 进度 / 导入" data-node-context="编排层（common）">
-          <title>BookshelfManager · 书架 / 进度 / 导入 · 编排层（common）</title>
+        <g id="node-bookshelf" data-node-id="bookshelf" data-node-label="BookshelfManager" tabindex="0" role="button" aria-label="聚焦BookshelfManager，书架 / 进度 / 导入, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="书架 / 进度 / 导入" data-node-context="架构组件">
+          <title>BookshelfManager · 书架 / 进度 / 导入 · 架构组件</title>
           <rect x="40" y="230" width="240" height="64" rx="8" class="c-mask"/>
           <rect x="40" y="230" width="240" height="64" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 236) scale(0.6875)">
@@ -6385,8 +6379,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="160" y="276" class="t-muted" font-size="10.5" text-anchor="middle">书架 / 进度 / 导入</text>
         </g>
 
-        <g id="node-search" data-node-id="search" data-node-label="SearchService" tabindex="0" role="button" aria-label="聚焦SearchService，并发搜索 / 缓存, 编排层（common）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="并发搜索 / 缓存" data-node-context="编排层（common）">
-          <title>SearchService · 并发搜索 / 缓存 · 编排层（common）</title>
+        <g id="node-search" data-node-id="search" data-node-label="SearchService" tabindex="0" role="button" aria-label="聚焦SearchService，并发搜索 / 缓存, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="并发搜索 / 缓存" data-node-context="架构组件">
+          <title>SearchService · 并发搜索 / 缓存 · 架构组件</title>
           <rect x="360" y="230" width="260" height="64" rx="8" class="c-mask"/>
           <rect x="360" y="230" width="260" height="64" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(366 236) scale(0.6875)">
@@ -6396,8 +6390,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="490" y="276" class="t-muted" font-size="10.5" text-anchor="middle">并发搜索 / 缓存</text>
         </g>
 
-        <g id="node-readerctl" data-node-id="readerctl" data-node-label="ReaderPageControls" tabindex="0" role="button" aria-label="聚焦ReaderPageControls，取章 / 翻页 / 听书, 编排层（common）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="取章 / 翻页 / 听书" data-node-context="编排层（common）">
-          <title>ReaderPageControls · 取章 / 翻页 / 听书 · 编排层（common）</title>
+        <g id="node-readerctl" data-node-id="readerctl" data-node-label="ReaderPageControls" tabindex="0" role="button" aria-label="聚焦ReaderPageControls，取章 / 翻页 / 听书, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="取章 / 翻页 / 听书" data-node-context="架构组件">
+          <title>ReaderPageControls · 取章 / 翻页 / 听书 · 架构组件</title>
           <rect x="700" y="230" width="260" height="64" rx="8" class="c-mask"/>
           <rect x="700" y="230" width="260" height="64" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(706 236) scale(0.6875)">
@@ -6407,8 +6401,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="830" y="276" class="t-muted" font-size="10.5" text-anchor="middle">取章 / 翻页 / 听书</text>
         </g>
 
-        <g id="node-chapterloader" data-node-id="chapterloader" data-node-label="ChapterListLoader" tabindex="0" role="button" aria-label="聚焦ChapterListLoader，目录 / 换源探测, 编排层（common）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="目录 / 换源探测" data-node-context="编排层（common）">
-          <title>ChapterListLoader · 目录 / 换源探测 · 编排层（common）</title>
+        <g id="node-chapterloader" data-node-id="chapterloader" data-node-label="ChapterListLoader" tabindex="0" role="button" aria-label="聚焦ChapterListLoader，目录 / 换源探测, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="目录 / 换源探测" data-node-context="架构组件">
+          <title>ChapterListLoader · 目录 / 换源探测 · 架构组件</title>
           <rect x="1040" y="230" width="240" height="64" rx="8" class="c-mask"/>
           <rect x="1040" y="230" width="240" height="64" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1046 236) scale(0.6875)">
@@ -6418,8 +6412,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="1160" y="276" class="t-muted" font-size="10.5" text-anchor="middle">目录 / 换源探测</text>
         </g>
 
-        <g id="node-sourcecore" data-node-id="sourcecore" data-node-label="source-core" tabindex="0" role="button" aria-label="聚焦source-core，规则 / 换源 / TXT, 共享 HAR" aria-pressed="false" data-node-kind="backend" data-node-sublabel="规则 / 换源 / TXT" data-node-context="共享 HAR">
-          <title>source-core · 规则 / 换源 / TXT · 共享 HAR</title>
+        <g id="node-sourcecore" data-node-id="sourcecore" data-node-label="source-core" tabindex="0" role="button" aria-label="聚焦source-core，规则 / 换源 / TXT, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="规则 / 换源 / TXT" data-node-context="架构组件">
+          <title>source-core · 规则 / 换源 / TXT · 架构组件</title>
           <rect x="40" y="400" width="240" height="64" rx="8" class="c-mask"/>
           <rect x="40" y="400" width="240" height="64" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 406) scale(0.6875)">
@@ -6429,8 +6423,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="160" y="446" class="t-muted" font-size="10.5" text-anchor="middle">规则 / 换源 / TXT</text>
         </g>
 
-        <g id="node-playcore" data-node-id="playcore" data-node-label="playback-core" tabindex="0" role="button" aria-label="聚焦playback-core，分块 / PCM 队列, 共享 HAR" aria-pressed="false" data-node-kind="backend" data-node-sublabel="分块 / PCM 队列" data-node-context="共享 HAR">
-          <title>playback-core · 分块 / PCM 队列 · 共享 HAR</title>
+        <g id="node-playcore" data-node-id="playcore" data-node-label="playback-core" tabindex="0" role="button" aria-label="聚焦playback-core，分块 / PCM 队列, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="分块 / PCM 队列" data-node-context="架构组件">
+          <title>playback-core · 分块 / PCM 队列 · 架构组件</title>
           <rect x="360" y="400" width="260" height="64" rx="8" class="c-mask"/>
           <rect x="360" y="400" width="260" height="64" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(366 406) scale(0.6875)">
@@ -6440,8 +6434,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="490" y="446" class="t-muted" font-size="10.5" text-anchor="middle">分块 / PCM 队列</text>
         </g>
 
-        <g id="node-readercore" data-node-id="readercore" data-node-label="reader-core" tabindex="0" role="button" aria-label="聚焦reader-core，分页 / 排版, 共享 HAR" aria-pressed="false" data-node-kind="backend" data-node-sublabel="分页 / 排版" data-node-context="共享 HAR">
-          <title>reader-core · 分页 / 排版 · 共享 HAR</title>
+        <g id="node-readercore" data-node-id="readercore" data-node-label="reader-core" tabindex="0" role="button" aria-label="聚焦reader-core，分页 / 排版, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="分页 / 排版" data-node-context="架构组件">
+          <title>reader-core · 分页 / 排版 · 架构组件</title>
           <rect x="700" y="400" width="260" height="64" rx="8" class="c-mask"/>
           <rect x="700" y="400" width="260" height="64" rx="8" class="c-backend" data-animate="node" style="--step:10" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(706 406) scale(0.6875)">
@@ -6451,8 +6445,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="830" y="446" class="t-muted" font-size="10.5" text-anchor="middle">分页 / 排版</text>
         </g>
 
-        <g id="node-shared" data-node-id="shared" data-node-label="shared-infra" tabindex="0" role="button" aria-label="聚焦shared-infra，日志 / 存储 / 计时器（所有 HAR 依赖）, 共享 HAR" aria-pressed="false" data-node-kind="backend" data-node-sublabel="日志 / 存储 / 计时器（所有 HAR 依赖）" data-node-context="共享 HAR">
-          <title>shared-infra · 日志 / 存储 / 计时器（所有 HAR 依赖） · 共享 HAR</title>
+        <g id="node-shared" data-node-id="shared" data-node-label="shared-infra" tabindex="0" role="button" aria-label="聚焦shared-infra，日志 / 存储 / 计时器（所有 HAR 依赖）, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="日志 / 存储 / 计时器（所有 HAR 依赖）" data-node-context="架构组件">
+          <title>shared-infra · 日志 / 存储 / 计时器（所有 HAR 依赖） · 架构组件</title>
           <rect x="1040" y="400" width="240" height="64" rx="8" class="c-mask"/>
           <rect x="1040" y="400" width="240" height="64" rx="8" class="c-backend" data-animate="node" style="--step:10" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1046 406) scale(0.6875)">
@@ -6462,8 +6456,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="1160" y="446" class="t-muted" font-size="9" text-anchor="middle">日志 / 存储 / 计时器（所有 HAR 依赖）</text>
         </g>
 
-        <g id="node-ttsmgr" data-node-id="ttsmgr" data-node-label="TTSManager" tabindex="0" role="button" aria-label="聚焦TTSManager，三态机 / 续播, 系统与外部" aria-pressed="false" data-node-kind="backend" data-node-sublabel="三态机 / 续播" data-node-context="系统与外部">
-          <title>TTSManager · 三态机 / 续播 · 系统与外部</title>
+        <g id="node-ttsmgr" data-node-id="ttsmgr" data-node-label="TTSManager" tabindex="0" role="button" aria-label="聚焦TTSManager，三态机 / 续播, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="三态机 / 续播" data-node-context="架构组件">
+          <title>TTSManager · 三态机 / 续播 · 架构组件</title>
           <rect x="700" y="570" width="260" height="64" rx="8" class="c-mask"/>
           <rect x="700" y="570" width="260" height="64" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(706 576) scale(0.6875)">
@@ -6473,8 +6467,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="830" y="616" class="t-muted" font-size="10.5" text-anchor="middle">三态机 / 续播</text>
         </g>
 
-        <g id="node-net" data-node-id="net" data-node-label="网络书源" tabindex="0" role="button" aria-label="聚焦网络书源，HTTP 搜索 / 正文, 系统与外部" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="HTTP 搜索 / 正文" data-node-context="系统与外部">
-          <title>网络书源 · HTTP 搜索 / 正文 · 系统与外部</title>
+        <g id="node-net" data-node-id="net" data-node-label="网络书源" tabindex="0" role="button" aria-label="聚焦网络书源，HTTP 搜索 / 正文, 架构组件" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="HTTP 搜索 / 正文" data-node-context="架构组件">
+          <title>网络书源 · HTTP 搜索 / 正文 · 架构组件</title>
           <rect x="40" y="570" width="240" height="64" rx="8" class="c-mask"/>
           <rect x="40" y="570" width="240" height="64" rx="8" class="c-cloud" data-animate="node" style="--step:5" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(46 576) scale(0.6875)">
@@ -6484,8 +6478,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="160" y="616" class="t-muted" font-size="10.5" text-anchor="middle">HTTP 搜索 / 正文</text>
         </g>
 
-        <g id="node-tts" data-node-id="tts" data-node-label="系统 TTS" tabindex="0" role="button" aria-label="聚焦系统 TTS，createSystemEngine, 系统与外部" aria-pressed="false" data-node-kind="external" data-node-sublabel="createSystemEngine" data-node-context="系统与外部">
-          <title>系统 TTS · createSystemEngine · 系统与外部</title>
+        <g id="node-tts" data-node-id="tts" data-node-label="系统 TTS" tabindex="0" role="button" aria-label="聚焦系统 TTS，createSystemEngine, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="createSystemEngine" data-node-context="架构组件">
+          <title>系统 TTS · createSystemEngine · 架构组件</title>
           <rect x="360" y="570" width="260" height="64" rx="8" class="c-mask"/>
           <rect x="360" y="570" width="260" height="64" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(366 576) scale(0.6875)">
@@ -6496,8 +6490,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="490" y="616" class="t-muted" font-size="10.5" text-anchor="middle">createSystemEngine</text>
         </g>
 
-        <g id="node-avsession" data-node-id="avsession" data-node-label="AVSession" tabindex="0" role="button" aria-label="聚焦AVSession，后台 / 锁屏, 系统与外部" aria-pressed="false" data-node-kind="external" data-node-sublabel="后台 / 锁屏" data-node-context="系统与外部">
-          <title>AVSession · 后台 / 锁屏 · 系统与外部</title>
+        <g id="node-avsession" data-node-id="avsession" data-node-label="AVSession" tabindex="0" role="button" aria-label="聚焦AVSession，后台 / 锁屏, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="后台 / 锁屏" data-node-context="架构组件">
+          <title>AVSession · 后台 / 锁屏 · 架构组件</title>
           <rect x="1040" y="570" width="240" height="64" rx="8" class="c-mask"/>
           <rect x="1040" y="570" width="240" height="64" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(1046 576) scale(0.6875)">
@@ -6508,8 +6502,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="1160" y="616" class="t-muted" font-size="10.5" text-anchor="middle">后台 / 锁屏</text>
         </g>
 
-        <g id="node-store" data-node-id="store" data-node-label="本地存储" tabindex="0" role="button" aria-label="聚焦本地存储，Preferences / 章节, 系统与外部" aria-pressed="false" data-node-kind="database" data-node-sublabel="Preferences / 章节" data-node-context="系统与外部">
-          <title>本地存储 · Preferences / 章节 · 系统与外部</title>
+        <g id="node-store" data-node-id="store" data-node-label="本地存储" tabindex="0" role="button" aria-label="聚焦本地存储，Preferences / 章节, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="Preferences / 章节" data-node-context="架构组件">
+          <title>本地存储 · Preferences / 章节 · 架构组件</title>
           <rect x="40" y="740" width="240" height="64" rx="8" class="c-mask"/>
           <rect x="40" y="740" width="240" height="64" rx="8" class="c-database" data-animate="node" style="--step:7" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(46 746) scale(0.6875)">
@@ -6546,8 +6540,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <text x="340" y="252" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">规则</text>
         </g>
         <g data-detail="context" data-edge-from="bookshelf" data-edge-to="store" data-edge-label="读写" data-edge-key="6" data-edge-id="book-store">
-          <rect x="23" y="510" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="38" y="520" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">读写</text>
+          <rect x="5.984848484848485" y="510" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="20.984848484848484" y="520" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">读写</text>
         </g>
         <g data-detail="context" data-edge-from="reader" data-edge-to="readerctl" data-edge-label="翻页 / 听书" data-edge-key="7" data-edge-id="reader-ctl">
           <rect x="761.2" y="170" width="62.8" height="14" rx="3" class="c-mask"/>
@@ -6579,48 +6573,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="UI 层">
-          <rect data-graph-role="structural-frame-label-mask" x="334" y="40" width="37" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="338" y="53" class="t-cloud" font-size="9" font-weight="600">UI 层</text>
-        </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="编排层（common）">
-          <rect data-graph-role="structural-frame-label-mask" x="14" y="210" width="96.39999999999999" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="18" y="223" class="t-cloud" font-size="9" font-weight="600">编排层（common）</text>
-        </g>
-
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="共享 HAR">
-          <rect data-graph-role="structural-frame-label-mask" x="24" y="380" width="53.199999999999996" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="28" y="393" class="t-cloud" font-size="9" font-weight="600">共享 HAR</text>
-        </g>
-
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="3" data-composition-frame-kind="security-group" data-composition-frame-label="系统与外部">
-          <rect data-graph-role="structural-frame-label-mask" x="24" y="550" width="64" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="28" y="563" class="t-security" font-size="9" font-weight="600">系统与外部</text>
-        </g>
 
         <!-- Legend -->
         <g data-legend="" data-legend-bridge="">
-          <text x="40" y="856" class="t-primary" font-size="12" font-weight="650">图例</text>
-          <g data-legend-semantic-kind="frontend" data-legend-kind="frontend" data-legend-label="前端" data-legend-x="40" data-legend-baseline="876" data-legend-width="68">
-            <rect x="40" y="867" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
-            <text x="62" y="876" class="t-muted" font-size="10" font-weight="500">前端</text>
+          <text x="40" y="836" class="t-primary" font-size="12" font-weight="650">图例</text>
+          <g data-legend-semantic-kind="frontend" data-legend-kind="frontend" data-legend-label="前端" data-legend-x="40" data-legend-baseline="856" data-legend-width="68">
+            <rect x="40" y="847" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
+            <text x="62" y="856" class="t-muted" font-size="10" font-weight="500">前端</text>
           </g>
-          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="后端" data-legend-x="130" data-legend-baseline="876" data-legend-width="68">
-            <rect x="130" y="867" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="152" y="876" class="t-muted" font-size="10" font-weight="500">后端</text>
+          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="后端" data-legend-x="130" data-legend-baseline="856" data-legend-width="68">
+            <rect x="130" y="847" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="152" y="856" class="t-muted" font-size="10" font-weight="500">后端</text>
           </g>
-          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="数据库" data-legend-x="220" data-legend-baseline="876" data-legend-width="81">
-            <rect x="220" y="867" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
-            <text x="242" y="876" class="t-muted" font-size="10" font-weight="500">数据库</text>
+          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="数据库" data-legend-x="220" data-legend-baseline="856" data-legend-width="81">
+            <rect x="220" y="847" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
+            <text x="242" y="856" class="t-muted" font-size="10" font-weight="500">数据库</text>
           </g>
-          <g data-legend-semantic-kind="cloud" data-legend-kind="cloud" data-legend-label="云服务" data-legend-x="323" data-legend-baseline="876" data-legend-width="81">
-            <rect x="323" y="867" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
-            <text x="345" y="876" class="t-muted" font-size="10" font-weight="500">云服务</text>
+          <g data-legend-semantic-kind="cloud" data-legend-kind="cloud" data-legend-label="云服务" data-legend-x="323" data-legend-baseline="856" data-legend-width="81">
+            <rect x="323" y="847" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
+            <text x="345" y="856" class="t-muted" font-size="10" font-weight="500">云服务</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="外部系统" data-legend-x="426" data-legend-baseline="876" data-legend-width="93">
-            <rect x="426" y="867" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="448" y="876" class="t-muted" font-size="10" font-weight="500">外部系统</text>
+          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="外部系统" data-legend-x="426" data-legend-baseline="856" data-legend-width="93">
+            <rect x="426" y="847" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="448" y="856" class="t-muted" font-size="10" font-weight="500">外部系统</text>
           </g>
         </g>
       </svg>

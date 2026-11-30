@@ -3,7 +3,7 @@
 > 一页看懂：这是什么 App、跑在哪几个进程里、代码分几层、启动什么顺序、关键数据流在哪、规模与测试事实是多少。
 > **本文件是版本/规模/测试数三个事实的唯一写入口**（`docs/README.md` §3）。细则不在这里：数据流→`docs/design/02`，状态机→`docs/design/03`，算法→`docs/design/04`，约束→。
 >
-> 图示：[系统架构图](architecture.html)（archify 生成，可交互、可导出 SVG）。
+> 图示：[系统架构图](architecture.html)（archify 生成，可交互）；矢量版：[深色](architecture-dark.svg) / [浅色](architecture-light.svg)。
 
 ---
 
