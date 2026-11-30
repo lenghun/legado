@@ -194,7 +194,7 @@ def main():
     _out("\n=== 4. BB-03 AVSession/音频焦点/长时任务 ===")
     grep_q("S1 心跳 15s", "HEARTBEAT_INTERVAL_MS: number = 15000", f"{ETS}/common/AVSessionManager.ets")
     grep_q("S2 保活音 40Hz", "KEEPALIVE_TONE_HZ: number = 40", f"{ETS}/common/MaintenanceFlow.ets")
-    grep_q("S3 半周期按采样率反推", "keepaliveHalfPeriod(44100", f"{ETS}/common/AVSessionManager.ets")
+    grep_q("S3 保活流为零样本（方波已移除）", "new Uint8Array(data).fill(0)", "modules/playback-tts/src/main/ets/AVSessionManager.ets")
     grep_q("S4 UNDUCK 只取证", "count-only", f"{ETS}/common/AudioInterruptHandler.ets")
     grep_q("S5 配额释放 10 分钟", "BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000", f"{ETS}/common/AVSessionManager.ets")
     grep_q("触点 0.001 音量保活", "setVolume(0.001)", f"{ETS}/common/AVSessionManager.ets")

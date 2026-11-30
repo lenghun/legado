@@ -74,7 +74,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <body><div class="layout">
 <nav class="side">
   <div class="brand">开源听书 · 文档</div>
-  <div class="sub">v2.3.21 · 共 46 篇</div>
+  <div class="sub">v2.3.21 · 共 47 篇</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
@@ -115,7 +115,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="docs/workflow/01-研发流程.html">开发工作流</a>
 <a data-nav href="docs/workflow/11-质量门禁.html">质量门禁</a>
 <a data-nav href="docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
-<h4>任务与验收<span class='count'>13</span></h4>
+<h4>任务与验收<span class='count'>14</span></h4>
 <a data-nav href="tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
 <a data-nav href="tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
 <a data-nav href="tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
@@ -129,6 +129,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
 <a data-nav href="tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
 <a data-nav href="tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+<a data-nav href="tasks/2026-12-01-tts-audio-noise.html">听书杂音：段间重建音频流（2026-12-01）</a>
 </nav>
 <main>
   <div class="hero"><h1>开源听书 · 文档总览</h1>
@@ -165,7 +166,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a class="card" href="docs/usecases/M11-规则引擎.html"><div class="t">M11 规则引擎与正文抓取 — 用例文档（R01-R12）</div><div class="d">docs/usecases/M11-规则引擎.md</div></a>
 <a class="card" href="docs/usecases/README.html"><div class="t">用例文档索引（本目录说明）</div><div class="d">docs/usecases/README.md</div></a></div><h2>研发流程<span class='count'>3 篇</span></h2><div class='cards'><a class="card" href="docs/workflow/01-研发流程.html"><div class="t">开发工作流</div><div class="d">docs/workflow/01-研发流程.md</div></a>
 <a class="card" href="docs/workflow/11-质量门禁.html"><div class="t">质量门禁</div><div class="d">docs/workflow/11-质量门禁.md</div></a>
-<a class="card" href="docs/workflow/12-流程与门禁审查.html"><div class="t">流程与门禁审查（历史记录：2026-11-08 ~ 11-25）</div><div class="d">docs/workflow/12-流程与门禁审查.md</div></a></div><h2>任务与验收<span class='count'>13 篇</span></h2><div class='cards'><a class="card" href="tasks/2026-11-26-switchsourcemanager-split.html"><div class="t">SwitchSourceManager 拆分与离线行为等价验收</div><div class="d">tasks/2026-11-26-switchsourcemanager-split.md</div></a>
+<a class="card" href="docs/workflow/12-流程与门禁审查.html"><div class="t">流程与门禁审查（历史记录：2026-11-08 ~ 11-25）</div><div class="d">docs/workflow/12-流程与门禁审查.md</div></a></div><h2>任务与验收<span class='count'>14 篇</span></h2><div class='cards'><a class="card" href="tasks/2026-11-26-switchsourcemanager-split.html"><div class="t">SwitchSourceManager 拆分与离线行为等价验收</div><div class="d">tasks/2026-11-26-switchsourcemanager-split.md</div></a>
 <a class="card" href="tasks/2026-11-27-pcm-hardening-final.html"><div class="t">PCM 自渲染打磨 · 最终报告（2026-11-27）</div><div class="d">tasks/2026-11-27-pcm-hardening-final.md</div></a>
 <a class="card" href="tasks/2026-11-27-pcm-self-playback.html"><div class="t">PCM 自渲染：播放完成由自己判定（2026-11-27）</div><div class="d">tasks/2026-11-27-pcm-self-playback.md</div></a>
 <a class="card" href="tasks/2026-11-27-reader-core拆分.html"><div class="t">reader-core 拆分报告（2026-11-27）</div><div class="d">tasks/2026-11-27-reader-core拆分.md</div></a>
@@ -177,8 +178,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a class="card" href="tasks/2026-11-27-自检报告.html"><div class="t">自检报告：反架构幻觉 / 流程证据（2026-11-27）</div><div class="d">tasks/2026-11-27-自检报告.md</div></a>
 <a class="card" href="tasks/2026-11-28-round40-reader-content.html"><div class="t">第 40 轮验收报告：阅读内容编排收拢（2026-11-28）</div><div class="d">tasks/2026-11-28-round40-reader-content.md</div></a>
 <a class="card" href="tasks/2026-11-29-release-2.3.21.html"><div class="t">v2.3.21 发布记录（2026-11-29）</div><div class="d">tasks/2026-11-29-release-2.3.21.md</div></a>
-<a class="card" href="tasks/2026-11-29-round41-device-acceptance.html"><div class="t">第 41 轮验收报告：WiFi 真机安装与设备旅程（2026-11-29）</div><div class="d">tasks/2026-11-29-round41-device-acceptance.md</div></a></div>
-  <div class="meta">生成于 2026-12-01 01:02 · 源文件为仓库内 Markdown · 重新生成：<code>python scripts/docs-html.py</code></div>
+<a class="card" href="tasks/2026-11-29-round41-device-acceptance.html"><div class="t">第 41 轮验收报告：WiFi 真机安装与设备旅程（2026-11-29）</div><div class="d">tasks/2026-11-29-round41-device-acceptance.md</div></a>
+<a class="card" href="tasks/2026-12-01-tts-audio-noise.html"><div class="t">听书杂音：段间重建音频流（2026-12-01）</div><div class="d">tasks/2026-12-01-tts-audio-noise.md</div></a></div>
+  <div class="meta">生成于 2026-12-01 02:20 · 源文件为仓库内 Markdown · 重新生成：<code>python scripts/docs-html.py</code></div>
 </main>
 </div><script>
 document.addEventListener('input', function(e){

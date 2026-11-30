@@ -52,7 +52,7 @@
 | 单 chunk 上限 | 8000 字 | 【代码实测】`TTSManager.ets:21` |
 | 合成采样率 | 代码按 16kHz 推导（`PCM_BYTES_PER_MS=32`），真实值只看 `onStart sr=` | 半核实 |
 
-**④ 对 App 的硬约束**：1) 当前只有 `playType:0` 自渲染：`onComplete(type=1)` 永不推进，推进只认「合成完成 + PCM 队列耗尽」（`PcmPlaybackBuffer.checkFinished`），renderer 收尾必须 `drain()`，否则削尾音；2) `stop()` 后不可立即 `speak()`，必须走 STOPPING 停稳窗口（`STOP_SETTLE_MS=300`，`TTSManager.ets`），否则余波打到新请求 → 读两遍/跳段；3) 系统播放路径（`playType:1`，已移除）不支持断点续读，自渲染恢复按 PCM 队列位置处理；4) 引擎会哑死 → `doSpeak` 后 4s 无 `onStart` 必须销毁重建（`START_WATCHDOG_MS=4000`，`TTSWatchdog.armStart`），且每段最多重建 1 次（`TTSWatchdog.resetRebuildBudget`）；5) 更狠的形态是"onStart 之后也不推进"→ 必须有推进看门狗（`TTSWatchdog.armProgress` / `checkProgress`，巡检 5s、预算=字数×300ms÷语速×2、下限 60s）。不满足 → 静默漏段、跳章、锁屏重读、或"系统在播/用户无声"的假活态。
+**④ 对 App 的硬约束**：1) 当前只有 `playType:0` 自渲染：`onComplete(type=1)` 永不推进，推进只认「合成完成 + PCM 队列耗尽」（`PcmPlaybackBuffer.checkFinished`），段边界不重建流（整次听书一条 AudioRenderer，`beginChunk()` 续写）；仅整章收尾 `drain()` 后停，暂停走 5ms 淡出立即停；2) `stop()` 后不可立即 `speak()`，必须走 STOPPING 停稳窗口（`STOP_SETTLE_MS=300`，`TTSManager.ets`），否则余波打到新请求 → 读两遍/跳段；3) 系统播放路径（`playType:1`，已移除）不支持断点续读，自渲染恢复按 PCM 队列位置处理；4) 引擎会哑死 → `doSpeak` 后 4s 无 `onStart` 必须销毁重建（`START_WATCHDOG_MS=4000`，`TTSWatchdog.armStart`），且每段最多重建 1 次（`TTSWatchdog.resetRebuildBudget`）；5) 更狠的形态是"onStart 之后也不推进"→ 必须有推进看门狗（`TTSWatchdog.armProgress` / `checkProgress`，巡检 5s、预算=字数×300ms÷语速×2、下限 60s）。不满足 → 静默漏段、跳章、锁屏重读、或"系统在播/用户无声"的假活态。
 
 **⑤ 取证方法**
 ```bash
@@ -66,7 +66,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 
 **⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜`docs/architecture/constraints.md` §六｜｜｜｜｜`tests/node/ttsmanager.test.mjs` → `tests/node/blocks/ttsmanager.ets`
 
-**⑦ 最近核验日期**：2026-11-27｜方式：只读代码复核 + node UT（`pcm_*` 队列/完成判定、`pcm_onCompleteType1DoesNotAdvance` 等）；`playType:0` 真机连续播放与退后台时序**未复测**（设备依赖，属测试执行范围）。
+**⑦ 最近核验日期**：2026-12-01｜方式：只读代码复核 + node UT（`pcm_*` 队列/完成判定、单流跨段复用、淡出、`pcm_onCompleteType1DoesNotAdvance` 等，783 项全绿）；`playType:0` 真机连续播放与退后台时序**未复测**（设备依赖，属测试执行范围）。
 
 **⑧ 失效信号**（任一成立 → 本条过期，T5 机器检查）
 - `S1` `grep -q "'playType': playType" entry/src/main/ets/common/TTSChunker.ets` → 若退回写死 1 或移除 0 自渲染，则「App 内无音频流 / 由 PCM 队列判定完成」的边界被推翻，须重写本条
@@ -76,7 +76,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 - `S5` `test -f docs/analysis/06-TTS锁屏问题架构分析.md` → 改名/删除则锁屏时序与 DUCK 历史失去唯一出处
 - `S6` `grep -q "this.checkProgress()" …/TTSWatchdog.ets` → 推进看门狗被移除，退回 22 号审计 C2 的假活风险
 
-**代码触点**：`TTSManager`（`speak` 调 `watchdog.armStart` / `armProgress`、状态机、`recreateEngine`、`startPcmPlayer`）、`TTSWatchdog`（哑死守护 / `checkProgress` / `recreateForStall`）、`TTSListenerFactory`（唯一回调入口）、`TTSEngineFactory`（`createSystemEngine`：`online:1`）、`TTSChunker`（`buildSpeakParams` / `playType` 注入 / 16kHz 假设）、`PcmAudioRenderer`（`onData` → `AudioRenderer`，收尾 `drain`）、`TtsPcmPlaybackFlow`（队列与完成判定）
+**代码触点**：`TTSManager`（`speak` 调 `watchdog.armStart` / `armProgress`、状态机、`recreateEngine`、`startPcmPlayer`）、`TTSWatchdog`（哑死守护 / `checkProgress` / `recreateForStall`）、`TTSListenerFactory`（唯一回调入口）、`TTSEngineFactory`（`createSystemEngine`：`online:1`）、`TTSChunker`（`buildSpeakParams` / `playType` 注入 / 16kHz 假设）、`PcmAudioRenderer`（`onData` → `AudioRenderer`，整段单流复用、段边界 `beginChunk`、5ms 淡入淡出、整章 `drain`）、`TtsPcmPlaybackFlow`（队列与完成判定）
 
 ### BB-02 · WebView / Chromium 书源执行内核
 
@@ -137,16 +137,16 @@ grep -n "isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP" entry/src/main/ets/c
 | DUCK 风暴（另一实测） | 单次 32 次 | 【代码实测】注释 `AVSessionManager.ets:171` |
 | 心跳周期 | 15s（`HEARTBEAT_INTERVAL_MS`） | 【代码实测】`AVSessionManager.ets:33` |
 | 内存水位采样周期 | 15s（`MEM_MONITOR_INTERVAL_MS`） | 【代码实测】`:35` |
-| 保活音频率 | **40Hz**（`KEEPALIVE_TONE_HZ=40`，半周期 = round(44100/40/2) = 551 样本） | 【代码实测】`MaintenanceFlow.ets:63/70` + `AVSessionManager.ets:183` |
-| 保活音幅度/音量 | ±1/32767 ≈ **-90.3 dBFS**（不可闻）+ `setVolume(0.001)` + `silent-mix` | 【代码实测】`:172-174/186` |
+| 保活流波形 | **全零样本**（2026-11-30 移除 40Hz ±1 方波；`KEEPALIVE_TONE_HZ`/`keepaliveHalfPeriod` 已不再被 AVSessionManager 使用） | 【代码实测】`AVSessionManager.ets` `holdFocus`：`new Uint8Array(data).fill(0)` |
+| 保活流音量 | `setVolume(0.001)` + `silent-mix`（音量单独 try，silent-mix 失败也照样压音量） | 【代码实测】`AVSessionManager.ets` `holdFocus` / `activateFocusRendererAudible` |
 | 暂停后释放配额 | **10 分钟**（`BG_RELEASE_IDLE_MS = 10*60*1000`） | 【代码实测】`AVSessionManager.ets:38`、`MaintenanceFlow.ets:77` |
 
-**④ 对 App 的硬约束**：1) **DUCK/UNDUCK 处理器必须幂等且无副作用**，UNDUCK 只准记日志、严禁 `tts.resume()`（v2.2.7 挂 resume 导致 6 秒 57 次打断，commit `3190dd0` 回滚）；2) 保活必须是系统能看到的"有效播放"：AVSession 活跃 + 长时任务 + 15s 心跳 + 0.001 音量真实播放**四件套**，缺一即挂起→取消；3) 保活流必须写非零样本且频率与采样率自洽（写死周期会与实际采样率脱钩）；4) `startBackground` 失败必须回滚显示态；5) 暂停可不停任务（防抖动），但超 10 分钟必须释放配额。不满足 → 锁屏后被挂起/杀掉、音量锯齿、段间杂音、通知卡卡死。
+**④ 对 App 的硬约束**：1) **DUCK/UNDUCK 处理器必须幂等且无副作用**，UNDUCK 只准记日志、严禁 `tts.resume()`（v2.2.7 挂 resume 导致 6 秒 57 次打断，commit `3190dd0` 回滚）；2) 保活组合是 AVSession 活跃 + 长时任务 + 15s 心跳 + 0.001 静音混流；2026-11-30 起保活流写**全零样本**，40Hz 方波已移除（收益无证据、音量设置失败即底噪）；3) 「写零会被判无有效播放」是旧推测，锁屏长播复测未做——若真机出现挂起，先取证再决定是否恢复非零波形；4) `startBackground` 失败必须回滚显示态；5) 暂停可不停任务（防抖动），但超 10 分钟必须释放配额。不满足 → 锁屏后被挂起/杀掉、音量锯齿、底噪、通知卡卡死。
 
 **⑤ 取证方法**
 ```bash
 grep -n "HEARTBEAT_INTERVAL_MS\|BG_RELEASE_IDLE_MS\|KEEPALIVE\|setVolume(0.001)\|on('writeData'" entry/src/main/ets/common/AVSessionManager.ets
-grep -n "KEEPALIVE_TONE_HZ\|keepaliveHalfPeriod\|BG_RELEASE_IDLE_MS" entry/src/main/ets/common/MaintenanceFlow.ets
+grep -n "setVolume(0.001)\|new Uint8Array(data).fill(0)\|BG_RELEASE_IDLE_MS" modules/playback-tts/src/main/ets/AVSessionManager.ets
 grep -n "INTERRUPT_HINT_DUCK\|INTERRUPT_HINT_UNDUCK\|count-only\|interrupt_UnDuck" entry/src/main/ets/common/AudioInterruptHandler.ets
 grep -n "startBackgroundRunning\|continuousTaskSuspend\|registerSuspendListener" entry/src/main/ets/common/AVSessionBg.ets
 hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDUCK' | tail -100"
@@ -155,17 +155,17 @@ hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDU
 
 **⑥ 证据文档位置**：`docs/architecture/blackbox-capabilities.md`｜`docs/architecture/blackbox-capabilities.md`｜`docs/architecture/blackbox-capabilities.md` §7｜｜｜ §2｜
 
-**⑦ 最近核验日期**：2026-11-03｜方式：只读代码复核（阈值、40Hz 反推实现、DUCK 分支行为、10 分钟释放全部命中）；DUCK 频率为**二手**数字，本次未真机采集。
+**⑦ 最近核验日期**：2026-12-01｜方式：只读代码复核（保活流改零样本、音量 try 拆分、PCM 单流复用、DUCK 分支、10 分钟释放）；锁屏 30 分钟真机复测**未做**。
 
 **⑧ 失效信号**（T5 机器检查）
 - `S1` `grep -q "HEARTBEAT_INTERVAL_MS: number = 15000" …/AVSessionManager.ets` → 心跳周期变，四件套描述过期
-- `S2` `grep -q "KEEPALIVE_TONE_HZ: number = 40" …/MaintenanceFlow.ets` → 保活音频率变，40Hz/-90dBFS 结论过期
-- `S3` `grep -q "keepaliveHalfPeriod(44100" …/AVSessionManager.ets` → 回到写死周期，110.25Hz 缺陷可能复发（约束 3）
+- `S2` `grep -q "new Uint8Array(data).fill(0)" …/AVSessionManager.ets` → 保活流不再是零样本，`40Hz/底噪` 相关结论需重核
+- `S3` `grep -q "new Uint8Array(data).fill(0)" modules/playback-tts/src/main/ets/AVSessionManager.ets` → 零样本写回被删，底噪结论需重核（约束 2/3）
 - `S4` `grep -q "count-only" …/AudioInterruptHandler.ets` → UNDUCK 又挂动作，v2.2.7 缺陷复发（约束 1）
 - `S5` `grep -q "BG_RELEASE_IDLE_MS: number = 10 \* 60 \* 1000" …/AVSessionManager.ets` → 配额释放窗口变，约束 5 过期
 - `S6` `test -f docs/analysis/09-harmonyos音频知识归档.md` → 焦点策略（PAUSE/RESUME/DUCK/STOP 语义）唯一出处缺失
 
-**代码触点**：`AVSessionManager.ets:33/35/38`（心跳/采样/配额）、`:167-191`（保活 renderer：44.1kHz、silent-mix、0.001、±1 波形、`writeData`）、`:301/324/437`（配额释放调度/心跳定时器/`checkSessionAlive`）、`:394-420`（`recoverFromSuspend`）、`MaintenanceFlow.ets:63/70/77`（频率/半周期/阈值）、`AudioInterruptHandler.ets:60/72/86/95/110`（PAUSE/RESUME/STOP/DUCK/UNDUCK 五分支）、`AVSessionBg.ets:15/45/62`（任务起/停/挂起监听）
+**代码触点**：`AVSessionManager.ets:33/35/38`（心跳/采样/配额）、`holdFocus`（保活 renderer：44.1kHz、silent-mix、0.001、零样本 `writeData`）、`:301/324/437`（配额释放调度/心跳定时器/`checkSessionAlive`）、`:394-420`（`recoverFromSuspend`）、`MaintenanceFlow.ets:77`（释放阈值；频率/半周期常量已不被保活流使用）、`AudioInterruptHandler.ets:60/72/86/95/110`（PAUSE/RESUME/STOP/DUCK/UNDUCK 五分支）、`AVSessionBg.ets:15/45/62`（任务起/停/挂起监听）
 
 ### BB-04 · Legado 书源脚本运行时（JSON / .js 兼容层）
 

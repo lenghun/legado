@@ -41,16 +41,16 @@
 | `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 62 ✅ |
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
-| `modules/playback-tts/src/main/ets/TTSManager.ets` | TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出 | 600 | 591 ✅ |
+| `modules/playback-tts/src/main/ets/TTSManager.ets` | TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出 | 600 | 597 ✅ |
 | `modules/playback-tts/src/main/ets/TtsRecovery.ets` | 引擎重建/前后台/看门狗恢复编排 | 450 | 163 ✅ |
-| `modules/playback-tts/src/main/ets/TtsPcmController.ets` | PCM 播放器生命周期与有限重试 | 450 | 72 ✅ |
+| `modules/playback-tts/src/main/ets/TtsPcmController.ets` | PCM 播放器生命周期：整段复用一条流 + 有限重试 | 450 | 96 ✅ |
 | `modules/playback-tts/src/main/ets/TtsListenerBinder.ets` | 回调装配/进度行/合成错误处理 | 450 | 80 ✅ |
-| `modules/playback-tts/src/main/ets/PcmAudioRenderer.ets` | PCM 自渲染（onData→AudioRenderer，drain 收尾） | 450 | 181 ✅ |
-| `modules/playback-core/src/main/ets/TtsPcmPlaybackFlow.ets` | PCM 队列与完成判定（纯函数） | 250 | 84 ✅ |
+| `modules/playback-tts/src/main/ets/PcmAudioRenderer.ets` | PCM 自渲染（onData→AudioRenderer，段边界不重建，5ms 淡入淡出） | 450 | 245 ✅ |
+| `modules/playback-core/src/main/ets/TtsPcmPlaybackFlow.ets` | PCM 队列与完成判定（纯函数，含跨段 beginChunk） | 250 | 95 ✅ |
 | `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 600 | 566 ✅ |
 | `modules/source-core/src/main/ets/SwitchSourceFlow.ets` | 换源：选项构建 / 任务记录变换 / 回放计划 / 面板排序与章节定位（纯函数） | 250 | 243 ✅ |
 | `modules/source-core/src/main/ets/SwitchRefreshFlow.ets` | 换源：刷新流水线（分桶调度 / 探测判定 / miss 与进度收束，端口注入） | 250 | 158 ✅ |
-| `modules/playback-tts/src/main/ets/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001) | 600 | 552 ✅ |
+| `modules/playback-tts/src/main/ets/AVSessionManager.ets` | 媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001，零样本) | 600 | 556 ✅ |
 | `common/LocalBookManager.ets` | TXT 导入调度 + 按章文件存储 + 缓存裁剪 | 600 | 404 ✅ |
 | `common/BookSourceManager.ets` | 书源解析 / 导入 / 校验 / 持久化 | 600 | 390 ✅ |
 | `common/BookSourceEngine.ets` | WebView 桥 + HTTP + 书源 JS 执行 | 600 | 55 ✅ |
@@ -74,7 +74,7 @@
 | `common/CacheTrimFlow.ets` | 缓存上限裁剪判定（保留最近写入） | 250 | 55 ✅ |
 | `modules/shared-infra/src/main/ets/MemWatermark.ets` | 内存水位判定（纯函数） | 450 | 82 ✅ |
 | `modules/reader-core/src/main/ets/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart + 可选宽度测量） | 450 | 82 ✅ |
-| `modules/playback-core/src/main/ets/TTSChunker.ets` | 分块 + speak 参数构建（playType 注入）+ PCM 时长估算 | 450 | 63 ✅ |
+| `modules/playback-core/src/main/ets/TTSChunker.ets` | 分块（长章节短段合并）+ speak 参数构建（playType 注入）+ PCM 时长估算 | 450 | 103 ✅ |
 | `modules/source-core/src/main/ets/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 450 | 119 ✅ |
 | `common/SearchResultStore.ets` | 搜索历史与结果缓存（1 天 TTL / ≤5 词） | 450 | 263 ✅ |
 | `modules/source-core/src/main/ets/SourceParser.ets` | 书源代码解析（纯函数） | 450 | 64 ✅ |
@@ -133,7 +133,7 @@
 | `modules/reader-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 8 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：106 个 `.ets` / 14818 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：106 个 `.ets` / 14967 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 

@@ -52,8 +52,8 @@ App 的 7 类关键行为里有 4 类发生在**本进程之外**；跨进程行
 | B6 | **音频焦点仲裁** | 只能被动接收 `audioInterrupt`；DUCK/UNDUCK 频率不受我们控制（实测 6 秒 57 次 → handler 必须幂等） | `common/AudioInterruptHandler.ets`、`docs/architecture/blackbox-capabilities.md` |
 | B7 | **用户书源脚本运行时**（Legado JSON/.js 兼容层） | 用户自带规则，语义与异常形态不受控，解析必须容错 | `common/BookSourceEngine.ets`、`docs/adr/ADR-001-rule-engine-arkts.md` |
 
-**保活事实（易被误读，单列）**：后台播放依赖「AVSession + 长时任务 + 心跳 + focusRenderer 以 0.001 音量真实播放非零样本」四件套，缺一即被系统判「无有效播放」而挂起。
-依据：`common/AVSessionManager.ets:164-190`（`holdFocus`：`createAudioRenderer` → `setSilentModeAndMixWithOthers(true)` → `setVolume(0.001)` → 写非零波形）、`common/AVSessionBg.ets:25`。
+**保活事实（易被误读，单列）**：后台播放依赖「AVSession + 长时任务 + 15s 心跳 + focusRenderer 0.001 静音混流」。2026-11-30 起 focusRenderer 写全零样本，40Hz ±1 方波已移除：它只在「正在播放」时存在，而那时 TTS 流本身就是有效播放；方波收益未被证实，且 `setVolume` 失败时会变成可闻底噪。「写零会被判无有效播放」是旧推测，锁屏 30 分钟复测尚未做。
+依据：`modules/playback-tts/src/main/ets/AVSessionManager.ets`（`holdFocus`：`createAudioRenderer` → `setSilentModeAndMixWithOthers(true)` → `setVolume(0.001)` → 零样本 writer）。
 
 ---
 
@@ -129,9 +129,9 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | 指标 | 值 | 取法（可复跑） |
 |------|----|----------------|
 | 源码文件 | **106** 个 `.ets` | `find entry/src/main/ets modules -name "*.ets" \| wc -l` |
-| 源码行数 | **14818** 行 | `find entry/src/main/ets modules -name "*.ets" -exec cat {} + \| wc -l` |
+| 源码行数 | **14967** 行 | `find entry/src/main/ets modules -name "*.ets" -exec cat {} + \| wc -l` |
 | 最大文件 | `common/ArkBookSourceEngine.ets` **592** 行（编排层 600 上限内） | 见 `line-counts.md` §4 |
-| node UT | **776 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
+| node UT | **783 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
 | 设备 UT | **857** 个 `it()` / **67** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |
 | 用例 | **176** 项 / 11 模块（M01 22 · M02 30 · M03 32 · M04 10 · M05 13 · M06 10 · M07 10 · M08 10 · M09 22 · M10 5 · M11 12） | `for f in docs/usecases/M*.md; do grep -oE '^## [A-Z][0-9]{2}' $f; done \| wc -l` |
 | 文档 | `find docs -name "*.md" \| wc -l`（随收敛变动，不写死） | 同上命令 |

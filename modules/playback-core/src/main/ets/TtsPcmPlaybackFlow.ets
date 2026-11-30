@@ -47,6 +47,17 @@ export class PcmPlaybackBuffer {
   /** 合成侧宣布「这段文本已全部给完」。注意：这不是播放完成。 */
   markSynthesisComplete(): void { this.synthDone = true; }
 
+  /**
+   * 下一段开始：只清「本段完成」状态与进度计数，**保留已排队的 PCM**。
+   * 连续播放（同一 AudioRenderer 跨段复用）时，上一段的尾音可能还在队列里，
+   * 这时清队列会削尾音；清 flags 即可让 checkFinished 重新对下一段生效。
+   */
+  beginChunk(): void {
+    this.synthDone = false;
+    this.finished = false;
+    this.played = 0;
+  }
+
   /** 只有「合成完成 + 队列被取空」才算这段真正播完；只判一次（finished  latch） */
   checkFinished(): boolean {
     if (this.finished) return true;

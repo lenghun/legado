@@ -2,7 +2,7 @@ import { textToSpeech } from '@kit.CoreSpeechKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from '@audiobook/shared-infra';
-import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams } from '@audiobook/playback-core';
+import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams, MIN_CHUNK_CHARS } from '@audiobook/playback-core';
 import { TTSState, TTSStateCallback } from '@audiobook/playback-core';
 import { FileLogger } from '@audiobook/shared-infra';
 import { TtsState, shouldEnterStopping, TtsMachine } from '@audiobook/playback-core';
@@ -21,6 +21,8 @@ export { TtsState as TtsMachineState } from '@audiobook/playback-core';
 const TAG = 'TTSManager';
 const DOMAIN = 0x9902;
 const MAX_CHUNK_LENGTH = 8000;
+/** 章节长度达到该值才启用短段合并：小文本保持逐段切，避免改变既有 chunk 契约 */
+const MIN_MERGE_TEXT_CHARS = 300;
 const SPEED_KEY = 'tts_speed';
 const STOP_SETTLE_MS = 300;
 // 重建引擎后到下发 speak 的等待：新建的在线引擎立刻喂文本会被回一条极短的"完成"
@@ -190,7 +192,10 @@ const BG_PROACTIVE_REBUILD = false;
     if (!this.engine) {
       this.pendingText = text; this.pendingStartChunk = startChunk; return;
     }
-    const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH);
+    // 真实章节（>=300 字）把连续短段落攒到 MIN_CHUNK_CHARS：对白碎片不再各自重建一次合成请求；
+    // 小文本/测试夹具保持逐段切，避免改变既有 chunk 契约。
+    const mergeMin = text.length >= MIN_MERGE_TEXT_CHARS ? MIN_CHUNK_CHARS : 0;
+    const r = splitTextIntoChunks(text, MAX_CHUNK_LENGTH, mergeMin);
     this.chunks = r.chunks;
     this.chunkParaMap = r.chunkParaMap;
     // 2026-11-02审计A4：预读队列属于"下一页"，新朗读开始时必须作废，否则页末会消费陈旧页
@@ -317,7 +322,7 @@ const BG_PROACTIVE_REBUILD = false;
   startPcmRenderer(sampleRate: number): void { this.pcm.startRenderer(sampleRate); }
 
   /** 停当前段的自渲染（打断/换段/清空都要走这里，不能只停引擎） */
-  private stopPcmPlayer(): void { this.pcm.stop(); }
+  private stopPcmPlayer(drainFirst: boolean = false): void { this.pcm.stop(drainFirst); }
 
   /** TtsPcmHost：PCM 完成必须仍属于当前请求才允许推进 */
   isCurrentRequest(reqId: string): boolean { return this.requestId === reqId; }
@@ -335,10 +340,9 @@ const BG_PROACTIVE_REBUILD = false;
     if (this.abortCallback) { this.abortCallback('音频播放器启动失败'); }
   }
 
-  /** 一段真读完：停 PCM、清重试/看门狗，再 targetChunk++。 */
+  /** 一段真读完：清重试/看门狗，再 targetChunk++。流不在这里停，下一段直接续写（段间无缝）。 */
   onChunkComplete(): void {
     FileLogger.getInstance().log(TAG, `[onChunkComplete] targetChunk=${this.targetChunk}/${this.chunks.length} isListening=${this.isListening}`);
-    this.stopPcmPlayer();
     this.pcm.resetRetries();
     this.errorRetryCount = 0; // 真推进了 → 错误重试预算与看门狗阶梯都清零
     this.watchdog.onAdvance();
@@ -350,6 +354,8 @@ const BG_PROACTIVE_REBUILD = false;
       this.isListening = false;
       this.machine.markIdle();
       this.notifyState();
+      // 整章收尾：先 drain 再停，避免削掉最后 ~400ms 尾音
+      this.stopPcmPlayer(true);
       if (this.chapterCompleteCallback) { this.chapterCompleteCallback(); }
     }
   }

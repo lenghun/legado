@@ -1,4 +1,6 @@
-// PcmAudioRenderer 生命周期：finish 不在 writeData 回调内执行、start/stop 竞态释放
+// PcmAudioRenderer 生命周期（v2.3.22 起：整段听书复用一条流；段边界 beginChunk 不重建）
+// - 段完成 = 合成完成 + 队列空，不再 drain/停流
+// - 暂停 stop(false)：5ms 淡出后停；整章收尾 stop(true)：先 drain 再停
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEtsModule } from './run.mjs';
@@ -7,7 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const mod = loadEtsModule(path.join(here, '..', '..', 'modules/playback-tts/src/main/ets/PcmAudioRenderer.ets'));
 const { PcmAudioRenderer } = mod;
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 function fakeRenderer() {
   return {
@@ -40,11 +42,10 @@ describe('PcmAudioRendererLifecycleTest', () => {
     p.push(pcm(176));
     fake.writer(new ArrayBuffer(88));
     fake.writer(new ArrayBuffer(88));
-    // 44100Hz 单声道 S16LE = 88.2 bytes/ms；若误用 16k 常量会得到 5ms
     expect(p.getPlayedMs()).assertEqual(1);
   });
 
-  it('pcm_renderer_attachDetachOnStartAndStop', 0, async () => {
+  it('pcm_renderer_attachOnStart_detachOnHardStop', 0, async () => {
     const fake = fakeRenderer();
     let attaches = 0;
     let detaches = 0;
@@ -53,13 +54,12 @@ describe('PcmAudioRendererLifecycleTest', () => {
     await p.start();
     expect(attaches).assertEqual(1);
     p.stop();
+    await tick(80);
     expect(detaches).assertEqual(1);
   });
 
-  it('pcm_renderer_finishWaitsForDrain', 0, async () => {
+  it('pcm_renderer_chunkDoneWithoutDrain_keepsStream', 0, async () => {
     const fake = fakeRenderer();
-    let releaseDrain;
-    fake.drain = () => new Promise((resolve) => { releaseDrain = resolve; });
     let finished = 0;
     const p = new PcmAudioRenderer(16000, 1, 2, () => { finished++; }, async () => fake);
     await p.start();
@@ -67,10 +67,28 @@ describe('PcmAudioRendererLifecycleTest', () => {
     p.markSynthesisComplete();
     fake.writer(new ArrayBuffer(4));
     await tick();
-    expect(finished).assertEqual(0); // drain 未完成不能推进下一段，避免尾音重叠
-    releaseDrain();
-    await tick();
     expect(finished).assertEqual(1);
+    expect(fake.drained).assertEqual(0); // 段边界不再 drain
+    expect(fake.started).assertEqual(1);
+    expect(fake.released).assertEqual(0); // 流继续活着
+  });
+
+  it('pcm_renderer_reusesStreamAcrossChunks', 0, async () => {
+    const fake = fakeRenderer();
+    const done = [];
+    const p = new PcmAudioRenderer(16000, 1, 2, () => { done.push(1); }, async () => fake);
+    await p.start();
+    for (let i = 0; i < 3; i++) {
+      p.beginChunk();
+      p.push(pcm(4));
+      p.markSynthesisComplete();
+      fake.writer(new ArrayBuffer(4));
+      await tick();
+    }
+    expect(done.length).assertEqual(3);
+    expect(fake.started).assertEqual(1);
+    expect(fake.released).assertEqual(0);
+    expect(fake.stopped).assertEqual(0);
   });
 
   it('pcm_renderer_finishDeferredOutsideWriteData', 0, async () => {
@@ -82,11 +100,43 @@ describe('PcmAudioRendererLifecycleTest', () => {
     p.markSynthesisComplete();
     const buf = new ArrayBuffer(4);
     fake.writer(buf);
-    // writeData 回调内不允许调 drain/speak；完成通知必须延后到回调外
+    // writeData 回调内不允许推进；完成通知必须延后到回调外
     expect(finished).assertEqual(0);
     await tick();
     expect(finished).assertEqual(1);
-    expect(fake.drained).assertEqual(1);
+  });
+
+  it('pcm_renderer_stopWithDrain_releasesAfterDrain', 0, async () => {
+    const fake = fakeRenderer();
+    let detaches = 0;
+    let releaseDrain;
+    fake.drain = () => new Promise((resolve) => { releaseDrain = resolve; });
+    const port = { attach: () => {}, detach: () => { detaches++; } };
+    const p = new PcmAudioRenderer(16000, 1, 2, () => {}, async () => fake, port);
+    await p.start();
+    p.stop(true);
+    expect(fake.released).assertEqual(0);
+    expect(detaches).assertEqual(0);
+    releaseDrain();
+    await tick(10);
+    expect(fake.released).assertEqual(1);
+    expect(detaches).assertEqual(1);
+  });
+
+  it('pcm_renderer_stopFadesOutThenStops', 0, async () => {
+    const fake = fakeRenderer();
+    const p = new PcmAudioRenderer(16000, 1, 2, () => {}, async () => fake);
+    await p.start();
+    p.push(pcm(640)); // 20ms 音频
+    fake.writer(new ArrayBuffer(640));
+    p.stop();
+    const buf = new Uint8Array(640);
+    buf.fill(9);
+    fake.writer(buf.buffer);
+    // 淡出后尾部必须是 0，而不是残留波形
+    expect(buf[639]).assertEqual(0);
+    await tick(80);
+    expect(fake.released).assertEqual(1);
   });
 
   it('pcm_renderer_stopDuringCreateReleasesWithoutStart', 0, async () => {

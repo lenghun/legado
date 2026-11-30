@@ -100,7 +100,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 4. **`queueMode: 0`（FLUSH）**——每次 speak 替换当前；`queueMode:1` 预热排队已验证不可用（`onComplete` 41ms 即回调、实际未播放）。
 5. **哑死看门狗**：`doSpeak` 后 `START_WATCHDOG_MS = 4000` 无 `onStart` → `recreateEngine()` 重建并重读当前段；每段只重建 1 次，仍哑则放弃自动恢复（`TTSWatchdog.startWatchdog()`、`TTSManager.recreateEngine()`）。
 6. **推进看门狗**：每 `PROGRESS_CHECK_MS = 5000` 巡检，预算下限 `PROGRESS_MIN_BUDGET_MS = 60000`，防长段被误判（`TTSWatchdog.checkProgress()`、`TTSProgressFlow.PROGRESS_MIN_BUDGET_MS`）。
-7. **分块**：`MAX_CHUNK_LENGTH = 8000` 字符（`TTSManager.MAX_CHUNK_LENGTH`）；`splitText` 保持「每段一个 chunk」，否则高亮会按 chunk 粒度乱跳。
+7. **分块**：`MAX_CHUNK_LENGTH = 8000` 字符（`TTSManager.MAX_CHUNK_LENGTH`）；`splitText`（手动页）仍逐段切；整章朗读（`speak`，≥300 字）把连续短段合并到 `MIN_CHUNK_CHARS = 60`，高亮按 chunk 起始段落跳（`chunkParaMap` 记录段落区间）。
 8. **退后台默认不重建**：系统 TTS 继续播，只置 `bgSuspended`（ADR-004）；仅 `BG_PROACTIVE_REBUILD=true` 时才走「销毁重建 + 重读当前段」。回前台只在「该播没播」时补一次续读（`TTSManager.onAppBackground()`、`TTSManager.onAppForeground()`）。
 
 ### 高亮同步
@@ -131,7 +131,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 4. 暂停时**不调** `stopBackground()`——通知栏要常驻。
 5. 章节切换后必须 `updateAVSession()` 更新通知栏章节名。
 6. `stop` 回调必须同步 `setPlaying()` 状态。
-7. **保活四件套**：AVSession + 长时任务 + 心跳 + `focusRenderer` 以 `setVolume(0.001)` 真实播放非零样本（`AVSessionManager.holdFocus()`）。写全零数据会被音频服务判「无有效播放」。
+7. **保活组合**：AVSession + 长时任务 + 15s 心跳 + `focusRenderer` 以 `setVolume(0.001)` 静音混流（`AVSessionManager.holdFocus()`）。2026-11-30 起写零样本、移除 40Hz 方波；「写零会被判无有效播放」属旧推测，锁屏长播复测未做。
 8. 决策已抽纯函数：`AVSessionFlow.shouldStopBackground()/shouldRollbackToPause()/stopButtonAction()/shouldUpdateMetadata()`。
 
 ---

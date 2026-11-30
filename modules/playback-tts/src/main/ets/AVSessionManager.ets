@@ -14,7 +14,7 @@ import { window } from '@kit.ArkUI';
 import { slimMemory } from '@audiobook/shared-infra';
 import { formatMemDetailLine, formatMemVMLine, buildMemLimitReport, formatCpuLine,
   NativeMemSnapshot, VMMemSnapshot, MemLimitSnapshot } from '@audiobook/shared-infra';
-import { keepaliveHalfPeriod, KEEPALIVE_TONE_HZ, shouldReleaseBackgroundTask } from '@audiobook/shared-infra';
+import { shouldReleaseBackgroundTask } from '@audiobook/shared-infra';
 
 import { shouldReuseFocusRenderer } from '@audiobook/playback-core';
 
@@ -197,25 +197,25 @@ export class AVSessionManager {
         // (2026-10-23 DUCK风暴32次实锤: 与TTS真流抢焦点,每段开头DUCK致音量锯齿断续)
         try {
           this.focusRenderer.setSilentModeAndMixWithOthers(true);
+        } catch (e) {
+          hilog.error(DOMAIN, TAG, 'focusRenderer silent-mix failed: %s', String(e));
+          FileLogger.getInstance().logCritical(TAG, `focusRenderer silent-mix failed: ${String(e)}`);
+        }
+        // 音量单独 try：silent-mix 抛异常时也必须把音量压到 0.001，否则写零流也可能被放大
+        try {
           await this.focusRenderer.setVolume(0.001);
           FileLogger.getInstance().log(TAG, 'focusRenderer silent-mix(0.001) mode OK');
         } catch (e) {
-          hilog.error(DOMAIN, TAG, 'focusRenderer silent-mix setup failed: %s', String(e));
-          FileLogger.getInstance().logCritical(TAG, `focusRenderer silent-mix setup failed: ${String(e)}`);
+          hilog.error(DOMAIN, TAG, 'focusRenderer setVolume failed: %s', String(e));
+          FileLogger.getInstance().logCritical(TAG, `focusRenderer setVolume failed: ${String(e)}`);
         }
-        // 低音量真实播放波形: 40Hz正负1样本远低于可闻域修复沙沙杂音
-        // 全零数据可能被音频服务判定为"无有效播放"——必须写非零样本
-        // 2026-11-02 修正：半周期按采样率反推（旧实现写死 400 样本，在 44100Hz 下实际是 110.25Hz）
-        const halfPeriod = keepaliveHalfPeriod(44100, KEEPALIVE_TONE_HZ);
-        const writer = (data: ArrayBuffer) => {
-          const view = new Int16Array(data);
-          for (let i = 0; i < view.length; i++) {
-            view[i] = (i % (halfPeriod * 2)) < halfPeriod ? 1 : -1;  // 幅值±1/32767 ≈ -90dB，物理不可闻
-          }
-        };
+        // 2026-11-30：去掉 40Hz ±1 方波。保活流只在「正在播放」时存在，而那时 TTS 流本身就是有效播放；
+        // 方波一旦 setVolume 失败就是可闻底噪，收益却无法证明。改回全零，保活只依赖 AVSession + 长时任务。
+        const writer = (data: ArrayBuffer) => { new Uint8Array(data).fill(0); };
         this.silenceWriter = writer;
         this.focusRenderer.on('writeData', writer);
         await this.focusRenderer.start();
+        FileLogger.getInstance().log(TAG, 'focusRenderer keepalive=zeros (tone removed)');
         // Attach audio interrupt handler to this renderer for audio focus monitoring
         AudioInterruptHandler.getInstance().attach(this.focusRenderer);
       } else {
@@ -468,11 +468,15 @@ export class AVSessionManager {
     if (!this.focusRenderer) return;
     try {
       this.focusRenderer.setSilentModeAndMixWithOthers(true);
-      this.focusRenderer.setVolume(0.001);
-      FileLogger.getInstance().log(TAG, 'focusRenderer → silent-mix(0.001) mode');
     } catch (e) {
-      FileLogger.getInstance().logCritical(TAG, `activateFocusRendererAudible failed: ${String(e)}`);
+      FileLogger.getInstance().logCritical(TAG, `activateFocusRenderer silent-mix failed: ${String(e)}`);
     }
+    // 音量单独兜底：silent-mix 抛异常时也必须压到 0.001
+    this.focusRenderer.setVolume(0.001).then((): void => {
+      FileLogger.getInstance().log(TAG, 'focusRenderer → silent-mix(0.001) mode');
+    }).catch((e: Error): void => {
+      FileLogger.getInstance().logCritical(TAG, `activateFocusRendererAudible failed: ${String(e)}`);
+    });
   }
 
   /**

@@ -60,14 +60,26 @@ async function createSystemRenderer(sampleRate: number): Promise<PcmRendererLike
 
 /**
  * 用 AudioRenderer 播放 onData 送来的 PCM。
- * 「合成完成」和「播放完成」在这里被分开：只有队列被取空且合成完成，才回调 onPlaybackFinished。
+ *
+ * 生命周期（v2.3.22 起）：**整次听书只建一条流**，段边界只做 `beginChunk()` 不重建。
+ * 旧实现每段 create→drain→stop→release，实测段间固定 ~100ms 空洞、每 4~5 秒一次起停瞬态，
+ * 是对白密集文本「咔哒/断续」的主因。现在队列空即推进下一段，流持续运行（无数据时补零）。
+ *
+ * 收尾只在两种时机发生：
+ *   - `stop(false)`：暂停/打断，5ms 淡出后立刻停（不留尾音）；
+ *   - `stop(true)`：整章读完，先 drain 再停（不削最后 ~400ms 尾音）。
  */
 export class PcmAudioRenderer {
   private renderer: PcmRendererLike | null = null;
   private buffer: PcmPlaybackBuffer = new PcmPlaybackBuffer();
   private bytesPerMs: number;
-  private finishedNotified: boolean = false;
+  private chunkDone: boolean = false;
+  private stopping: boolean = false;
   private stopped: boolean = false;
+  private fadeInRemaining: number = 0;
+  private fadeOutRemaining: number = 0;
+  private fadeSamples: number;
+  private hardStopTimer: number = -1;
   private onFinished: () => void;
   private factory: PcmRendererFactory;
   private interrupts: PcmInterruptPort;
@@ -75,35 +87,25 @@ export class PcmAudioRenderer {
   constructor(sampleRate: number, channels: number, bytesPerSample: number, onFinished: () => void,
     factory: PcmRendererFactory = createSystemRenderer, interrupts: PcmInterruptPort = defaultInterrupts) {
     this.bytesPerMs = pcmBytesPerMs(sampleRate, channels, bytesPerSample);
+    this.fadeSamples = Math.max(1, Math.round(sampleRate * 0.005)); // 5ms
     this.onFinished = onFinished;
     this.factory = factory;
     this.interrupts = interrupts;
   }
 
   async start(sampleRate: number = 16000): Promise<void> {
-    if (this.renderer || this.stopped) return;
+    if (this.renderer || this.stopped || this.stopping) return;
     const r = await this.factory(sampleRate);
     // createAudioRenderer 期间可能被 stop（翻页/暂停）：恢复后必须立刻释放，不能留下野流
-    if (this.stopped) {
+    if (this.stopped || this.stopping) {
       await r.release();
       return;
     }
     this.bytesPerMs = pcmBytesPerMs(sampleRate, 1, 2); // 实际采样率以 onStart 为准，不沿用硬编码
+    this.fadeSamples = Math.max(1, Math.round(sampleRate * 0.005));
+    this.fadeInRemaining = this.fadeSamples;
     this.renderer = r;
-    r.on('writeData', (data: ArrayBuffer): void => {
-      if (this.stopped) {
-        new Uint8Array(data).fill(0);
-        return;
-      }
-      const out = this.buffer.take(data.byteLength);
-      if (out.length > 0) {
-        new Uint8Array(data).set(out);
-        if (out.length < data.byteLength) { new Uint8Array(data).fill(0, out.length); }
-      } else {
-        new Uint8Array(data).fill(0);
-      }
-      this.scheduleFinish();
-    });
+    r.on('writeData', (data: ArrayBuffer): void => { this.onWriteData(data); });
     try {
       await r.start();
       this.interrupts.attach(r);
@@ -115,46 +117,84 @@ export class PcmAudioRenderer {
     }
   }
 
+  private onWriteData(data: ArrayBuffer): void {
+    const u8 = new Uint8Array(data);
+    if (this.stopping) { this.writeFadeOut(u8); return; }
+    if (this.stopped) { u8.fill(0); return; }
+    const out = this.buffer.take(data.byteLength);
+    if (out.length > 0) {
+      u8.set(out);
+      if (this.fadeInRemaining > 0) { this.applyFadeIn(u8, out.length); }
+      if (out.length < data.byteLength) { u8.fill(0, out.length); }
+    } else {
+      u8.fill(0);
+    }
+    this.scheduleChunkDone();
+  }
+
+  /** 流首 5ms 淡入：避免起流瞬间的阶跃爆点 */
+  private applyFadeIn(u8: Uint8Array, bytes: number): void {
+    const samples = Math.min(this.fadeInRemaining, Math.floor(bytes / 2));
+    const view = new Int16Array(u8.buffer, u8.byteOffset, Math.floor(bytes / 2));
+    for (let i = 0; i < samples; i++) {
+      const gain = 1 - (this.fadeInRemaining - i) / this.fadeSamples;
+      view[i] = Math.round(view[i] * gain);
+    }
+    this.fadeInRemaining = Math.max(0, this.fadeInRemaining - samples);
+  }
+
+  /** 停下前的 5ms 淡出：把最后一段波形拉到零，消除 stop 的爆点 */
+  private writeFadeOut(u8: Uint8Array): void {
+    const out = this.buffer.take(u8.byteLength);
+    if (out.length > 0) { u8.set(out); } else { u8.fill(0); }
+    const total = Math.floor(out.length / 2);
+    const ramp = Math.min(this.fadeOutRemaining, total);
+    if (ramp > 0) {
+      const view = new Int16Array(u8.buffer, u8.byteOffset, total);
+      for (let i = 0; i < ramp; i++) {
+        const gain = Math.max(0, (this.fadeOutRemaining - i) / this.fadeSamples);
+        view[i] = Math.round(view[i] * gain);
+      }
+      if (ramp < total) { view.fill(0, ramp); }
+      this.fadeOutRemaining = Math.max(0, this.fadeOutRemaining - ramp);
+    }
+  }
+
   push(data: ArrayBuffer): void {
-    if (this.stopped) return;
+    if (this.stopping || this.stopped) return;
     this.buffer.push(data);
   }
 
   markSynthesisComplete(): void {
     this.buffer.markSynthesisComplete();
-    this.scheduleFinish();
+    this.scheduleChunkDone();
   }
 
-  /** writeData 回调只许写数据：drain/下一段 speak/notifyState 一律挪到回调外执行 */
-  private scheduleFinish(): void {
-    if (this.finishedNotified || this.stopped) return;
+  /** 下一段开始：保留流，只重置本段的完成状态；上一段尾音还在队列里也不会被丢掉 */
+  beginChunk(): void {
+    if (this.stopped || this.stopping) return;
+    this.buffer.beginChunk();
+    this.chunkDone = false;
+  }
+
+  /** writeData 回调只许写数据：推进/下一段 speak/notifyState 一律挪到回调外执行 */
+  private scheduleChunkDone(): void {
+    if (this.chunkDone || this.stopped || this.stopping) return;
     if (!this.buffer.checkFinished()) return;
     setTimeout((): void => {
-      if (this.finishedNotified || this.stopped) return;
-      this.finishedNotified = true;
-      // 数据交给 renderer 不代表硬件播完；只有 drain 结束后才通知推进，避免尾音与新段首音重叠
-      this.drainThenFinish();
+      if (this.chunkDone || this.stopped || this.stopping) return;
+      this.chunkDone = true;
+      // 队列已空：剩余 PCM 都在 renderer 内部缓冲里，下一段直接续写即可，不再 drain/重建
+      this.onFinished();
     }, 0);
   }
 
-  private drainThenFinish(): void {
-    if (!this.renderer) {
-      this.onFinished();
-      return;
-    }
-    const r = this.renderer;
-    this.renderer = null;
-    this.interrupts.detach();
-    r.drain()
-      .then((): Promise<void> => r.stop())
-      .then((): Promise<void> => r.release())
-      .then((): void => { this.onFinished(); })
-      .catch((e: Error): void => {
-        hilog.error(DOMAIN, TAG, 'renderer drain failed, fallback stop: %s', String(e));
-        r.stop().then((): Promise<void> => r.release())
-          .then((): void => { this.onFinished(); })
-          .catch((): void => {});
-      });
+  private hardStop(): void {
+    if (this.stopped) return;
+    if (this.hardStopTimer >= 0) { clearTimeout(this.hardStopTimer); this.hardStopTimer = -1; }
+    this.stopped = true;
+    this.stopping = false;
+    this.stopInternal();
   }
 
   private stopInternal(): void {
@@ -168,12 +208,36 @@ export class PcmAudioRenderer {
     }
   }
 
-  /** 停止播放并丢弃未播数据（打断/换段用） */
-  stop(): void {
-    this.stopped = true;
-    this.buffer.reset();
-    this.stopInternal();
+  /**
+   * 停止播放并丢弃未播数据。
+   * @param drainFirst 整章收尾传 true：先把 renderer 内部缓冲播完再停，避免削掉尾部几百毫秒；
+   *                   暂停/打断传 false：5ms 淡出后立即停，避免暂停后还有尾音。
+   */
+  stop(drainFirst: boolean = false): void {
+    if (this.stopped || this.stopping) return;
+    this.stopping = true;
+    const r = this.renderer;
+    if (!r) {
+      this.stopped = true;
+      this.stopping = false;
+      return;
+    }
+    if (drainFirst) {
+      r.drain()
+        .then((): void => { this.hardStop(); })
+        .catch((e: Error): void => {
+          hilog.error(DOMAIN, TAG, 'renderer drain failed, fallback stop: %s', String(e));
+          this.hardStop();
+        });
+      return;
+    }
+    this.fadeOutRemaining = this.fadeSamples;
+    // 保留队列，让最后 5ms 真实波形做淡出；两次 writeData 足够跑完，兜底 40ms 强制停
+    this.hardStopTimer = setTimeout((): void => { this.hardStop(); }, 40);
   }
+
+  /** 流还能不能复用：暂停/收尾过程中不能，必须重建 */
+  canReuse(): boolean { return !this.stopped && !this.stopping; }
 
   getPlayedMs(): number { return playedMs(this.buffer.getPlayedBytes(), this.bytesPerMs); }
   getQueuedBytes(): number { return this.buffer.getQueuedBytes(); }

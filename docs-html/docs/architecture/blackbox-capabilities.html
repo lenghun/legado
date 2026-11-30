@@ -116,7 +116,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="../../docs/workflow/01-研发流程.html">开发工作流</a>
 <a data-nav href="../../docs/workflow/11-质量门禁.html">质量门禁</a>
 <a data-nav href="../../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
-<h4>任务与验收<span class='count'>13</span></h4>
+<h4>任务与验收<span class='count'>14</span></h4>
 <a data-nav href="../../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
 <a data-nav href="../../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
 <a data-nav href="../../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
@@ -130,6 +130,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="../../tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
 <a data-nav href="../../tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
 <a data-nav href="../../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+<a data-nav href="../../tasks/2026-12-01-tts-audio-noise.html">听书杂音：段间重建音频流（2026-12-01）</a>
 </nav>
 <main>
   <div class="crumb">docs/architecture/blackbox-capabilities.md</div>
@@ -303,7 +304,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 </tbody>
 </table>
-<p><strong>④ 对 App 的硬约束</strong>：1) 当前只有 <code>playType:0</code> 自渲染：<code>onComplete(type=1)</code> 永不推进，推进只认「合成完成 + PCM 队列耗尽」（<code>PcmPlaybackBuffer.checkFinished</code>），renderer 收尾必须 <code>drain()</code>，否则削尾音；2) <code>stop()</code> 后不可立即 <code>speak()</code>，必须走 STOPPING 停稳窗口（<code>STOP_SETTLE_MS=300</code>，<code>TTSManager.ets</code>），否则余波打到新请求 → 读两遍/跳段；3) 系统播放路径（<code>playType:1</code>，已移除）不支持断点续读，自渲染恢复按 PCM 队列位置处理；4) 引擎会哑死 → <code>doSpeak</code> 后 4s 无 <code>onStart</code> 必须销毁重建（<code>START_WATCHDOG_MS=4000</code>，<code>TTSWatchdog.armStart</code>），且每段最多重建 1 次（<code>TTSWatchdog.resetRebuildBudget</code>）；5) 更狠的形态是"onStart 之后也不推进"→ 必须有推进看门狗（<code>TTSWatchdog.armProgress</code> / <code>checkProgress</code>，巡检 5s、预算=字数×300ms÷语速×2、下限 60s）。不满足 → 静默漏段、跳章、锁屏重读、或"系统在播/用户无声"的假活态。</p>
+<p><strong>④ 对 App 的硬约束</strong>：1) 当前只有 <code>playType:0</code> 自渲染：<code>onComplete(type=1)</code> 永不推进，推进只认「合成完成 + PCM 队列耗尽」（<code>PcmPlaybackBuffer.checkFinished</code>），段边界不重建流（整次听书一条 AudioRenderer，<code>beginChunk()</code> 续写）；仅整章收尾 <code>drain()</code> 后停，暂停走 5ms 淡出立即停；2) <code>stop()</code> 后不可立即 <code>speak()</code>，必须走 STOPPING 停稳窗口（<code>STOP_SETTLE_MS=300</code>，<code>TTSManager.ets</code>），否则余波打到新请求 → 读两遍/跳段；3) 系统播放路径（<code>playType:1</code>，已移除）不支持断点续读，自渲染恢复按 PCM 队列位置处理；4) 引擎会哑死 → <code>doSpeak</code> 后 4s 无 <code>onStart</code> 必须销毁重建（<code>START_WATCHDOG_MS=4000</code>，<code>TTSWatchdog.armStart</code>），且每段最多重建 1 次（<code>TTSWatchdog.resetRebuildBudget</code>）；5) 更狠的形态是"onStart 之后也不推进"→ 必须有推进看门狗（<code>TTSWatchdog.armProgress</code> / <code>checkProgress</code>，巡检 5s、预算=字数×300ms÷语速×2、下限 60s）。不满足 → 静默漏段、跳章、锁屏重读、或"系统在播/用户无声"的假活态。</p>
 <p><strong>⑤ 取证方法</strong></p>
 <pre><code class="language-bash">grep -n &quot;'playType'\|PCM_BYTES_PER_MS&quot; entry/src/main/ets/common/TTSChunker.ets
 grep -n &quot;MAX_CHUNK_LENGTH\|START_WATCHDOG_MS\|STOP_SETTLE_MS\|PROGRESS_CHECK_MS&quot; entry/src/main/ets/common/TTSManager.ets
@@ -313,7 +314,7 @@ hdc shell &quot;hilog -x 2&gt;/dev/null | grep -E '9902' | grep -E 'onComplete|o
 </code></pre>
 <p>日志通道：DOMAIN <code>0x9902</code>（<code>TTSManager.ets</code>）；结构化行 <code>[ST] HH:MM:SS.mmm | FROM→TO | src=SYSTEM cause=... | ctx</code>、<code>[EV] ... | 事件名 | ctx</code>（<code>FileLogger.ets:12-22</code>；DUCK/UNDUCK 在 <code>AudioInterruptHandler.ets:101/115</code>）。设备原始日志<strong>不入库</strong>，事故后须现场 hdc 抓。</p>
 <p><strong>⑥ 证据文档位置</strong>：<code>docs/architecture/blackbox-capabilities.md</code>｜<code>docs/architecture/constraints.md</code> §六｜<code>docs/architecture/constraints.md</code> §六｜<code>docs/architecture/constraints.md</code> §六｜<code>docs/architecture/constraints.md</code> §六｜｜｜｜｜<code>tests/node/ttsmanager.test.mjs</code> → <code>tests/node/blocks/ttsmanager.ets</code></p>
-<p><strong>⑦ 最近核验日期</strong>：2026-11-27｜方式：只读代码复核 + node UT（<code>pcm_*</code> 队列/完成判定、<code>pcm_onCompleteType1DoesNotAdvance</code> 等）；<code>playType:0</code> 真机连续播放与退后台时序<strong>未复测</strong>（设备依赖，属测试执行范围）。</p>
+<p><strong>⑦ 最近核验日期</strong>：2026-12-01｜方式：只读代码复核 + node UT（<code>pcm_*</code> 队列/完成判定、单流跨段复用、淡出、<code>pcm_onCompleteType1DoesNotAdvance</code> 等，783 项全绿）；<code>playType:0</code> 真机连续播放与退后台时序<strong>未复测</strong>（设备依赖，属测试执行范围）。</p>
 <p><strong>⑧ 失效信号</strong>（任一成立 → 本条过期，T5 机器检查）
 - <code>S1</code> <code>grep -q "'playType': playType" entry/src/main/ets/common/TTSChunker.ets</code> → 若退回写死 1 或移除 0 自渲染，则「App 内无音频流 / 由 PCM 队列判定完成」的边界被推翻，须重写本条
 - <code>S2</code> <code>grep -q "START_WATCHDOG_MS = 4000" …/TTSManager.ets</code> → 哑死守护阈值/机制变动，须重新取证
@@ -321,7 +322,7 @@ hdc shell &quot;hilog -x 2&gt;/dev/null | grep -E '9902' | grep -E 'onComplete|o
 - <code>S4</code> <code>grep -q "response.type === 0" …/TTSListenerFactory.ets</code> → <code>type</code> 语义实现变动，观测表第 2/4 行失效
 - <code>S5</code> <code>test -f docs/analysis/06-TTS锁屏问题架构分析.md</code> → 改名/删除则锁屏时序与 DUCK 历史失去唯一出处
 - <code>S6</code> <code>grep -q "this.checkProgress()" …/TTSWatchdog.ets</code> → 推进看门狗被移除，退回 22 号审计 C2 的假活风险</p>
-<p><strong>代码触点</strong>：<code>TTSManager</code>（<code>speak</code> 调 <code>watchdog.armStart</code> / <code>armProgress</code>、状态机、<code>recreateEngine</code>、<code>startPcmPlayer</code>）、<code>TTSWatchdog</code>（哑死守护 / <code>checkProgress</code> / <code>recreateForStall</code>）、<code>TTSListenerFactory</code>（唯一回调入口）、<code>TTSEngineFactory</code>（<code>createSystemEngine</code>：<code>online:1</code>）、<code>TTSChunker</code>（<code>buildSpeakParams</code> / <code>playType</code> 注入 / 16kHz 假设）、<code>PcmAudioRenderer</code>（<code>onData</code> → <code>AudioRenderer</code>，收尾 <code>drain</code>）、<code>TtsPcmPlaybackFlow</code>（队列与完成判定）</p>
+<p><strong>代码触点</strong>：<code>TTSManager</code>（<code>speak</code> 调 <code>watchdog.armStart</code> / <code>armProgress</code>、状态机、<code>recreateEngine</code>、<code>startPcmPlayer</code>）、<code>TTSWatchdog</code>（哑死守护 / <code>checkProgress</code> / <code>recreateForStall</code>）、<code>TTSListenerFactory</code>（唯一回调入口）、<code>TTSEngineFactory</code>（<code>createSystemEngine</code>：<code>online:1</code>）、<code>TTSChunker</code>（<code>buildSpeakParams</code> / <code>playType</code> 注入 / 16kHz 假设）、<code>PcmAudioRenderer</code>（<code>onData</code> → <code>AudioRenderer</code>，整段单流复用、段边界 <code>beginChunk</code>、5ms 淡入淡出、整章 <code>drain</code>）、<code>TtsPcmPlaybackFlow</code>（队列与完成判定）</p>
 <h3 id="bb-02-webview-chromium">BB-02 · WebView / Chromium 书源执行内核</h3>
 <blockquote>
 <p><strong>2026-11-05 更新</strong>：规则引擎已迁到 ArkTS（<code>ArkBookSourceEngine</code> + <code>RuleEngineCore</code>），
@@ -420,14 +421,14 @@ grep -n &quot;isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP&quot; entry/src/
 <td>【代码实测】<code>:35</code></td>
 </tr>
 <tr>
-<td>保活音频率</td>
-<td><strong>40Hz</strong>（<code>KEEPALIVE_TONE_HZ=40</code>，半周期 = round(44100/40/2) = 551 样本）</td>
-<td>【代码实测】<code>MaintenanceFlow.ets:63/70</code> + <code>AVSessionManager.ets:183</code></td>
+<td>保活流波形</td>
+<td><strong>全零样本</strong>（2026-11-30 移除 40Hz ±1 方波；<code>KEEPALIVE_TONE_HZ</code>/<code>keepaliveHalfPeriod</code> 已不再被 AVSessionManager 使用）</td>
+<td>【代码实测】<code>AVSessionManager.ets</code> <code>holdFocus</code>：<code>new Uint8Array(data).fill(0)</code></td>
 </tr>
 <tr>
-<td>保活音幅度/音量</td>
-<td>±1/32767 ≈ <strong>-90.3 dBFS</strong>（不可闻）+ <code>setVolume(0.001)</code> + <code>silent-mix</code></td>
-<td>【代码实测】<code>:172-174/186</code></td>
+<td>保活流音量</td>
+<td><code>setVolume(0.001)</code> + <code>silent-mix</code>（音量单独 try，silent-mix 失败也照样压音量）</td>
+<td>【代码实测】<code>AVSessionManager.ets</code> <code>holdFocus</code> / <code>activateFocusRendererAudible</code></td>
 </tr>
 <tr>
 <td>暂停后释放配额</td>
@@ -436,25 +437,25 @@ grep -n &quot;isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP&quot; entry/src/
 </tr>
 </tbody>
 </table>
-<p><strong>④ 对 App 的硬约束</strong>：1) <strong>DUCK/UNDUCK 处理器必须幂等且无副作用</strong>，UNDUCK 只准记日志、严禁 <code>tts.resume()</code>（v2.2.7 挂 resume 导致 6 秒 57 次打断，commit <code>3190dd0</code> 回滚）；2) 保活必须是系统能看到的"有效播放"：AVSession 活跃 + 长时任务 + 15s 心跳 + 0.001 音量真实播放<strong>四件套</strong>，缺一即挂起→取消；3) 保活流必须写非零样本且频率与采样率自洽（写死周期会与实际采样率脱钩）；4) <code>startBackground</code> 失败必须回滚显示态；5) 暂停可不停任务（防抖动），但超 10 分钟必须释放配额。不满足 → 锁屏后被挂起/杀掉、音量锯齿、段间杂音、通知卡卡死。</p>
+<p><strong>④ 对 App 的硬约束</strong>：1) <strong>DUCK/UNDUCK 处理器必须幂等且无副作用</strong>，UNDUCK 只准记日志、严禁 <code>tts.resume()</code>（v2.2.7 挂 resume 导致 6 秒 57 次打断，commit <code>3190dd0</code> 回滚）；2) 保活组合是 AVSession 活跃 + 长时任务 + 15s 心跳 + 0.001 静音混流；2026-11-30 起保活流写<strong>全零样本</strong>，40Hz 方波已移除（收益无证据、音量设置失败即底噪）；3) 「写零会被判无有效播放」是旧推测，锁屏长播复测未做——若真机出现挂起，先取证再决定是否恢复非零波形；4) <code>startBackground</code> 失败必须回滚显示态；5) 暂停可不停任务（防抖动），但超 10 分钟必须释放配额。不满足 → 锁屏后被挂起/杀掉、音量锯齿、底噪、通知卡卡死。</p>
 <p><strong>⑤ 取证方法</strong></p>
 <pre><code class="language-bash">grep -n &quot;HEARTBEAT_INTERVAL_MS\|BG_RELEASE_IDLE_MS\|KEEPALIVE\|setVolume(0.001)\|on('writeData'&quot; entry/src/main/ets/common/AVSessionManager.ets
-grep -n &quot;KEEPALIVE_TONE_HZ\|keepaliveHalfPeriod\|BG_RELEASE_IDLE_MS&quot; entry/src/main/ets/common/MaintenanceFlow.ets
+grep -n &quot;setVolume(0.001)\|new Uint8Array(data).fill(0)\|BG_RELEASE_IDLE_MS&quot; modules/playback-tts/src/main/ets/AVSessionManager.ets
 grep -n &quot;INTERRUPT_HINT_DUCK\|INTERRUPT_HINT_UNDUCK\|count-only\|interrupt_UnDuck&quot; entry/src/main/ets/common/AudioInterruptHandler.ets
 grep -n &quot;startBackgroundRunning\|continuousTaskSuspend\|registerSuspendListener&quot; entry/src/main/ets/common/AVSessionBg.ets
 hdc shell &quot;hilog -x 2&gt;/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDUCK' | tail -100&quot;
 </code></pre>
 <p>日志通道：DOMAIN <code>0x9902</code>（<code>AVSessionManager.ets:17</code>、<code>AudioInterruptHandler.ets:15</code>、<code>AVSessionBg.ets:8</code>）；事件行 <code>[ST] ... | PLAYING→DUCKED | src=SYSTEM cause=interrupt_Duck</code>（<code>AudioInterruptHandler.ets:104/118</code>）、<code>[ST] ANY→SUSPENDED</code>（<code>AVSessionBg.ets:69</code>）。</p>
 <p><strong>⑥ 证据文档位置</strong>：<code>docs/architecture/blackbox-capabilities.md</code>｜<code>docs/architecture/blackbox-capabilities.md</code>｜<code>docs/architecture/blackbox-capabilities.md</code> §7｜｜｜ §2｜</p>
-<p><strong>⑦ 最近核验日期</strong>：2026-11-03｜方式：只读代码复核（阈值、40Hz 反推实现、DUCK 分支行为、10 分钟释放全部命中）；DUCK 频率为<strong>二手</strong>数字，本次未真机采集。</p>
+<p><strong>⑦ 最近核验日期</strong>：2026-12-01｜方式：只读代码复核（保活流改零样本、音量 try 拆分、PCM 单流复用、DUCK 分支、10 分钟释放）；锁屏 30 分钟真机复测<strong>未做</strong>。</p>
 <p><strong>⑧ 失效信号</strong>（T5 机器检查）
 - <code>S1</code> <code>grep -q "HEARTBEAT_INTERVAL_MS: number = 15000" …/AVSessionManager.ets</code> → 心跳周期变，四件套描述过期
-- <code>S2</code> <code>grep -q "KEEPALIVE_TONE_HZ: number = 40" …/MaintenanceFlow.ets</code> → 保活音频率变，40Hz/-90dBFS 结论过期
-- <code>S3</code> <code>grep -q "keepaliveHalfPeriod(44100" …/AVSessionManager.ets</code> → 回到写死周期，110.25Hz 缺陷可能复发（约束 3）
+- <code>S2</code> <code>grep -q "new Uint8Array(data).fill(0)" …/AVSessionManager.ets</code> → 保活流不再是零样本，<code>40Hz/底噪</code> 相关结论需重核
+- <code>S3</code> <code>grep -q "new Uint8Array(data).fill(0)" modules/playback-tts/src/main/ets/AVSessionManager.ets</code> → 零样本写回被删，底噪结论需重核（约束 2/3）
 - <code>S4</code> <code>grep -q "count-only" …/AudioInterruptHandler.ets</code> → UNDUCK 又挂动作，v2.2.7 缺陷复发（约束 1）
 - <code>S5</code> <code>grep -q "BG_RELEASE_IDLE_MS: number = 10 \* 60 \* 1000" …/AVSessionManager.ets</code> → 配额释放窗口变，约束 5 过期
 - <code>S6</code> <code>test -f docs/analysis/09-harmonyos音频知识归档.md</code> → 焦点策略（PAUSE/RESUME/DUCK/STOP 语义）唯一出处缺失</p>
-<p><strong>代码触点</strong>：<code>AVSessionManager.ets:33/35/38</code>（心跳/采样/配额）、<code>:167-191</code>（保活 renderer：44.1kHz、silent-mix、0.001、±1 波形、<code>writeData</code>）、<code>:301/324/437</code>（配额释放调度/心跳定时器/<code>checkSessionAlive</code>）、<code>:394-420</code>（<code>recoverFromSuspend</code>）、<code>MaintenanceFlow.ets:63/70/77</code>（频率/半周期/阈值）、<code>AudioInterruptHandler.ets:60/72/86/95/110</code>（PAUSE/RESUME/STOP/DUCK/UNDUCK 五分支）、<code>AVSessionBg.ets:15/45/62</code>（任务起/停/挂起监听）</p>
+<p><strong>代码触点</strong>：<code>AVSessionManager.ets:33/35/38</code>（心跳/采样/配额）、<code>holdFocus</code>（保活 renderer：44.1kHz、silent-mix、0.001、零样本 <code>writeData</code>）、<code>:301/324/437</code>（配额释放调度/心跳定时器/<code>checkSessionAlive</code>）、<code>:394-420</code>（<code>recoverFromSuspend</code>）、<code>MaintenanceFlow.ets:77</code>（释放阈值；频率/半周期常量已不被保活流使用）、<code>AudioInterruptHandler.ets:60/72/86/95/110</code>（PAUSE/RESUME/STOP/DUCK/UNDUCK 五分支）、<code>AVSessionBg.ets:15/45/62</code>（任务起/停/挂起监听）</p>
 <h3 id="bb-04-legado-json-js">BB-04 · Legado 书源脚本运行时（JSON / .js 兼容层）</h3>
 <p><strong>① 黑盒名</strong>：用户自带 Legado 书源规则（声明式 CSS / 正则 / JSONPath / 模板），及其依赖的外部站点。</p>
 <p><strong>② 为什么是黑盒</strong>：规则语义、HTML 结构、分页规则全在用户/站点侧；我们能控的只有"解释规则 + 超时 + 分页上限 + 结果容错"。
