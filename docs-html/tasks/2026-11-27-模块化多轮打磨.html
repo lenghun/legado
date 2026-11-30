@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模块化多轮打磨报告（2026-11-27） · 开源听书文档</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
+  --accent:#4c9aff; --code:#0b0f14; --ok:#3fb950; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#ffffff; --panel:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d8dee4;
+         --accent:#0969da; --code:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav.side{position:sticky;top:0;align-self:start;background:var(--panel);
+  border-right:1px solid var(--border);padding:18px 14px}
+nav.side .brand{font-weight:700;font-size:16px;margin:0 0 4px}
+nav.side .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+nav.side input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--fg);font-size:13px;margin-bottom:12px}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase}
+nav.side a{display:block;padding:4px 8px;border-radius:6px;color:var(--fg);font-size:13.5px}
+nav.side a:hover{background:var(--bg);text-decoration:none}
+nav.side a.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+main{padding:34px 46px 80px;max-width:1040px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;line-height:1.3;margin:0 0 14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+h2{font-size:22px;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:17px;margin:24px 0 10px}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent);
+  background:var(--panel);color:var(--muted);border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--panel) 45%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;
+  overflow:auto;line-height:1.6}
+pre code{border:0;background:transparent;padding:0;font-size:12.8px}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;margin:0 0 22px;font-size:13px}
+.toc .cap{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:6px}
+.toc ul{margin:0;padding-left:18px}
+.meta{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--border);padding-top:12px}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:26px}
+.hero h1{border:0;margin:0 0 6px;padding:0;font-size:30px}
+.hero p{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0 26px}
+.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;color:var(--fg)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card .t{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.card .d{color:var(--muted);font-size:12.5px}
+.diagram{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;margin:0 0 26px;color:var(--fg)}
+.diagram .t{font-weight:700;font-size:15px}
+.diagram .d{color:var(--muted);font-size:12.5px;margin-top:4px}
+.count{color:var(--muted);font-size:12px;margin-left:8px;font-weight:400}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style></head>
+<body><div class="layout">
+<nav class="side">
+  <div class="brand">开源听书 · 文档</div>
+  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
+  <h4>图示</h4><a data-nav href="../docs/architecture/architecture.html">系统架构图（交互）</a>
+<h4>项目总览<span class='count'>3</span></h4>
+<a data-nav href="../README.html">听书</a>
+<a data-nav href="../docs/README.html">开源听书 · 文档（L0）</a>
+<a data-nav href="../docs/context.html">Context：read-listen（开源听书）</a>
+<h4>架构<span class='count'>7</span></h4>
+<a data-nav href="../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
+<a data-nav href="../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
+<a data-nav href="../docs/architecture/constraints.html">架构约束与实现细则（constraints）</a>
+<a data-nav href="../docs/architecture/conventions.html">文档规范（conventions）</a>
+<a data-nav href="../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
+<a data-nav href="../docs/architecture/line-counts.html">行数表（line-counts）</a>
+<a data-nav href="../docs/architecture/overview.html">架构总览（overview）</a>
+<h4>决策记录<span class='count'>8</span></h4>
+<a data-nav href="../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
+<a data-nav href="../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
+<a data-nav href="../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
+<a data-nav href="../docs/adr/ADR-004-bg-no-rebuild.html">ADR-004：退后台不再销毁重建 TTS 引擎</a>
+<a data-nav href="../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
+<a data-nav href="../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
+<a data-nav href="../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../docs/adr/README.html">ADR（架构决策记录）</a>
+<h4>用户用例<span class='count'>12</span></h4>
+<a data-nav href="../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
+<a data-nav href="../docs/usecases/M02-阅读翻页.html">M02 阅读翻页 — 用例文档（B01-B15）</a>
+<a data-nav href="../docs/usecases/M03-听书播放.html">M03 听书播放 — 用例文档（C01-C20）</a>
+<a data-nav href="../docs/usecases/M04-断点续读.html">M04 断点续读 — 用例文档（D01-D10）</a>
+<a data-nav href="../docs/usecases/M05-换源.html">M05 换源 — 用例文档（E01-E10）</a>
+<a data-nav href="../docs/usecases/M06-书源管理.html">M06 书源管理 — 用例文档（F01-F10）</a>
+<a data-nav href="../docs/usecases/M07-书架管理.html">M07 书架管理 — 用例文档（G01-G10）</a>
+<a data-nav href="../docs/usecases/M08-设置缓存.html">M08 设置与缓存 — 用例文档（H01-H08）</a>
+<a data-nav href="../docs/usecases/M09-异常边界.html">M09 异常与边界 — 用例文档（I01-I15）</a>
+<a data-nav href="../docs/usecases/M10-睡眠定时.html">M10 睡眠定时 — 用例文档（J01-J05）</a>
+<a data-nav href="../docs/usecases/M11-规则引擎.html">M11 规则引擎与正文抓取 — 用例文档（R01-…</a>
+<a data-nav href="../docs/usecases/README.html">用例文档索引（本目录说明）</a>
+<h4>研发流程<span class='count'>3</span></h4>
+<a data-nav href="../docs/workflow/01-研发流程.html">开发工作流</a>
+<a data-nav href="../docs/workflow/11-质量门禁.html">质量门禁</a>
+<a data-nav href="../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
+<h4>任务与验收<span class='count'>13</span></h4>
+<a data-nav href="../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
+<a data-nav href="../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
+<a data-nav href="../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
+<a data-nav href="../tasks/2026-11-27-reader-core拆分.html">reader-core 拆分报告（2026-11-…</a>
+<a data-nav href="../tasks/2026-11-27-模块化多轮打磨.html" class="active">模块化多轮打磨报告（2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-模块化重构与构建内存.html">模块化重构与构建内存实测（2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-真机UT分诊.html">真机 UT 首跑与 20 条失败的分诊记录（202…</a>
+<a data-nav href="../tasks/2026-11-27-真机第3层回归.html">真机第 3 层回归（脚本驱动，2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-端到端验收与运行时证据.html">端到端验收与运行时证据 · 进行中（2026-11…</a>
+<a data-nav href="../tasks/2026-11-27-自检报告.html">自检报告：反架构幻觉 / 流程证据（2026-11…</a>
+<a data-nav href="../tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
+<a data-nav href="../tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
+<a data-nav href="../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+</nav>
+<main>
+  <div class="crumb">tasks/2026-11-27-模块化多轮打磨.md</div>
+  <div class="toc"><div class="cap">本页目录</div><ul>
+<li><a href="#2026-11-27">模块化多轮打磨报告（2026-11-27）</a><ul>
+<li><a href="#_1">本轮目标</a></li>
+<li><a href="#1-har">1. HAR 边界变成硬规则</a></li>
+<li><a href="#2-ttsmanager780-591">2. TTSManager：780 → 591 行</a></li>
+<li><a href="#3-har">3. HAR 公共出口收窄</a></li>
+<li><a href="#_2">验证</a></li>
+<li><a href="#_3">远端确认</a></li>
+<li><a href="#_4">未验证</a></li>
+<li><a href="#_5">回滚</a></li>
+</ul>
+</li>
+</ul></div>
+  <h1 id="2026-11-27">模块化多轮打磨报告（2026-11-27）</h1>
+<h2 id="_1">本轮目标</h2>
+<p>把 HAR 边界从「目录约定」升级为「构建规则 + 受控公共出口」，并把 TTSManager 降到编排层预算内。</p>
+<h2 id="1-har">1. HAR 边界变成硬规则</h2>
+<p><code>.dependency-cruiser.cjs</code> 新增 4 条 error 规则：</p>
+<ul>
+<li><code>infra-no-business-deps</code>：shared-infra 不得依赖 entry 或任何业务 HAR</li>
+<li><code>playback-core-no-tts-or-entry</code></li>
+<li><code>source-core-no-tts-or-entry</code></li>
+<li><code>playback-tts-no-source-or-entry</code></li>
+</ul>
+<p>实测：<code>✔ no dependency violations found (99 modules, 147 dependencies cruised)</code>。</p>
+<h2 id="2-ttsmanager780-591">2. TTSManager：780 → 591 行</h2>
+<p>拆出三个可独立测试的协作类，公共入口与停稳协议未动：</p>
+<table>
+<thead>
+<tr>
+<th>新文件</th>
+<th>职责</th>
+<th style="text-align: right;">行数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TtsRecovery.ets</code></td>
+<td>引擎重建、前后台、两级看门狗恢复编排</td>
+<td style="text-align: right;">163</td>
+</tr>
+<tr>
+<td><code>TtsPcmController.ets</code></td>
+<td>PCM 创建、真实采样率启动、停止、有限重试</td>
+<td style="text-align: right;">72</td>
+</tr>
+<tr>
+<td><code>TtsListenerBinder.ets</code></td>
+<td>系统回调装配、进度行、合成错误处理</td>
+<td style="text-align: right;">80</td>
+</tr>
+</tbody>
+</table>
+<p>保留在 TTSManager：<code>requestStopThen</code>、<code>speak/doSpeak/onChunkComplete</code>、<code>pause/stopOnly/resume</code>、
+<code>clear/shutdown</code>、预读和现有 UT 注入点。顺手把重复历史注释压缩成「为什么」的短注释。
+结果：<strong>591 ≤ 600，当前无编排层超限例外。</strong></p>
+<h2 id="3-har">3. HAR 公共出口收窄</h2>
+<p>4 个 <code>Index.ets</code> 不再 <code>export *</code>，改为按 entry、HAR 之间、ohosTest 的实际 import 生成显式导出。
+新增 <code>moduleboundaries.test.mjs</code>：</p>
+<ul>
+<li><code>module_indexes_have_no_wildcard_exports</code>：防止重新滑回整包导出</li>
+<li><code>tts_manager_stays_within_orchestrator_budget</code>：防止 TTSManager 再超过 600 行</li>
+</ul>
+<h2 id="_2">验证</h2>
+<ul>
+<li>node UT：<strong>771 PASS / 0 FAIL</strong></li>
+<li>depcruise：<strong>99 modules / 147 dependencies / 0 violations（含 HAR 边界规则）</strong></li>
+<li><code>bash scripts/ci.sh</code>：<strong>ALL GREEN</strong>（含 CompileArkTS）</li>
+<li>行数对账：<strong>103 个 .ets / 14685 行</strong>；最大文件回到 <code>pages/ReaderPage.ets</code> 701 行</li>
+</ul>
+<h2 id="_3">远端确认</h2>
+<ul>
+<li>提交 <code>b8cc5b6</code> 已推送 <code>origin/master</code>；<code>workflow_dispatch</code>（reason=<code>har-polish</code>）→ run <code>40dff0b0</code>：<strong>12 个 step 全部 COMPLETED</strong>。</li>
+</ul>
+<h2 id="_4">未验证</h2>
+<ul>
+<li>真机安装冒烟、运行时内存采样：手机当前离线，未拿到设备证据。</li>
+<li>本轮没有改 PCM 播放语义；真机连续听、退后台恢复仍沿用既有未验证项。</li>
+</ul>
+<h2 id="_5">回滚</h2>
+<p>按提交 <code>git revert</code> 本轮回退。不要通过恢复 <code>export *</code> 或重新把恢复逻辑塞回 TTSManager 来"简化"边界。</p>
+  <div class="meta">源文件 <code>tasks/2026-11-27-模块化多轮打磨.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
+</main>
+</div><script>
+document.addEventListener('input', function(e){
+  if(!e.target.matches('nav.side input')) return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('nav.side a[data-nav]').forEach(function(a){
+    a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+  });
+});
+</script></body></html>

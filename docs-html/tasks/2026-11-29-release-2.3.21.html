@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v2.3.21 发布记录（2026-11-29） · 开源听书文档</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
+  --accent:#4c9aff; --code:#0b0f14; --ok:#3fb950; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#ffffff; --panel:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d8dee4;
+         --accent:#0969da; --code:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav.side{position:sticky;top:0;align-self:start;background:var(--panel);
+  border-right:1px solid var(--border);padding:18px 14px}
+nav.side .brand{font-weight:700;font-size:16px;margin:0 0 4px}
+nav.side .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+nav.side input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--fg);font-size:13px;margin-bottom:12px}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase}
+nav.side a{display:block;padding:4px 8px;border-radius:6px;color:var(--fg);font-size:13.5px}
+nav.side a:hover{background:var(--bg);text-decoration:none}
+nav.side a.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+main{padding:34px 46px 80px;max-width:1040px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;line-height:1.3;margin:0 0 14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+h2{font-size:22px;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:17px;margin:24px 0 10px}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent);
+  background:var(--panel);color:var(--muted);border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--panel) 45%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;
+  overflow:auto;line-height:1.6}
+pre code{border:0;background:transparent;padding:0;font-size:12.8px}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;margin:0 0 22px;font-size:13px}
+.toc .cap{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:6px}
+.toc ul{margin:0;padding-left:18px}
+.meta{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--border);padding-top:12px}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:26px}
+.hero h1{border:0;margin:0 0 6px;padding:0;font-size:30px}
+.hero p{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0 26px}
+.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;color:var(--fg)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card .t{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.card .d{color:var(--muted);font-size:12.5px}
+.diagram{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;margin:0 0 26px;color:var(--fg)}
+.diagram .t{font-weight:700;font-size:15px}
+.diagram .d{color:var(--muted);font-size:12.5px;margin-top:4px}
+.count{color:var(--muted);font-size:12px;margin-left:8px;font-weight:400}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style></head>
+<body><div class="layout">
+<nav class="side">
+  <div class="brand">开源听书 · 文档</div>
+  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
+  <h4>图示</h4><a data-nav href="../docs/architecture/architecture.html">系统架构图（交互）</a>
+<h4>项目总览<span class='count'>3</span></h4>
+<a data-nav href="../README.html">听书</a>
+<a data-nav href="../docs/README.html">开源听书 · 文档（L0）</a>
+<a data-nav href="../docs/context.html">Context：read-listen（开源听书）</a>
+<h4>架构<span class='count'>7</span></h4>
+<a data-nav href="../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
+<a data-nav href="../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
+<a data-nav href="../docs/architecture/constraints.html">架构约束与实现细则（constraints）</a>
+<a data-nav href="../docs/architecture/conventions.html">文档规范（conventions）</a>
+<a data-nav href="../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
+<a data-nav href="../docs/architecture/line-counts.html">行数表（line-counts）</a>
+<a data-nav href="../docs/architecture/overview.html">架构总览（overview）</a>
+<h4>决策记录<span class='count'>8</span></h4>
+<a data-nav href="../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
+<a data-nav href="../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
+<a data-nav href="../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
+<a data-nav href="../docs/adr/ADR-004-bg-no-rebuild.html">ADR-004：退后台不再销毁重建 TTS 引擎</a>
+<a data-nav href="../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
+<a data-nav href="../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
+<a data-nav href="../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../docs/adr/README.html">ADR（架构决策记录）</a>
+<h4>用户用例<span class='count'>12</span></h4>
+<a data-nav href="../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
+<a data-nav href="../docs/usecases/M02-阅读翻页.html">M02 阅读翻页 — 用例文档（B01-B15）</a>
+<a data-nav href="../docs/usecases/M03-听书播放.html">M03 听书播放 — 用例文档（C01-C20）</a>
+<a data-nav href="../docs/usecases/M04-断点续读.html">M04 断点续读 — 用例文档（D01-D10）</a>
+<a data-nav href="../docs/usecases/M05-换源.html">M05 换源 — 用例文档（E01-E10）</a>
+<a data-nav href="../docs/usecases/M06-书源管理.html">M06 书源管理 — 用例文档（F01-F10）</a>
+<a data-nav href="../docs/usecases/M07-书架管理.html">M07 书架管理 — 用例文档（G01-G10）</a>
+<a data-nav href="../docs/usecases/M08-设置缓存.html">M08 设置与缓存 — 用例文档（H01-H08）</a>
+<a data-nav href="../docs/usecases/M09-异常边界.html">M09 异常与边界 — 用例文档（I01-I15）</a>
+<a data-nav href="../docs/usecases/M10-睡眠定时.html">M10 睡眠定时 — 用例文档（J01-J05）</a>
+<a data-nav href="../docs/usecases/M11-规则引擎.html">M11 规则引擎与正文抓取 — 用例文档（R01-…</a>
+<a data-nav href="../docs/usecases/README.html">用例文档索引（本目录说明）</a>
+<h4>研发流程<span class='count'>3</span></h4>
+<a data-nav href="../docs/workflow/01-研发流程.html">开发工作流</a>
+<a data-nav href="../docs/workflow/11-质量门禁.html">质量门禁</a>
+<a data-nav href="../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
+<h4>任务与验收<span class='count'>13</span></h4>
+<a data-nav href="../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
+<a data-nav href="../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
+<a data-nav href="../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
+<a data-nav href="../tasks/2026-11-27-reader-core拆分.html">reader-core 拆分报告（2026-11-…</a>
+<a data-nav href="../tasks/2026-11-27-模块化多轮打磨.html">模块化多轮打磨报告（2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-模块化重构与构建内存.html">模块化重构与构建内存实测（2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-真机UT分诊.html">真机 UT 首跑与 20 条失败的分诊记录（202…</a>
+<a data-nav href="../tasks/2026-11-27-真机第3层回归.html">真机第 3 层回归（脚本驱动，2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-端到端验收与运行时证据.html">端到端验收与运行时证据 · 进行中（2026-11…</a>
+<a data-nav href="../tasks/2026-11-27-自检报告.html">自检报告：反架构幻觉 / 流程证据（2026-11…</a>
+<a data-nav href="../tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
+<a data-nav href="../tasks/2026-11-29-release-2.3.21.html" class="active">v2.3.21 发布记录（2026-11-29）</a>
+<a data-nav href="../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+</nav>
+<main>
+  <div class="crumb">tasks/2026-11-29-release-2.3.21.md</div>
+  <div class="toc"><div class="cap">本页目录</div><ul>
+<li><a href="#v2321-2026-11-29">v2.3.21 发布记录（2026-11-29）</a><ul>
+<li><a href="#_1">发布物</a></li>
+<li><a href="#v2320">相对 v2.3.20 的变更</a></li>
+<li><a href="#_2">签名与产物验证</a></li>
+<li><a href="#_3">复现</a></li>
+</ul>
+</li>
+</ul></div>
+  <h1 id="v2321-2026-11-29">v2.3.21 发布记录（2026-11-29）</h1>
+<h2 id="_1">发布物</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>包名</td>
+<td><code>com.opensource.audiobook</code></td>
+</tr>
+<tr>
+<td>版本</td>
+<td>2.3.21 / versionCode 1002130</td>
+</tr>
+<tr>
+<td>构建模式</td>
+<td>release（<code>debug:false</code>，<code>buildMode:release</code>）</td>
+</tr>
+<tr>
+<td>产物</td>
+<td><code>build/outputs/default/read-listen-default-signed.app</code></td>
+</tr>
+<tr>
+<td>大小</td>
+<td>366,704 字节（约 358 KB）</td>
+</tr>
+<tr>
+<td>SHA-256</td>
+<td><code>8EFBAE423792B0D845CFA71314800EA2183CB6569F0243B54306AA1F8569BBCD</code></td>
+</tr>
+<tr>
+<td>签名证书</td>
+<td><code>CN=刘正日(1984551498515758849)\,Release</code>（正式发布证书）</td>
+</tr>
+<tr>
+<td>证书 SHA-256</td>
+<td><code>F8:58:99:37:E5:7E:8B:ED:90:A2:1F:D0:24:67:56:7D:0E:B5:5B:E4:48:CF:19:8A:00:30:42:C2:8A:F2:53:0D</code></td>
+</tr>
+<tr>
+<td>Profile</td>
+<td><code>audiobook.p7b</code>（与 <code>E:\workspace\Certificate\audiobook.p7b</code> 逐字节一致）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="v2320">相对 v2.3.20 的变更</h2>
+<ul>
+<li><strong>修复</strong>：目录跳章后顶栏章节名不刷新。<code>ReaderTopBar.chapterName</code> 改为 <code>@Prop</code>，并给 <code>arkui-audit</code> 增加 A8（父组件传值但成员无装饰器即报错）。</li>
+<li><strong>修复</strong>：本地 TXT 导入必失败。picker 返回 <code>file://docs/...</code> 时 <code>statSync(uri)</code> / <code>createStreamSync(uri)</code> 报 ENOENT；改为 <code>openSync(uri)</code> 拿 fd → <code>statSync(fd)</code> → <code>readSync(fd)</code> 分块读，URI 打不开时回退到 <code>FileUri.path</code>。</li>
+<li>设备验收：13 项旅程站点全部真机通过（含搜书、换源、空章连播、末章边界），见 <code>tasks/2026-11-29-round41-device-acceptance.md</code>。</li>
+</ul>
+<h2 id="_2">签名与产物验证</h2>
+<pre><code>java -jar hap-sign-tool.jar verify-app \
+  -inFile build/outputs/default/read-listen-default-signed.app \
+  -outCertChain .ai-notes/release-cert-chain.cer \
+  -outProfile .ai-notes/release-profile.p7b
+</code></pre>
+<p>结果：<code>Digest verify result: true</code>、<code>verify: Verify success</code>。解包后的证书链包含正式发布证书（叶证书 subject 为 <code>CN=刘正日(1984551498515758849)\,Release</code>），profile 与 <code>audiobook.p7b</code> 的 SHA-256 一致（<code>933605AF…43E2AB</code>）。</p>
+<p><code>.app</code> 内含 <code>entry-default.hap</code>（706,303 字节）、<code>pack.info</code>、<code>pac.json</code>；<code>pack.info</code> 的版本为 <code>2.3.21 / 1002130</code>。</p>
+<h2 id="_3">复现</h2>
+<pre><code class="language-powershell"># 1) 临时切正式签名
+#    build-profile.json5 -&gt; app.products[0].signingConfig = &quot;default&quot;
+# 2) 构建
+ohpm install --all
+hvigorw assembleApp --mode project -p product=default -p buildMode=release --no-daemon
+# 3) 切回 zidong（真机调试用）
+# 4) 校验
+java -jar hap-sign-tool.jar verify-app -inFile build/outputs/default/read-listen-default-signed.app ^
+  -outCertChain cert.cer -outProfile profile.p7b
+</code></pre>
+<p>注意：签名材料（<code>audiobook.p12/.cer/.p7b</code>）在 <code>E:\workspace\Certificate</code>，密码由 DevEco 保存在 <code>build-profile.json5</code> 的加密字段里，不要把该文件外发。</p>
+  <div class="meta">源文件 <code>tasks/2026-11-29-release-2.3.21.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
+</main>
+</div><script>
+document.addEventListener('input', function(e){
+  if(!e.target.matches('nav.side input')) return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('nav.side a[data-nav]').forEach(function(a){
+    a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+  });
+});
+</script></body></html>

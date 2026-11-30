@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>真机第 3 层回归（脚本驱动，2026-11-27） · 开源听书文档</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
+  --accent:#4c9aff; --code:#0b0f14; --ok:#3fb950; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#ffffff; --panel:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d8dee4;
+         --accent:#0969da; --code:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav.side{position:sticky;top:0;align-self:start;background:var(--panel);
+  border-right:1px solid var(--border);padding:18px 14px}
+nav.side .brand{font-weight:700;font-size:16px;margin:0 0 4px}
+nav.side .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+nav.side input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--fg);font-size:13px;margin-bottom:12px}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase}
+nav.side a{display:block;padding:4px 8px;border-radius:6px;color:var(--fg);font-size:13.5px}
+nav.side a:hover{background:var(--bg);text-decoration:none}
+nav.side a.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+main{padding:34px 46px 80px;max-width:1040px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;line-height:1.3;margin:0 0 14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+h2{font-size:22px;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:17px;margin:24px 0 10px}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent);
+  background:var(--panel);color:var(--muted);border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--panel) 45%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;
+  overflow:auto;line-height:1.6}
+pre code{border:0;background:transparent;padding:0;font-size:12.8px}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;margin:0 0 22px;font-size:13px}
+.toc .cap{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:6px}
+.toc ul{margin:0;padding-left:18px}
+.meta{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--border);padding-top:12px}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:26px}
+.hero h1{border:0;margin:0 0 6px;padding:0;font-size:30px}
+.hero p{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0 26px}
+.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;color:var(--fg)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card .t{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.card .d{color:var(--muted);font-size:12.5px}
+.diagram{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;margin:0 0 26px;color:var(--fg)}
+.diagram .t{font-weight:700;font-size:15px}
+.diagram .d{color:var(--muted);font-size:12.5px;margin-top:4px}
+.count{color:var(--muted);font-size:12px;margin-left:8px;font-weight:400}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style></head>
+<body><div class="layout">
+<nav class="side">
+  <div class="brand">开源听书 · 文档</div>
+  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
+  <h4>图示</h4><a data-nav href="../docs/architecture/architecture.html">系统架构图（交互）</a>
+<h4>项目总览<span class='count'>3</span></h4>
+<a data-nav href="../README.html">听书</a>
+<a data-nav href="../docs/README.html">开源听书 · 文档（L0）</a>
+<a data-nav href="../docs/context.html">Context：read-listen（开源听书）</a>
+<h4>架构<span class='count'>7</span></h4>
+<a data-nav href="../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
+<a data-nav href="../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
+<a data-nav href="../docs/architecture/constraints.html">架构约束与实现细则（constraints）</a>
+<a data-nav href="../docs/architecture/conventions.html">文档规范（conventions）</a>
+<a data-nav href="../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
+<a data-nav href="../docs/architecture/line-counts.html">行数表（line-counts）</a>
+<a data-nav href="../docs/architecture/overview.html">架构总览（overview）</a>
+<h4>决策记录<span class='count'>8</span></h4>
+<a data-nav href="../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
+<a data-nav href="../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
+<a data-nav href="../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
+<a data-nav href="../docs/adr/ADR-004-bg-no-rebuild.html">ADR-004：退后台不再销毁重建 TTS 引擎</a>
+<a data-nav href="../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
+<a data-nav href="../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
+<a data-nav href="../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../docs/adr/README.html">ADR（架构决策记录）</a>
+<h4>用户用例<span class='count'>12</span></h4>
+<a data-nav href="../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
+<a data-nav href="../docs/usecases/M02-阅读翻页.html">M02 阅读翻页 — 用例文档（B01-B15）</a>
+<a data-nav href="../docs/usecases/M03-听书播放.html">M03 听书播放 — 用例文档（C01-C20）</a>
+<a data-nav href="../docs/usecases/M04-断点续读.html">M04 断点续读 — 用例文档（D01-D10）</a>
+<a data-nav href="../docs/usecases/M05-换源.html">M05 换源 — 用例文档（E01-E10）</a>
+<a data-nav href="../docs/usecases/M06-书源管理.html">M06 书源管理 — 用例文档（F01-F10）</a>
+<a data-nav href="../docs/usecases/M07-书架管理.html">M07 书架管理 — 用例文档（G01-G10）</a>
+<a data-nav href="../docs/usecases/M08-设置缓存.html">M08 设置与缓存 — 用例文档（H01-H08）</a>
+<a data-nav href="../docs/usecases/M09-异常边界.html">M09 异常与边界 — 用例文档（I01-I15）</a>
+<a data-nav href="../docs/usecases/M10-睡眠定时.html">M10 睡眠定时 — 用例文档（J01-J05）</a>
+<a data-nav href="../docs/usecases/M11-规则引擎.html">M11 规则引擎与正文抓取 — 用例文档（R01-…</a>
+<a data-nav href="../docs/usecases/README.html">用例文档索引（本目录说明）</a>
+<h4>研发流程<span class='count'>3</span></h4>
+<a data-nav href="../docs/workflow/01-研发流程.html">开发工作流</a>
+<a data-nav href="../docs/workflow/11-质量门禁.html">质量门禁</a>
+<a data-nav href="../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
+<h4>任务与验收<span class='count'>13</span></h4>
+<a data-nav href="../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
+<a data-nav href="../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
+<a data-nav href="../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
+<a data-nav href="../tasks/2026-11-27-reader-core拆分.html">reader-core 拆分报告（2026-11-…</a>
+<a data-nav href="../tasks/2026-11-27-模块化多轮打磨.html">模块化多轮打磨报告（2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-模块化重构与构建内存.html">模块化重构与构建内存实测（2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-真机UT分诊.html">真机 UT 首跑与 20 条失败的分诊记录（202…</a>
+<a data-nav href="../tasks/2026-11-27-真机第3层回归.html" class="active">真机第 3 层回归（脚本驱动，2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-端到端验收与运行时证据.html">端到端验收与运行时证据 · 进行中（2026-11…</a>
+<a data-nav href="../tasks/2026-11-27-自检报告.html">自检报告：反架构幻觉 / 流程证据（2026-11…</a>
+<a data-nav href="../tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
+<a data-nav href="../tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
+<a data-nav href="../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+</nav>
+<main>
+  <div class="crumb">tasks/2026-11-27-真机第3层回归.md</div>
+  <div class="toc"><div class="cap">本页目录</div><ul>
+<li><a href="#3-2026-11-27">真机第 3 层回归（脚本驱动，2026-11-27）</a><ul>
+<li><a href="#_1">环境与手段</a></li>
+<li><a href="#b">链路 B：目录加载 + 正文渲染</a></li>
+<li><a href="#c">链路 C：换源面板 + 后台刷新</a></li>
+<li><a href="#a">链路 A：书架搜索</a></li>
+<li><a href="#ai-notes-gitignore">截图（本地产物，不入库：.ai-notes/ 已 gitignore）</a></li>
+<li><a href="#_2">复现命令（关键几条）</a></li>
+<li><a href="#_3">仍未验证</a></li>
+</ul>
+</li>
+</ul></div>
+  <h1 id="3-2026-11-27">真机第 3 层回归（脚本驱动，2026-11-27）</h1>
+<h2 id="_1">环境与手段</h2>
+<ul>
+<li>设备：WiFi 真机 <code>192.168.0.100:34773</code>（<code>hdc list targets -v</code> → <code>TCP Connected</code>），逻辑分辨率 1084×2412</li>
+<li>App：<code>com.opensource.audiobook</code>，versionName <code>2.3.20</code> / versionCode <code>1002129</code>（<code>bm dump</code> 读回）</li>
+<li>驱动：<code>uitest dumpLayout</code>（拿文本与坐标）/ <code>uitest screenCap</code>（截图）/ <code>uitest uiInput</code>（点击、输入）/ <code>aa start</code></li>
+<li>证据：应用自己的 FileLogger 文件 <code>/data/app/el2/100/base/com.opensource.audiobook/haps/entry/files/app_20261127.log</code>
+  与换源任务文件 <code>switch_task_*.json</code>（<code>hdc file recv</code> 取回后 grep）</li>
+</ul>
+<blockquote>
+<p>结论口径：下面三条是<strong>脚本驱动</strong>的链路验证（有布局文本与设备日志佐证）；
+<strong>不是</strong>人眼视觉验收——排版、字体、动效、音频听感都不在本轮范围。</p>
+</blockquote>
+<h2 id="b">链路 B：目录加载 + 正文渲染</h2>
+<ol>
+<li>书架点第一本《偷香高手》(542,450) → 进入阅读页。</li>
+<li><code>dumpLayout</code> 显示正文已渲染：多段正文文本 + 底部 <code>7/9</code>（第 7/9 页），
+   顶部控件 <code>← / 目录 / 换源</code>、<code>偷香高手 · 267/2510章</code>。</li>
+<li>设备日志（同一进程）：
+   <code>ContentCache: Loaded: chapters 8 -&gt; 8, tocs 3 -&gt; 3
+   ChapterListLoader: Cache hit: 2510 chapters</code>
+   → 目录走了缓存命中（不是每次现场拉 2510 章），正文来自缓存/已加载章节。</li>
+</ol>
+<h2 id="c">链路 C：换源面板 + 后台刷新</h2>
+<ol>
+<li>阅读页点「换源」(963,168) → 面板渲染（<code>dumpLayout</code>）：
+   - 顶部 <code>换源 / 偷香高手 / 缓存刷新</code>
+   - 首行 <code>三九小说</code> + 标记 <code>当前</code>
+   - 其余行带章节数与末章：<code>棉花糖小说 2890 章 第2508章 幻觉</code>、<code>笔趣阁⑮ 2864 章</code>、<code>笔趣🎈</code>、<code>玄幻阁网 2581 章</code> …</li>
+<li>设备日志：
+   <code>SwitchSourceManager: [task.start] 偷香高手六如和尚
+   SwitchSourceManager: [refresh.search] 七七读书 verdict=hit items=50
+   SwitchSourceManager: [refresh.search] 小说下载网 verdict=miss items=100
+   SwitchSourceManager: [refresh.probe] http://www.mhtwx.la/ count=2890 last=第2508章 幻觉</code>
+   → 面板打开触发了全量刷新任务，搜到即探，hit/miss 与探测结果都落日志。</li>
+<li>任务文件 <code>switch_task_11131bd.json</code>：<code>{"status":"running","sources":[{"url":…,"bookUrl":…,"chapterCount":50,"lastChapter":…}]}</code>
+   且 mtime 正是点开面板那一刻（01:33）→ 「首跑边算边存」在真机成立。</li>
+</ol>
+<h2 id="a">链路 A：书架搜索</h2>
+<ol>
+<li>书架搜索框输入 <code>zhetian</code>，点「搜索」→ 进入搜索页，进度条 <code>搜索中... 23/249 · 已出 0 本</code>。</li>
+<li>30s 后终态（<code>dumpLayout</code>）：<code>搜索完成，已合并 455 条，显示前 100</code>，下方结果行含书名 / 作者 / 末章 / <code>N源</code>。</li>
+<li>局限（如实记录）：<code>uitest uiInput inputText</code> 注入中文无效（输入框只收到 <code>？？</code> 或空），
+   所以关键词用 ASCII；<strong>中文关键词经脚本驱动的检索路径本轮没有验证</strong>，只验证了「输入 → 触发 →
+   249 源并发 → 进度 → 去重合并 → 列表渲染」这条链路。</li>
+</ol>
+<h2 id="ai-notes-gitignore">截图（本地产物，不入库：<code>.ai-notes/</code> 已 gitignore）</h2>
+<ul>
+<li><code>.ai-notes/shots/search-ascii.png</code>：搜索终态（已合并 455 条）</li>
+<li><code>.ai-notes/shots/swap-panel.png</code>：换源面板</li>
+<li><code>.ai-notes/shots/s1.png</code>：书架首屏</li>
+</ul>
+<h2 id="_2">复现命令（关键几条）</h2>
+<pre><code class="language-powershell">$hdc = &quot;E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe&quot;
+$D   = &quot;192.168.0.100:34773&quot;
+&amp; $hdc -t $D shell &quot;aa start -a EntryAbility -b com.opensource.audiobook&quot;
+&amp; $hdc -t $D shell &quot;uitest dumpLayout -p /data/local/tmp/l.json&quot;
+&amp; $hdc -t $D file recv /data/local/tmp/l.json .\l.json
+&amp; $hdc -t $D shell &quot;uitest uiInput click 542 450&quot;          # 打开第一本书
+&amp; $hdc -t $D shell &quot;uitest uiInput click 963 168&quot;          # 换源
+&amp; $hdc -t $D shell &quot;uitest uiInput inputText 362 192 zhetian&quot;  # 搜索词（ASCII）
+&amp; $hdc -t $D shell &quot;uitest screenCap -p /data/local/tmp/x.png&quot;
+&amp; $hdc -t $D file recv /data/local/tmp/x.png .\x.png
+</code></pre>
+<h2 id="_3">仍未验证</h2>
+<ul>
+<li>中文关键词搜索（受 <code>uitest</code> 中文注入限制）</li>
+<li>人眼视觉/听感验收：排版、字号调节观感、TTS 音质与锁屏表现</li>
+<li>换源「真的点选一个未关联源并切换成功」：本轮只验证面板与刷新，没有改动书架状态</li>
+</ul>
+  <div class="meta">源文件 <code>tasks/2026-11-27-真机第3层回归.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
+</main>
+</div><script>
+document.addEventListener('input', function(e){
+  if(!e.target.matches('nav.side input')) return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('nav.side a[data-nav]').forEach(function(a){
+    a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+  });
+});
+</script></body></html>

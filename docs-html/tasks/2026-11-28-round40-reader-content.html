@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 40 轮验收报告：阅读内容编排收拢（2026-11-28） · 开源听书文档</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
+  --accent:#4c9aff; --code:#0b0f14; --ok:#3fb950; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#ffffff; --panel:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d8dee4;
+         --accent:#0969da; --code:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav.side{position:sticky;top:0;align-self:start;background:var(--panel);
+  border-right:1px solid var(--border);padding:18px 14px}
+nav.side .brand{font-weight:700;font-size:16px;margin:0 0 4px}
+nav.side .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+nav.side input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--fg);font-size:13px;margin-bottom:12px}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase}
+nav.side a{display:block;padding:4px 8px;border-radius:6px;color:var(--fg);font-size:13.5px}
+nav.side a:hover{background:var(--bg);text-decoration:none}
+nav.side a.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+main{padding:34px 46px 80px;max-width:1040px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;line-height:1.3;margin:0 0 14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+h2{font-size:22px;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:17px;margin:24px 0 10px}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent);
+  background:var(--panel);color:var(--muted);border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--panel) 45%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;
+  overflow:auto;line-height:1.6}
+pre code{border:0;background:transparent;padding:0;font-size:12.8px}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;margin:0 0 22px;font-size:13px}
+.toc .cap{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:6px}
+.toc ul{margin:0;padding-left:18px}
+.meta{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--border);padding-top:12px}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:26px}
+.hero h1{border:0;margin:0 0 6px;padding:0;font-size:30px}
+.hero p{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0 26px}
+.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;color:var(--fg)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card .t{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.card .d{color:var(--muted);font-size:12.5px}
+.diagram{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;margin:0 0 26px;color:var(--fg)}
+.diagram .t{font-weight:700;font-size:15px}
+.diagram .d{color:var(--muted);font-size:12.5px;margin-top:4px}
+.count{color:var(--muted);font-size:12px;margin-left:8px;font-weight:400}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style></head>
+<body><div class="layout">
+<nav class="side">
+  <div class="brand">开源听书 · 文档</div>
+  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
+  <h4>图示</h4><a data-nav href="../docs/architecture/architecture.html">系统架构图（交互）</a>
+<h4>项目总览<span class='count'>3</span></h4>
+<a data-nav href="../README.html">听书</a>
+<a data-nav href="../docs/README.html">开源听书 · 文档（L0）</a>
+<a data-nav href="../docs/context.html">Context：read-listen（开源听书）</a>
+<h4>架构<span class='count'>7</span></h4>
+<a data-nav href="../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
+<a data-nav href="../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
+<a data-nav href="../docs/architecture/constraints.html">架构约束与实现细则（constraints）</a>
+<a data-nav href="../docs/architecture/conventions.html">文档规范（conventions）</a>
+<a data-nav href="../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
+<a data-nav href="../docs/architecture/line-counts.html">行数表（line-counts）</a>
+<a data-nav href="../docs/architecture/overview.html">架构总览（overview）</a>
+<h4>决策记录<span class='count'>8</span></h4>
+<a data-nav href="../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
+<a data-nav href="../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
+<a data-nav href="../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
+<a data-nav href="../docs/adr/ADR-004-bg-no-rebuild.html">ADR-004：退后台不再销毁重建 TTS 引擎</a>
+<a data-nav href="../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
+<a data-nav href="../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
+<a data-nav href="../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../docs/adr/README.html">ADR（架构决策记录）</a>
+<h4>用户用例<span class='count'>12</span></h4>
+<a data-nav href="../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
+<a data-nav href="../docs/usecases/M02-阅读翻页.html">M02 阅读翻页 — 用例文档（B01-B15）</a>
+<a data-nav href="../docs/usecases/M03-听书播放.html">M03 听书播放 — 用例文档（C01-C20）</a>
+<a data-nav href="../docs/usecases/M04-断点续读.html">M04 断点续读 — 用例文档（D01-D10）</a>
+<a data-nav href="../docs/usecases/M05-换源.html">M05 换源 — 用例文档（E01-E10）</a>
+<a data-nav href="../docs/usecases/M06-书源管理.html">M06 书源管理 — 用例文档（F01-F10）</a>
+<a data-nav href="../docs/usecases/M07-书架管理.html">M07 书架管理 — 用例文档（G01-G10）</a>
+<a data-nav href="../docs/usecases/M08-设置缓存.html">M08 设置与缓存 — 用例文档（H01-H08）</a>
+<a data-nav href="../docs/usecases/M09-异常边界.html">M09 异常与边界 — 用例文档（I01-I15）</a>
+<a data-nav href="../docs/usecases/M10-睡眠定时.html">M10 睡眠定时 — 用例文档（J01-J05）</a>
+<a data-nav href="../docs/usecases/M11-规则引擎.html">M11 规则引擎与正文抓取 — 用例文档（R01-…</a>
+<a data-nav href="../docs/usecases/README.html">用例文档索引（本目录说明）</a>
+<h4>研发流程<span class='count'>3</span></h4>
+<a data-nav href="../docs/workflow/01-研发流程.html">开发工作流</a>
+<a data-nav href="../docs/workflow/11-质量门禁.html">质量门禁</a>
+<a data-nav href="../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
+<h4>任务与验收<span class='count'>13</span></h4>
+<a data-nav href="../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
+<a data-nav href="../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
+<a data-nav href="../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
+<a data-nav href="../tasks/2026-11-27-reader-core拆分.html">reader-core 拆分报告（2026-11-…</a>
+<a data-nav href="../tasks/2026-11-27-模块化多轮打磨.html">模块化多轮打磨报告（2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-模块化重构与构建内存.html">模块化重构与构建内存实测（2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-真机UT分诊.html">真机 UT 首跑与 20 条失败的分诊记录（202…</a>
+<a data-nav href="../tasks/2026-11-27-真机第3层回归.html">真机第 3 层回归（脚本驱动，2026-11-27）</a>
+<a data-nav href="../tasks/2026-11-27-端到端验收与运行时证据.html">端到端验收与运行时证据 · 进行中（2026-11…</a>
+<a data-nav href="../tasks/2026-11-27-自检报告.html">自检报告：反架构幻觉 / 流程证据（2026-11…</a>
+<a data-nav href="../tasks/2026-11-28-round40-reader-content.html" class="active">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
+<a data-nav href="../tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
+<a data-nav href="../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+</nav>
+<main>
+  <div class="crumb">tasks/2026-11-28-round40-reader-content.md</div>
+  <div class="toc"><div class="cap">本页目录</div><ul>
+<li><a href="#40-2026-11-28">第 40 轮验收报告：阅读内容编排收拢（2026-11-28）</a><ul>
+<li><a href="#_1">结论</a></li>
+<li><a href="#1">1. 用户旅程验收</a></li>
+<li><a href="#2">2. 前后对比</a><ul>
+<li><a href="#_2">提交前拦截的两处搬迁回归</a></li>
+</ul>
+</li>
+<li><a href="#3">3. 最终验证分布</a></li>
+<li><a href="#4">4. 时间线与失败原因</a></li>
+<li><a href="#5">5. 证据路径</a></li>
+<li><a href="#6">6. 未做清单</a></li>
+<li><a href="#7">7. 可复现命令</a></li>
+<li><a href="#8">8. 后续建议</a></li>
+</ul>
+</li>
+</ul></div>
+  <h1 id="40-2026-11-28">第 40 轮验收报告：阅读内容编排收拢（2026-11-28）</h1>
+<h2 id="_1">结论</h2>
+<p>本轮已完成代码、离线回归、ArkTS 编译与提交。全量 CI 为 <strong>ALL GREEN</strong>，node UT 为 <strong>776 PASS / 0 FAIL</strong>。</p>
+<p>本轮没有新增用户功能，目标是让阅读页的章节加载、自动连播跳章与换源编排可以脱离 ArkUI 独立回归。最终代码保持既有使用方式；没有测量运行速度，因此不作“更快”或“更省内存”的结论。</p>
+<p><strong>设备侧结论仍未闭环</strong>：当前 6 条 hdc 记录全部 Offline。设备 UT、真机端到端、人眼视觉与实际听感均为 <strong>NotRun</strong>。</p>
+<p>代码提交：<code>25b68b6d0445d7a2f2d1c394228cf6434b2612cd</code>（<code>refactor(阅读): 收拢章节编排并锁定跳章与页码恢复</code>）。</p>
+<h2 id="1">1. 用户旅程验收</h2>
+<p>“离线验证”只代表 node UT、静态检查或编译证据，不冒充真机操作。</p>
+<table>
+<thead>
+<tr>
+<th>旅程站点</th>
+<th>本轮离线验证</th>
+<th>设备验证</th>
+<th>使用流程与效果变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>搜书</td>
+<td><strong>Passed</strong>：搜索、排序、结果缓存等既有 node UT 随全量 776 项通过</td>
+<td><strong>NotRun</strong></td>
+<td>未改搜索流程与排序规则</td>
+</tr>
+<tr>
+<td>开书、加载目录</td>
+<td><strong>Passed</strong>：目录结果会回写章节列表并触发正文加载；ArkTS 编译通过</td>
+<td><strong>NotRun</strong></td>
+<td>入口不变，编排移至 <code>ReaderContentController</code></td>
+</tr>
+<tr>
+<td>上一章 / 下一章</td>
+<td><strong>Passed</strong>：目录内推进、末章不越界用例通过</td>
+<td><strong>NotRun</strong></td>
+<td>页面按钮与锁屏章节导航入口不变</td>
+</tr>
+<tr>
+<td>自动连播遇到空章</td>
+<td><strong>Passed</strong>：新增回归用例确认定时推进走页/章完成入口，而不是重载当前空章</td>
+<td><strong>NotRun</strong></td>
+<td>保持“连续空章静默跳过，超限提示换源”的既有行为</td>
+</tr>
+<tr>
+<td>恢复上次阅读页码</td>
+<td><strong>Passed</strong>：新增回归用例确认恢复第 2 页后，书架仍保存第 2 页</td>
+<td><strong>NotRun</strong></td>
+<td>保持打开书籍回到上次页码的既有行为</td>
+</tr>
+<tr>
+<td>换源</td>
+<td><strong>Passed</strong>：换源搜索、缓存、任务回放、章节定位等既有 node UT 通过，编译通过</td>
+<td><strong>NotRun</strong></td>
+<td>面板与点选流程不变，仅收拢编排位置</td>
+</tr>
+<tr>
+<td>听书、暂停、锁屏与后台</td>
+<td><strong>Passed</strong>：TTS 状态机、PCM、AVSession、前后台等既有 node UT 通过</td>
+<td><strong>NotRun</strong></td>
+<td>未改播放参数与停稳协议；没有真机出声证据</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2">2. 前后对比</h2>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align: right;">本轮前</th>
+<th style="text-align: right;">本轮后</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ReaderPage.ets</code></td>
+<td style="text-align: right;">701 行</td>
+<td style="text-align: right;"><strong>521 行</strong></td>
+<td>减少 180 行；页面保留渲染、手势、分页与组件装配</td>
+</tr>
+<tr>
+<td>内容编排</td>
+<td style="text-align: right;">混在阅读页</td>
+<td style="text-align: right;"><strong><code>ReaderContentController.ets</code> 300 行</strong></td>
+<td>通过 <code>ReaderContentHost</code> 注入页面能力，可用 mock host 做 node UT</td>
+</tr>
+<tr>
+<td>node UT</td>
+<td style="text-align: right;">772 项</td>
+<td style="text-align: right;"><strong>776 项</strong></td>
+<td>原抽取补 2 项；本次复核再补 2 项回归</td>
+</tr>
+<tr>
+<td><code>.ets</code> 规模</td>
+<td style="text-align: right;">105 个 / 14684 行</td>
+<td style="text-align: right;"><strong>106 个 / 14804 行</strong></td>
+<td>以 consistency / claim-audit 实测口径为准</td>
+</tr>
+<tr>
+<td>依赖结构</td>
+<td style="text-align: right;">100 modules / 145 deps</td>
+<td style="text-align: right;"><strong>101 modules / 149 deps / 0 violations</strong></td>
+<td>UI 仍只经中间层访问引擎与缓存</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_2">提交前拦截的两处搬迁回归</h3>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>红灯证据</th>
+<th>修正</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>空章自动跳过变成重载当前章，无法进入下一章</td>
+<td><code>reader_emptyChapter_autoSkipUsesPageCompletion</code> 失败</td>
+<td>定时回调重新接入 <code>handlePageComplete</code>，沿用既有页末/章末推进</td>
+</tr>
+<tr>
+<td>恢复页码后把书架页码写死为 0</td>
+<td><code>reader_loadContent_restoresSavedPageInBookmark</code>：期望 2，实际 0</td>
+<td>持久化使用恢复后的 <code>ui.currentPage</code></td>
+</tr>
+</tbody>
+</table>
+<p>两条用例均先失败、修复后通过，不是只看全绿计数。</p>
+<h2 id="3">3. 最终验证分布</h2>
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th style="text-align: right;">数量</th>
+<th>范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Passed</strong></td>
+<td style="text-align: right;">8 组</td>
+<td>dependency-cruiser、node UT、lint、slop、ArkUI audit、doc-blackbox、consistency + claim-audit、CompileArkTS</td>
+</tr>
+<tr>
+<td><strong>NotRun</strong></td>
+<td style="text-align: right;">3 组</td>
+<td>设备 UT；设备端到端；人眼视觉与实际听感</td>
+</tr>
+<tr>
+<td><strong>Blocked</strong></td>
+<td style="text-align: right;">0 组</td>
+<td>本轮代码与离线门禁无未决阻塞</td>
+</tr>
+<tr>
+<td><strong>Failed</strong></td>
+<td style="text-align: right;">0 组</td>
+<td>指最终全量结果；测试先行的红灯与一次 shell 路径问题见时间线</td>
+</tr>
+</tbody>
+</table>
+<p>关键结果：</p>
+<ul>
+<li>node UT：<code>Total: 776  PASS: 776  FAIL: 0  SKIP: 0</code></li>
+<li>依赖：<code>101 modules, 149 dependencies cruised</code>，0 violations</li>
+<li>lint：31 项通过；claim-audit：20/20</li>
+<li>ArkTS：<code>TYPE CHECK SUCCESSFUL</code>，<code>BUILD SUCCESSFUL</code>，<code>[ci] ALL GREEN</code></li>
+<li>设备 UT：857 个 <code>it()</code> 仅完成对账，<strong>本轮未执行</strong></li>
+</ul>
+<h2 id="4">4. 时间线与失败原因</h2>
+<ol>
+<li><strong>中断前</strong>：原会话在准备全量 CI 与报告时退出，留下 8 个未提交文件。</li>
+<li><strong>本次差异复核</strong>：发现空章推进和恢复页码两处行为回归；新增用例后定向执行为 2 PASS / 2 FAIL。</li>
+<li><strong>修正后定向回归</strong>：<code>ReaderContentControllerTest</code> 4/4 通过，总计口径变为 776。</li>
+<li><strong>WSL 入口复跑</strong>：776 项 UT 与静态门禁通过，但找不到 Windows <code>hvigorw.bat</code>；这是 shell 路径问题，不能算编译通过，也不是代码编译错误。</li>
+<li><strong>Git Bash 入口复跑</strong>：完整 CI 全绿，ArkTS 编译成功。</li>
+<li><strong>提交</strong>：首次 commit 通过 pre-commit 后因缺少动机正文被 commit-msg 拒绝；补充正文后代码提交成功，作者身份为 <code>liuzhengri &lt;1289206629@qq.com&gt;</code>。</li>
+</ol>
+<h2 id="5">5. 证据路径</h2>
+<table>
+<thead>
+<tr>
+<th>证据</th>
+<th>路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>回归用例修复前红灯</td>
+<td><code>.ai-notes/ut-readercontent-regression-red.txt</code></td>
+</tr>
+<tr>
+<td>回归用例修复后 4/4</td>
+<td><code>.ai-notes/ut-readercontent-regression-green.txt</code></td>
+</tr>
+<tr>
+<td>最终全量 CI（含编译）</td>
+<td><code>.ai-notes/ci-round40-gitbash.txt</code></td>
+</tr>
+<tr>
+<td>WSL 路径失败留证</td>
+<td><code>.ai-notes/ci-round40-final.txt</code></td>
+</tr>
+<tr>
+<td>设备全部 Offline</td>
+<td><code>.ai-notes/device-round40.txt</code></td>
+</tr>
+<tr>
+<td>首次提交缺少正文、门禁本身通过</td>
+<td><code>.ai-notes/commit-round40-code.txt</code></td>
+</tr>
+<tr>
+<td>代码提交成功</td>
+<td><code>.ai-notes/commit-round40-code-2.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>.ai-notes/</code> 是本地证据区，已被 gitignore；原始日志不以提交进仓库为前提。</p>
+<h2 id="6">6. 未做清单</h2>
+<ul>
+<li><strong>NotRun</strong>：设备 UT 857 项未重跑；857 是源码计数，不是本轮通过数。</li>
+<li><strong>NotRun</strong>：搜书 → 开书 → 换源 → 听书的真机/模拟器端到端操作未做。</li>
+<li><strong>NotRun</strong>：阅读页视觉复核、字体/分页人眼检查未做。</li>
+<li><strong>NotRun</strong>：真实 TTS 出声、锁屏控制、退后台/回前台、连续听与听感未做。</li>
+<li><strong>NotRun</strong>：运行时内存与性能采样未做，不写性能改善结论。</li>
+<li>代码图谱索引落后于本轮基线，<code>impact handlePageComplete</code> 返回 UNKNOWN；已按仓库规则用全仓调用搜索复核，未把图谱结果当放行依据。</li>
+</ul>
+<h2 id="7">7. 可复现命令</h2>
+<pre><code class="language-powershell"># 本轮新增的 4 个阅读编排用例
+node tests/node/run.mjs --only reader_
+
+# 本机完整门禁；使用 Git Bash，避免 WSL 下 Windows 编译器路径失效
+&amp; 'C:\Program Files\Git\bin\bash.exe' scripts/ci.sh
+
+# 设备状态
+&amp; 'E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe' list targets -v
+</code></pre>
+<p>设备恢复在线后，再执行：</p>
+<pre><code class="language-powershell">.\run-all-tests.ps1
+.\build.ps1 -Mode hap
+.\scripts\device-acceptance.ps1 -Address &lt;设备ip:端口&gt;
+</code></pre>
+<h2 id="8">8. 后续建议</h2>
+<p>下一轮优先恢复一台真机或模拟器，先跑设备 UT，再按用户旅程完成开书、恢复页码、空章连播、换源与听书验收。在这些设备证据补齐前，不继续扩大阅读页重构范围。</p>
+  <div class="meta">源文件 <code>tasks/2026-11-28-round40-reader-content.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
+</main>
+</div><script>
+document.addEventListener('input', function(e){
+  if(!e.target.matches('nav.side input')) return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('nav.side a[data-nav]').forEach(function(a){
+    a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+  });
+});
+</script></body></html>

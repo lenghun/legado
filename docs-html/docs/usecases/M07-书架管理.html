@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M07 书架管理 — 用例文档（G01-G10） · 开源听书文档</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
+  --accent:#4c9aff; --code:#0b0f14; --ok:#3fb950; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#ffffff; --panel:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d8dee4;
+         --accent:#0969da; --code:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav.side{position:sticky;top:0;align-self:start;background:var(--panel);
+  border-right:1px solid var(--border);padding:18px 14px}
+nav.side .brand{font-weight:700;font-size:16px;margin:0 0 4px}
+nav.side .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+nav.side input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--fg);font-size:13px;margin-bottom:12px}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase}
+nav.side a{display:block;padding:4px 8px;border-radius:6px;color:var(--fg);font-size:13.5px}
+nav.side a:hover{background:var(--bg);text-decoration:none}
+nav.side a.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+main{padding:34px 46px 80px;max-width:1040px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;line-height:1.3;margin:0 0 14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+h2{font-size:22px;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:17px;margin:24px 0 10px}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent);
+  background:var(--panel);color:var(--muted);border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--panel) 45%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;
+  overflow:auto;line-height:1.6}
+pre code{border:0;background:transparent;padding:0;font-size:12.8px}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;margin:0 0 22px;font-size:13px}
+.toc .cap{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:6px}
+.toc ul{margin:0;padding-left:18px}
+.meta{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--border);padding-top:12px}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:26px}
+.hero h1{border:0;margin:0 0 6px;padding:0;font-size:30px}
+.hero p{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0 26px}
+.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;color:var(--fg)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card .t{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.card .d{color:var(--muted);font-size:12.5px}
+.diagram{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;margin:0 0 26px;color:var(--fg)}
+.diagram .t{font-weight:700;font-size:15px}
+.diagram .d{color:var(--muted);font-size:12.5px;margin-top:4px}
+.count{color:var(--muted);font-size:12px;margin-left:8px;font-weight:400}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style></head>
+<body><div class="layout">
+<nav class="side">
+  <div class="brand">开源听书 · 文档</div>
+  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
+  <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
+<h4>项目总览<span class='count'>3</span></h4>
+<a data-nav href="../../README.html">听书</a>
+<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<h4>架构<span class='count'>7</span></h4>
+<a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
+<a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
+<a data-nav href="../../docs/architecture/constraints.html">架构约束与实现细则（constraints）</a>
+<a data-nav href="../../docs/architecture/conventions.html">文档规范（conventions）</a>
+<a data-nav href="../../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
+<a data-nav href="../../docs/architecture/line-counts.html">行数表（line-counts）</a>
+<a data-nav href="../../docs/architecture/overview.html">架构总览（overview）</a>
+<h4>决策记录<span class='count'>8</span></h4>
+<a data-nav href="../../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
+<a data-nav href="../../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
+<a data-nav href="../../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
+<a data-nav href="../../docs/adr/ADR-004-bg-no-rebuild.html">ADR-004：退后台不再销毁重建 TTS 引擎</a>
+<a data-nav href="../../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
+<a data-nav href="../../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
+<a data-nav href="../../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../../docs/adr/README.html">ADR（架构决策记录）</a>
+<h4>用户用例<span class='count'>12</span></h4>
+<a data-nav href="../../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
+<a data-nav href="../../docs/usecases/M02-阅读翻页.html">M02 阅读翻页 — 用例文档（B01-B15）</a>
+<a data-nav href="../../docs/usecases/M03-听书播放.html">M03 听书播放 — 用例文档（C01-C20）</a>
+<a data-nav href="../../docs/usecases/M04-断点续读.html">M04 断点续读 — 用例文档（D01-D10）</a>
+<a data-nav href="../../docs/usecases/M05-换源.html">M05 换源 — 用例文档（E01-E10）</a>
+<a data-nav href="../../docs/usecases/M06-书源管理.html">M06 书源管理 — 用例文档（F01-F10）</a>
+<a data-nav href="../../docs/usecases/M07-书架管理.html" class="active">M07 书架管理 — 用例文档（G01-G10）</a>
+<a data-nav href="../../docs/usecases/M08-设置缓存.html">M08 设置与缓存 — 用例文档（H01-H08）</a>
+<a data-nav href="../../docs/usecases/M09-异常边界.html">M09 异常与边界 — 用例文档（I01-I15）</a>
+<a data-nav href="../../docs/usecases/M10-睡眠定时.html">M10 睡眠定时 — 用例文档（J01-J05）</a>
+<a data-nav href="../../docs/usecases/M11-规则引擎.html">M11 规则引擎与正文抓取 — 用例文档（R01-…</a>
+<a data-nav href="../../docs/usecases/README.html">用例文档索引（本目录说明）</a>
+<h4>研发流程<span class='count'>3</span></h4>
+<a data-nav href="../../docs/workflow/01-研发流程.html">开发工作流</a>
+<a data-nav href="../../docs/workflow/11-质量门禁.html">质量门禁</a>
+<a data-nav href="../../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
+<h4>任务与验收<span class='count'>13</span></h4>
+<a data-nav href="../../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
+<a data-nav href="../../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
+<a data-nav href="../../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-27-reader-core拆分.html">reader-core 拆分报告（2026-11-…</a>
+<a data-nav href="../../tasks/2026-11-27-模块化多轮打磨.html">模块化多轮打磨报告（2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-模块化重构与构建内存.html">模块化重构与构建内存实测（2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-真机UT分诊.html">真机 UT 首跑与 20 条失败的分诊记录（202…</a>
+<a data-nav href="../../tasks/2026-11-27-真机第3层回归.html">真机第 3 层回归（脚本驱动，2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-端到端验收与运行时证据.html">端到端验收与运行时证据 · 进行中（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-27-自检报告.html">自检报告：反架构幻觉 / 流程证据（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
+<a data-nav href="../../tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
+<a data-nav href="../../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+</nav>
+<main>
+  <div class="crumb">docs/usecases/M07-书架管理.md</div>
+  <div class="toc"><div class="cap">本页目录</div><ul>
+<li><a href="#m07-g01-g10">M07 书架管理 — 用例文档（G01-G10）</a><ul>
+<li><a href="#g01">G01 书架显示已添加书</a></li>
+<li><a href="#g02">G02 书架位置显示</a></li>
+<li><a href="#g03">G03 书架源数显示</a></li>
+<li><a href="#g04">G04 长按删除书</a></li>
+<li><a href="#g05">G05 确认删除</a></li>
+<li><a href="#g06">G06 本地导入按钮</a></li>
+<li><a href="#g07">G07 书架搜索过滤</a></li>
+<li><a href="#g08-n">G08 多源书显示N源标签</a></li>
+<li><a href="#g09">G09 书架刷新</a></li>
+<li><a href="#g10">G10 空书架显示</a></li>
+<li><a href="#_1">验证汇总</a></li>
+<li><a href="#txt">代码追溯：本地 TXT 章节识别</a></li>
+</ul>
+</li>
+</ul></div>
+  <h1 id="m07-g01-g10">M07 书架管理 — 用例文档（G01-G10）</h1>
+<blockquote>
+<p>模块对应代码：<code>entry/src/main/ets/pages/BookshelfView.ets</code>（书架 UI + 搜索 + 本地导入）、<code>entry/src/main/ets/common/BookshelfManager.ets</code>（CRUD + 多源 + 位置）、<code>entry/src/main/ets/common/LocalBookManager.ets</code>（TXT 导入）
+用例编号：G01-G10（共 10 项）
+验证环境：模拟器 <code>127.0.0.1:5555</code>
+日志标签：<code>A09901</code>（BookshelfView）、<code>A09904</code>（BookshelfManager）、<code>A09905</code>（LocalBookManager）</p>
+</blockquote>
+<hr />
+<h2 id="g01">G01 书架显示已添加书</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>已通过搜索添加 ≥1 本书（A05 已通过）</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 点"书架"tab <code>(220,2758)</code></td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>UI: 书架列表显示已添加的书<br>每项含: 书名（16号字）、作者（13号灰）<br>状态行: <code>N本书 · M个书源 · 长按删除</code><br><code>bookshelf.length &gt; 0</code></td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>✅ 已验证（书架显示"斗破苍穹"等多本书）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView.aboutToAppear()</code> → <code>BookshelfManager.getInstance().getBookshelf()</code> → ForEach 渲染</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g02">G02 书架位置显示</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>某书有阅读记录（D01 已通过）</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>（检查书架列表）</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>该书项显示"读到: 第一章 陨落的天才"<br><code>item.lastChapterName</code> 非空时显示</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td><code>读到: 第一章 陨落的天才</code> ✅</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView</code>: <code>if (item.lastChapterName) Text('读到: ' + item.lastChapterName)</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g03">G03 书架源数显示</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>某书关联多源（E10 已通过）</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>（检查书架列表）</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>多源书显示"N源"标签（如"9源"）<br><code>item.sourceUrls.length &gt; 1</code> 时显示<br>单源书不显示标签</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td><code>9源</code> 标签显示 ✅</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView</code>: <code>if (item.sourceUrls.length &gt; 1) Text('${item.sourceUrls.length}源')</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g04">G04 长按删除书</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书架有 ≥1 本书</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 长按某书行</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>目标 bookKey</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>AlertDialog: 标题"移出书架"<br>消息"确定将「&lt;书名&gt;」移出书架？"<br>按钮: "移出"（红色）/ "取消"</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证（UT覆盖） 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView</code>: <code>LongPressGesture().onAction()</code> → <code>AlertDialog.show({title:'移出书架', ...})</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g05">G05 确认删除</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>G04 已弹出 AlertDialog</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 点击"移出"按钮</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td><code>BookshelfManager.removeBook(item.bookKey)</code><br>hilog: <code>A09904/BookshelfManager</code><br>书架列表刷新: <code>bookshelf.length</code> -1<br>该书从列表消失</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证（UT覆盖） 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView</code>: <code>BookshelfManager.getInstance().removeBook(item.bookKey)</code> → <code>this.bookshelf = getBookshelf()</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g06">G06 本地导入按钮</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书架页可见</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 点击"⋮"更多按钮<br>2. 点击"导入本地"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>UI: 弹出系统文件选择器<br><code>picker.DocumentViewPicker</code> 启动<br>过滤 <code>.txt</code> 文件</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView</code> "导入本地" → <code>pickLocalFile()</code> → <code>picker.DocumentViewPicker.select()</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g07">G07 书架搜索过滤</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书架有 ≥2 本书</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 在搜索框输入某书名关键词<br>2. 点"搜索"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>斗破</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>搜索结果只显示本地书架中匹配的书<br><code>bookshelf.filter(b =&gt; b.bookName.includes(keyword) \|\| b.author.includes(keyword))</code><br>非匹配书不显示</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView.doSearch()</code>: <code>localMatch = bookshelf.filter(b =&gt; b.bookName.includes(keyword))</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g08-n">G08 多源书显示N源标签</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>某书关联 ≥2 源</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>（检查书架或搜索结果）</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>书架列表: <code>${sourceUrls.length}源</code>（灰色 11号字）<br>搜索结果: <code>${sourceCount}源</code>（蓝色 #64b5f6 11号字）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>✅ 已验证（书架"9源"，搜索结果蓝色"9源"）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td>书架 + 搜索结果 <code>SearchResultItem</code>: <code>Text('${item.sourceCount}源').fontColor('#64b5f6')</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g09">G09 书架刷新</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书架页可见</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 切换 tab 后返回书架<br>或: <code>onRefresh()</code> 触发</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td><code>sources = srcMgr.getSources()</code><br><code>bookshelf = BookshelfManager.getInstance().getBookshelf()</code><br>列表显示最新数据（含新增/删除的源数变化）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView.onRefresh()</code> → 重新加载 sources + bookshelf</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g10">G10 空书架显示</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书架无书（首次启动或全部删除后）</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 打开书架 tab</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>UI: 显示"暂无书籍"<br>副标题"搜索小说或导入本地书籍"<br><code>bookshelf.length === 0 &amp;&amp; !searching</code></td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证（UT覆盖） 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView</code>: <code>else if (!searching) Column { Text('暂无书籍') Text('搜索小说或导入本地书籍') }</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="_1">验证汇总</h2>
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th>数量</th>
+<th>用例编号</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✅ 已验证</td>
+<td>4</td>
+<td>G01,G02,G03,G08</td>
+</tr>
+<tr>
+<td>⏳ 待验证</td>
+<td>6</td>
+<td>G04,G05,G06,G07,G09,G10</td>
+</tr>
+<tr>
+<td>❌ 失败</td>
+<td>0</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="txt">代码追溯：本地 TXT 章节识别</h2>
+<table>
+<thead>
+<tr>
+<th>函数</th>
+<th>位置</th>
+<th>语义</th>
+<th>关联用例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>findChapterHeadings</code></td>
+<td><code>common/TxtParser.ets</code></td>
+<td>逐行识别章节标题（正则命中 + 排除正文里的相似句），返回行号索引</td>
+<td>G07/G08</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>识别不准会直接把正文切成残章；设备 UT <code>Ability.test.ets</code>（<code>findChapterHeadings 直接返回索引</code>）+ node UT 见 <code>tests/node/blocks/readingflow.ets</code>。</p>
+</blockquote>
+  <div class="meta">源文件 <code>docs/usecases/M07-书架管理.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
+</main>
+</div><script>
+document.addEventListener('input', function(e){
+  if(!e.target.matches('nav.side input')) return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('nav.side a[data-nav]').forEach(function(a){
+    a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+  });
+});
+</script></body></html>

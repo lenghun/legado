@@ -1,0 +1,394 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "开源听书 · 系统架构",
+    "subtitle": "entry → 编排层 → 5 个 HAR → 系统能力",
+    "locale": "zh-CN",
+    "output": "docs/architecture/architecture.html",
+    "quality_profile": "showcase",
+    "visual_preset": "blueprint",
+    "feedback_links": false
+  },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "搜书 / 听书",
+      "icon": "person",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        240,
+        64
+      ]
+    },
+    {
+      "id": "mainpage",
+      "type": "frontend",
+      "label": "MainPage",
+      "sublabel": "书架 · 搜索 · 书源",
+      "pos": [
+        360,
+        60
+      ],
+      "size": [
+        260,
+        64
+      ]
+    },
+    {
+      "id": "reader",
+      "type": "frontend",
+      "label": "ReaderPage",
+      "sublabel": "翻页 · 目录 · 听书",
+      "pos": [
+        700,
+        60
+      ],
+      "size": [
+        260,
+        64
+      ]
+    },
+    {
+      "id": "bookshelf",
+      "type": "backend",
+      "label": "BookshelfManager",
+      "sublabel": "书架 / 进度 / 导入",
+      "pos": [
+        40,
+        230
+      ],
+      "size": [
+        240,
+        64
+      ]
+    },
+    {
+      "id": "search",
+      "type": "backend",
+      "label": "SearchService",
+      "sublabel": "并发搜索 / 缓存",
+      "pos": [
+        360,
+        230
+      ],
+      "size": [
+        260,
+        64
+      ]
+    },
+    {
+      "id": "readerctl",
+      "type": "backend",
+      "label": "ReaderPageControls",
+      "sublabel": "取章 / 翻页 / 听书",
+      "pos": [
+        700,
+        230
+      ],
+      "size": [
+        260,
+        64
+      ]
+    },
+    {
+      "id": "chapterloader",
+      "type": "backend",
+      "label": "ChapterListLoader",
+      "sublabel": "目录 / 换源探测",
+      "pos": [
+        1040,
+        230
+      ],
+      "size": [
+        240,
+        64
+      ]
+    },
+    {
+      "id": "sourcecore",
+      "type": "backend",
+      "label": "source-core",
+      "sublabel": "规则 / 换源 / TXT",
+      "pos": [
+        40,
+        400
+      ],
+      "size": [
+        240,
+        64
+      ]
+    },
+    {
+      "id": "playcore",
+      "type": "backend",
+      "label": "playback-core",
+      "sublabel": "分块 / PCM 队列",
+      "pos": [
+        360,
+        400
+      ],
+      "size": [
+        260,
+        64
+      ]
+    },
+    {
+      "id": "readercore",
+      "type": "backend",
+      "label": "reader-core",
+      "sublabel": "分页 / 排版",
+      "pos": [
+        700,
+        400
+      ],
+      "size": [
+        260,
+        64
+      ]
+    },
+    {
+      "id": "shared",
+      "type": "backend",
+      "label": "shared-infra",
+      "sublabel": "日志 / 存储 / 计时器（所有 HAR 依赖）",
+      "pos": [
+        1040,
+        400
+      ],
+      "size": [
+        240,
+        64
+      ]
+    },
+    {
+      "id": "ttsmgr",
+      "type": "backend",
+      "label": "TTSManager",
+      "sublabel": "三态机 / 续播",
+      "pos": [
+        700,
+        570
+      ],
+      "size": [
+        260,
+        64
+      ]
+    },
+    {
+      "id": "net",
+      "type": "cloud",
+      "label": "网络书源",
+      "sublabel": "HTTP 搜索 / 正文",
+      "pos": [
+        40,
+        570
+      ],
+      "size": [
+        240,
+        64
+      ]
+    },
+    {
+      "id": "tts",
+      "type": "external",
+      "label": "系统 TTS",
+      "sublabel": "createSystemEngine",
+      "pos": [
+        360,
+        570
+      ],
+      "size": [
+        260,
+        64
+      ]
+    },
+    {
+      "id": "avsession",
+      "type": "external",
+      "label": "AVSession",
+      "sublabel": "后台 / 锁屏",
+      "pos": [
+        1040,
+        570
+      ],
+      "size": [
+        240,
+        64
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "本地存储",
+      "sublabel": "Preferences / 章节",
+      "pos": [
+        40,
+        740
+      ],
+      "size": [
+        240,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "UI 层",
+      "wraps": [
+        "mainpage",
+        "reader"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "编排层（common）",
+      "wraps": [
+        "bookshelf",
+        "search",
+        "readerctl",
+        "chapterloader"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "共享 HAR",
+      "wraps": [
+        "sourcecore",
+        "playcore",
+        "readercore",
+        "shared"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "系统与外部",
+      "wraps": [
+        "net",
+        "tts",
+        "avsession",
+        "store",
+        "ttsmgr"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "user-main",
+      "from": "user",
+      "to": "mainpage",
+      "label": "打开",
+      "variant": "emphasis"
+    },
+    {
+      "id": "main-reader",
+      "from": "mainpage",
+      "to": "reader",
+      "label": "点书"
+    },
+    {
+      "id": "main-book",
+      "from": "mainpage",
+      "to": "bookshelf",
+      "label": "书架"
+    },
+    {
+      "id": "main-search",
+      "from": "mainpage",
+      "to": "search",
+      "label": "搜书"
+    },
+    {
+      "id": "search-net",
+      "from": "search",
+      "to": "net",
+      "label": "并发搜索"
+    },
+    {
+      "id": "search-src",
+      "from": "search",
+      "to": "sourcecore",
+      "label": "规则"
+    },
+    {
+      "id": "book-store",
+      "from": "bookshelf",
+      "to": "store",
+      "label": "读写"
+    },
+    {
+      "id": "reader-ctl",
+      "from": "reader",
+      "to": "readerctl",
+      "label": "翻页 / 听书"
+    },
+    {
+      "id": "ctl-chapter",
+      "from": "readerctl",
+      "to": "chapterloader",
+      "label": "取目录"
+    },
+    {
+      "id": "ctl-core",
+      "from": "readerctl",
+      "to": "readercore",
+      "label": "分页"
+    },
+    {
+      "id": "ctl-tts",
+      "from": "readerctl",
+      "to": "ttsmgr",
+      "label": "开始 / 暂停"
+    },
+    {
+      "id": "tts-engine",
+      "from": "ttsmgr",
+      "to": "tts",
+      "label": "合成"
+    },
+    {
+      "id": "tts-play",
+      "from": "ttsmgr",
+      "to": "playcore",
+      "label": "音频块"
+    },
+    {
+      "id": "tts-av",
+      "from": "ttsmgr",
+      "to": "avsession",
+      "label": "媒体会话"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "依赖方向",
+      "items": [
+        "entry → 编排层 → 5 个 HAR → shared-infra",
+        "UI 不直连引擎，搜索/缓存/阅读都经中间层"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "关键不变量",
+      "items": [
+        "TTS 停走统一入口 requestStopThen",
+        "内存告警必须 slimMemory 处置"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "可验证性",
+      "items": [
+        "776 项 node UT（约 10 秒）",
+        "857 项设备 UT（模拟器约 17 秒）"
+      ]
+    }
+  ]
+}

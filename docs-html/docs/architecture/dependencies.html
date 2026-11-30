@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>依赖规则与不变量（dependencies） · 开源听书文档</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
+  --accent:#4c9aff; --code:#0b0f14; --ok:#3fb950; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#ffffff; --panel:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d8dee4;
+         --accent:#0969da; --code:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav.side{position:sticky;top:0;align-self:start;background:var(--panel);
+  border-right:1px solid var(--border);padding:18px 14px}
+nav.side .brand{font-weight:700;font-size:16px;margin:0 0 4px}
+nav.side .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+nav.side input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--fg);font-size:13px;margin-bottom:12px}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase}
+nav.side a{display:block;padding:4px 8px;border-radius:6px;color:var(--fg);font-size:13.5px}
+nav.side a:hover{background:var(--bg);text-decoration:none}
+nav.side a.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+main{padding:34px 46px 80px;max-width:1040px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;line-height:1.3;margin:0 0 14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+h2{font-size:22px;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:17px;margin:24px 0 10px}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent);
+  background:var(--panel);color:var(--muted);border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--panel) 45%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;
+  overflow:auto;line-height:1.6}
+pre code{border:0;background:transparent;padding:0;font-size:12.8px}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;margin:0 0 22px;font-size:13px}
+.toc .cap{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:6px}
+.toc ul{margin:0;padding-left:18px}
+.meta{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--border);padding-top:12px}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:26px}
+.hero h1{border:0;margin:0 0 6px;padding:0;font-size:30px}
+.hero p{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0 26px}
+.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;color:var(--fg)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card .t{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.card .d{color:var(--muted);font-size:12.5px}
+.diagram{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;margin:0 0 26px;color:var(--fg)}
+.diagram .t{font-weight:700;font-size:15px}
+.diagram .d{color:var(--muted);font-size:12.5px;margin-top:4px}
+.count{color:var(--muted);font-size:12px;margin-left:8px;font-weight:400}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style></head>
+<body><div class="layout">
+<nav class="side">
+  <div class="brand">开源听书 · 文档</div>
+  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
+  <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
+<h4>项目总览<span class='count'>3</span></h4>
+<a data-nav href="../../README.html">听书</a>
+<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<h4>架构<span class='count'>7</span></h4>
+<a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
+<a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
+<a data-nav href="../../docs/architecture/constraints.html">架构约束与实现细则（constraints）</a>
+<a data-nav href="../../docs/architecture/conventions.html">文档规范（conventions）</a>
+<a data-nav href="../../docs/architecture/dependencies.html" class="active">依赖规则与不变量（dependencies）</a>
+<a data-nav href="../../docs/architecture/line-counts.html">行数表（line-counts）</a>
+<a data-nav href="../../docs/architecture/overview.html">架构总览（overview）</a>
+<h4>决策记录<span class='count'>8</span></h4>
+<a data-nav href="../../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
+<a data-nav href="../../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
+<a data-nav href="../../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
+<a data-nav href="../../docs/adr/ADR-004-bg-no-rebuild.html">ADR-004：退后台不再销毁重建 TTS 引擎</a>
+<a data-nav href="../../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
+<a data-nav href="../../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
+<a data-nav href="../../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../../docs/adr/README.html">ADR（架构决策记录）</a>
+<h4>用户用例<span class='count'>12</span></h4>
+<a data-nav href="../../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
+<a data-nav href="../../docs/usecases/M02-阅读翻页.html">M02 阅读翻页 — 用例文档（B01-B15）</a>
+<a data-nav href="../../docs/usecases/M03-听书播放.html">M03 听书播放 — 用例文档（C01-C20）</a>
+<a data-nav href="../../docs/usecases/M04-断点续读.html">M04 断点续读 — 用例文档（D01-D10）</a>
+<a data-nav href="../../docs/usecases/M05-换源.html">M05 换源 — 用例文档（E01-E10）</a>
+<a data-nav href="../../docs/usecases/M06-书源管理.html">M06 书源管理 — 用例文档（F01-F10）</a>
+<a data-nav href="../../docs/usecases/M07-书架管理.html">M07 书架管理 — 用例文档（G01-G10）</a>
+<a data-nav href="../../docs/usecases/M08-设置缓存.html">M08 设置与缓存 — 用例文档（H01-H08）</a>
+<a data-nav href="../../docs/usecases/M09-异常边界.html">M09 异常与边界 — 用例文档（I01-I15）</a>
+<a data-nav href="../../docs/usecases/M10-睡眠定时.html">M10 睡眠定时 — 用例文档（J01-J05）</a>
+<a data-nav href="../../docs/usecases/M11-规则引擎.html">M11 规则引擎与正文抓取 — 用例文档（R01-…</a>
+<a data-nav href="../../docs/usecases/README.html">用例文档索引（本目录说明）</a>
+<h4>研发流程<span class='count'>3</span></h4>
+<a data-nav href="../../docs/workflow/01-研发流程.html">开发工作流</a>
+<a data-nav href="../../docs/workflow/11-质量门禁.html">质量门禁</a>
+<a data-nav href="../../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
+<h4>任务与验收<span class='count'>13</span></h4>
+<a data-nav href="../../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
+<a data-nav href="../../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
+<a data-nav href="../../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-27-reader-core拆分.html">reader-core 拆分报告（2026-11-…</a>
+<a data-nav href="../../tasks/2026-11-27-模块化多轮打磨.html">模块化多轮打磨报告（2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-模块化重构与构建内存.html">模块化重构与构建内存实测（2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-真机UT分诊.html">真机 UT 首跑与 20 条失败的分诊记录（202…</a>
+<a data-nav href="../../tasks/2026-11-27-真机第3层回归.html">真机第 3 层回归（脚本驱动，2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-端到端验收与运行时证据.html">端到端验收与运行时证据 · 进行中（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-27-自检报告.html">自检报告：反架构幻觉 / 流程证据（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
+<a data-nav href="../../tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
+<a data-nav href="../../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+</nav>
+<main>
+  <div class="crumb">docs/architecture/dependencies.md</div>
+  <div class="toc"><div class="cap">本页目录</div><ul>
+<li><a href="#dependencies">依赖规则与不变量（dependencies）</a><ul>
+<li><a href="#1">1. 分层依赖规则（正向允许 + 反向禁止）</a></li>
+<li><a href="#2-dependency-cruiser">2. 机器守护：dependency-cruiser</a></li>
+<li><a href="#3-inv-0107-dependenciesmd-3">3. 架构不变量 INV-01~07（合并自 dependencies.md §3）</a></li>
+<li><a href="#4">4. 外部依赖与隔离点（改外部能力时先看这张表）</a></li>
+<li><a href="#5-d5-2026-11-03">5. 行数红线（D5 用户裁决，2026-11-03；口径唯一）</a></li>
+<li><a href="#7-30">7. 开工前自检（改代码前 30 秒）</a></li>
+</ul>
+</li>
+</ul></div>
+  <h1 id="dependencies">依赖规则与不变量（dependencies）</h1>
+<blockquote>
+<p>谁能 import 谁、什么被机器拦、行数红线到底是多少。
+<strong>本文件是不变量 INV-01~07 与行数红线口径的唯一写入口</strong>；原 <code>dependencies.md</code> §3（2026-09-27 建）内容已<strong>整体合并</strong>到本文件 §3/§6，原文件保留为历史锚点（不再维护）。
+逐文件行数见 <code>line-counts.md</code>；模块职责见 代码图谱（GitNexus）。</p>
+</blockquote>
+<hr />
+<h2 id="1">1. 分层依赖规则（正向允许 + 反向禁止）</h2>
+<p><strong>允许的依赖方向（只许向下，不许向上）</strong></p>
+<table>
+<thead>
+<tr>
+<th>从</th>
+<th>到</th>
+<th>允许</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pages/</code>（UI）</td>
+<td><code>common/*Manager.ets</code>、<code>common/*Flow.ets</code>、<code>components/</code></td>
+<td>✅</td>
+<td>薄组件只调业务与纯函数</td>
+</tr>
+<tr>
+<td><code>common/*Manager.ets</code></td>
+<td><code>common/*Flow.ets</code>、<code>*Parser.ets</code>、<code>*Sort.ets</code>、<code>Storage</code>、<code>BookSourceEngine</code></td>
+<td>✅</td>
+<td>业务编排</td>
+</tr>
+<tr>
+<td><code>common/*Flow.ets</code>（纯函数）</td>
+<td>其它纯函数、类型文件</td>
+<td>✅</td>
+<td>无副作用，可独立测试</td>
+</tr>
+<tr>
+<td>任意层</td>
+<td><code>Storage</code>、<code>FileLogger</code></td>
+<td>✅（落地写）</td>
+<td>但 <code>pages/</code> 只准经 Manager 间接使用</td>
+</tr>
+<tr>
+<td><code>common/*Flow.ets</code></td>
+<td><code>common/*Manager.ets</code></td>
+<td>❌</td>
+<td>纯函数反向依赖业务层</td>
+</tr>
+<tr>
+<td><code>Storage</code> / <code>BookSourceEngine</code></td>
+<td>任何 Manager</td>
+<td>❌</td>
+<td>基础设施被反调</td>
+</tr>
+<tr>
+<td><code>pages/</code></td>
+<td><code>BookSourceEngine</code> / <code>HttpHelper</code> / <code>ContentCache</code> / <code>SourceParser</code></td>
+<td>❌（<strong>INV-01，机器拦</strong>）</td>
+<td>引擎实现只经 Manager 暴露</td>
+</tr>
+</tbody>
+</table>
+<p><strong>违反症状</strong>：循环依赖、测试无法独立跑、<code>codegraph explore</code> 的 blast radius 爆炸。
+依据：条文源自原 <code>docs/architecture/overview.md</code> §二 与 <code>docs/architecture/constraints.md</code> §一（原文可用 <code>git show 5fcca35:docs/design/01-架构设计.md</code> 取回）；<code>pages/</code> 现共有 56 处 import 指向 <code>common/</code>（<code>grep -rn "from '\.\./common/\|from '\./common/" entry/src/main/ets/pages --include=*.ets | wc -l</code>）。</p>
+<hr />
+<h2 id="2-dependency-cruiser">2. 机器守护：dependency-cruiser</h2>
+<pre><code class="language-bash"># 全量跑（pre-commit 已接线，见 .git/hooks/pre-commit 顶部）
+npx dependency-cruiser &quot;entry/src/main/ets/**/*.ets&quot; --config .dependency-cruiser.cjs
+</code></pre>
+<p><strong>2026-11-27 实测输出</strong>：</p>
+<pre><code>✔ no dependency violations found (101 modules, 149 dependencies cruised)
+</code></pre>
+<p><strong>当前配置的两条规则</strong>（<code>.dependency-cruiser.cjs:1-23</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>规则名</th>
+<th>语义</th>
+<th>级别</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pages-not-import-engines</code></td>
+<td><code>pages/</code> 不得 import <code>common/(BookSourceEngine\|HttpHelper\|ContentCache\|SourceParser).ets</code></td>
+<td><strong>error</strong>（拦提交）</td>
+<td><code>.dependency-cruiser.cjs:6-19</code></td>
+</tr>
+<tr>
+<td><code>no-circular</code></td>
+<td>模块依赖图无环</td>
+<td>warn</td>
+<td><code>.dependency-cruiser.cjs:17</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>存量豁免：已清零（2026-11-25）</strong>。<code>pages-not-import-engines</code> 不再使用 <code>pathNot</code>，因此「0 violations」就是字面含义。原来的 6 个直连文件改走门面：
+- <code>CacheService</code>（<code>SettingsView</code> / <code>MainPage</code> / <code>ChapterListPage</code>）——缓存大小/清理/落盘/目录读取；
+- <code>ReaderPageControls</code>（<code>ReaderPage</code>）——目录加载、正文读取（含缓存回写）、相邻章预读；
+- <code>SearchService</code>（<code>BookshelfActions</code> / <code>BookshelfView</code>）——页面只传 sourceCode/关键词/页码。</p>
+<hr />
+<h2 id="3-inv-0107-dependenciesmd-3">3. 架构不变量 INV-01~07（合并自 <code>dependencies.md</code> §3）</h2>
+<blockquote>
+<p>每条不变量 = 一条可执行的守护，不靠自觉。新增不变量：<strong>先在本表登记 → 再实现守护 → 与守护同 commit 提交</strong>。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>不变量</th>
+<th>违例后果</th>
+<th>守护方式</th>
+<th>现状（2026-11-03 实测）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>INV-01</td>
+<td>UI 层（<code>pages/</code>）不得直接 import 引擎实现（<code>BookSourceEngine</code>/<code>HttpHelper</code>/<code>ContentCache</code>/<code>SourceParser</code>），必须走中间层</td>
+<td>error，pre-commit 拦截</td>
+<td>depcruiser <code>pages-not-import-engines</code>（无 <code>pathNot</code>）</td>
+<td>0 违例（2026-11-25 收敛：原 6 个直连文件改经 CacheService / ReaderPageControls / SearchService）</td>
+</tr>
+<tr>
+<td>INV-02</td>
+<td>模块依赖图无环</td>
+<td>warn</td>
+<td>depcruiser <code>no-circular</code></td>
+<td>0 环（同上实测输出）</td>
+</tr>
+<tr>
+<td>INV-03</td>
+<td><code>BookSourceEngine</code> 是唯一探测/搜索管线入口，禁止为同一职责开第二条管线（历史教训：<code>probeAssoc</code> 重复管线）</td>
+<td>code review + grep</td>
+<td>人工 + 计划文件「不可违反约束区」</td>
+<td>遵守</td>
+</tr>
+<tr>
+<td>INV-04</td>
+<td>换源白名单制：只有「搜索严格命中（<code>judgeRefreshSearch</code>）且探测可用（<code>isProbeUsable</code>：章节数 ≥0、末章非空）」才保留；搜索 miss、探测失败/超时/空末章统一走 miss 出口；<code>isCurrent</code> 的源永不移除（<code>removeSourceOption</code>）</td>
+<td>UT 红</td>
+<td><code>judgeRefreshSearch</code> / <code>refreshAllSources_hitProbeFail_removed</code> / <code>removeSourceOption</code> 用例</td>
+<td>遵守</td>
+</tr>
+<tr>
+<td>INV-05</td>
+<td>TTS 状态机（<code>TTSManager</code>/<code>TTSStateMachineFlow</code>）内部状态流转只许在 <code>requestStopThen</code> 统一入口驱动</td>
+<td>code review</td>
+<td>委托铁律禁碰区</td>
+<td>遵守</td>
+</tr>
+<tr>
+<td>INV-06</td>
+<td>版本号三处同步：<code>AppScope/app.json5</code> + <code>StyleSpec.ets</code> + <code>Ability.test.ets</code> 断言</td>
+<td>编译/UT 失败</td>
+<td><code>scripts/lint-check.py</code> 的 <code>check_version_consistency()</code> + <code>scripts/doc-consistency-check.py</code> [2/3]</td>
+<td>2.3.21 / 1002130 一致</td>
+</tr>
+<tr>
+<td>INV-07</td>
+<td>匹配双规：搜书模糊、换源严格（<code>isStrictNameMatch</code> trim 全等）</td>
+<td>UT 红</td>
+<td><code>judgeRefreshSearch</code> 用例</td>
+<td>遵守</td>
+</tr>
+</tbody>
+</table>
+<p><strong>违例处理</strong>：error 级不许绕过（禁止 <code>--no-verify</code> 提交违例代码）；确需豁免必须在 <code>.dependency-cruiser.cjs</code> 里注释原因，并同步更新本表 §2 的豁免清单。</p>
+<hr />
+<h2 id="4">4. 外部依赖与隔离点（改外部能力时先看这张表）</h2>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>来源</th>
+<th>隔离点（唯一允许调用的地方）</th>
+<th>替换难度</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>书源执行</td>
+<td>Legado 规则（声明式）</td>
+<td><code>ArkBookSourceEngine</code> + <code>RuleEngineCore</code>（纯 ArkTS，不执行脚本）</td>
+<td>无外部依赖</td>
+<td><code>common/ArkBookSourceEngine.ets</code></td>
+</tr>
+<tr>
+<td>HTTP</td>
+<td><code>@ohos.net.http</code>（封装）</td>
+<td><code>BookSourceEngine.fetchUrl</code> / <code>HttpHelper</code></td>
+<td>低</td>
+<td><code>common/BookSourceEngine.ets</code></td>
+</tr>
+<tr>
+<td>TTS 语音</td>
+<td><code>@kit.CoreSpeechKit</code>（<code>playType:0</code> 只合成返回 PCM） + <code>@kit.AudioKit</code>（自渲染）</td>
+<td><code>TTSEngineFactory</code> + <code>TTSManager</code> + <code>TTSChunker.buildSpeakParams</code>；自渲染在 <code>PcmAudioRenderer</code> / <code>TtsPcmPlaybackFlow</code>，无系统播放回退</td>
+<td>中（改参数与状态机）</td>
+<td><code>common/TTSEngineFactory.ets</code></td>
+</tr>
+<tr>
+<td>音频焦点</td>
+<td><code>@ohos.multimedia.audio</code></td>
+<td><code>AudioInterruptHandler</code>、<code>AVSessionManager.holdFocus</code></td>
+<td>低</td>
+<td><code>common/AudioInterruptHandler.ets:37</code></td>
+</tr>
+<tr>
+<td>存储</td>
+<td><code>@ohos.data.preferences</code> + <code>@ohos.file.fs</code></td>
+<td><code>Storage</code></td>
+<td>低（统一接口）</td>
+<td><code>common/Storage.ets:26</code></td>
+</tr>
+<tr>
+<td>后台播放</td>
+<td><code>backgroundModes: audioPlayback</code> + 长时任务</td>
+<td><code>module.json5</code> + <code>AVSessionBg</code></td>
+<td>中</td>
+<td><code>entry/src/main/module.json5:35</code></td>
+</tr>
+<tr>
+<td>锁屏/通知栏</td>
+<td>AVSession</td>
+<td><code>AVSessionManager</code> + <code>AVSessionFlow</code></td>
+<td>中</td>
+<td><code>common/AVSessionManager.ets:53</code></td>
+</tr>
+<tr>
+<td>~~WebView~~</td>
+<td>已移除（L4, 2026-11-05）</td>
+<td>—</td>
+<td>—</td>
+<td><code>docs/adr/ADR-001-rule-engine-arkts.md</code></td>
+</tr>
+<tr>
+<td>测试</td>
+<td><code>@ohos/hypium</code>（设备）+ 自建 node runner</td>
+<td><code>entry/src/ohosTest/ets/</code>、<code>tests/node/</code></td>
+<td>—</td>
+<td><code>npm run test:node</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>隔离原则</strong>：外部依赖只允许出现在业务层或基础设施层；纯函数层不得 import <code>ohos.*</code>（类型除外）。依据：原 <code>docs/architecture/overview.md</code> §六（同表迁移），已按当前代码校正（<code>playType:0</code> 自渲染，无系统播放回退）。</p>
+<hr />
+<h2 id="5-d5-2026-11-03">5. 行数红线（D5 用户裁决，2026-11-03；口径唯一）</h2>
+<blockquote>
+<p>旧表述「每个文件单一职责，&lt;250 行」（<code>AGENTS.md</code>「架构原则」第 4 条）<strong>作废</strong>——它与行数表事实冲突。新口径如下，<code>AGENTS.md</code> 已改为指向本节的单行指针。</p>
+</blockquote>
+<p><strong>代码文件</strong></p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th style="text-align: right;">上限</th>
+<th>超限后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>编排层（<code>common/*Manager.ets</code>、<code>*Engine.ets</code>）</td>
+<td style="text-align: right;"><strong>≤600 行</strong></td>
+<td>拆分；当前无超限例外</td>
+</tr>
+<tr>
+<td>新代码文件默认（Helper/Parser/Types/Logger/ability）</td>
+<td style="text-align: right;"><strong>≤450 行</strong></td>
+<td>拆分后再交</td>
+</tr>
+<tr>
+<td>纯函数 Flow（<code>common/*Flow.ets</code>）</td>
+<td style="text-align: right;"><strong>≤250 行</strong></td>
+<td>拆分</td>
+</tr>
+<tr>
+<td>UI 页面（<code>pages/*.ets</code>）</td>
+<td style="text-align: right;"><strong>≤800 行</strong></td>
+<td>拆分</td>
+</tr>
+<tr>
+<td>UI 子组件（<code>pages/components/*.ets</code>）</td>
+<td style="text-align: right;"><strong>≤300 行</strong></td>
+<td>拆分</td>
+</tr>
+<tr>
+<td>任意文件</td>
+<td style="text-align: right;"><strong>&gt;800 行必须拆分</strong></td>
+<td>不再新增；当前无存量</td>
+</tr>
+</tbody>
+</table>
+<p><strong>文档</strong></p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th style="text-align: right;">上限</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>常规文档</td>
+<td style="text-align: right;"><strong>≤400 行/篇</strong></td>
+<td>超限须拆分或标「历史长文豁免」并写明理由</td>
+</tr>
+<tr>
+<td><code>AGENTS.md</code>、各 <code>README.md</code></td>
+<td style="text-align: right;"><strong>≤200 行</strong></td>
+<td>索引类只放指针，不复制表格</td>
+</tr>
+<tr>
+<td></td>
+<td style="text-align: right;"><strong>≤150 行</strong></td>
+<td>唯一超限者 （633 行）建议拆分或豁免</td>
+</tr>
+<tr>
+<td>（历史归档）</td>
+<td style="text-align: right;">豁免</td>
+<td>历史证据，不改写</td>
+</tr>
+</tbody>
+</table>
+<p><strong>存量超限登记</strong>：全部逐文件数值、超限标记与豁免理由见 <code>line-counts.md</code> §4。<strong>不得</strong>把「已达标」写在超限文件上。
+复跑：<code>find docs -name "*.md" -exec wc -l {} + | awk '$1&gt;400' | wc -l</code>；代码侧见 <code>line-counts.md</code> §3。</p>
+<hr />
+<h2 id="7-30">7. 开工前自检（改代码前 30 秒）</h2>
+<pre><code class="language-bash">npx dependency-cruiser &quot;entry/src/main/ets/**/*.ets&quot; --config .dependency-cruiser.cjs   # INV-01/02
+node -e &quot;console.log(require('fs').readFileSync('AppScope/app.json5','utf8'))&quot; | grep versionName   # 版本
+python scripts/lint-check.py        # 18 项既有检查（含 check_file_lines）
+python scripts/doc-consistency-check.py   # 行数表/测试数/用例追溯三项
+</code></pre>
+  <div class="meta">源文件 <code>docs/architecture/dependencies.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
+</main>
+</div><script>
+document.addEventListener('input', function(e){
+  if(!e.target.matches('nav.side input')) return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('nav.side a[data-nav]').forEach(function(a){
+    a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+  });
+});
+</script></body></html>

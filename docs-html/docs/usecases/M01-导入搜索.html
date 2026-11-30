@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M01 导入与搜索 — 用例文档（A01-A22） · 开源听书文档</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
+  --accent:#4c9aff; --code:#0b0f14; --ok:#3fb950; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#ffffff; --panel:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d8dee4;
+         --accent:#0969da; --code:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav.side{position:sticky;top:0;align-self:start;background:var(--panel);
+  border-right:1px solid var(--border);padding:18px 14px}
+nav.side .brand{font-weight:700;font-size:16px;margin:0 0 4px}
+nav.side .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+nav.side input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--fg);font-size:13px;margin-bottom:12px}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase}
+nav.side a{display:block;padding:4px 8px;border-radius:6px;color:var(--fg);font-size:13.5px}
+nav.side a:hover{background:var(--bg);text-decoration:none}
+nav.side a.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+main{padding:34px 46px 80px;max-width:1040px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;line-height:1.3;margin:0 0 14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+h2{font-size:22px;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:17px;margin:24px 0 10px}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent);
+  background:var(--panel);color:var(--muted);border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--panel) 45%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;
+  overflow:auto;line-height:1.6}
+pre code{border:0;background:transparent;padding:0;font-size:12.8px}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;margin:0 0 22px;font-size:13px}
+.toc .cap{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:6px}
+.toc ul{margin:0;padding-left:18px}
+.meta{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--border);padding-top:12px}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:26px}
+.hero h1{border:0;margin:0 0 6px;padding:0;font-size:30px}
+.hero p{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0 26px}
+.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;color:var(--fg)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card .t{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.card .d{color:var(--muted);font-size:12.5px}
+.diagram{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;margin:0 0 26px;color:var(--fg)}
+.diagram .t{font-weight:700;font-size:15px}
+.diagram .d{color:var(--muted);font-size:12.5px;margin-top:4px}
+.count{color:var(--muted);font-size:12px;margin-left:8px;font-weight:400}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style></head>
+<body><div class="layout">
+<nav class="side">
+  <div class="brand">开源听书 · 文档</div>
+  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
+  <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
+<h4>项目总览<span class='count'>3</span></h4>
+<a data-nav href="../../README.html">听书</a>
+<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<h4>架构<span class='count'>7</span></h4>
+<a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
+<a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
+<a data-nav href="../../docs/architecture/constraints.html">架构约束与实现细则（constraints）</a>
+<a data-nav href="../../docs/architecture/conventions.html">文档规范（conventions）</a>
+<a data-nav href="../../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
+<a data-nav href="../../docs/architecture/line-counts.html">行数表（line-counts）</a>
+<a data-nav href="../../docs/architecture/overview.html">架构总览（overview）</a>
+<h4>决策记录<span class='count'>8</span></h4>
+<a data-nav href="../../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
+<a data-nav href="../../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
+<a data-nav href="../../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
+<a data-nav href="../../docs/adr/ADR-004-bg-no-rebuild.html">ADR-004：退后台不再销毁重建 TTS 引擎</a>
+<a data-nav href="../../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
+<a data-nav href="../../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
+<a data-nav href="../../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../../docs/adr/README.html">ADR（架构决策记录）</a>
+<h4>用户用例<span class='count'>12</span></h4>
+<a data-nav href="../../docs/usecases/M01-导入搜索.html" class="active">M01 导入与搜索 — 用例文档（A01-A22）</a>
+<a data-nav href="../../docs/usecases/M02-阅读翻页.html">M02 阅读翻页 — 用例文档（B01-B15）</a>
+<a data-nav href="../../docs/usecases/M03-听书播放.html">M03 听书播放 — 用例文档（C01-C20）</a>
+<a data-nav href="../../docs/usecases/M04-断点续读.html">M04 断点续读 — 用例文档（D01-D10）</a>
+<a data-nav href="../../docs/usecases/M05-换源.html">M05 换源 — 用例文档（E01-E10）</a>
+<a data-nav href="../../docs/usecases/M06-书源管理.html">M06 书源管理 — 用例文档（F01-F10）</a>
+<a data-nav href="../../docs/usecases/M07-书架管理.html">M07 书架管理 — 用例文档（G01-G10）</a>
+<a data-nav href="../../docs/usecases/M08-设置缓存.html">M08 设置与缓存 — 用例文档（H01-H08）</a>
+<a data-nav href="../../docs/usecases/M09-异常边界.html">M09 异常与边界 — 用例文档（I01-I15）</a>
+<a data-nav href="../../docs/usecases/M10-睡眠定时.html">M10 睡眠定时 — 用例文档（J01-J05）</a>
+<a data-nav href="../../docs/usecases/M11-规则引擎.html">M11 规则引擎与正文抓取 — 用例文档（R01-…</a>
+<a data-nav href="../../docs/usecases/README.html">用例文档索引（本目录说明）</a>
+<h4>研发流程<span class='count'>3</span></h4>
+<a data-nav href="../../docs/workflow/01-研发流程.html">开发工作流</a>
+<a data-nav href="../../docs/workflow/11-质量门禁.html">质量门禁</a>
+<a data-nav href="../../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
+<h4>任务与验收<span class='count'>13</span></h4>
+<a data-nav href="../../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
+<a data-nav href="../../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
+<a data-nav href="../../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-27-reader-core拆分.html">reader-core 拆分报告（2026-11-…</a>
+<a data-nav href="../../tasks/2026-11-27-模块化多轮打磨.html">模块化多轮打磨报告（2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-模块化重构与构建内存.html">模块化重构与构建内存实测（2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-真机UT分诊.html">真机 UT 首跑与 20 条失败的分诊记录（202…</a>
+<a data-nav href="../../tasks/2026-11-27-真机第3层回归.html">真机第 3 层回归（脚本驱动，2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-端到端验收与运行时证据.html">端到端验收与运行时证据 · 进行中（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-27-自检报告.html">自检报告：反架构幻觉 / 流程证据（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
+<a data-nav href="../../tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
+<a data-nav href="../../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+</nav>
+<main>
+  <div class="crumb">docs/usecases/M01-导入搜索.md</div>
+  <div class="toc"><div class="cap">本页目录</div><ul>
+<li><a href="#m01-a01-a22">M01 导入与搜索 — 用例文档（A01-A22）</a><ul>
+<li><a href="#_1">用例模板说明</a></li>
+<li><a href="#a01-url">A01 导入合集 URL</a></li>
+<li><a href="#a02">A02 重复导入同一合集</a></li>
+<li><a href="#a03">A03 导入单个书源</a></li>
+<li><a href="#a04-url">A04 导入无效 URL</a></li>
+<li><a href="#a05">A05 搜索斗破苍穹</a></li>
+<li><a href="#a06">A06 搜索剑徒之路</a></li>
+<li><a href="#a07">A07 搜索不存在的内容</a></li>
+<li><a href="#a08">A08 搜索后收键盘</a></li>
+<li><a href="#a09">A09 搜索结果流式显示</a></li>
+<li><a href="#a10">A10 搜索超时源跳过</a></li>
+<li><a href="#a11">A11 书源校验进度提示</a></li>
+<li><a href="#a12">A12 书源校验完成弹窗</a></li>
+<li><a href="#a13">A13 搜索英文关键词</a></li>
+<li><a href="#a14">A14 搜索特殊字符</a></li>
+<li><a href="#a15-url">A15 空 URL 不执行导入</a></li>
+<li><a href="#a16">A16 搜索两级排序（完全匹配优先）</a></li>
+<li><a href="#a17">A17 搜索进度与周期刷新</a></li>
+<li><a href="#a18-txt">A18 导入本地 TXT（标准章节）</a></li>
+<li><a href="#a19-txt-chapter">A19 TXT 章节解析（序章/楔子/Chapter）</a></li>
+<li><a href="#a20-v231">A20 无作者结果仍展示（v2.3.1）</a></li>
+<li><a href="#a21">A21 搜索去重键（原始书名+作者）</a></li>
+<li><a href="#a22">A22 搜索历史与结果缓存老化</a></li>
+<li><a href="#_2">验证汇总</a></li>
+</ul>
+</li>
+</ul></div>
+  <h1 id="m01-a01-a22">M01 导入与搜索 — 用例文档（A01-A22）</h1>
+<blockquote>
+<p>模块对应代码：<code>entry/src/main/ets/common/BookSourceManager.ets</code>、<code>BookSourceEngine.ets</code>、<code>pages/SourceView.ets</code>、<code>pages/BookshelfView.ets</code>
+用例编号：A01-A22（共 22 项）
+验证环境：模拟器 <code>127.0.0.1:5555</code>，HarmonyOS NEXT API 24
+日志标签：<code>A09901</code>（BookSourceManager / BookshelfView / SourceView）、<code>A09903</code>（BookSourceEngine）</p>
+</blockquote>
+<h2 id="_1">用例模板说明</h2>
+<p>每项用例 7 字段：前置条件 / 操作步骤 / 输入 / 期望结果 / 实际证据 / 状态 / 代码追溯。
+判定标准必须精确（hilog 字符串、布局字段、状态变量值），禁止"resultLen&gt;0"模糊判定。</p>
+<hr />
+<h2 id="a01-url">A01 导入合集 URL</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>App 首次启动或已清空书源；网络可达 <code>yckceo.com</code></td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 启动 App → MainPage<br>2. 点"书源"tab <code>(660,2758)</code><br>3. 在 URL 输入框粘贴合集 URL<br>4. 点"导入"按钮</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>URL: <code>https://www.yckceo.com/legadotauri/shuyuan/json/id/23</code>（3A小说合集）</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>A09901/BookSourceManager: fetchUrl OK: &lt;url&gt;, len=&lt;N&gt;</code> (N&gt;1000)<br>hilog: <code>A09901/BookSourceManager: Imported &lt;M&gt; from collection (array)</code> (M≥1)<br>UI: 书源列表显示导入的源，名称非"Unknown"<br>preferences: <code>sources.json</code> 包含导入的源</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集（用户反馈已验证，缺 hilog 截取）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证（用户确认成功，证据待补）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookSourceManager.importFromUrl()</code> → <code>fetchUrl()</code> → <code>JSON.parse</code> → <code>processItems()</code> → <code>parseSourceCode()</code> → <code>addSource()</code> → <code>save()</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a02">A02 重复导入同一合集</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>A01 已通过，合集源已导入</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 在书源页再次粘贴同一合集 URL<br>2. 点"导入"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>同 A01 的 URL</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>Imported &lt;M&gt; from collection</code><br><code>addSource</code> 对已存在的 URL 走 <code>findIndex &gt;= 0</code> 分支（更新而非新增）<br>书源总数不变（<code>sources.length</code> 与 A01 后相同）<br>无重复条目</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookSourceManager.addSource()</code>: <code>findIndex(s =&gt; s.url === source.url)</code> — 命中则替换，否则 push</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a03">A03 导入单个书源</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书源页可见</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 粘贴单个书源 JSON URL<br>2. 点"导入"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>单个书源 JSON URL（非合集数组）</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>A09901/BookSourceManager: Import OK: &lt;源名&gt;</code><br>返回数组长度=1<br>书源列表新增 1 条</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>importFromUrl()</code> → <code>trimmed.startsWith('{')</code> 非 <code>obj['sources']</code> → <code>parseSourceCode(code)</code> → <code>addSource()</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a04-url">A04 导入无效 URL</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书源页可见</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 粘贴无效 URL（404 或非 JSON）<br>2. 点"导入"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>URL: <code>https://example.com/notfound</code> 或 <code>https://example.com</code>（返回 HTML）</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>fetchUrl FAIL: &lt;url&gt; err=&lt;...&gt;</code> 或 <code>fetchUrl OK</code> 但 <code>code.length &lt; 10</code> → 返回 <code>[]</code><br>不崩溃<br>书源数不变<br>UI: 无新增源（或错误提示，取决于实现）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>importFromUrl()</code>: <code>if (!code || code.length &lt; 10) return []</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a05">A05 搜索斗破苍穹</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>已导入 ≥1 个可用书源（如 3A小说/天悦小说）</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 点"书架"tab <code>(220,2758)</code><br>2. 在搜索框输入"斗破苍穹"<br>3. 点"搜索"按钮 <code>(1033,235)</code><br>4. 等待 12 秒</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>斗破苍穹</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>A09903/BookSourceEngine: execute OK: search, resultLen=3927</code>（精确值因源而异，但 &gt;0）<br>hilog: <code>A09903/BookSourceEngine: onExecuteResult: id=&lt;N&gt;, len=&lt;M&gt;</code><br>UI: 搜索结果显示"斗破苍穹 天蚕土豆"<br>结果项含 <code>sourceCount</code> 标签（多源时 <code>N源</code>）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td><code>08-02 10:58:10 A09903/BookSourceEngine: execute OK: search, resultLen=3927</code> ✅<br>搜索结果显示"斗破苍穹" ✅</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView.doSearch()</code> → <code>engine.search(source.code, keyword, 1)</code> → <code>BookSourceEngine.execute()</code> → WebView bridge → <code>onExecuteResult</code> → <code>resolveInWebView</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a06">A06 搜索剑徒之路</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>同 A05</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>同 A05，关键词换为"剑徒之路"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>剑徒之路</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>execute OK: search, resultLen=&lt;M&gt;</code> (M&gt;0)<br>UI: 搜索结果显示"剑徒之路"</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集（用户确认成功，缺 hilog）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证（用户确认成功）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td>同 A05</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a07">A07 搜索不存在的内容</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>同 A05</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索"zzzzzzzz_notexist123"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>zzzzzzzz_notexist123</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>execute OK: search, resultLen=2</code>（返回空数组 <code>[]</code>，JSON 长度=2）<br>UI: 显示"暂无书籍"或空结果<br>不崩溃<br><code>searching=false</code>（搜索完成）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>doSearch()</code> → <code>searchOne()</code> → <code>engine.search()</code> → 返回 <code>[]</code> → <code>bookMap</code> 为空 → <code>searchResults=[]</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a08">A08 搜索后收键盘</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>搜索框已输入关键词，键盘弹出</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 点"搜索"按钮<br>2. <code>inputMethod.getController().stopInputSession()</code> 被调用</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>键盘收起<br>搜索结果可见（不被键盘遮挡）<br>hilog: 无 <code>stopInputSession failed</code>（或仅 catch 到无害错误）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>✅ 已验证（搜索后键盘收起，结果可见）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView.ets</code>: <code>inputMethod.getController().stopInputSession().catch(...)</code> → <code>doSearch()</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a09">A09 搜索结果流式显示</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>已导入多个书源（≥3）</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索"斗破苍穹"<br>2. 观察 3 秒内 UI 变化</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>斗破苍穹</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>3 秒内显示第一批结果（50并发worker池，<code>SEARCH_CONCURRENCY=50</code>）<br>后续批次追加显示<br>hilog: 每个 batch 完成后 <code>searchResults=[...localResults, ...remoteSorted]</code> 赋值<br>UI: 结果列表递增，非一次性出现</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>✅ 已验证（3s 内第一批结果显示）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>doSearch()</code>（BookshelfActions.ets）: 50并发worker池（数组+游标+计数器，完成即补位）→ <code>Promise.all(workers)</code> → <code>this.searchResults=[...localResults, ...remoteSorted]</code>（@State 赋值触发重渲染）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a10">A10 搜索超时源跳过</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>存在慢速/不可达书源</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索任意关键词<br>2. 观察超时源行为</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>任意关键词</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>单源 10 秒超时: <code>SEARCH_TIMEOUT_MS = 10000</code><br>超时源返回 <code>[]</code>，不阻塞其他源<br>hilog: <code>fetchUrl FAIL: &lt;慢源url&gt;</code> 或 10s 后 <code>searchOne</code> 返回 <code>[]</code><br>可用源的结果正常显示</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集（慢速源 <code>sudugu.org</code> 已下线，HTTP 超时）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>doSearch()</code>（BookshelfActions.ets）: <code>searchOne()</code> 内超时 race — 10s 超时返回 <code>[]</code>（<code>SEARCH_TIMEOUT_MS = 10000</code>）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a11">A11 书源校验进度提示</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书源页有 ≥1 个书源</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 点"校验"按钮<br>2. 观察 UI</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>UI: 显示"正在检验..."或类似进度文字<br>hilog: <code>A09901/BookSourceManager: Check &lt;源名&gt;: &lt;OK/FAIL&gt;</code> 逐个输出<br><code>checkAllSources</code> 并行执行所有源</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>SourceView</code> 校验按钮 → <code>checkAllSources()</code> → 50并发检测池 → 每源 <code>CHECK_TIMEOUT=5s</code>（BookSourceManager.ets:18）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a12">A12 书源校验完成弹窗</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>A11 已触发校验</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 等待校验全部完成</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>All sources checked: &lt;N&gt; available</code><br>UI: AlertDialog 显示"校验完成 N/M 可用"<br><code>getEnabledCount()</code> 返回可用数</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>checkAllSources()</code>: <code>hilog 'All sources checked'</code> → <code>SourceView</code> AlertDialog.show</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a13">A13 搜索英文关键词</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>同 A05</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索"harry potter"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>harry potter</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>不崩溃<br>hilog: <code>execute OK: search, resultLen=&lt;M&gt;</code><br>返回结果或空数组（取决于书源是否收录英文书）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td>同 A05（关键词原样传入 <code>engine.search</code>）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a14">A14 搜索特殊字符</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>同 A05</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索 <code>斗破苍穹&lt;script&gt;alert(1)&lt;/script&gt;</code> 或 <code>斗破""苍穹</code></td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>含特殊字符的关键词</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>不崩溃<br>特殊字符被 <code>JSON.stringify</code> 转义后传入 bridge<br>返回空结果或正常结果（取决于书源）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookSourceEngine.execute()</code>: <code>argsJson = JSON.stringify(args)</code> — 自动转义特殊字符</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a15-url">A15 空 URL 不执行导入</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书源页可见</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. URL 输入框留空<br>2. 点"导入"</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>空字符串</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>不执行 <code>fetchUrl</code><br>不崩溃<br>书源数不变<br>（按钮 disabled 或 <code>importFromUrl</code> 返回 <code>[]</code>）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>SourceView</code> 导入按钮 <code>.enabled(url.length &gt; 0)</code>（如有）或 <code>importFromUrl</code>: <code>code.length &lt; 10</code> 返回 <code>[]</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a16">A16 搜索两级排序（完全匹配优先）</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>已导入 ≥1 个可用书源</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索"斗破苍穹"（完全匹配书名）<br>2. 搜索"斗破"（包含关键词）<br>3. 观察搜索结果顺序</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词1: <code>斗破苍穹</code>（完全匹配）<br>关键词2: <code>斗破</code>（包含）</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>排序优先级：① 书名 trim 后与关键词完全相等的置顶；② 其余按 <code>chapterCount</code> 降序；③ 章节数相同按末章序号降序；④ 再按 <code>sourceCount</code> 降序；⑤ 本地书恒后置且保序<br>作者不参与排序；tags/contains 不享有中间优先级（只用于诊断日志）<br>UT: <code>sort_exact_name_first_then_by_sourceCount</code>、<code>sort_chapterCount_desc_is_primary_after_exact_match</code>、<code>sort_uses_last_chapter_number_when_counts_unknown</code>、<code>sort_contains_not_privileged_over_sourceCount</code></td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>node UT <code>tests/node/searchsort.test.mjs</code> 全过（677 条全量中的排序用例）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfActions.doSearch()</code> → <code>SearchSort.sortResults()</code> 比较器；<code>getMatchType()</code> 仅输出诊断日志</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a17">A17 搜索进度与周期刷新</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>已导入 ≥3 个可用书源</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索"斗破苍穹"<br>2. 观察 UI 上的进度提示与结果增长</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>斗破苍穹</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>搜索期间显示 <code>搜索中... N/M · 已出 K 本</code>（N=已完成源数，M=总源数，K=当前已展示结果数）<br>结果每 5 秒批量刷新一次（<code>SEARCH_REFRESH_MS</code>），不是逐源 setState<br>完成后显示 <code>搜索完成</code>（有失败源时追加 <code>，X源失败</code>；超过 200 条时提示已合并/仅显示前 200）<br>全失败显示 <code>搜索失败：M 个源均未返回结果，本次不缓存</code></td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集（真机/模拟器观察）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfActions.doSearch()</code>：40 并发 worker 池 → <code>setProgress()</code>；<code>flushResults()</code> 由 5s <code>setInterval</code> 驱动</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a18-txt">A18 导入本地 TXT（标准章节）</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书架页可见，有本地 TXT 文件</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 点击"⋮"按钮<br>2. 点击"导入本地"<br>3. 选择包含标准章节格式的 TXT 文件（如"第1章 开篇"）<br>4. 等待导入完成</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>TXT 文件内容：包含"第X章/节/回/卷"格式标题</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>hilog: <code>Imported: &lt;书名&gt;, &lt;N&gt; chapters, file: &lt;path&gt;</code>（N&gt;0）<br>书架新增该书，来源标记"local"<br><code>sourceUrls=['local']</code>，<code>activeSourceUrl='local'</code><br>章节列表正确解析（每章独立）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfView.pickLocalFile()</code> → <code>LocalBookManager.importBook()</code> → <code>parseChapters()</code> 正则匹配 <code>^第[一二三四五六七八九十百千零\d]+[章节回卷]\s*.+</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a19-txt-chapter">A19 TXT 章节解析（序章/楔子/Chapter）</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>A18 已通过</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 导入包含序章/楔子/Chapter 格式的 TXT 文件<br>2. 检查章节列表</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>TXT 文件内容示例：<br><code>\n序章 开始\n...\n楔子\n...\nChapter 1 Begin\n...\n卷一 起源\n...\n</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>序章/楔子/前言/引言/序言 被识别为独立章节（行首匹配，允许标题）<br>"Chapter X" 或 "Chapter N" 被识别为章节（大小写不敏感）<br>"卷X"（卷+数字，如"卷一"/"卷1"）被识别为章节<br>防误匹配："第一封信"不匹配（"封"非章节量词）；"第一卷心菜"不匹配（"第X卷"要求卷后跟空格分隔符，避免"卷心菜"误判）<br>hilog: <code>TxtParser parsed &lt;N&gt; chapters</code>，章节名称包含"序章"/"楔子"/"Chapter 1"等</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>LocalBookManager.parseChapters()</code> → <code>TxtParser.parseChapters()</code>（纯函数提取）<br>组合正则（gim 标志）：<br>• <code>第[一二三四五六七八九十百千零\d]+[章节回]\s*.+</code>（章/节/回，允许无分隔符）<br>• <code>第[一二三四五六七八九十百千零\d]+卷\s+.+</code>（卷，<strong>要求空格分隔符</strong>，防"第一卷心菜"）<br>• <code>(序章\|楔子\|前言\|引言\|序言)\s*.+</code><br>• <code>Chapter\s+\d+</code>（i 标志，大小写不敏感）<br>• <code>卷[一二三四五六七八九十百千零\d]+\s*.+</code>（独立卷标，如"卷一"）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a20-v231">A20 无作者结果仍展示（v2.3.1）</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>某书源返回书名但 author 字段为空</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索"斗破苍穹"<br>2. 观察结果列表</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>斗破苍穹</code>；源 A 返回 <code>{name:'斗破苍穹', author:''}</code>，源 B 返回同名同作者或同名有作者</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>无作者结果不丢弃；列表作者位显示"未知作者"<br>排序不因"作者为空"沉底：仍按完全匹配 → chapterCount → 末章序号 → sourceCount 决定<br>UT: <code>sort_author_does_not_affect_order_sourceCount_decides</code>、<code>sort_matchType_beats_author</code>、<code>sort_author_not_key_but_chapterCount_is</code></td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>node UT <code>tests/node/searchsort.test.mjs</code> 全过；搜索侧保留逻辑见 <code>BookshelfActions.doSearch()</code></td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>BookshelfActions.doSearch()</code> 只校验书名非空，作者 trim 后允许空；<code>SearchResultsList</code> 空作者显示"未知作者"；<code>SearchSort.sortResults()</code> 不比较 author</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a21">A21 搜索去重键（原始书名+作者）</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>已导入 ≥1 个可用书源；同一本书在多个源出现，author 存在空白/大小写差异或脏前缀</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 搜索"斗破苍穹"<br>2. 观察同一本书的聚合与重复条目</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: <code>斗破苍穹</code>；书目样例：<code>('斗破苍穹', '天蚕土豆')</code>、<code>(' 斗破苍穹 ', ' 天蚕土豆 ')</code>、<code>('斗破苍穹全集', '天蚕土豆')</code></td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>去重键 = 书名 trim + <code>\u0001</code> + 作者 trim，整体小写；不剥"全集/完结版"后缀，不做作者变体归一<br>书名/作者仅大小写或首尾空白不同的条目合并，<code>sourceCount</code> 累加；后缀或作者文本不同的条目保留为不同结果（避免错误合并）<br>UT: <code>makeSearchKey_suffix_not_stripped</code>、<code>makeSearchKey_trims_and_lowercases</code>、<code>makeSearchKey_author_variant_not_normalized</code>、<code>makeSearchKey_empty_inputs</code></td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>node UT <code>tests/node/searchsort.test.mjs</code> 全过</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>✅ 已验证（UT覆盖）</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>SearchSort.makeSearchKey()</code>；<code>BookshelfActions.doSearch()</code> 以该键聚合多源结果</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="a22">A22 搜索历史与结果缓存老化</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>已成功搜索过 ≥1 个关键词（有结果或无结果均可，<code>search_cache.json</code> 有记录）</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 清空搜索框回到书架页<br>2. 观察"最近搜索"<br>3. 点有结果的历史词/无结果的历史词<br>4. 点"清除历史"并确认</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>关键词: 任意已搜过的词（含搜不到书的词）</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>UI: 书架页显示"最近搜索"，最多 5 个词，新→旧<br>点历史词复用 1 天内的结果缓存；有结果时显示"使用上次结果 N 本（X 分钟前）"，无结果时显示"上次搜索无结果（X 分钟前）"<br>至少一个源成功返回才写缓存（空结果也缓存）；全部源失败不写缓存、不记历史<br>超过 1 天的词在下次读取时自动删除，再搜走完整搜索流程<br>点"清除历史"并确认后，历史词与 <code>search_cache.json</code> 中对应结果一起清空</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待采集（需真机/模拟器验证）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>SearchResultStore.get()/history()/clear()</code>（<code>SEARCH_CACHE_TTL_MS=24h</code>、<code>MAX_KEYWORDS=5</code>）；<code>BookshelfView.refreshSearchHistory()/searchFromHistory()/clearSearchHistory()</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="_2">验证汇总</h2>
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th>数量</th>
+<th>用例编号</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✅ 已验证</td>
+<td>3</td>
+<td>A16,A20,A21</td>
+</tr>
+<tr>
+<td>⏳ 待验证</td>
+<td>19</td>
+<td>A01,A02,A03,A04,A05,A06,A07,A08,A09,A10,A11,A12,A13,A14,A15,A17,A18,A19,A22</td>
+</tr>
+<tr>
+<td>❌ 失败</td>
+<td>0</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>注：A01/A06 用户反馈已成功，缺 hilog 证据，待模拟器采集补全。A16/A17 为搜索排序与进度用例（A16 由 node UT 锁定，A17 待真机/模拟器观察）；A18/A19 为 TXT 章节解析；A20 锁定“无作者结果不丢弃”，A21 锁定“去重键=原始书名+作者（trim+小写）”，A22 为搜索历史/结果缓存 1 天老化与清除。</p>
+</blockquote>
+  <div class="meta">源文件 <code>docs/usecases/M01-导入搜索.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
+</main>
+</div><script>
+document.addEventListener('input', function(e){
+  if(!e.target.matches('nav.side input')) return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('nav.side a[data-nav]').forEach(function(a){
+    a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+  });
+});
+</script></body></html>

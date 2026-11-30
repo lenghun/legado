@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>架构约束与实现细则（constraints） · 开源听书文档</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
+  --accent:#4c9aff; --code:#0b0f14; --ok:#3fb950; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#ffffff; --panel:#f6f8fa; --fg:#1f2328; --muted:#59636e; --border:#d8dee4;
+         --accent:#0969da; --code:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.75}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+nav.side{position:sticky;top:0;align-self:start;background:var(--panel);
+  border-right:1px solid var(--border);padding:18px 14px}
+nav.side .brand{font-weight:700;font-size:16px;margin:0 0 4px}
+nav.side .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+nav.side input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--fg);font-size:13px;margin-bottom:12px}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase}
+nav.side a{display:block;padding:4px 8px;border-radius:6px;color:var(--fg);font-size:13.5px}
+nav.side a:hover{background:var(--bg);text-decoration:none}
+nav.side a.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+main{padding:34px 46px 80px;max-width:1040px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+h1{font-size:30px;line-height:1.3;margin:0 0 14px;border-bottom:1px solid var(--border);padding-bottom:12px}
+h2{font-size:22px;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:17px;margin:24px 0 10px}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent);
+  background:var(--panel);color:var(--muted);border-radius:0 8px 8px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);font-weight:600}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--panel) 45%,transparent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;
+  overflow:auto;line-height:1.6}
+pre code{border:0;background:transparent;padding:0;font-size:12.8px}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;margin:0 0 22px;font-size:13px}
+.toc .cap{font-size:11px;color:var(--muted);letter-spacing:.08em;margin-bottom:6px}
+.toc ul{margin:0;padding-left:18px}
+.meta{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--border);padding-top:12px}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
+  border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-bottom:26px}
+.hero h1{border:0;margin:0 0 6px;padding:0;font-size:30px}
+.hero p{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:14px 0 26px}
+.card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;color:var(--fg)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card .t{font-weight:600;font-size:14.5px;margin-bottom:4px}
+.card .d{color:var(--muted);font-size:12.5px}
+.diagram{display:block;background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 18px;margin:0 0 26px;color:var(--fg)}
+.diagram .t{font-weight:700;font-size:15px}
+.diagram .d{color:var(--muted);font-size:12.5px;margin-top:4px}
+.count{color:var(--muted);font-size:12px;margin-left:8px;font-weight:400}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto}}
+</style></head>
+<body><div class="layout">
+<nav class="side">
+  <div class="brand">开源听书 · 文档</div>
+  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
+  <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
+<h4>项目总览<span class='count'>3</span></h4>
+<a data-nav href="../../README.html">听书</a>
+<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<h4>架构<span class='count'>7</span></h4>
+<a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
+<a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
+<a data-nav href="../../docs/architecture/constraints.html" class="active">架构约束与实现细则（constraints）</a>
+<a data-nav href="../../docs/architecture/conventions.html">文档规范（conventions）</a>
+<a data-nav href="../../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
+<a data-nav href="../../docs/architecture/line-counts.html">行数表（line-counts）</a>
+<a data-nav href="../../docs/architecture/overview.html">架构总览（overview）</a>
+<h4>决策记录<span class='count'>8</span></h4>
+<a data-nav href="../../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
+<a data-nav href="../../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
+<a data-nav href="../../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
+<a data-nav href="../../docs/adr/ADR-004-bg-no-rebuild.html">ADR-004：退后台不再销毁重建 TTS 引擎</a>
+<a data-nav href="../../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
+<a data-nav href="../../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
+<a data-nav href="../../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../../docs/adr/README.html">ADR（架构决策记录）</a>
+<h4>用户用例<span class='count'>12</span></h4>
+<a data-nav href="../../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
+<a data-nav href="../../docs/usecases/M02-阅读翻页.html">M02 阅读翻页 — 用例文档（B01-B15）</a>
+<a data-nav href="../../docs/usecases/M03-听书播放.html">M03 听书播放 — 用例文档（C01-C20）</a>
+<a data-nav href="../../docs/usecases/M04-断点续读.html">M04 断点续读 — 用例文档（D01-D10）</a>
+<a data-nav href="../../docs/usecases/M05-换源.html">M05 换源 — 用例文档（E01-E10）</a>
+<a data-nav href="../../docs/usecases/M06-书源管理.html">M06 书源管理 — 用例文档（F01-F10）</a>
+<a data-nav href="../../docs/usecases/M07-书架管理.html">M07 书架管理 — 用例文档（G01-G10）</a>
+<a data-nav href="../../docs/usecases/M08-设置缓存.html">M08 设置与缓存 — 用例文档（H01-H08）</a>
+<a data-nav href="../../docs/usecases/M09-异常边界.html">M09 异常与边界 — 用例文档（I01-I15）</a>
+<a data-nav href="../../docs/usecases/M10-睡眠定时.html">M10 睡眠定时 — 用例文档（J01-J05）</a>
+<a data-nav href="../../docs/usecases/M11-规则引擎.html">M11 规则引擎与正文抓取 — 用例文档（R01-…</a>
+<a data-nav href="../../docs/usecases/README.html">用例文档索引（本目录说明）</a>
+<h4>研发流程<span class='count'>3</span></h4>
+<a data-nav href="../../docs/workflow/01-研发流程.html">开发工作流</a>
+<a data-nav href="../../docs/workflow/11-质量门禁.html">质量门禁</a>
+<a data-nav href="../../docs/workflow/12-流程与门禁审查.html">流程与门禁审查（历史记录：2026-11-08 ~…</a>
+<h4>任务与验收<span class='count'>13</span></h4>
+<a data-nav href="../../tasks/2026-11-26-switchsourcemanager-split.html">SwitchSourceManager 拆分与离线…</a>
+<a data-nav href="../../tasks/2026-11-27-pcm-hardening-final.html">PCM 自渲染打磨 · 最终报告（2026-11-…</a>
+<a data-nav href="../../tasks/2026-11-27-pcm-self-playback.html">PCM 自渲染：播放完成由自己判定（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-27-reader-core拆分.html">reader-core 拆分报告（2026-11-…</a>
+<a data-nav href="../../tasks/2026-11-27-模块化多轮打磨.html">模块化多轮打磨报告（2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-模块化重构与构建内存.html">模块化重构与构建内存实测（2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-真机UT分诊.html">真机 UT 首跑与 20 条失败的分诊记录（202…</a>
+<a data-nav href="../../tasks/2026-11-27-真机第3层回归.html">真机第 3 层回归（脚本驱动，2026-11-27）</a>
+<a data-nav href="../../tasks/2026-11-27-端到端验收与运行时证据.html">端到端验收与运行时证据 · 进行中（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-27-自检报告.html">自检报告：反架构幻觉 / 流程证据（2026-11…</a>
+<a data-nav href="../../tasks/2026-11-28-round40-reader-content.html">第 40 轮验收报告：阅读内容编排收拢（2026-…</a>
+<a data-nav href="../../tasks/2026-11-29-release-2.3.21.html">v2.3.21 发布记录（2026-11-29）</a>
+<a data-nav href="../../tasks/2026-11-29-round41-device-acceptance.html">第 41 轮验收报告：WiFi 真机安装与设备旅程…</a>
+</nav>
+<main>
+  <div class="crumb">docs/architecture/constraints.md</div>
+  <div class="toc"><div class="cap">本页目录</div><ul>
+<li><a href="#constraints">架构约束与实现细则（constraints）</a><ul>
+<li><a href="#_1">一、分层与依赖方向</a></li>
+<li><a href="#arkts">二、ArkTS 严格模式约束</a></li>
+<li><a href="#_2">三、单例与初始化顺序</a></li>
+<li><a href="#_3">四、颜色约束</a></li>
+<li><a href="#_4">五、组件数据加载约束</a></li>
+<li><a href="#tts-2026-11-27-playtype0-pcm">七、TTS 回调约束（2026-11-27：当前仅 playType:0 + PCM 自渲染，无系统播放回退）</a><ul>
+<li><a href="#_5">回调模型</a></li>
+<li><a href="#tts">关键规则（改 TTS 必读）</a></li>
+<li><a href="#_6">高亮同步</a></li>
+</ul>
+</li>
+<li><a href="#avsession">八、AVSession 约束</a><ul>
+<li><a href="#_7">通知栏控制映射</a></li>
+<li><a href="#_8">关键规则</a></li>
+</ul>
+</li>
+<li><a href="#_9">九、数据持久化约束</a></li>
+<li><a href="#_10">十、搜索约束</a></li>
+<li><a href="#_11">十一、书源导入约束</a></li>
+<li><a href="#_12">十二、纯函数提取规则（细则表已迁出）</a></li>
+<li><a href="#stylespec">十三、StyleSpec 常量</a><ul>
+<li><a href="#tts_1">六点五、TTS 恢复路径与常量</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul></div>
+  <h1 id="constraints">架构约束与实现细则（constraints）</h1>
+<blockquote>
+<p><strong>读者</strong>：改代码前必读。<strong>不写</strong>：行数上限（<code>line-counts.md</code>）、模块职责（代码图谱（GitNexus））、
+启动顺序（<code>overview.md</code>）、依赖不变量（<code>dependencies.md</code> §3）。
+<strong>最后核验</strong>：2026-11-06</p>
+</blockquote>
+<hr />
+<h2 id="_1">一、分层与依赖方向</h2>
+<pre><code>UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → 基础设施(Storage/HttpHelper/FileLogger)
+</code></pre>
+<ul>
+<li>禁止反向依赖：Manager 不 import page；Storage 不 import Manager；纯函数不 import Manager</li>
+<li>UI 不得直连引擎实现（<code>BookSourceEngine</code>/<code>HttpHelper</code>/<code>ContentCache</code>/<code>SourceParser</code>）→ INV-01，depcruise 机器拦</li>
+<li>规则引擎调用只经 <code>BookSourceEngine</code>（门面）→ <code>ArkBookSourceEngine</code></li>
+</ul>
+<hr />
+<h2 id="arkts">二、ArkTS 严格模式约束</h2>
+<table>
+<thead>
+<tr>
+<th>约束</th>
+<th>说明</th>
+<th>正确写法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>禁止 <code>any</code></td>
+<td>用具体 interface 或 <code>Record&lt;string, Object&gt;</code></td>
+<td><code>Record&lt;string, Object&gt;</code></td>
+</tr>
+<tr>
+<td>禁止 <code>unknown</code></td>
+<td>同上</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>禁止 <code>delete</code></td>
+<td>用 filter/reassign</td>
+<td><code>arr = arr.filter(x =&gt; x !== val)</code></td>
+</tr>
+<tr>
+<td>禁止 <code>Set</code></td>
+<td>用数组 + includes/push（项目约定，优先可序列化数组）</td>
+<td><code>arr.includes(x)</code></td>
+</tr>
+<tr>
+<td><code>Map</code> 允许</td>
+<td>ArkTS 支持 Map，已用于 BookSourceEngine/LocalBookManager/BookshelfView</td>
+<td><code>Map&lt;K, V&gt;</code></td>
+</tr>
+<tr>
+<td>对象字面量必须有 interface</td>
+<td><code>{ name: 'x' }</code> 需 <code>interface { name: string }</code></td>
+<td>先定义 interface</td>
+</tr>
+<tr>
+<td>禁止解构声明</td>
+<td><code>const { a, b } = obj</code></td>
+<td><code>const r = obj; const a = r.a</code></td>
+</tr>
+<tr>
+<td>禁止 <code>as any</code>/<code>@ts-ignore</code></td>
+<td>永远不允许</td>
+<td>用正确类型</td>
+</tr>
+<tr>
+<td>空 catch 禁止</td>
+<td><code>catch {}</code></td>
+<td><code>catch (e) { hilog.error(...) }</code></td>
+</tr>
+<tr>
+<td>数组字面量需类型推断</td>
+<td><code>[{}]</code> 需 <code>[{} as Record&lt;string, Object&gt;]</code></td>
+<td>用 <code>as Type[]</code> 或显式 interface</td>
+</tr>
+<tr>
+<td>禁止 interface 类型对象字面量</td>
+<td><code>const cb: IFoo = { fn: () =&gt; {} }</code> 报 <code>arkts-no-untyped-obj-literals</code></td>
+<td>回调直接作为函数参数传递，或返回值用 interface 标注</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="_2">三、单例与初始化顺序</h2>
+<ul>
+<li>10 个 <code>getInstance()</code> 单例清单与单例原因 → 代码图谱（GitNexus） §2</li>
+<li>「5 步同步 + 3 步异步」启动时序与每步理由 → <code>docs/architecture/overview.md</code> §4</li>
+</ul>
+<p><strong>唯一必须记住的一条</strong>：<code>Storage.init()</code> 必须最先完成，其他 Manager 全部依赖它。</p>
+<hr />
+<h2 id="_3">四、颜色约束</h2>
+<pre><code>背景        #000000  (纯黑 OLED)
+卡片/列表项  #121212
+按钮        #1E1E1E
+底栏        #0A0A0A
+边框/分隔线  #1A1A1A
+文字主色    #e0e0e0
+文字次色    #888888
+文字弱色    #666666
+强调蓝      #64b5f6
+删除红      #ef5350
+</code></pre>
+<p><strong>禁止引入新颜色。</strong> 如需新色值，先在此登记。</p>
+<hr />
+<h2 id="_4">五、组件数据加载约束</h2>
+<table>
+<thead>
+<tr>
+<th>约束</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>子组件在自身 <code>aboutToAppear</code> 中加载数据</td>
+<td>不能依赖父组件 <code>@Prop @Watch</code> 作为首次加载时机</td>
+</tr>
+<tr>
+<td><code>@Prop @Watch refreshTrigger</code> 仅用于后续刷新</td>
+<td>如书源检测完成、Tab 切换后</td>
+</tr>
+<tr>
+<td>父组件 <code>aboutToAppear</code> 中的 <code>await</code> 不阻塞子组件首屏</td>
+<td>子组件在 await 期间就创建了</td>
+</tr>
+</tbody>
+</table>
+<p><strong>违反症状</strong>：App 启动后书架/书源/设置页空白，等数秒后数据才出现。</p>
+<hr />
+<h2 id="tts-2026-11-27-playtype0-pcm">七、TTS 回调约束（2026-11-27：当前仅 <code>playType:0</code> + PCM 自渲染，无系统播放回退）</h2>
+<blockquote>
+<p>当前架构：<code>buildSpeakParams</code> 固定 <code>playType:0</code>（只合成返回 PCM），<code>onData</code> 交给 <code>PcmAudioRenderer</code> 播放。
+<code>onComplete(type=0)</code> 只表示「文本已全部合成给完」；<code>onComplete(type=1)</code> 只表示系统侧播报结束，<strong>永不据此推进</strong>。
+一段是否播完由 <code>PcmPlaybackBuffer.checkFinished()</code> 判定：合成完成 + PCM 队列耗尽。
+历史系统播放路径（<code>playType:1</code>）已删除，不再保留为回退。</p>
+</blockquote>
+<h3 id="_5">回调模型</h3>
+<table>
+<thead>
+<tr>
+<th>回调</th>
+<th>触发时机</th>
+<th>次数</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>onStart</code></td>
+<td>该段开始朗读</td>
+<td>1 次/chunk</td>
+<td>更新高亮（<code>lastStartTime</code> + <code>notifyState</code>），<strong>唯一允许更新高亮的时机</strong></td>
+</tr>
+<tr>
+<td><code>onComplete</code>（type=1）</td>
+<td>该段朗读完成</td>
+<td>1 次</td>
+<td>状态机 <code>dispatchCallback</code> → 推进下一段（<code>TTSStateMachineFlow</code>）</td>
+</tr>
+<tr>
+<td><code>onStop</code></td>
+<td><code>engine.stop()</code> 之后</td>
+<td>1 次</td>
+<td>停稳信号：清余波 + 执行 <code>pendingAction</code></td>
+</tr>
+<tr>
+<td><code>onError</code></td>
+<td>合成/播放出错</td>
+<td>≤1 次</td>
+<td>跳过当前段落；重试上限 <code>MAX_ERROR_RETRY = 2</code>（<code>TTSManager.onError()</code>）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tts">关键规则（改 TTS 必读）</h3>
+<ol>
+<li><strong>三态状态机</strong>：<code>IDLE</code> / <code>SPEAKING</code> / <code>STOPPING</code>；所有「停 +（可选）读」统一入口 <code>TTSManager.requestStopThen(action, name)</code>。</li>
+<li><strong>停稳协议</strong>：<code>engine.stop()</code> 后进入 <code>STOPPING</code>，余波回调一律忽略；<code>onStop</code> 到达或 <code>STOP_SETTLE_MS = 300</code> 超时 → 停稳 → 执行 <code>pendingAction</code>（<code>TTSManager.requestStopThen()</code> → <code>settleFromStopping()</code>）。</li>
+<li><strong><code>pause()</code> 用 <code>engine.stop()</code> 而非 <code>engine.pause()</code></strong>——清缓冲、立即静音，且统走停稳协议（<code>TTSManager.pause()</code> → <code>requestStopThen(null, 'pause')</code>）。</li>
+<li><strong><code>queueMode: 0</code>（FLUSH）</strong>——每次 speak 替换当前；<code>queueMode:1</code> 预热排队已验证不可用（<code>onComplete</code> 41ms 即回调、实际未播放）。</li>
+<li><strong>哑死看门狗</strong>：<code>doSpeak</code> 后 <code>START_WATCHDOG_MS = 4000</code> 无 <code>onStart</code> → <code>recreateEngine()</code> 重建并重读当前段；每段只重建 1 次，仍哑则放弃自动恢复（<code>TTSWatchdog.startWatchdog()</code>、<code>TTSManager.recreateEngine()</code>）。</li>
+<li><strong>推进看门狗</strong>：每 <code>PROGRESS_CHECK_MS = 5000</code> 巡检，预算下限 <code>PROGRESS_MIN_BUDGET_MS = 60000</code>，防长段被误判（<code>TTSWatchdog.checkProgress()</code>、<code>TTSProgressFlow.PROGRESS_MIN_BUDGET_MS</code>）。</li>
+<li><strong>分块</strong>：<code>MAX_CHUNK_LENGTH = 8000</code> 字符（<code>TTSManager.MAX_CHUNK_LENGTH</code>）；<code>splitText</code> 保持「每段一个 chunk」，否则高亮会按 chunk 粒度乱跳。</li>
+<li><strong>退后台默认不重建</strong>：系统 TTS 继续播，只置 <code>bgSuspended</code>（ADR-004）；仅 <code>BG_PROACTIVE_REBUILD=true</code> 时才走「销毁重建 + 重读当前段」。回前台只在「该播没播」时补一次续读（<code>TTSManager.onAppBackground()</code>、<code>TTSManager.onAppForeground()</code>）。</li>
+</ol>
+<h3 id="_6">高亮同步</h3>
+<ul>
+<li>高亮<strong>只在 <code>onStart</code> 回调中更新</strong>（音频实际开始时）。</li>
+<li><strong>不能在 <code>doSpeak()</code> 中调 <code>notifyState()</code></strong>。</li>
+<li>决策已抽纯函数：<code>ReadingFlow.shouldAdvanceOnComplete()</code>、<code>ReadingFlow.getNextReadingTarget()</code>。</li>
+</ul>
+<hr />
+<h2 id="avsession">八、AVSession 约束</h2>
+<h3 id="_7">通知栏控制映射</h3>
+<table>
+<thead>
+<tr>
+<th>通知栏按钮</th>
+<th>AVSession 事件</th>
+<th>App 行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>▶️ 播放</td>
+<td><code>play</code></td>
+<td><code>tts.resume()</code> + <code>setPlaying(true)</code></td>
+</tr>
+<tr>
+<td>⏸️ 暂停</td>
+<td><code>pause</code></td>
+<td><code>tts.pause()</code> + <code>setPlaying(false)</code></td>
+</tr>
+<tr>
+<td>⏭️ 下一首</td>
+<td><code>playNext</code></td>
+<td>下一<strong>章节</strong>（不是下一段落）</td>
+</tr>
+<tr>
+<td>⏮️ 上一首</td>
+<td><code>playPrevious</code></td>
+<td>上一<strong>章节</strong></td>
+</tr>
+<tr>
+<td>⏹️ 停止</td>
+<td><code>stop</code></td>
+<td>切换暂停/继续 + <code>setPlaying(同步)</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="_8">关键规则</h3>
+<ol>
+<li><code>setAVPlaybackState</code> 必须含 <code>position{elapsedTime,updateTime}</code> + <code>speed</code> + <code>bufferedTime</code> + <code>loopMode</code>。</li>
+<li><code>setAVMetadata</code> 必须含 <code>duration</code>（TTS 用 -1 = 未知时长）。</li>
+<li>metadata + playbackState 必须在 <code>activate()</code> <strong>之前</strong>设置。</li>
+<li>暂停时<strong>不调</strong> <code>stopBackground()</code>——通知栏要常驻。</li>
+<li>章节切换后必须 <code>updateAVSession()</code> 更新通知栏章节名。</li>
+<li><code>stop</code> 回调必须同步 <code>setPlaying()</code> 状态。</li>
+<li><strong>保活四件套</strong>：AVSession + 长时任务 + 心跳 + <code>focusRenderer</code> 以 <code>setVolume(0.001)</code> 真实播放非零样本（<code>AVSessionManager.holdFocus()</code>）。写全零数据会被音频服务判「无有效播放」。</li>
+<li>决策已抽纯函数：<code>AVSessionFlow.shouldStopBackground()/shouldRollbackToPause()/stopButtonAction()/shouldUpdateMetadata()</code>。</li>
+</ol>
+<hr />
+<h2 id="_9">九、数据持久化约束</h2>
+<table>
+<thead>
+<tr>
+<th>数据</th>
+<th>存储方式</th>
+<th>Key/路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>书源</td>
+<td>文件（<code>Storage.putFile</code>）</td>
+<td><code>sources.json</code></td>
+</tr>
+<tr>
+<td>书架</td>
+<td>文件</td>
+<td><code>bookshelf.json</code></td>
+</tr>
+<tr>
+<td>缓存章节</td>
+<td>文件</td>
+<td><code>cache_chapters.json</code></td>
+</tr>
+<tr>
+<td>缓存目录</td>
+<td>文件</td>
+<td><code>cache_tocs.json</code></td>
+</tr>
+<tr>
+<td>TTS 速度</td>
+<td>preferences</td>
+<td><code>tts_speed</code></td>
+</tr>
+<tr>
+<td>本地书</td>
+<td>文件（fileIo）</td>
+<td><code>${filesDir}/local_${bookKey}/index.json + chapter_{idx}.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>preferences 限制</strong>：单条 value 不宜超 100KB，大对象用 <code>putFile/getFile</code>。
+<strong><code>openSync</code> 后必须 <code>try/finally closeSync</code></strong>（防 fd 泄漏）。</p>
+<hr />
+<h2 id="_10">十、搜索约束</h2>
+<ul>
+<li>搜索用 40 并发 worker 池（不是全量 <code>Promise.all</code>），源码见 <code>BookshelfActions.ets</code> 的 <code>SEARCH_CONCURRENCY</code>。</li>
+<li>每 5 秒批量刷新一次结果（<code>SEARCH_REFRESH_MS</code>），避免逐条 setState 卡 UI。</li>
+<li>每批完成后 <code>this.searchResults = [...]</code> <strong>重新赋值</strong>触发 ArkUI 重渲染。</li>
+<li>单源 HTTP connect/read 超时各 15s（<code>HttpHelper.ets</code>）。</li>
+<li>点击搜索后应收键盘（<code>@State</code> 在 async 闭包中不触发重渲染，故用批量重新赋值而非流式追加）。</li>
+</ul>
+<hr />
+<h2 id="_11">十一、书源导入约束</h2>
+<ul>
+<li>合集 URL 返回 <code>{"sources":[{name,url,downloadUrl}]}</code> 格式；每个 item 的 <code>downloadUrl</code> 指向真正的 JS 书源代码。</li>
+<li><code>importFromUrl</code> 检测 <code>downloadUrl</code> → <code>fetchUrl</code> 下载 → <code>parseSourceCode</code> 解析。</li>
+<li><code>parseSourceCode</code> 支持 3 种格式：<code>bookSourceName</code>/<code>bookSourceUrl</code>（Legado）、<code>name</code>/<code>url</code>（合集元数据）、<code>@name</code>/<code>@url</code>（Tauri JS）。</li>
+<li><code>checkSource</code> guard：JSON 元数据（无 <code>@name</code>/<code>function</code>）不得当代码执行。</li>
+<li>导入进度通过 <code>onImportProgress</code> 回调通知 UI。</li>
+</ul>
+<hr />
+<h2 id="_12">十二、纯函数提取规则（细则表已迁出）</h2>
+<p><strong>规则</strong>：private 逻辑要测 → 提取为纯函数 → 测试调纯函数 → Manager 调纯函数（ADR-2）。
+已提取的 23 个纯函数（<code>paginate</code>/<code>shouldAdvanceOnComplete</code>/<code>splitTextIntoChunks</code>/<code>classifyBridgeUrl</code>…）及其来源与落点：
+→ 代码图谱（GitNexus） §3（按职责分组的完整清单）。</p>
+<hr />
+<h2 id="stylespec">十三、StyleSpec 常量</h2>
+<ul>
+<li>唯一色彩/尺寸常量入口：<code>common/StyleSpec.ets</code>（63 个在用常量）</li>
+<li>禁止在组件里写字面颜色/尺寸；需要新值时先加进 StyleSpec 再引用</li>
+<li>死常量判定：除 StyleSpec 自身外全工程零引用 → 删除</li>
+</ul>
+<h3 id="tts_1">六点五、TTS 恢复路径与常量</h3>
+<table>
+<thead>
+<tr>
+<th>触发</th>
+<th>处理</th>
+<th>代码</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>退后台（默认）</td>
+<td><strong>不重建</strong>，系统 TTS 继续播；只置 <code>bgSuspended</code>（ADR-004）</td>
+<td><code>onAppBackground</code></td>
+</tr>
+<tr>
+<td>回前台</td>
+<td>仅当“该播没播”时补一次续读；SPEAKING 不打扰</td>
+<td><code>onAppForeground</code></td>
+</tr>
+<tr>
+<td>引擎哑死（doSpeak 后 4s 无 onStart）</td>
+<td>重建引擎 → 重读当前段，每段最多 1 次</td>
+<td><code>startWatchdog</code></td>
+</tr>
+<tr>
+<td>进度停滞（5s 巡检无推进）</td>
+<td>分级：先重读，再重建，最后放弃并上报</td>
+<td><code>TTSWatchdog.checkProgress</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>常量</th>
+<th>值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MAX_CHUNK_LENGTH</code></td>
+<td>8000</td>
+<td>单 chunk 字符上限</td>
+</tr>
+<tr>
+<td><code>STOP_SETTLE_MS</code></td>
+<td>300</td>
+<td>停稳窗口</td>
+</tr>
+<tr>
+<td><code>REBUILD_SETTLE_MS</code></td>
+<td>200</td>
+<td>重建后等待余波</td>
+</tr>
+<tr>
+<td><code>START_WATCHDOG_MS</code></td>
+<td>4000</td>
+<td>哑死判定</td>
+</tr>
+<tr>
+<td><code>PROGRESS_CHECK_MS</code></td>
+<td>5000</td>
+<td>推进巡检周期</td>
+</tr>
+<tr>
+<td><code>PROGRESS_MIN_BUDGET_MS</code></td>
+<td>60000</td>
+<td>推进预算下限</td>
+</tr>
+<tr>
+<td><code>MAX_ERROR_RETRY</code></td>
+<td>2</td>
+<td>单段合成失败重试上限</td>
+</tr>
+</tbody>
+</table>
+<p>监听器实现已外提到 <code>TTSListenerFactory.ets</code>（reqId 闸门 + 回调分派），<code>TTSManager</code> 只保留状态机/重建编排，看门狗外提到 <code>TTSWatchdog</code>。</p>
+  <div class="meta">源文件 <code>docs/architecture/constraints.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
+</main>
+</div><script>
+document.addEventListener('input', function(e){
+  if(!e.target.matches('nav.side input')) return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('nav.side a[data-nav]').forEach(function(a){
+    a.style.display = (!q || a.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+  });
+});
+</script></body></html>
