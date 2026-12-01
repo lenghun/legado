@@ -50,3 +50,44 @@ describe('TTSChunkerMergeTest', () => {
     expect(getParagraphIdx(r.chunkParaMap, 0)).assertEqual(0);
   });
 });
+
+describe('TTSChunkerPropertyTest', () => {
+  // 固定种子的 LCG：用例可复现，不依赖 Math.random
+  function makeParas(seed, count) {
+    let s = seed;
+    const paras = [];
+    for (let i = 0; i < count; i++) {
+      s = (s * 1103515245 + 12345) % 2147483648;
+      const len = 5 + (s % 116); // 5..120
+      paras.push('段' + i + ':' + 'x'.repeat(len));
+    }
+    return paras;
+  }
+
+  it('chunker_property_coversAllTextAndRespectsMax', 0, () => {
+    for (const seed of [1, 7, 42]) {
+      const paras = makeParas(seed, 24);
+      const text = paras.join('\n');
+      const r = splitTextIntoChunks(text, 8000, 60);
+      // 覆盖：拼回去等于原文（换行归一）
+      expect(r.chunks.join('\n')).assertEqual(text);
+      for (const c of r.chunks) { expect(c.length <= 8000).assertTrue(); }
+      // 非末段都攒够 60 字
+      for (let i = 0; i < r.chunks.length - 1; i++) { expect(r.chunks[i].length >= 60).assertTrue(); }
+      // 区间连续覆盖全部段落
+      expect(r.chunkParaMap[0][0]).assertEqual(0);
+      for (let i = 1; i < r.chunkParaMap.length; i++) {
+        expect(r.chunkParaMap[i][0]).assertEqual(r.chunkParaMap[i - 1][1] + 1);
+      }
+      expect(r.chunkParaMap[r.chunkParaMap.length - 1][1]).assertEqual(paras.length - 1);
+    }
+  });
+
+  it('chunker_property_smallMaxNeverExceeds', 0, () => {
+    const paras = makeParas(9, 12);
+    const r = splitTextIntoChunks(paras.join('\n'), 50, 0);
+    for (const c of r.chunks) { expect(c.length <= 50).assertTrue(); }
+    // 硬切会在段内插入边界，比较时只认字符内容
+    expect(r.chunks.join('').replace(/\n/g, '')).assertEqual(paras.join('').replace(/\n/g, ''));
+  });
+});

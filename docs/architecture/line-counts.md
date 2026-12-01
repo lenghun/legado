@@ -41,12 +41,12 @@
 | `pages/components/ReaderTopBar.ets` | 阅读页顶栏 | 300 | 62 ✅ |
 | `pages/components/ReaderStateView.ets` | 阅读页状态视图（空态/错误/加载） | 300 | 64 ✅ |
 | `pages/components/ProgressBar.ets` | 顶部 2px 进度细条（脉动动画） | 300 | 22 ✅ |
-| `modules/playback-tts/src/main/ets/TTSManager.ets` | TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出 | 600 | 597 ✅ |
+| `modules/playback-tts/src/main/ets/TTSManager.ets` | TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出 | 600 | 594 ✅ |
 | `modules/playback-tts/src/main/ets/TtsRecovery.ets` | 引擎重建/前后台/看门狗恢复编排 | 450 | 163 ✅ |
 | `modules/playback-tts/src/main/ets/TtsPcmController.ets` | PCM 播放器生命周期：整段复用一条流 + 有限重试 | 450 | 96 ✅ |
 | `modules/playback-tts/src/main/ets/TtsListenerBinder.ets` | 回调装配/进度行/合成错误处理 | 450 | 80 ✅ |
-| `modules/playback-tts/src/main/ets/PcmAudioRenderer.ets` | PCM 自渲染（onData→AudioRenderer，段边界不重建，5ms 淡入淡出） | 450 | 245 ✅ |
-| `modules/playback-core/src/main/ets/TtsPcmPlaybackFlow.ets` | PCM 队列与完成判定（纯函数，含跨段 beginChunk） | 250 | 95 ✅ |
+| `modules/playback-tts/src/main/ets/PcmAudioRenderer.ets` | PCM 自渲染（onData→AudioRenderer，段边界不重建，5ms 淡入淡出，underrun 计数） | 450 | 252 ✅ |
+| `modules/playback-core/src/main/ets/TtsPcmPlaybackFlow.ets` | PCM 队列与完成判定（纯函数，含跨段 beginChunk、奇数字节 carry） | 250 | 112 ✅ |
 | `common/SwitchSourceManager.ets` | 换源：构建选项 / 全量刷新 / 探测 / 生效 | 600 | 566 ✅ |
 | `modules/source-core/src/main/ets/SwitchSourceFlow.ets` | 换源：选项构建 / 任务记录变换 / 回放计划 / 面板排序与章节定位（纯函数） | 250 | 243 ✅ |
 | `modules/source-core/src/main/ets/SwitchRefreshFlow.ets` | 换源：刷新流水线（分桶调度 / 探测判定 / miss 与进度收束，端口注入） | 250 | 158 ✅ |
@@ -70,11 +70,12 @@
 | `common/LogExporter.ets` | 日志导出（纯函数拼接） | 450 | 92 ✅ |
 | `modules/playback-core/src/main/ets/TTSStateMachineFlow.ets` | 三态机决策纯函数（dispatchCallback / shouldEnterStopping） | 250 | 181 ✅ |
 | `modules/source-core/src/main/ets/TxtStreamFlow.ets` | 流式解码累加器 + 行游标（纯函数） | 250 | 122 ✅ |
-| `modules/shared-infra/src/main/ets/MaintenanceFlow.ets` | 存储卫生判定（prefs 死键 / 书架源裁剪 / 日志轮转） | 250 | 89 ✅ |
+| `modules/shared-infra/src/main/ets/MaintenanceFlow.ets` | 存储卫生判定（prefs 死键 / 书架源裁剪 / 日志轮转） | 250 | 75 ✅ |
 | `common/CacheTrimFlow.ets` | 缓存上限裁剪判定（保留最近写入） | 250 | 55 ✅ |
 | `modules/shared-infra/src/main/ets/MemWatermark.ets` | 内存水位判定（纯函数） | 450 | 82 ✅ |
 | `modules/reader-core/src/main/ets/Pagination.ets` | 分页算法（段落跨页拆分 + 缩进 + paraStart + 可选宽度测量） | 450 | 82 ✅ |
-| `modules/playback-core/src/main/ets/TTSChunker.ets` | 分块（长章节短段合并）+ speak 参数构建（playType 注入）+ PCM 时长估算 | 450 | 103 ✅ |
+| `modules/playback-core/src/main/ets/AudioTunables.ets` | 音频/分块阈值唯一出口（分块、看门狗、淡入淡出、保活音量、单流开关） | 120 | 39 ✅ |
+| `modules/playback-core/src/main/ets/TTSChunker.ets` | 分块（长章节短段合并）+ speak 参数构建（playType 注入）+ PCM 时长估算 | 450 | 100 ✅ |
 | `modules/source-core/src/main/ets/SearchSort.ets` | 搜索四级排序 + 去重 key + 归一化 | 450 | 119 ✅ |
 | `common/SearchResultStore.ets` | 搜索历史与结果缓存（1 天 TTL / ≤5 词） | 450 | 263 ✅ |
 | `modules/source-core/src/main/ets/SourceParser.ets` | 书源代码解析（纯函数） | 450 | 64 ✅ |
@@ -126,14 +127,14 @@
 | `modules/playback-tts/src/main/ets/TTSEngineFactory.ets` | 系统 TTS 引擎创建参数与错误日志 | 450 | 25 ✅ |
 | `modules/playback-core/src/main/ets/TTSPreloadBuffer.ets` | 下一页预加载缓冲与 token 校验 | 450 | 40 ✅ |
 | `modules/shared-infra/Index.ets` | HAR 对外出口（只 re-export） | 450 | 7 ✅ |
-| `modules/playback-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 10 ✅ |
+| `modules/playback-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 11 ✅ |
 | `modules/source-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 22 ✅ |
 | `modules/playback-tts/Index.ets` | HAR 对外出口（只 re-export） | 450 | 6 ✅ |
 | `modules/reader-core/src/main/ets/ReaderLayoutFlow.ets` | 纯函数/阅读域逻辑 | 250 | 81 ✅ |
 | `modules/reader-core/Index.ets` | HAR 对外出口（只 re-export） | 450 | 8 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：106 个 `.ets` / 14967 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
+**合计**：107 个 `.ets` / 15011 行（`find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l`）。
 
 ---
 

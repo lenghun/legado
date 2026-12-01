@@ -4,7 +4,8 @@
 # Usage: .\run-all-tests.ps1 [-DeviceId 127.0.0.1:5555]
 
 param(
-  [string]$DeviceId = "127.0.0.1:5555"
+  [string]$DeviceId = "127.0.0.1:5555",
+  [switch]$SkipBuild
 )
 
 # Use Continue so stderr from native commands doesn't halt the script
@@ -54,7 +55,8 @@ if (-not (Test-Path $LOG_DIR)) { New-Item -ItemType Directory -Path $LOG_DIR -Fo
 Write-Host "  LOG_DIR = $LOG_DIR"
 Write-Host ""
 
-# ============================================================================
+# === Step 1: Build main module (assembleHap) ===
+if (-not $SkipBuild) {
 # === Step 1: Build main module (assembleHap) ===
 # ============================================================================
 Write-Host "[Step 1] Build main module (assembleHap)..." -ForegroundColor Yellow
@@ -120,6 +122,7 @@ Write-Host "  [OK] Test module built successfully (${testHapSize}KB)" -Foregroun
 Write-Host ""
 
 # ============================================================================
+}
 # === Step 3: Check device ===
 # ============================================================================
 Write-Host "[Step 3] Check device connection..." -ForegroundColor Yellow

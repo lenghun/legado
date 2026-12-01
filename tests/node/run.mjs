@@ -17,6 +17,7 @@
  */
 
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import url from 'node:url';
 import ts from 'typescript';
@@ -217,7 +218,7 @@ function loadEtsModule(absEtsPath) {
     return realRequire(spec);
   };
 
-  const wrapper = new Function('module', 'exports', 'require', js);
+  const wrapper = vm.compileFunction(js, ['module', 'exports', 'require'], { filename: key });
   wrapper(moduleObj, moduleObj.exports, localRequire);
   return moduleObj.exports;
 }

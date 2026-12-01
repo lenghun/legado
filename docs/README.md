@@ -1,7 +1,7 @@
 # 开源听书 · 文档（L0）
 
 > **读者**：先读这里。人读层 8 篇；「代码怎么实现/谁调用谁」查代码图谱（GitNexus），不写进文档。
-> **最后核验**：2026-11-25 ｜ 代码图谱（GitNexus，索引随提交刷新）｜ 文档 32 篇
+> **最后核验**：2026-11-25 ｜ 代码图谱（GitNexus，索引随提交刷新）｜ 文档 33 篇
 > **可视化版本**：`docs-html/index.html`（由 `python scripts/docs-html.py` 生成，含全部文档与交互式架构图）
 
 ## 1. 这是什么（30 秒）
@@ -20,7 +20,7 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | 查外部依赖（TTS/AVSession/内存/编码）的坑 | [`architecture/blackbox-capabilities.md`](architecture/blackbox-capabilities.md) |
 | 查“为什么这么设计” | [`adr/`](adr/README.md) |
 | 查验收口径 | `usecases/` + 测试代码 |
-| 跑门禁/提交流程 | [`workflow/11-质量门禁.md`](workflow/11-质量门禁.md) ｜ [`workflow/12-流程与门禁审查.md`](workflow/12-流程与门禁审查.md) |
+| 跑门禁/提交流程 | [`workflow/11-质量门禁.md`](workflow/11-质量门禁.md) ｜ [`workflow/12-流程与门禁审查.md`](workflow/12-流程与门禁审查.md) ｜ [`workflow/13-验证手册.md`](workflow/13-验证手册.md) |
 
 ## 3. 文档清单（31 篇正文 + 本索引 = 32 篇）
 
@@ -57,3 +57,4 @@ HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 
 | `docs/workflow/01-研发流程.md` | 流程 | 开发工作流 |
 | `docs/workflow/11-质量门禁.md` | 流程 | 质量门禁 |
 | `docs/workflow/12-流程与门禁审查.md` | 流程 | 门禁审查记录（历史快照+逐轮修订；当前口径以 `workflow/11` 为准） |
+| `docs/workflow/13-验证手册.md` | 流程 | 唯一验证命令入口：本地/提交前/编译/设备 UT/验收/音频排查 |

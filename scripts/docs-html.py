@@ -228,7 +228,7 @@ def build_nav(docs: list[Doc], current: str | None, prefix: str = "") -> str:
     return "\n".join(out)
 
 
-def build_index(docs: list[Doc], version: str, generated: str) -> str:
+def build_index(docs: list[Doc], version: str) -> str:
     groups: dict[str, list[Doc]] = {}
     for d in docs:
         groups.setdefault(d.group, []).append(d)
@@ -261,7 +261,7 @@ def build_index(docs: list[Doc], version: str, generated: str) -> str:
     <div class="d">entry → 编排层 → 5 个 HAR → 系统能力；archify 生成，可交互、可切深浅色、可导出 SVG。</div>
   </a>
   {''.join(sections)}
-  <div class="meta">生成于 {html.escape(generated)} · 源文件为仓库内 Markdown · 重新生成：<code>python scripts/docs-html.py</code></div>
+  <div class="meta">源文件为仓库内 Markdown · 重新生成：<code>python scripts/docs-html.py</code>（生成结果随提交，CI 校验一致性）</div>
 </main>
 </div><script>{SEARCH_JS}</script></body></html>"""
 
@@ -289,7 +289,7 @@ def main() -> int:
     out.mkdir(parents=True)
 
     md = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists", "attr_list"])
-    generated = datetime.now().strftime("%Y-%m-%d %H:%M")
+
 
     for d in docs:
         md.reset()
@@ -306,7 +306,7 @@ def main() -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(page, encoding="utf-8")
 
-    (out / "index.html").write_text(build_index(docs, version, generated), encoding="utf-8")
+    (out / "index.html").write_text(build_index(docs, version), encoding="utf-8")
 
     if DIAGRAM_SRC.exists():
         dst = out / "docs" / "architecture" / "architecture.html"

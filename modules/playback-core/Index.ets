@@ -2,7 +2,8 @@
 export { shouldStopBackground, shouldRollbackToPause, stopButtonAction, shouldUpdateMetadata, shouldIgnoreStopEvent, shouldReuseFocusRenderer } from './src/main/ets/AVSessionFlow';
 export { shouldExecuteFlip, FLIP_LOCK_DURATION_MS, getFlipTarget } from './src/main/ets/FlipDebounce';
 export { getFlipTtsAction, getTogglePlayAction } from './src/main/ets/FlipTtsAction';
-export { splitTextIntoChunks, hardSplit, getParagraphIdx, estimatePcmDurationMs, buildSpeakParams, MIN_CHUNK_CHARS } from './src/main/ets/TTSChunker';
+export { MAX_CHUNK_LENGTH, MIN_CHUNK_CHARS, MIN_MERGE_TEXT_CHARS, START_WATCHDOG_MS, STOP_SETTLE_MS, PCM_FADE_MS, PCM_STOP_FADE_TIMEOUT_MS, KEEPALIVE_VOLUME, PCM_REUSE_STREAM } from './src/main/ets/AudioTunables';
+export { splitTextIntoChunks, hardSplit, getParagraphIdx, estimatePcmDurationMs, buildSpeakParams } from './src/main/ets/TTSChunker';
 export { PcmPlaybackBuffer, pcmBytesPerMs, playedMs } from './src/main/ets/TtsPcmPlaybackFlow';
 export { PreloadTake, TTSPreloadBuffer } from './src/main/ets/TTSPreloadBuffer';
 export { progressBudgetMs, ProgressReport, describeProgress } from './src/main/ets/TTSProgressFlow';

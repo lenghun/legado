@@ -5,6 +5,7 @@
   },
   "scripts": {
     "test:node": "node tests/node/run.mjs",
+    "coverage": "node scripts/coverage.mjs",
     "test:coverage": "node tests/node/run.mjs --module-coverage"
   }
 }

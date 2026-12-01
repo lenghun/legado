@@ -16,7 +16,7 @@ import { formatMemDetailLine, formatMemVMLine, buildMemLimitReport, formatCpuLin
   NativeMemSnapshot, VMMemSnapshot, MemLimitSnapshot } from '@audiobook/shared-infra';
 import { shouldReleaseBackgroundTask } from '@audiobook/shared-infra';
 
-import { shouldReuseFocusRenderer } from '@audiobook/playback-core';
+import { shouldReuseFocusRenderer, KEEPALIVE_VOLUME } from '@audiobook/playback-core';
 
 /** 把已有的 AudioInterruptHandler 注入 PCM 自渲染，避免在 renderer 里反向 import 造成依赖环 */
 class AVPcmInterruptPort implements PcmInterruptPort {
@@ -203,7 +203,7 @@ export class AVSessionManager {
         }
         // 音量单独 try：silent-mix 抛异常时也必须把音量压到 0.001，否则写零流也可能被放大
         try {
-          await this.focusRenderer.setVolume(0.001);
+          await this.focusRenderer.setVolume(KEEPALIVE_VOLUME);
           FileLogger.getInstance().log(TAG, 'focusRenderer silent-mix(0.001) mode OK');
         } catch (e) {
           hilog.error(DOMAIN, TAG, 'focusRenderer setVolume failed: %s', String(e));
@@ -472,7 +472,7 @@ export class AVSessionManager {
       FileLogger.getInstance().logCritical(TAG, `activateFocusRenderer silent-mix failed: ${String(e)}`);
     }
     // 音量单独兜底：silent-mix 抛异常时也必须压到 0.001
-    this.focusRenderer.setVolume(0.001).then((): void => {
+    this.focusRenderer.setVolume(KEEPALIVE_VOLUME).then((): void => {
       FileLogger.getInstance().log(TAG, 'focusRenderer → silent-mix(0.001) mode');
     }).catch((e: Error): void => {
       FileLogger.getInstance().logCritical(TAG, `activateFocusRendererAudible failed: ${String(e)}`);

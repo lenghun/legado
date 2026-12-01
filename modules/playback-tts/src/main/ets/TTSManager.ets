@@ -2,7 +2,7 @@ import { textToSpeech } from '@kit.CoreSpeechKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from '@audiobook/shared-infra';
-import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams, MIN_CHUNK_CHARS } from '@audiobook/playback-core';
+import { splitTextIntoChunks, getParagraphIdx, buildSpeakParams, MIN_CHUNK_CHARS, MAX_CHUNK_LENGTH, MIN_MERGE_TEXT_CHARS, START_WATCHDOG_MS, STOP_SETTLE_MS, PCM_REUSE_STREAM } from '@audiobook/playback-core';
 import { TTSState, TTSStateCallback } from '@audiobook/playback-core';
 import { FileLogger } from '@audiobook/shared-infra';
 import { TtsState, shouldEnterStopping, TtsMachine } from '@audiobook/playback-core';
@@ -20,15 +20,10 @@ export { TtsState as TtsMachineState } from '@audiobook/playback-core';
 
 const TAG = 'TTSManager';
 const DOMAIN = 0x9902;
-const MAX_CHUNK_LENGTH = 8000;
-/** 章节长度达到该值才启用短段合并：小文本保持逐段切，避免改变既有 chunk 契约 */
-const MIN_MERGE_TEXT_CHARS = 300;
 const SPEED_KEY = 'tts_speed';
-const STOP_SETTLE_MS = 300;
 // 重建引擎后到下发 speak 的等待：新建的在线引擎立刻喂文本会被回一条极短的"完成"
 // （2026-11-05 真机实测：87 字 495ms 报完成 → 跳段），先让它就绪。
 const REBUILD_SETTLE_MS = 200;
-const START_WATCHDOG_MS = 4000; // doSpeak→onStart正常<200ms，4秒=30倍余量（_briefs/14）
 const PROGRESS_CHECK_MS = 5000; // 推进看门狗巡检周期
 const MAX_ERROR_RETRY = 2;
 /** 退后台是否主动销毁重建引擎：false=保持播放，回前台只补续读；真哑由两级看门狗兜底。 */
@@ -343,6 +338,8 @@ const BG_PROACTIVE_REBUILD = false;
   /** 一段真读完：清重试/看门狗，再 targetChunk++。流不在这里停，下一段直接续写（段间无缝）。 */
   onChunkComplete(): void {
     FileLogger.getInstance().log(TAG, `[onChunkComplete] targetChunk=${this.targetChunk}/${this.chunks.length} isListening=${this.isListening}`);
+    // 回滚开关：关闭单流复用时退回旧的「每段停流重建」，用于真机 A/B
+    if (!PCM_REUSE_STREAM) { this.stopPcmPlayer(); }
     this.pcm.resetRetries();
     this.errorRetryCount = 0; // 真推进了 → 错误重试预算与看门狗阶梯都清零
     this.watchdog.onAdvance();

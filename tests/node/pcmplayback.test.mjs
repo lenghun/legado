@@ -126,3 +126,15 @@ describe('PcmListenerContractTest', () => {
     expect(synthDone).assertEqual(0);
   });
 });
+
+describe('PcmPlaybackBufferAlignmentTest', () => {
+  it('pcm_oddBytePush_carriesHalfSampleAcrossChunks', 0, () => {
+    const b = new PcmPlaybackBuffer();
+    b.push(bytes(3, 1));            // 3 字节：留 1 字节 carry
+    expect(b.getQueuedBytes()).assertEqual(2);
+    b.push(bytes(3, 2));            // carry + 3 = 4 字节，补齐为完整样本
+    expect(b.getQueuedBytes()).assertEqual(6);
+    const out = b.take(6);
+    expect(Array.from(out).join(',')).assertEqual('1,1,1,2,2,2');
+  });
+});

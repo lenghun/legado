@@ -13,13 +13,29 @@ export class PcmPlaybackBuffer {
   private queued: number = 0;
   private played: number = 0;
   private synthDone: boolean = false;
+  /** 奇数字节残留：与下一块拼成完整样本 */
+  private carry: number = -1;
   private finished: boolean = false;
 
-  /** 合成侧送来一段 PCM；空块直接忽略（不会推进播放进度） */
+  /** 合成侧送来一段 PCM；空块直接忽略（不会推进播放进度）。
+   *  奇数字节会用 carry 暂存 1 字节，与下一块拼成完整 S16 样本，避免后续所有样本错位。 */
   push(data: ArrayBuffer): void {
     if (data.byteLength <= 0) return;
-    this.chunks.push(new Uint8Array(data));
-    this.queued += data.byteLength;
+    const incoming = new Uint8Array(data);
+    let merged: Uint8Array = incoming;
+    if (this.carry >= 0) {
+      merged = new Uint8Array(incoming.length + 1);
+      merged[0] = this.carry;
+      merged.set(incoming, 1);
+      this.carry = -1;
+    }
+    if (merged.length % 2 === 1) {
+      this.carry = merged[merged.length - 1];
+      merged = merged.subarray(0, merged.length - 1);
+    }
+    if (merged.length === 0) return;
+    this.chunks.push(merged);
+    this.queued += merged.length;
   }
 
   /** renderer 要数据：最多给 max 字节；可能不足 max（背压由 renderer 决定） */
@@ -74,6 +90,7 @@ export class PcmPlaybackBuffer {
 
   reset(): void {
     this.chunks = [];
+    this.carry = -1;
     this.headOffset = 0;
     this.queued = 0;
     this.played = 0;

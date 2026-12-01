@@ -1,6 +1,6 @@
 import { audio } from '@kit.AudioKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { PcmPlaybackBuffer, pcmBytesPerMs, playedMs } from '@audiobook/playback-core';
+import { PcmPlaybackBuffer, pcmBytesPerMs, playedMs, PCM_FADE_MS, PCM_STOP_FADE_TIMEOUT_MS } from '@audiobook/playback-core';
 
 const TAG = 'PcmAudioRenderer';
 const DOMAIN = 0x9902;
@@ -74,6 +74,8 @@ export class PcmAudioRenderer {
   private buffer: PcmPlaybackBuffer = new PcmPlaybackBuffer();
   private bytesPerMs: number;
   private chunkDone: boolean = false;
+  /** 本段合成跟不上播放而补零的字节数（诊断用；>0 说明有 underrun） */
+  private underrunBytes: number = 0;
   private stopping: boolean = false;
   private stopped: boolean = false;
   private fadeInRemaining: number = 0;
@@ -87,7 +89,7 @@ export class PcmAudioRenderer {
   constructor(sampleRate: number, channels: number, bytesPerSample: number, onFinished: () => void,
     factory: PcmRendererFactory = createSystemRenderer, interrupts: PcmInterruptPort = defaultInterrupts) {
     this.bytesPerMs = pcmBytesPerMs(sampleRate, channels, bytesPerSample);
-    this.fadeSamples = Math.max(1, Math.round(sampleRate * 0.005)); // 5ms
+    this.fadeSamples = Math.max(1, Math.round(sampleRate * PCM_FADE_MS / 1000));
     this.onFinished = onFinished;
     this.factory = factory;
     this.interrupts = interrupts;
@@ -102,7 +104,7 @@ export class PcmAudioRenderer {
       return;
     }
     this.bytesPerMs = pcmBytesPerMs(sampleRate, 1, 2); // 实际采样率以 onStart 为准，不沿用硬编码
-    this.fadeSamples = Math.max(1, Math.round(sampleRate * 0.005));
+    this.fadeSamples = Math.max(1, Math.round(sampleRate * PCM_FADE_MS / 1000));
     this.fadeInRemaining = this.fadeSamples;
     this.renderer = r;
     r.on('writeData', (data: ArrayBuffer): void => { this.onWriteData(data); });
@@ -122,6 +124,7 @@ export class PcmAudioRenderer {
     if (this.stopping) { this.writeFadeOut(u8); return; }
     if (this.stopped) { u8.fill(0); return; }
     const out = this.buffer.take(data.byteLength);
+    if (out.length < data.byteLength) { this.underrunBytes += data.byteLength - out.length; }
     if (out.length > 0) {
       u8.set(out);
       if (this.fadeInRemaining > 0) { this.applyFadeIn(u8, out.length); }
@@ -174,6 +177,7 @@ export class PcmAudioRenderer {
   beginChunk(): void {
     if (this.stopped || this.stopping) return;
     this.buffer.beginChunk();
+    this.underrunBytes = 0;
     this.chunkDone = false;
   }
 
@@ -233,8 +237,11 @@ export class PcmAudioRenderer {
     }
     this.fadeOutRemaining = this.fadeSamples;
     // 保留队列，让最后 5ms 真实波形做淡出；两次 writeData 足够跑完，兜底 40ms 强制停
-    this.hardStopTimer = setTimeout((): void => { this.hardStop(); }, 40);
+    this.hardStopTimer = setTimeout((): void => { this.hardStop(); }, PCM_STOP_FADE_TIMEOUT_MS);
   }
+
+  /** 本段 underrun 字节数（诊断用） */
+  getUnderrunBytes(): number { return this.underrunBytes; }
 
   /** 流还能不能复用：暂停/收尾过程中不能，必须重建 */
   canReuse(): boolean { return !this.stopped && !this.stopping; }

@@ -174,3 +174,32 @@ describe('PcmAudioRendererLifecycleTest', () => {
     expect(buf[3]).assertEqual(0);
   });
 });
+
+describe('PcmAudioRendererDiagnosticsTest', () => {
+  it('pcm_renderer_countsUnderrunBytes', 0, async () => {
+    const fake = fakeRenderer();
+    const p = new PcmAudioRenderer(16000, 1, 2, () => {}, async () => fake);
+    await p.start();
+    p.push(pcm(10));
+    fake.writer(new ArrayBuffer(100)); // 只给了 10 字节，其余补零
+    expect(p.getUnderrunBytes()).assertEqual(90);
+    expect(p.getQueuedBytes()).assertEqual(0);
+  });
+
+  it('pcm_renderer_fadeOutEndsAtZero', 0, async () => {
+    const fake = fakeRenderer();
+    const p = new PcmAudioRenderer(16000, 1, 2, () => {}, async () => fake);
+    await p.start();
+    const samples = new Uint8Array(640);
+    samples.fill(0x10); // 非零波形
+    p.push(samples.buffer);
+    fake.writer(new ArrayBuffer(640));
+    p.stop();
+    const out = new Uint8Array(640);
+    out.fill(0x10);
+    fake.writer(out.buffer);
+    expect(out[639]).assertEqual(0);       // 尾部必须归零
+    expect(out[0] < 0x10 || out[0] === 0).assertTrue(); // 起点已被衰减
+    await tick(80);
+  });
+});

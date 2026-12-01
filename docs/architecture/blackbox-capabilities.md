@@ -57,7 +57,7 @@
 **⑤ 取证方法**
 ```bash
 grep -n "'playType'\|PCM_BYTES_PER_MS" entry/src/main/ets/common/TTSChunker.ets
-grep -n "MAX_CHUNK_LENGTH\|START_WATCHDOG_MS\|STOP_SETTLE_MS\|PROGRESS_CHECK_MS" entry/src/main/ets/common/TTSManager.ets
+grep -n "MAX_CHUNK_LENGTH\|START_WATCHDOG_MS\|STOP_SETTLE_MS" modules/playback-core/src/main/ets/AudioTunables.ets
 grep -n "online: 1" entry/src/main/ets/common/TTSEngineFactory.ets
 grep -n "armStart(\|armProgress(\|this.checkProgress()" entry/src/main/ets/common/TTSWatchdog.ets entry/src/main/ets/common/TTSManager.ets
 hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|onStop|recreateEngine|watchdog' | tail -50"
@@ -71,7 +71,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E '9902' | grep -E 'onComplete|onStart|o
 **⑧ 失效信号**（任一成立 → 本条过期，T5 机器检查）
 - `S1` `grep -q "'playType': playType" entry/src/main/ets/common/TTSChunker.ets` → 若退回写死 1 或移除 0 自渲染，则「App 内无音频流 / 由 PCM 队列判定完成」的边界被推翻，须重写本条
 - `S2` `grep -q "START_WATCHDOG_MS = 4000" …/TTSManager.ets` → 哑死守护阈值/机制变动，须重新取证
-- `S3` `grep -q "STOP_SETTLE_MS = 300" …/TTSManager.ets` → 停稳协议改动，约束 2 失效
+- `S3` `grep -q "STOP_SETTLE_MS: number = 300" modules/playback-core/src/main/ets/AudioTunables.ets` → 停稳协议改动，约束 2 失效
 - `S4` `grep -q "response.type === 0" …/TTSListenerFactory.ets` → `type` 语义实现变动，观测表第 2/4 行失效
 - `S5` `test -f docs/analysis/06-TTS锁屏问题架构分析.md` → 改名/删除则锁屏时序与 DUCK 历史失去唯一出处
 - `S6` `grep -q "this.checkProgress()" …/TTSWatchdog.ets` → 推进看门狗被移除，退回 22 号审计 C2 的假活风险
@@ -138,15 +138,15 @@ grep -n "isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP" entry/src/main/ets/c
 | 心跳周期 | 15s（`HEARTBEAT_INTERVAL_MS`） | 【代码实测】`AVSessionManager.ets:33` |
 | 内存水位采样周期 | 15s（`MEM_MONITOR_INTERVAL_MS`） | 【代码实测】`:35` |
 | 保活流波形 | **全零样本**（2026-11-30 移除 40Hz ±1 方波；`KEEPALIVE_TONE_HZ`/`keepaliveHalfPeriod` 已不再被 AVSessionManager 使用） | 【代码实测】`AVSessionManager.ets` `holdFocus`：`new Uint8Array(data).fill(0)` |
-| 保活流音量 | `setVolume(0.001)` + `silent-mix`（音量单独 try，silent-mix 失败也照样压音量） | 【代码实测】`AVSessionManager.ets` `holdFocus` / `activateFocusRendererAudible` |
-| 暂停后释放配额 | **10 分钟**（`BG_RELEASE_IDLE_MS = 10*60*1000`） | 【代码实测】`AVSessionManager.ets:38`、`MaintenanceFlow.ets:77` |
+| 保活流音量 | `setVolume(KEEPALIVE_VOLUME)` + `silent-mix`（音量单独 try，silent-mix 失败也照样压音量） | 【代码实测】`AVSessionManager.ets` `holdFocus` / `activateFocusRendererAudible` |
+| 暂停后释放配额 | **10 分钟**（`BG_RELEASE_IDLE_MS = 10*60*1000`） | 【代码实测】`AVSessionManager.ets:38`、`MaintenanceFlow.ets:63` |
 
 **④ 对 App 的硬约束**：1) **DUCK/UNDUCK 处理器必须幂等且无副作用**，UNDUCK 只准记日志、严禁 `tts.resume()`（v2.2.7 挂 resume 导致 6 秒 57 次打断，commit `3190dd0` 回滚）；2) 保活组合是 AVSession 活跃 + 长时任务 + 15s 心跳 + 0.001 静音混流；2026-11-30 起保活流写**全零样本**，40Hz 方波已移除（收益无证据、音量设置失败即底噪）；3) 「写零会被判无有效播放」是旧推测，锁屏长播复测未做——若真机出现挂起，先取证再决定是否恢复非零波形；4) `startBackground` 失败必须回滚显示态；5) 暂停可不停任务（防抖动），但超 10 分钟必须释放配额。不满足 → 锁屏后被挂起/杀掉、音量锯齿、底噪、通知卡卡死。
 
 **⑤ 取证方法**
 ```bash
-grep -n "HEARTBEAT_INTERVAL_MS\|BG_RELEASE_IDLE_MS\|KEEPALIVE\|setVolume(0.001)\|on('writeData'" entry/src/main/ets/common/AVSessionManager.ets
-grep -n "setVolume(0.001)\|new Uint8Array(data).fill(0)\|BG_RELEASE_IDLE_MS" modules/playback-tts/src/main/ets/AVSessionManager.ets
+grep -n "HEARTBEAT_INTERVAL_MS\|BG_RELEASE_IDLE_MS\|KEEPALIVE_VOLUME\|on('writeData'" modules/playback-tts/src/main/ets/AVSessionManager.ets
+grep -n "KEEPALIVE_VOLUME\|new Uint8Array(data).fill(0)\|BG_RELEASE_IDLE_MS" modules/playback-tts/src/main/ets/AVSessionManager.ets
 grep -n "INTERRUPT_HINT_DUCK\|INTERRUPT_HINT_UNDUCK\|count-only\|interrupt_UnDuck" entry/src/main/ets/common/AudioInterruptHandler.ets
 grep -n "startBackgroundRunning\|continuousTaskSuspend\|registerSuspendListener" entry/src/main/ets/common/AVSessionBg.ets
 hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDUCK' | tail -100"
@@ -165,7 +165,7 @@ hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDU
 - `S5` `grep -q "BG_RELEASE_IDLE_MS: number = 10 \* 60 \* 1000" …/AVSessionManager.ets` → 配额释放窗口变，约束 5 过期
 - `S6` `test -f docs/analysis/09-harmonyos音频知识归档.md` → 焦点策略（PAUSE/RESUME/DUCK/STOP 语义）唯一出处缺失
 
-**代码触点**：`AVSessionManager.ets:33/35/38`（心跳/采样/配额）、`holdFocus`（保活 renderer：44.1kHz、silent-mix、0.001、零样本 `writeData`）、`:301/324/437`（配额释放调度/心跳定时器/`checkSessionAlive`）、`:394-420`（`recoverFromSuspend`）、`MaintenanceFlow.ets:77`（释放阈值；频率/半周期常量已不被保活流使用）、`AudioInterruptHandler.ets:60/72/86/95/110`（PAUSE/RESUME/STOP/DUCK/UNDUCK 五分支）、`AVSessionBg.ets:15/45/62`（任务起/停/挂起监听）
+**代码触点**：`AVSessionManager.ets:33/35/38`（心跳/采样/配额）、`holdFocus`（保活 renderer：44.1kHz、silent-mix、0.001、零样本 `writeData`）、`:301/324/437`（配额释放调度/心跳定时器/`checkSessionAlive`）、`:394-420`（`recoverFromSuspend`）、`MaintenanceFlow.ets:63`（释放阈值；频率/半周期常量已不被保活流使用）、`AudioInterruptHandler.ets:60/72/86/95/110`（PAUSE/RESUME/STOP/DUCK/UNDUCK 五分支）、`AVSessionBg.ets:15/45/62`（任务起/停/挂起监听）
 
 ### BB-04 · Legado 书源脚本运行时（JSON / .js 兼容层）
 

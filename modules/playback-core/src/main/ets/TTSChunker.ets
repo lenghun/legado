@@ -8,12 +8,9 @@ export interface ChunkResult {
   chunkParaMap: number[][];
 }
 
-/** 合并阈值：连续短段落攒到这个字数才切一段。只对真实章节（长文本）启用。 */
-export const MIN_CHUNK_CHARS = 60;
-
 /**
  * @param minChars 0 = 逐段切（旧契约，单元测试与小文本）；>0 时把连续短段落攒到该字数再切。
- *   TTSManager 对真实章节（>=300 字）传 MIN_CHUNK_CHARS：对白密集的短段落不再各自重建一次合成请求。
+ *   TTSManager 对真实章节传 MIN_CHUNK_CHARS（见 AudioTunables）：短段落不再各自重建一次合成请求。
  */
 export function splitTextIntoChunks(text: string, maxLen: number, minChars: number = 0): ChunkResult {
   if (maxLen <= 0) return { chunks: [], chunkParaMap: [] };

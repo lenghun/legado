@@ -175,13 +175,13 @@ def main():
 
     _out("\n=== 2. BB-01 系统 TTS 引擎 ===")
     grep_q("S1 playType:0（只合成返回 PCM，播放由 App 自渲染）", "'playType': 0", f"{ETS}/common/TTSChunker.ets")
-    grep_q("S2 哑死守护 4000ms", "START_WATCHDOG_MS = 4000", f"{ETS}/common/TTSManager.ets")
-    grep_q("S3 停稳窗口 300ms", "STOP_SETTLE_MS = 300", f"{ETS}/common/TTSManager.ets")
+    grep_q("S2 哑死守护 4000ms", "START_WATCHDOG_MS: number = 4000", "modules/playback-core/src/main/ets/AudioTunables.ets")
+    grep_q("S3 停稳窗口 300ms", "STOP_SETTLE_MS: number = 300", "modules/playback-core/src/main/ets/AudioTunables.ets")
     grep_q("S4 onComplete type=0 语义", "response.type === 0", f"{ETS}/common/TTSListenerFactory.ets")
     grep_q("S6 推进看门狗", "this.checkProgress()", f"{ETS}/common/TTSWatchdog.ets")
     grep_q("触点 createSystemEngine(online:1)", "online: 1", f"{ETS}/common/TTSEngineFactory.ets")
     grep_q("触点 两级看门狗 arm", "armProgress(", f"{ETS}/common/TTSManager.ets")
-    grep_q("触点 chunk 上限 8000", "MAX_CHUNK_LENGTH = 8000", f"{ETS}/common/TTSManager.ets")
+    grep_q("触点 chunk 上限 8000", "MAX_CHUNK_LENGTH: number = 8000", "modules/playback-core/src/main/ets/AudioTunables.ets")
 
     _out("\n=== 3. BB-02 规则引擎（WebView 已移除，L4）===")
     grep_q("S1 引擎门面转发 ArkTS", "ArkBookSourceEngine", f"{ETS}/common/BookSourceEngine.ets")
@@ -193,11 +193,11 @@ def main():
 
     _out("\n=== 4. BB-03 AVSession/音频焦点/长时任务 ===")
     grep_q("S1 心跳 15s", "HEARTBEAT_INTERVAL_MS: number = 15000", f"{ETS}/common/AVSessionManager.ets")
-    grep_q("S2 保活音 40Hz", "KEEPALIVE_TONE_HZ: number = 40", f"{ETS}/common/MaintenanceFlow.ets")
+    grep_q("S2 保活音量 0.001", "setVolume(KEEPALIVE_VOLUME)", "modules/playback-tts/src/main/ets/AVSessionManager.ets")
     grep_q("S3 保活流为零样本（方波已移除）", "new Uint8Array(data).fill(0)", "modules/playback-tts/src/main/ets/AVSessionManager.ets")
     grep_q("S4 UNDUCK 只取证", "count-only", f"{ETS}/common/AudioInterruptHandler.ets")
     grep_q("S5 配额释放 10 分钟", "BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000", f"{ETS}/common/AVSessionManager.ets")
-    grep_q("触点 0.001 音量保活", "setVolume(0.001)", f"{ETS}/common/AVSessionManager.ets")
+    grep_q("触点 0.001 音量保活", "KEEPALIVE_VOLUME", "modules/playback-tts/src/main/ets/AVSessionManager.ets")
     grep_q("触点 continuousTaskSuspend", "continuousTaskSuspend", f"{ETS}/common/AVSessionBg.ets")
 
     _out("\n=== 5. BB-04 Legado 书源规则运行时（ArkTS）===")

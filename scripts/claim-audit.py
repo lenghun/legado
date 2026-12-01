@@ -209,5 +209,24 @@ for base, _dirs, files in os.walk(os.path.join(ROOT, "entry/src/main/ets")):
 hits = [f for f in ets if re.search(r"@kit\.ArkWeb|WebviewController|Web\(\{", read(os.path.relpath(f, ROOT)))]
 ok("源码零 WebView 引用（%d 个 .ets）" % len(ets), not hits, ",".join(hits[:3]))
 
+# 9) 阈值断言：代码常量 ↔ 约束文档（2026-12-01 新增；此前阈值漂移不会被任何门禁发现）
+constraints = read("docs/architecture/constraints.md")
+thresholds = [
+    ("MAX_CHUNK_LENGTH", "modules/playback-core/src/main/ets/AudioTunables.ets", 8000, "8000"),
+    ("START_WATCHDOG_MS", "modules/playback-core/src/main/ets/AudioTunables.ets", 4000, "4000"),
+    ("STOP_SETTLE_MS", "modules/playback-core/src/main/ets/AudioTunables.ets", 300, "300"),
+    ("MIN_CHUNK_CHARS", "modules/playback-core/src/main/ets/AudioTunables.ets", 60, "60"),
+    ("MIN_MERGE_TEXT_CHARS", "modules/playback-core/src/main/ets/AudioTunables.ets", 300, "300"),
+]
+for name, rel, expect, token in thresholds:
+    m = re.search(name + r"(?::\s*[A-Za-z0-9_<>\[\]| ]+)?\s*=\s*(\d+)", read(rel))
+    got = int(m.group(1)) if m else -1
+    ok("%s 代码值=%d（期望 %d）" % (name, got, expect), got == expect, got)
+    ok("constraints 写明 %s（%s）" % (name, token), token in constraints, token)
+
+# 保活音量与淡入淡出：数值散在代码里，文档必须同时提到
+ok("constraints 写明保活音量 0.001", "setVolume(0.001)" in constraints)
+ok("line-counts 写明 5ms 淡入淡出", "5ms" in read("docs/architecture/line-counts.md"))
+
 print("\n结果：%d/%d 通过，%d 失败" % (len(checks) - len(fails), len(checks), len(fails)))
 sys.exit(1 if fails else 0)
