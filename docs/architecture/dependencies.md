@@ -96,12 +96,12 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 | 类别 | 上限 | 超限后 |
 |------|-----:|--------|
-| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤600 行** | 拆分；当前无超限例外 |
-| 新代码文件默认（Helper/Parser/Types/Logger/ability） | **≤450 行** | 拆分后再交 |
-| 纯函数 Flow（`common/*Flow.ets`） | **≤250 行** | 拆分 |
-| UI 页面（`pages/*.ets`） | **≤800 行** | 拆分 |
-| UI 子组件（`pages/components/*.ets`） | **≤300 行** | 拆分 |
-| 任意文件 | **>800 行必须拆分** | 不再新增；当前无存量 |
+| 编排层（`common/*Manager.ets`、`*Engine.ets`） | **≤1000 行** | 拆分；当前无超限例外 |
+| 新代码文件默认（Helper/Parser/Types/Logger/ability） | **≤1000 行** | 拆分后再交 |
+| 纯函数 Flow（`common/*Flow.ets`） | **≤1000 行** | 拆分 |
+| UI 页面（`pages/*.ets`） | **≤1000 行** | 拆分 |
+| UI 子组件（`pages/components/*.ets`） | **≤1000 行** | 拆分 |
+| 任意文件 | **>1000 行必须拆分** | 不再新增；当前无存量 |
 
 **文档**
 

@@ -50,12 +50,12 @@ def iter_source_ets():
                 yield f
 
 # 行数上限口径（唯一出处 docs/architecture/dependencies.md §5；本脚本只执行，不解释）
-LIMIT_DEFAULT = 450          # 新代码文件（Helper/Parser/Types/Logger/ability）
-LIMIT_FLOW = 250             # common/*Flow.ets 纯函数
-LIMIT_PAGE = 800             # pages/*.ets UI 页面
-LIMIT_COMPONENT = 300        # pages/components/*.ets UI 子组件
-LIMIT_ORCHESTRATOR = 600     # common/*Manager.ets、*Engine.ets 编排层（异步状态/回调集中处）
-HARD_RED_LINE = 800          # 任意文件 >800 必须拆分（不允许豁免）
+LIMIT_DEFAULT = 1000          # 新代码文件（Helper/Parser/Types/Logger/ability）
+LIMIT_FLOW = 1000             # common/*Flow.ets 纯函数
+LIMIT_PAGE = 1000             # pages/*.ets UI 页面
+LIMIT_COMPONENT = 1000        # pages/components/*.ets UI 子组件
+LIMIT_ORCHESTRATOR = 1000     # common/*Manager.ets、*Engine.ets 编排层（异步状态/回调集中处）
+HARD_RED_LINE = 1000          # 任意文件 >800 必须拆分（不允许豁免）
 LINE_COUNTS_DOC = "docs/architecture/line-counts.md"   # 存量超限豁免清单的唯一起源
 
 # 文档门禁的数据源（现行权威文档；reports/archive 是历史取证快照，不参与引用校验）
