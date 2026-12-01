@@ -90,7 +90,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="../../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
 <a data-nav href="../../docs/architecture/line-counts.html">行数表（line-counts）</a>
 <a data-nav href="../../docs/architecture/overview.html">架构总览（overview）</a>
-<h4>决策记录<span class='count'>8</span></h4>
+<h4>决策记录<span class='count'>9</span></h4>
 <a data-nav href="../../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
 <a data-nav href="../../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
 <a data-nav href="../../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
@@ -98,6 +98,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="../../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
 <a data-nav href="../../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
 <a data-nav href="../../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../../docs/adr/ADR-008-ttsmanager-split-decision.html">ADR-008：TTSManager 暂不拆分到 …</a>
 <a data-nav href="../../docs/adr/README.html">ADR（架构决策记录）</a>
 <h4>用户用例<span class='count'>12</span></h4>
 <a data-nav href="../../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
@@ -153,7 +154,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <p>只写「怎么验、验到什么算过、环境缺什么会假失败」。数字以实测为准，改完代码顺手更新本页。</p>
 </blockquote>
 <h2 id="1">1. 本地最快闭环（每次改代码）</h2>
-<pre><code class="language-bash">node tests/node/run.mjs          # 期望末行：Total: 785  PASS: 785  FAIL: 0
+<pre><code class="language-bash">node tests/node/run.mjs          # 期望末行：Total: 789  PASS: 789  FAIL: 0
 python scripts/lint-check.py     # 31 项通过（2 条 BookshelfActions 既有警告）
 bash scripts/slop-scan.sh        # 0 findings
 </code></pre>
@@ -176,7 +177,8 @@ python scripts/docs-html.py            # 文档站必须与 Markdown 同步（pr
 签名包只由 <code>build.ps1</code> 产出（内含 <code>ohpm install --all</code>）；手调 <code>hvigorw</code> 会报 keystore 错。</p>
 <h2 id="4-ut857">4. 设备 UT（857 项）</h2>
 <pre><code class="language-bash">hdc tconn &lt;ip:port&gt;                        # 真机无线调试地址每次可能变
-.\run-all-tests.ps1 -DeviceId &lt;ip:port&gt;    # 期望 857/857 PASS
+.\scripts\device-ut.ps1 -Address &lt;ip:port&gt;   # 期望 857/857 PASS（带模拟器重启重试，门禁用这个）
+.\run-all-tests.ps1 -DeviceId &lt;ip:port&gt;    # 期望 857/857 PASS（已连好设备时直接跑）
 .\run-all-tests.ps1 -DeviceId &lt;ip:port&gt; -SkipBuild   # 已构建时跳过编译，约 40s
 </code></pre>
 <p>已知环境坑：</p>

@@ -1,0 +1,7 @@
+{
+  "bookSourceUrl": "https://fixture.local",
+  "searchUrl": "/search?q={{key}}",
+  "ruleSearch": { "bookList": ".result", "name": ".title@text", "author": ".author@text", "bookUrl": "a@href", "lastChapter": ".latest@text" },
+  "ruleToc": { "chapterList": "#list a", "chapterName": "text", "chapterUrl": "href" },
+  "ruleContent": { "content": ".content@html" }
+}

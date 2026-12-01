@@ -74,7 +74,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <body><div class="layout">
 <nav class="side">
   <div class="brand">开源听书 · 文档</div>
-  <div class="sub">v2.3.21 · 共 48 篇</div>
+  <div class="sub">v2.3.21 · 共 49 篇</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
@@ -89,7 +89,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
 <a data-nav href="docs/architecture/line-counts.html">行数表（line-counts）</a>
 <a data-nav href="docs/architecture/overview.html">架构总览（overview）</a>
-<h4>决策记录<span class='count'>8</span></h4>
+<h4>决策记录<span class='count'>9</span></h4>
 <a data-nav href="docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
 <a data-nav href="docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
 <a data-nav href="docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
@@ -97,6 +97,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
 <a data-nav href="docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
 <a data-nav href="docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="docs/adr/ADR-008-ttsmanager-split-decision.html">ADR-008：TTSManager 暂不拆分到 …</a>
 <a data-nav href="docs/adr/README.html">ADR（架构决策记录）</a>
 <h4>用户用例<span class='count'>12</span></h4>
 <a data-nav href="docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
@@ -147,13 +148,14 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a class="card" href="docs/architecture/conventions.html"><div class="t">文档规范（conventions）</div><div class="d">docs/architecture/conventions.md</div></a>
 <a class="card" href="docs/architecture/dependencies.html"><div class="t">依赖规则与不变量（dependencies）</div><div class="d">docs/architecture/dependencies.md</div></a>
 <a class="card" href="docs/architecture/line-counts.html"><div class="t">行数表（line-counts）</div><div class="d">docs/architecture/line-counts.md</div></a>
-<a class="card" href="docs/architecture/overview.html"><div class="t">架构总览（overview）</div><div class="d">docs/architecture/overview.md</div></a></div><h2>决策记录<span class='count'>8 篇</span></h2><div class='cards'><a class="card" href="docs/adr/ADR-001-rule-engine-arkts.html"><div class="t">ADR-001：书源规则引擎改为纯 ArkTS，不执行源脚本</div><div class="d">docs/adr/ADR-001-rule-engine-arkts.md</div></a>
+<a class="card" href="docs/architecture/overview.html"><div class="t">架构总览（overview）</div><div class="d">docs/architecture/overview.md</div></a></div><h2>决策记录<span class='count'>9 篇</span></h2><div class='cards'><a class="card" href="docs/adr/ADR-001-rule-engine-arkts.html"><div class="t">ADR-001：书源规则引擎改为纯 ArkTS，不执行源脚本</div><div class="d">docs/adr/ADR-001-rule-engine-arkts.md</div></a>
 <a class="card" href="docs/adr/ADR-002-docs-strategy.html"><div class="t">ADR-002：文档分层——少量人读 + 机器可读</div><div class="d">docs/adr/ADR-002-docs-strategy.md</div></a>
 <a class="card" href="docs/adr/ADR-003-code-graph-arkts.html"><div class="t">ADR-003：代码图谱接入 GitNexus（能力边界与使用口径）</div><div class="d">docs/adr/ADR-003-code-graph-arkts.md</div></a>
 <a class="card" href="docs/adr/ADR-004-bg-no-rebuild.html"><div class="t">ADR-004：退后台不再销毁重建 TTS 引擎</div><div class="d">docs/adr/ADR-004-bg-no-rebuild.md</div></a>
 <a class="card" href="docs/adr/ADR-005-js-subset-evaluator.html"><div class="t">ADR-005：用「受限表达式求值器」替代「一律不执行脚本」</div><div class="d">docs/adr/ADR-005-js-subset-evaluator.md</div></a>
 <a class="card" href="docs/adr/ADR-006-engine-compat-expansion.html"><div class="t">ADR-006：规则引擎兼容性扩展（模板/选择器/JSON/兜底/Cookie/base64/XPath/ajax）</div><div class="d">docs/adr/ADR-006-engine-compat-expansion.md</div></a>
 <a class="card" href="docs/adr/ADR-007-tts-state-property-tests.html"><div class="t">ADR-007：TTS 状态机用「性质测试 + 显式状态探索」替代只加例子</div><div class="d">docs/adr/ADR-007-tts-state-property-tests.md</div></a>
+<a class="card" href="docs/adr/ADR-008-ttsmanager-split-decision.html"><div class="t">ADR-008：TTSManager 暂不拆分到 400 行以内</div><div class="d">docs/adr/ADR-008-ttsmanager-split-decision.md</div></a>
 <a class="card" href="docs/adr/README.html"><div class="t">ADR（架构决策记录）</div><div class="d">docs/adr/README.md</div></a></div><h2>用户用例<span class='count'>12 篇</span></h2><div class='cards'><a class="card" href="docs/usecases/M01-导入搜索.html"><div class="t">M01 导入与搜索 — 用例文档（A01-A22）</div><div class="d">docs/usecases/M01-导入搜索.md</div></a>
 <a class="card" href="docs/usecases/M02-阅读翻页.html"><div class="t">M02 阅读翻页 — 用例文档（B01-B15）</div><div class="d">docs/usecases/M02-阅读翻页.md</div></a>
 <a class="card" href="docs/usecases/M03-听书播放.html"><div class="t">M03 听书播放 — 用例文档（C01-C20）</div><div class="d">docs/usecases/M03-听书播放.md</div></a>

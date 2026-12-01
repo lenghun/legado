@@ -37,7 +37,7 @@ export class TtsPcmController {
         return;
       }
       this.rendererRetryCount = 0;
-      FileLogger.getInstance().logCritical(TAG, `[pcm] chunk drained → advance`);
+      FileLogger.getInstance().log(TAG, `[pcm] chunk drained → advance`);
       this.host.onPlaybackFinished(this.currentReqId);
     }, undefined, this.interrupts ?? undefined);
   }

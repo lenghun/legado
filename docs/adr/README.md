@@ -22,3 +22,4 @@
 | [ADR-005](ADR-005-js-subset-evaluator.md) | 用受限表达式求值器替代「一律不执行脚本」 | accepted |
 | [ADR-006](ADR-006-engine-compat-expansion.md) | 规则引擎兼容性扩展（模板/选择器/JSON/兜底/Cookie/base64/XPath/ajax） | accepted |
 | [ADR-007](ADR-007-tts-state-property-tests.md) | TTS 状态机用性质测试 + 显式状态探索（不是形式化证明） | accepted |
+| [ADR-008](ADR-008-ttsmanager-split-decision.md) | TTSManager 暂不拆到 400 行以内（附触发条件与拆分顺序） | accepted |

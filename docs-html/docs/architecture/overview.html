@@ -90,7 +90,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="../../docs/architecture/dependencies.html">依赖规则与不变量（dependencies）</a>
 <a data-nav href="../../docs/architecture/line-counts.html">行数表（line-counts）</a>
 <a data-nav href="../../docs/architecture/overview.html" class="active">架构总览（overview）</a>
-<h4>决策记录<span class='count'>8</span></h4>
+<h4>决策记录<span class='count'>9</span></h4>
 <a data-nav href="../../docs/adr/ADR-001-rule-engine-arkts.html">ADR-001：书源规则引擎改为纯 ArkTS，不…</a>
 <a data-nav href="../../docs/adr/ADR-002-docs-strategy.html">ADR-002：文档分层——少量人读 + 机器可读</a>
 <a data-nav href="../../docs/adr/ADR-003-code-graph-arkts.html">ADR-003：代码图谱接入 GitNexus（能…</a>
@@ -98,6 +98,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <a data-nav href="../../docs/adr/ADR-005-js-subset-evaluator.html">ADR-005：用「受限表达式求值器」替代「一律不…</a>
 <a data-nav href="../../docs/adr/ADR-006-engine-compat-expansion.html">ADR-006：规则引擎兼容性扩展（模板/选择器/…</a>
 <a data-nav href="../../docs/adr/ADR-007-tts-state-property-tests.html">ADR-007：TTS 状态机用「性质测试 + 显…</a>
+<a data-nav href="../../docs/adr/ADR-008-ttsmanager-split-decision.html">ADR-008：TTSManager 暂不拆分到 …</a>
 <a data-nav href="../../docs/adr/README.html">ADR（架构决策记录）</a>
 <h4>用户用例<span class='count'>12</span></h4>
 <a data-nav href="../../docs/usecases/M01-导入搜索.html">M01 导入与搜索 — 用例文档（A01-A22）</a>
@@ -304,8 +305,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 </tbody>
 </table>
-<p><strong>保活事实（易被误读，单列）</strong>：后台播放依赖「AVSession + 长时任务 + 15s 心跳 + focusRenderer 0.001 静音混流」。2026-11-30 起 focusRenderer 写全零样本，40Hz ±1 方波已移除：它只在「正在播放」时存在，而那时 TTS 流本身就是有效播放；方波收益未被证实，且 <code>setVolume</code> 失败时会变成可闻底噪。「写零会被判无有效播放」是旧推测，锁屏 30 分钟复测尚未做。
-依据：<code>modules/playback-tts/src/main/ets/AVSessionManager.ets</code>（<code>holdFocus</code>：<code>createAudioRenderer</code> → <code>setSilentModeAndMixWithOthers(true)</code> → <code>setVolume(0.001)</code> → 零样本 writer）。</p>
+<p><strong>保活事实（易被误读，单列）</strong>：后台播放依赖 AVSession + 长时任务 + 15s 心跳 + focusRenderer 0.001 静音混流；2026-11-30 起保活流写零样本、40Hz 方波已移除。行为细节、取证命令与「零样本是否被判无有效播放」的未验项统一见 <a href="blackbox-capabilities.html"><code>blackbox-capabilities.md</code></a> BB-03；约束值见 <a href="constraints.html"><code>constraints.md</code></a> §AVSession。</p>
 <hr />
 <h2 id="3">3. 四层分层</h2>
 <pre><code>UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          薄组件：只调 Manager，不碰 IO
@@ -492,7 +492,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>node UT</td>
-<td><strong>785 PASS / 0 FAIL</strong>（唯一权威）</td>
+<td><strong>789 PASS / 0 FAIL</strong>（唯一权威）</td>
 <td><code>npm run test:node \| tail -1</code></td>
 </tr>
 <tr>

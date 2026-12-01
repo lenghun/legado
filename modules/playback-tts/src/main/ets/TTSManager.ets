@@ -375,7 +375,7 @@ const BG_PROACTIVE_REBUILD = false;
   pause(): void {
     const stack = new Error().stack || '';
     const caller = stack.split('\n').slice(1, 4).map((s: string) => s.trim()).join(' | ');
-    FileLogger.getInstance().logCritical(TAG, `pause CALLED FROM: ${caller} isListening=${this.isListening} state=${this.machine.getState()}`);
+    FileLogger.getInstance().log(TAG, `pause CALLED FROM: ${caller} isListening=${this.isListening} state=${this.machine.getState()}`);
     this.isListening = false;
     this.watchdog.disarmStart(); // 用户不想听了 → 撤除哑死守护（无僵尸定时器）
     this.watchdog.disarmProgress(); // 同理：暂停后不再判推进
@@ -574,7 +574,7 @@ const BG_PROACTIVE_REBUILD = false;
   }
 
   shutdown(): void {
-    FileLogger.getInstance().logCritical(TAG, 'shutdown: engine shutting down');
+    FileLogger.getInstance().log(TAG, 'shutdown: engine shutting down');
     this.stopPcmPlayer();
     this.settleTimers.cancel('settle');
     this.watchdog.disarmStart();
