@@ -102,6 +102,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | UI 页面（`pages/*.ets`） | **≤1000 行** | 拆分 |
 | UI 子组件（`pages/components/*.ets`） | **≤1000 行** | 拆分 |
 | 任意文件 | **>1000 行必须拆分** | 不再新增；当前无存量 |
+| 预警带 | **>800 行告警** | 只告警不阻断，提示下轮改动前评估拆分 |
 
 **文档**
 
