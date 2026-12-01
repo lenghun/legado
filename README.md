@@ -37,7 +37,7 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 6. **docs/analysis/02-架构约束.md** —— 行数红线+委托边界
 7. **docs/analysis/06（锁屏/保活）+ 09（音频知识）** —— 最难的音频架构专题
 8. **docs/analysis/03踩坑 + 04错题** —— 历史教训（别再踩）
-9. **tests/node/** —— node UT **789** 全绿；设备 ohosTest **857**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
+9. **tests/node/** —— node UT **792** 全绿；设备 ohosTest **857**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
 10. **entry/src/main/ets/** —— 代码本体（common/纯逻辑 → pages/薄UI）
 
 ## 功能
@@ -66,11 +66,17 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── playback-core/    ← 分块/状态机/PCM 队列/翻页
 │   ├── source-core/      ← 书源规则/换源纯逻辑
 │   ├── reader-core/      ← 分页/阅读流程/排版字号
-│   └── playback-tts/     ← TTS/PCM 自渲染/AVSession
+│   └── playback-adapter/ ← TTS/PCM 自渲染/AVSession
 ├── entry/                ← 主模块（页面 + 应用编排）
 │   └── src/
 │       ├── main/ets/
-│       │   ├── common/   ← 业务逻辑（纯函数 + 单例，可测试）
+│       │   ├── common/           ← 业务中间层（按业务域分组）
+│       │   │   ├── reader/       ← 阅读控制、章节加载与缓存
+│       │   │   ├── search/       ← 搜索服务与结果缓存
+│       │   │   ├── source/       ← 书源门面、管理与换源
+│       │   │   ├── bookshelf/    ← 书架与本地书
+│       │   │   ├── platform/     ← 网络、日志与系统取证
+│       │   │   └── ui/           ← UI 常量与通用辅助
 │       │   ├── entryability/
 │       │   └── pages/    ← UI 组件（薄，委托给 common/）
 │   └── ohosTest/ets/ ← 测试代码（857 项）
@@ -85,11 +91,13 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
 │   ├── reports/          ← 验证报告（覆盖率/验证结果）
 │   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
-├── tests/                ← node UT **789** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
+├── tests/                ← node UT **792** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
 │   └── node/blocks/      ← 测试块（stateful/ttsmanager/ruleengine/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 └── README.md             ← 本文件
 ```
+
+> 模块目录统一使用 kebab-case：业务模块采用 `<业务域>-<职责>`（如 `source-core`、`playback-adapter`）；`entry` 是应用壳、`shared-infra` 是跨业务基础设施，不强行业务化。Hvigor `module.name` 对应使用 snake_case；`@audiobook/*` 包名的后缀与目录名保持一致。
 
 > **改功能必须先改文档**（用例→分析→设计→编码），详见 `docs/architecture/conventions.md`。
 
@@ -98,11 +106,12 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 ### 编译
 
 ```powershell
-$env:JAVA_HOME = "E:\soft\DevEco Studio\jbr"
-$env:PATH = "E:\soft\DevEco Studio\jbr\bin;$env:PATH"
-$env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
-& "E:\soft\DevEco Studio\tools\hvigor\bin\hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+.\build.ps1 -Mode hap   # 日常 debug HAP
+.\build.ps1 -Mode app   # 发布 APP
+.\build.ps1 -Mode test  # 设备测试 HAP
 ```
+
+脚本自动执行 `ohpm install --all`。DevEco 默认位于 `E:\soft\DevEco Studio`，可用 `DEVECO_ROOT` 覆盖，也可用 `HVIGORW`、`OHPM`、`DEVECO_SDK_HOME` 单独覆盖。
 
 ### 运行测试
 

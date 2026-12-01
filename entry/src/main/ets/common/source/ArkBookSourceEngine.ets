@@ -2,7 +2,7 @@ import { BookItem, BookInfo, ChapterItem } from '@audiobook/source-core';
 import {
   DomNode, RuleRoot, applyRule, parseHtml, queryAll, fullUrl, parseSearchUrl, applyItemTemplate, textContent, innerHtml, docTitle,
 } from '@audiobook/source-core';
-import { httpFetch } from './HttpHelper';
+import { httpFetch } from '../platform/HttpHelper';
 import { FileLogger } from '@audiobook/shared-infra';
 import { util } from '@kit.ArkTS';
 import { primeAjaxCache, clearAjaxCache } from '@audiobook/source-core';

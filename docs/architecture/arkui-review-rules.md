@@ -43,7 +43,7 @@
 
 | 项 | 计数 | 说明 |
 |---|---|---|
-| `ForEach(` 使用点 | 6 | 已把两处大列表（书源 698 项、章节目录上千章）换成 `LazyForEach`（`common/LazyArray.ets`）；其余均 <20 项 |
+| `ForEach(` 使用点 | 6 | 已把两处大列表（书源 698 项、章节目录上千章）换成 `LazyForEach`（`common/ui/LazyArray.ets`）；其余均 <20 项 |
 | `Text('硬编码')` | 3 | 空态文案与「失效」已入 `app.string.*`；剩 3 处为 emoji/符号（📚/📥/›），无需资源化 |
 | `build()` 内副作用 | 0（抽查） | 搜索定时器在 actions 层，不在 build |
 | `aboutToAppear` 定时器泄漏 | 0（抽查） | 页面均成对释放 |

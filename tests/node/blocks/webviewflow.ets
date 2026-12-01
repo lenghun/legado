@@ -15,7 +15,7 @@ describe('NoWebViewArchitectureTest', () => {
     const src = fs.readFileSync(p.join(repoRoot(), 'entry', 'src', 'main', 'ets', 'pages', 'MainPage.ets'), 'utf8');
     expect(false).assertEqual(src.includes('Web({'));
     expect(false).assertEqual(src.includes('bridge.html'));
-    const eng = fs.readFileSync(p.join(repoRoot(), 'entry', 'src', 'main', 'ets', 'common', 'BookSourceEngine.ets'), 'utf8');
+    const eng = fs.readFileSync(p.join(repoRoot(), 'entry', 'src', 'main', 'ets', 'common', 'source', 'BookSourceEngine.ets'), 'utf8');
     expect(true).assertEqual(eng.includes('ArkBookSourceEngine'));
     expect(false).assertEqual(eng.includes('WebviewController'));
     expect(true).assertEqual(eng.includes('ArkBookSourceEngine'));
@@ -25,7 +25,7 @@ describe('NoWebViewArchitectureTest', () => {
   it('prefetchBatch_stillFiveChaptersAhead', 0, () => {
     const fs = require('node:fs');
     const p = require('node:path');
-    const src = fs.readFileSync(p.join(repoRoot(), 'entry', 'src', 'main', 'ets', 'common', 'ChapterListLoader.ets'), 'utf8');
+    const src = fs.readFileSync(p.join(repoRoot(), 'entry', 'src', 'main', 'ets', 'common', 'reader', 'ChapterListLoader.ets'), 'utf8');
     expect(true).assertEqual(src.includes('[1, 2, 3, 4, 5, -1]'));
     expect(true).assertEqual(src.includes('[-1, -2, -3, -4, -5, 1]'));
   });

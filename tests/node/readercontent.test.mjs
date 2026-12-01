@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { loadEtsModule } from './run.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const mod = loadEtsModule(path.join(here, '..', '..', 'entry/src/main/ets/common/ReaderContentController.ets'));
+const mod = loadEtsModule(path.join(here, '..', '..', 'entry/src/main/ets/common/reader/ReaderContentController.ets'));
 const { ReaderContentController } = mod;
-const { BookshelfManager } = loadEtsModule(path.join(here, '..', '..', 'entry/src/main/ets/common/BookshelfManager.ets'));
+const { BookshelfManager } = loadEtsModule(path.join(here, '..', '..', 'entry/src/main/ets/common/bookshelf/BookshelfManager.ets'));
 
 function makeHost() {
   const ui = {

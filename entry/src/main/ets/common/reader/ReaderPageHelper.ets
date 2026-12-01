@@ -1,10 +1,10 @@
 import { display } from '@kit.ArkUI';
 import { paginate, estimateAdvance, PageLayoutResult, calcLayoutForScreen } from '@audiobook/reader-core';
-import { TTSManager } from '@audiobook/playback-tts';
-import { AVSessionManager } from '@audiobook/playback-tts';
-import { preloadAdjacentChapters } from '../common/ChapterListLoader';
-import { BookSourceEngine, ChapterItem } from '../common/BookSourceEngine';
-import { ReaderPageControls } from '../common/ReaderPageControls';
+import { TTSManager } from '@audiobook/playback-adapter';
+import { AVSessionManager } from '@audiobook/playback-adapter';
+import { preloadAdjacentChapters } from './ChapterListLoader';
+import { BookSourceEngine, ChapterItem } from '../source/BookSourceEngine';
+import { ReaderPageControls } from './ReaderPageControls';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ReaderPageHelper';

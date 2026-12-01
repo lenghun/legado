@@ -1,6 +1,6 @@
 import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, BUTTON_FONT_SIZE,
-  TOP_BAR_PADDING_H, TEXT_ON_BUTTON } from '../../common/StyleSpec';
+  TOP_BAR_PADDING_H, TEXT_ON_BUTTON } from '../../common/ui/StyleSpec';
 
 @Component
 export struct ReaderStateView {

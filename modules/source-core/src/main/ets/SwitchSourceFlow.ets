@@ -216,7 +216,7 @@ export function sortSourceOptionsFlocked(options: SourceOption[]): SourceOption[
 
 /**
  * 严格书名匹配（换源场景专用）：结果书名与目标书名 trim 后完全相等才算命中。
- * 搜书阶段（BookshelfActions.doSearch）的模糊匹配不经过此函数，保持不动。
+ * 搜书阶段（SearchService.doSearch）的模糊匹配不经过此函数，保持不动。
  */
 export function isStrictNameMatch(resultName: string, targetName: string): boolean {
   return resultName.trim() === targetName.trim();

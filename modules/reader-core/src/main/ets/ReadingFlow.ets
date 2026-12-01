@@ -6,15 +6,6 @@ export interface OnCompleteResult {
   isSynthesis: boolean;
 }
 
-export function sleepTimerNextState(prev: number): number {
-  if (prev === 0) return 30;
-  if (prev === 30) return 60;
-  if (prev === 60) return 90;
-  if (prev === 90) return 120;
-  if (prev === 120) return -1;
-  return 0; // prev === -1 或其他 → 关
-}
-
 export function getNextReadingTarget(
   currentPage: number, totalPages: number,
   currentIdx: number, totalChapters: number

@@ -1,7 +1,7 @@
-import { APP_VERSION } from '../../../entry/src/main/ets/common/StyleSpec';
-import { shouldSearchButtonBeEnabled, getNoSourceHint, shouldShowEmptyChapterState, shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar, shouldShowReaderOverlay } from '../../../entry/src/main/ets/common/UiVisibility';
+import { APP_VERSION } from '../../../entry/src/main/ets/common/ui/StyleSpec';
+import { shouldSearchButtonBeEnabled, getNoSourceHint, shouldShowEmptyChapterState, shouldShowReaderTopBar, shouldShowReaderActionButtons, shouldShowReaderBottomBar, shouldShowReaderOverlay } from '../../../entry/src/main/ets/common/ui/UiVisibility';
 import { sanitizeChapterHtml } from '../../../modules/source-core/src/main/ets/HtmlSanitizer';
-import { isValidImportUrl } from '../../../entry/src/main/ets/common/BookSourceManager';
+import { isValidImportUrl } from '../../../entry/src/main/ets/common/source/BookSourceManager';
 import { parseSourceCode as parseSourceCodePure } from '../../../modules/source-core/src/main/ets/SourceParser';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('UrlValidationTest', () => {
@@ -435,7 +435,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvailableLogFiles } from '../../../entry/src/main/ets/common/LogExporter';
+import { buildExportFileName, getLogFileName, formatExportResultMessage, getAvailableLogFiles } from '../../../entry/src/main/ets/common/platform/LogExporter';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('LogExporterTest', () => {
     // buildExportFileName: 标准日期 → app_YYYYMMDD.log
@@ -503,7 +503,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { toggleSelection, selectAll, canBatchDelete } from '../../../entry/src/main/ets/common/BatchEdit';
+import { toggleSelection, selectAll, canBatchDelete } from '../../../entry/src/main/ets/common/bookshelf/BatchEdit';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('BatchEditTest', () => {
     it('toggleSelection_addUrl_whenCheckedAndNotExists', 0, () => {

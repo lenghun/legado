@@ -1,18 +1,13 @@
 
 import { router } from '@kit.ArkUI';
 import { BookshelfManager, BookshelfItem } from './BookshelfManager';
-import { BookSourceManager } from './BookSourceManager';
-import { BookSource, ChapterItem } from '@audiobook/source-core';
+import { BookSourceManager } from '../source/BookSourceManager';
+import { BookSource, ChapterItem, SourceInfo } from '@audiobook/source-core';
 import { SearchResult } from '@audiobook/source-core';
-import { showAlert } from './AlertDialogHelper';
+import { showAlert } from '../ui/AlertDialogHelper';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'BookshelfNavHelper';
-
-export interface SourceInfo {
-  code: string;
-  name: string;
-}
 
 export interface OpenTarget {
   ok: boolean;

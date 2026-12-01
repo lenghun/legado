@@ -1,9 +1,9 @@
 import { SearchResult, makeSearchKey } from '@audiobook/source-core';
-import { LazyArray } from '../../common/LazyArray';
-import { BookshelfManager } from '../../common/BookshelfManager';
+import { LazyArray } from '../../common/ui/LazyArray';
+import { BookshelfManager } from '../../common/bookshelf/BookshelfManager';
 import { SEARCH_RESULT_TITLE_FONT_SIZE, EMPTY_STATE_FONT_SIZE, STATUS_LINE_FONT_SIZE,
   TAG_FONT_SIZE, META_FONT_SIZE, AUTHOR_FONT_SIZE,
-  BTN_UNIFORM_RADIUS, CARD_PADDING_H, PAGE_PADDING } from '../../common/StyleSpec';
+  BTN_UNIFORM_RADIUS, CARD_PADDING_H, PAGE_PADDING } from '../../common/ui/StyleSpec';
 
 @Component
 export struct SearchResultsList {

@@ -1,7 +1,7 @@
 
 import { BookSourceManager } from './BookSourceManager';
-import { ContentCache } from './ContentCache';
-import { BookshelfManager, BookshelfItem } from './BookshelfManager';
+import { ContentCache } from '../reader/ContentCache';
+import { BookshelfManager, BookshelfItem } from '../bookshelf/BookshelfManager';
 import { BookSourceEngine, BookItem } from './BookSourceEngine';
 import { BookSource } from '@audiobook/source-core';
 import type { IBookSourceEngine } from '@audiobook/source-core';

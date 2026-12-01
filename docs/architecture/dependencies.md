@@ -32,23 +32,25 @@
 npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruiser.cjs
 ```
 
-**2026-11-27 实测输出**：
+**当前实测输出**：
 
 ```
-✔ no dependency violations found (102 modules, 149 dependencies cruised)
+✔ no dependency violations found (104 modules, 148 dependencies cruised)
 ```
 
-**当前配置的两条规则**（`.dependency-cruiser.cjs:1-23`）：
+**核心 UI 与循环依赖规则**（`.dependency-cruiser.cjs`）：
 
 | 规则名 | 语义 | 级别 | 依据 |
 |--------|------|------|------|
-| `pages-not-import-engines` | `pages/` 不得 import `common/(BookSourceEngine\|HttpHelper\|ContentCache\|SourceParser).ets` | **error**（拦提交） | `.dependency-cruiser.cjs:6-19` |
-| `no-circular` | 模块依赖图无环 | warn | `.dependency-cruiser.cjs:17` |
+| `pages-not-import-engines` | `pages/` 不得 import `common/(source/BookSourceEngine\|platform/HttpHelper\|reader/ContentCache).ets` | **error**（拦提交） | `.dependency-cruiser.cjs:6-19` |
+| `no-circular` | 模块依赖图无环 | **error**（拦提交） | `.dependency-cruiser.cjs:13` |
+
+HAR 的目录名 / `module.name` / 包名一致性、生产代码只走包根公共出口、`oh-package.json5` 声明与实际 import 一致，由 `tests/node/moduleboundaries.test.mjs` 三项结构 UT 拦截。
 
 **存量豁免：已清零（2026-11-25）**。`pages-not-import-engines` 不再使用 `pathNot`，因此「0 violations」就是字面含义。原来的 6 个直连文件改走门面：
 - `CacheService`（`SettingsView` / `MainPage` / `ChapterListPage`）——缓存大小/清理/落盘/目录读取；
 - `ReaderPageControls`（`ReaderPage`）——目录加载、正文读取（含缓存回写）、相邻章预读；
-- `SearchService`（`BookshelfActions` / `BookshelfView`）——页面只传 sourceCode/关键词/页码。
+- `SearchService`（`BookshelfView`）——页面只传关键词、书源与 UI 回调，不持有引擎或搜索缓存。
 
 ---
 
@@ -59,7 +61,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 | ID | 不变量 | 违例后果 | 守护方式 | 现状（2026-11-03 实测） |
 |----|--------|----------|----------|--------------------------|
 | INV-01 | UI 层（`pages/`）不得直接 import 引擎实现（`BookSourceEngine`/`HttpHelper`/`ContentCache`/`SourceParser`），必须走中间层 | error，pre-commit 拦截 | depcruiser `pages-not-import-engines`（无 `pathNot`） | 0 违例（2026-11-25 收敛：原 6 个直连文件改经 CacheService / ReaderPageControls / SearchService） |
-| INV-02 | 模块依赖图无环 | warn | depcruiser `no-circular` | 0 环（同上实测输出） |
+| INV-02 | 模块依赖图无环 | error，pre-commit 拦截 | depcruiser `no-circular` | 0 环（同上实测输出） |
 | INV-03 | `BookSourceEngine` 是唯一探测/搜索管线入口，禁止为同一职责开第二条管线（历史教训：`probeAssoc` 重复管线） | code review + grep | 人工 + 计划文件「不可违反约束区」 | 遵守 |
 | INV-04 | 换源白名单制：只有「搜索严格命中（`judgeRefreshSearch`）且探测可用（`isProbeUsable`：章节数 ≥0、末章非空）」才保留；搜索 miss、探测失败/超时/空末章统一走 miss 出口；`isCurrent` 的源永不移除（`removeSourceOption`） | UT 红 | `judgeRefreshSearch` / `refreshAllSources_hitProbeFail_removed` / `removeSourceOption` 用例 | 遵守 |
 | INV-05 | TTS 状态机（`TTSManager`/`TTSStateMachineFlow`）内部状态流转只许在 `requestStopThen` 统一入口驱动 | code review | 委托铁律禁碰区 | 遵守 |
@@ -74,8 +76,8 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 
 | 能力 | 来源 | 隔离点（唯一允许调用的地方） | 替换难度 | 依据 |
 |------|------|------------------------------|----------|------|
-| 书源执行 | Legado 规则（声明式） | `ArkBookSourceEngine` + `RuleEngineCore`（纯 ArkTS，不执行脚本） | 无外部依赖 | `common/ArkBookSourceEngine.ets` |
-| HTTP | `@ohos.net.http`（封装） | `BookSourceEngine.fetchUrl` / `HttpHelper` | 低 | `common/BookSourceEngine.ets` |
+| 书源执行 | Legado 规则（声明式） | `ArkBookSourceEngine` + `RuleEngineCore`（纯 ArkTS，不执行脚本） | 无外部依赖 | `common/source/ArkBookSourceEngine.ets` |
+| HTTP | `@ohos.net.http`（封装） | `BookSourceEngine.fetchUrl` / `HttpHelper` | 低 | `common/source/BookSourceEngine.ets` |
 | TTS 语音 | `@kit.CoreSpeechKit`（`playType:0` 只合成返回 PCM） + `@kit.AudioKit`（自渲染） | `TTSEngineFactory` + `TTSManager` + `TTSChunker.buildSpeakParams`；自渲染在 `PcmAudioRenderer` / `TtsPcmPlaybackFlow`，无系统播放回退 | 中（改参数与状态机） | `common/TTSEngineFactory.ets` |
 | 音频焦点 | `@ohos.multimedia.audio` | `AudioInterruptHandler`、`AVSessionManager.holdFocus` | 低 | `common/AudioInterruptHandler.ets:37` |
 | 存储 | `@ohos.data.preferences` + `@ohos.file.fs` | `Storage` | 低（统一接口） | `common/Storage.ets:26` |

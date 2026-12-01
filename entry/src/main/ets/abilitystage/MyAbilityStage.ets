@@ -2,10 +2,10 @@ import { AbilityStage, AbilityConstant } from '@kit.AbilityKit';
 import { hilog, hidebug } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from '@audiobook/shared-infra';
 import { slimMemory, configureMemorySlimmer, MEM_SLIM_KEEP_CHAPTERS, MEM_SLIM_KEEP_TOCS } from '@audiobook/shared-infra';
-import { ContentCache } from '../common/ContentCache';
-import { LocalBookManager } from '../common/LocalBookManager';
-import { TTSManager } from '@audiobook/playback-tts';
-import { CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from '../common/CacheTrimFlow';
+import { ContentCache } from '../common/reader/ContentCache';
+import { LocalBookManager } from '../common/bookshelf/LocalBookManager';
+import { TTSManager } from '@audiobook/playback-adapter';
+import { CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from '../common/platform/CacheTrimFlow';
 
 const DOMAIN = 0x9900;
 const TAG = 'MyAbilityStage';

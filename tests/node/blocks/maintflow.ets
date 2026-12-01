@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'hypium';
-import { isLegacyPrefKey, pickLegacyPrefKeys, keepBookSourceKeys, shouldRotateLog,
-  MAX_SOURCES_PER_BOOK, shouldReleaseBackgroundTask,
-  BG_RELEASE_IDLE_MS } from '../../../modules/shared-infra/src/main/ets/MaintenanceFlow';
+import { isLegacyPrefKey, pickLegacyPrefKeys, shouldRotateLog } from '../../../modules/shared-infra/src/main/ets/MaintenanceFlow';
+import { keepBookSourceKeys, MAX_SOURCES_PER_BOOK } from '../../../modules/source-core/src/main/ets/BookshelfSourceFlow';
+import { shouldReleaseBackgroundTask, BG_RELEASE_IDLE_MS } from '../../../modules/playback-core/src/main/ets/AVSessionFlow';
 
 describe('MaintenanceFlowTest', () => {
   it('isLegacyPrefKey_prefixKeys_true', 0, () => {

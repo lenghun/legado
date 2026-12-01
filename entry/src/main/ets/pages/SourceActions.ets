@@ -1,7 +1,7 @@
 import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { picker, fileIo } from '@kit.CoreFileKit';
-import { BookSourceManager, BookSource } from '../common/BookSourceManager';
-import { showAlert } from '../common/AlertDialogHelper';
+import { BookSourceManager, BookSource } from '../common/source/BookSourceManager';
+import { showAlert } from '../common/ui/AlertDialogHelper';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 

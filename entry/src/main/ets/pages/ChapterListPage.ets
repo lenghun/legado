@@ -1,14 +1,14 @@
 import { router, window } from '@kit.ArkUI';
 import { ChapterItem } from '@audiobook/source-core';
-import { CacheService } from '../common/CacheService';
-import { BookshelfManager } from '../common/BookshelfManager';
-import { LocalBookManager } from '../common/LocalBookManager';
+import { CacheService } from '../common/reader/CacheService';
+import { BookshelfManager } from '../common/bookshelf/BookshelfManager';
+import { LocalBookManager } from '../common/bookshelf/LocalBookManager';
 import { ChapterListItems } from './components/ChapterListItems';
 import { BACK_BUTTON_TEXT,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
   TOP_BAR_PADDING_H,
-  PAGE_PADDING, BUTTON_FONT_SIZE } from '../common/StyleSpec';
+  PAGE_PADDING, BUTTON_FONT_SIZE } from '../common/ui/StyleSpec';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterListPage';

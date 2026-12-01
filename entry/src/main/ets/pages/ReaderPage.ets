@@ -1,14 +1,14 @@
-import { ReaderContentController, ReaderContentHost, ReaderParams, ReaderContentUi } from '../common/ReaderContentController';
+import { ReaderContentController, ReaderContentHost, ReaderParams, ReaderContentUi } from '../common/reader/ReaderContentController';
 import { router, window } from '@kit.ArkUI';
-import { TTSManager, TTSState } from '@audiobook/playback-tts';
-import { BookshelfManager } from '../common/BookshelfManager';
-import { SleepTimerHelper } from '@audiobook/playback-tts';
-import { startPlaybackHeartbeat, stopPlaybackHeartbeat } from '../common/CrashForensics';
-import { AVSessionManager } from '@audiobook/playback-tts';
-import { SourceOption } from '../common/SwitchSourceManager';
-import { ReaderPageControls } from '../common/ReaderPageControls';
+import { TTSManager, TTSState } from '@audiobook/playback-adapter';
+import { BookshelfManager } from '../common/bookshelf/BookshelfManager';
+import { SleepTimerHelper } from '@audiobook/playback-adapter';
+import { startPlaybackHeartbeat, stopPlaybackHeartbeat } from '../common/platform/CrashForensics';
+import { AVSessionManager } from '@audiobook/playback-adapter';
+import { SourceOption } from '../common/source/SwitchSourceManager';
+import { ReaderPageControls } from '../common/reader/ReaderPageControls';
 import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas as updateParasFn,
-  speakChapterPage, preloadNextPageText, PageState } from '../common/ReaderPageHelper';
+  speakChapterPage, preloadNextPageText, PageState } from '../common/reader/ReaderPageHelper';
 import { lineHeightForFontSize, clampFontSize, parseStoredFontSize,
   locatePageByParagraph, captureReadingAnchor, shouldCommitFontSize, READER_FONT_SIZE_KEY } from '@audiobook/reader-core';
 import { ProgressBar } from './components/ProgressBar';
@@ -17,13 +17,13 @@ import { ReaderTopBar } from './components/ReaderTopBar';
 import { ReaderControls } from './components/ReaderControls';
 import { ReaderStateView } from './components/ReaderStateView';
 import { FileLogger } from '@audiobook/shared-infra';
-import { shouldShowReaderOverlay } from '../common/UiVisibility';
+import { shouldShowReaderOverlay } from '../common/ui/UiVisibility';
 import { SwitchUpdate, SwitchUpdateBuffer } from '@audiobook/source-core';
 import { TimerRegistry } from '@audiobook/shared-infra';
 import { Storage } from '@audiobook/shared-infra';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { PAGE_INDICATOR_FONT_SIZE,
-  BTN_UNIFORM_RADIUS, PAGE_PADDING, READER_FONT_DEFAULT } from '../common/StyleSpec';
+  BTN_UNIFORM_RADIUS, PAGE_PADDING, READER_FONT_DEFAULT } from '../common/ui/StyleSpec';
 
 const TAG = 'ReaderPage';
 const SPEEDS: number[] = [1.0, 1.5, 2.0];

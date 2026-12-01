@@ -1,5 +1,5 @@
 import type { IBookSourceEngine } from '@audiobook/source-core';
-import { BookInfo, ChapterItem } from './BookSourceEngine';
+import { BookInfo, ChapterItem } from '../source/BookSourceEngine';
 import { validateChapterText } from '@audiobook/source-core';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 

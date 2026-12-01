@@ -168,7 +168,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </ul></div>
   <h1 id="m01-a01-a22">M01 导入与搜索 — 用例文档（A01-A22）</h1>
 <blockquote>
-<p>模块对应代码：<code>entry/src/main/ets/common/BookSourceManager.ets</code>、<code>BookSourceEngine.ets</code>、<code>pages/SourceView.ets</code>、<code>pages/BookshelfView.ets</code>
+<p>模块对应代码：<code>entry/src/main/ets/common/source/BookSourceManager.ets</code>、<code>BookSourceEngine.ets</code>、<code>pages/SourceView.ets</code>、<code>pages/BookshelfView.ets</code>
 用例编号：A01-A22（共 22 项）
 验证环境：模拟器 <code>127.0.0.1:5555</code>，HarmonyOS NEXT API 24
 日志标签：<code>A09901</code>（BookSourceManager / BookshelfView / SourceView）、<code>A09903</code>（BookSourceEngine）</p>
@@ -532,7 +532,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>doSearch()</code>（BookshelfActions.ets）: 50并发worker池（数组+游标+计数器，完成即补位）→ <code>Promise.all(workers)</code> → <code>this.searchResults=[...localResults, ...remoteSorted]</code>（@State 赋值触发重渲染）</td>
+<td><code>doSearch()</code>（SearchService.ets）: 50并发worker池（数组+游标+计数器，完成即补位）→ <code>Promise.all(workers)</code> → <code>this.searchResults=[...localResults, ...remoteSorted]</code>（@State 赋值触发重渲染）</td>
 </tr>
 </tbody>
 </table>
@@ -572,7 +572,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>doSearch()</code>（BookshelfActions.ets）: <code>searchOne()</code> 内超时 race — 10s 超时返回 <code>[]</code>（<code>SEARCH_TIMEOUT_MS = 10000</code>）</td>
+<td><code>doSearch()</code>（SearchService.ets）: <code>searchOne()</code> 内超时 race — 10s 超时返回 <code>[]</code>（<code>SEARCH_TIMEOUT_MS = 10000</code>）</td>
 </tr>
 </tbody>
 </table>
@@ -812,7 +812,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>BookshelfActions.doSearch()</code> → <code>SearchSort.sortResults()</code> 比较器；<code>getMatchType()</code> 仅输出诊断日志</td>
+<td><code>SearchService.doSearch()</code> → <code>SearchService.sortSearchResults()</code> → <code>SearchSort.sortResults()</code> 纯函数；<code>getMatchType()</code> 仅用于中间层诊断日志</td>
 </tr>
 </tbody>
 </table>
@@ -852,7 +852,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>BookshelfActions.doSearch()</code>：40 并发 worker 池 → <code>setProgress()</code>；<code>flushResults()</code> 由 5s <code>setInterval</code> 驱动</td>
+<td><code>SearchService.doSearch()</code>：40 并发 worker 池 → <code>setProgress()</code>；<code>flushResults()</code> 由 5s <code>setInterval</code> 驱动</td>
 </tr>
 </tbody>
 </table>
@@ -964,7 +964,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
-<td>node UT <code>tests/node/searchsort.test.mjs</code> 全过；搜索侧保留逻辑见 <code>BookshelfActions.doSearch()</code></td>
+<td>node UT <code>tests/node/searchsort.test.mjs</code> 全过；搜索侧保留逻辑见 <code>SearchService.doSearch()</code></td>
 </tr>
 <tr>
 <td><strong>状态</strong></td>
@@ -972,7 +972,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>BookshelfActions.doSearch()</code> 只校验书名非空，作者 trim 后允许空；<code>SearchResultsList</code> 空作者显示"未知作者"；<code>SearchSort.sortResults()</code> 不比较 author</td>
+<td><code>SearchService.doSearch()</code> 只校验书名非空，作者 trim 后允许空；<code>SearchResultsList</code> 空作者显示"未知作者"；<code>SearchSort.sortResults()</code> 不比较 author</td>
 </tr>
 </tbody>
 </table>
@@ -1012,7 +1012,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>SearchSort.makeSearchKey()</code>；<code>BookshelfActions.doSearch()</code> 以该键聚合多源结果</td>
+<td><code>SearchSort.makeSearchKey()</code>；<code>SearchService.doSearch()</code> 以该键聚合多源结果</td>
 </tr>
 </tbody>
 </table>

@@ -1,11 +1,11 @@
-import { SourceOption, isNoticeChapter } from '../../common/SwitchSourceManager';
+import { SourceOption, isNoticeChapter } from '../../common/source/SwitchSourceManager';
 import { splitPanelRows, PanelRows } from '@audiobook/source-core';
 import { BACK_BUTTON_TEXT, BACK_BUTTON_SIZE,
   BTN_UNIFORM_RADIUS,
   TOP_BAR_PADDING_H, SOURCE_NAME_FONT_SIZE,
   META_FONT_SIZE, BUTTON_FONT_SIZE, BUTTON_DISABLED_OPACITY,
   PAGE_PADDING, DIVIDER_COLOR,
-  TITLE_LARGE, FLOAT_MENU_BG_ALPHA } from '../../common/StyleSpec';
+  TITLE_LARGE, FLOAT_MENU_BG_ALPHA } from '../../common/ui/StyleSpec';
 
 @Component
 export struct SwitchSourcePanel {

@@ -1,6 +1,6 @@
-import { verifyAndLoadChapters } from '../../../entry/src/main/ets/common/ChapterLoader';
-import { MockBookSourceEngine, MockScenario, MOCK_SOURCE_CODE_NORMAL, MOCK_SEARCH_RESULTS, MOCK_BOOK_INFO, MOCK_CHAPTER_LIST, MOCK_CHAPTER_CONTENT } from '../../../entry/src/main/ets/common/MockBookSourceEngine';
-import { validateChapterResult } from '../../../entry/src/main/ets/common/ChapterLoader';
+import { verifyAndLoadChapters } from '../../../entry/src/main/ets/common/reader/ChapterLoader';
+import { MockBookSourceEngine, MockScenario, MOCK_SOURCE_CODE_NORMAL, MOCK_SEARCH_RESULTS, MOCK_BOOK_INFO, MOCK_CHAPTER_LIST, MOCK_CHAPTER_CONTENT } from '../../../entry/src/main/ets/common/source/MockBookSourceEngine';
+import { validateChapterResult } from '../../../entry/src/main/ets/common/reader/ChapterLoader';
 import { ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('ChapterLoaderTest', () => {
@@ -51,10 +51,10 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { ContentCache } from '../../../entry/src/main/ets/common/ContentCache';
-import { BookSourceEngine } from '../../../entry/src/main/ets/common/BookSourceEngine';
-import { validateChapterResult } from '../../../entry/src/main/ets/common/ChapterLoader';
-import { loadChapterListWithFallback } from '../../../entry/src/main/ets/common/ChapterListLoader';
+import { ContentCache } from '../../../entry/src/main/ets/common/reader/ContentCache';
+import { BookSourceEngine } from '../../../entry/src/main/ets/common/source/BookSourceEngine';
+import { validateChapterResult } from '../../../entry/src/main/ets/common/reader/ChapterLoader';
+import { loadChapterListWithFallback } from '../../../entry/src/main/ets/common/reader/ChapterListLoader';
 import { ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('RelaxedChapterValidationTest', () => {
@@ -105,10 +105,10 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     ;
   });
 
-import { ContentCache } from '../../../entry/src/main/ets/common/ContentCache';
-import { BookSourceEngine } from '../../../entry/src/main/ets/common/BookSourceEngine';
-import { validateChapterResult } from '../../../entry/src/main/ets/common/ChapterLoader';
-import { loadChapterListWithFallback } from '../../../entry/src/main/ets/common/ChapterListLoader';
+import { ContentCache } from '../../../entry/src/main/ets/common/reader/ContentCache';
+import { BookSourceEngine } from '../../../entry/src/main/ets/common/source/BookSourceEngine';
+import { validateChapterResult } from '../../../entry/src/main/ets/common/reader/ChapterLoader';
+import { loadChapterListWithFallback } from '../../../entry/src/main/ets/common/reader/ChapterListLoader';
 import { ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('UltraRelaxedChapterValidationTest', () => {
@@ -196,7 +196,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { MOCK_CHAPTER_CONTENT } from '../../../entry/src/main/ets/common/MockBookSourceEngine';
+import { MOCK_CHAPTER_CONTENT } from '../../../entry/src/main/ets/common/source/MockBookSourceEngine';
 import { validateChapterText, cleanForMeasure , isExternalLinkOnly } from '../../../modules/source-core/src/main/ets/ContentValidator';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('ContentValidatorTest', () => {

@@ -1,10 +1,10 @@
 import type { IBookSourceEngine } from '@audiobook/source-core';
-import { BookInfo, ChapterItem } from './BookSourceEngine';
+import { BookInfo, ChapterItem } from '../source/BookSourceEngine';
 import { verifyAndLoadChapters } from './ChapterLoader';
-import { BookshelfManager } from './BookshelfManager';
-import { BookSourceManager } from './BookSourceManager';
+import { BookshelfManager } from '../bookshelf/BookshelfManager';
+import { BookSourceManager } from '../source/BookSourceManager';
 import { ContentCache } from './ContentCache';
-import { LocalBookManager } from './LocalBookManager';
+import { LocalBookManager } from '../bookshelf/LocalBookManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const TAG = 'ChapterListLoader';

@@ -1,9 +1,6 @@
 /**
- * MaintenanceFlow.ets — 存储卫生相关的纯函数（2026-11-02 内存/存储审计）
- *
- * 为什么抽成纯函数文件：手机实测发现 preferences 660KB 里 357KB 是历史死键，
- * 书架单本 59KB（94 个源的 URL 全存着），日志 3 天 11.8MB 无上限。
- * 这几条都要在启动/写入路径上执行，不能只靠人肉 review，所以判定逻辑放这里供 node UT 直测。
+ * MaintenanceFlow.ets — 存储与日志卫生相关的纯函数。
+ * 处理历史 preferences 死键和日志滚动，供 Storage、FileLogger 与 Node UT 复用。
  */
 
 /**
@@ -33,39 +30,6 @@ export function pickLegacyPrefKeys(keys: string[]): string[] {
     if (isLegacyPrefKey(keys[i])) { doomed.push(keys[i]); }
   }
   return doomed;
-}
-
-/**
- * 每本书最多保留多少个"源→书URL"映射。
- * 50 = 活跃源 + 最多 49 个备选：一本书在 194 个启用源里命中几十个是常态，
- * 裁到 4 会让用户"几十个书源莫名其妙消失"（真机反馈），只保留防爆上限。
- */
-export const MAX_SOURCES_PER_BOOK: number = 50;
-
-/**
- * 算出书架上该保留哪些源（顺序 = 活跃源优先，其后按"最近加入"倒序）。
- * 只返回 key 列表，具体 Record 的裁剪由调用方做，保证纯函数零副作用。
- */
-export function keepBookSourceKeys(sourceUrls: string[], activeSourceUrl: string, keep: number): string[] {
-  if (keep <= 0) { return []; }
-  const kept: string[] = [];
-  if (activeSourceUrl !== '' && sourceUrls.indexOf(activeSourceUrl) >= 0) {
-    kept.push(activeSourceUrl);
-  }
-  for (let i = sourceUrls.length - 1; i >= 0 && kept.length < keep; i--) {
-    const url: string = sourceUrls[i];
-    if (kept.indexOf(url) < 0) { kept.push(url); }
-  }
-  return kept;
-}
-
-/** 暂停后多久释放长时任务配额（毫秒）。docs/design/15 §6.5 已声明"暂停不释放"是权衡，这里是超时兜底 */
-export const BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000;
-
-/** 暂停态是否已超过空闲阈值、该释放后台任务了 */
-export function shouldReleaseBackgroundTask(pausedMs: number, thresholdMs: number): boolean {
-  if (thresholdMs <= 0) { return false; }
-  return pausedMs >= thresholdMs;
 }
 
 /** 单个日志文件是否该滚动（>= 上限就滚，避免"刚好等于"时继续追加） */

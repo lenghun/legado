@@ -28,12 +28,12 @@
 |---|---|---|
 | `entry` | 页面、UI 中间层、应用编排与组装 | 其余 HAR |
 | `modules/shared-infra` | 日志、存储、计时器、内存指标与瘦身端口 | 无 |
-| `modules/playback-core` | 分块、状态机、PCM 队列 | shared-infra |
-| `modules/source-core` | 书源规则/校验/选择器/换源纯逻辑/TXT | shared-infra |
-| `modules/playback-tts` | TTS、PCM 自渲染、AVSession、音频中断 | shared-infra + playback-core + reader-core |
+| `modules/playback-core` | 分块、状态机、PCM 队列、睡眠定时与后台释放决策 | 无 |
+| `modules/source-core` | 书源规则/校验/选择器/换源与书架源裁剪纯逻辑/TXT | 无 |
+| `modules/playback-adapter` | TTS、PCM 自渲染、AVSession、音频中断 | shared-infra + playback-core |
 | `modules/reader-core` | 分页、阅读流程、排版与字号纯逻辑 | 无 |
 
-依赖方向：`entry → feature → core → shared-infra`。各 HAR 只通过根 `Index.ets` 暴露接口；
+依赖方向：`entry` 组装所有 HAR；仅 `playback-adapter` 依赖 `shared-infra + playback-core`，三个 core 包均无 HAR 依赖。各 HAR 只通过根 `Index.ets` 暴露接口；
 构建前必须 `ohpm install --all` 安装本地 `file:../modules/*` 链接（`build.ps1` 与 `ci.sh` 已内置）。
 
 ---
@@ -50,7 +50,7 @@ App 的 7 类关键行为里有 4 类发生在**本进程之外**；跨进程行
 | B4 | **系统媒体会话服务**（AVSession） | 声明会话、发布 metadata/playbackState、收 5 类控制回调；锁屏/通知栏展示不由 App 控制 | `entry/src/main/ets/common/AVSessionManager.ets:53` |
 | B5 | **后台任务管理**（continuous task） | 申请 `audioPlayback` 长时任务；是否被系统挂起由系统判定 | `entry/src/main/module.json5:35`、`common/AVSessionBg.ets:25` |
 | B6 | **音频焦点仲裁** | 只能被动接收 `audioInterrupt`；DUCK/UNDUCK 频率不受我们控制（实测 6 秒 57 次 → handler 必须幂等） | `common/AudioInterruptHandler.ets`、`docs/architecture/blackbox-capabilities.md` |
-| B7 | **用户书源脚本运行时**（Legado JSON/.js 兼容层） | 用户自带规则，语义与异常形态不受控，解析必须容错 | `common/BookSourceEngine.ets`、`docs/adr/ADR-001-rule-engine-arkts.md` |
+| B7 | **用户书源脚本运行时**（Legado JSON/.js 兼容层） | 用户自带规则，语义与异常形态不受控，解析必须容错 | `common/source/BookSourceEngine.ets`、`docs/adr/ADR-001-rule-engine-arkts.md` |
 
 **保活事实（易被误读，单列）**：后台播放依赖 AVSession + 长时任务 + 15s 心跳 + focusRenderer 0.001 静音混流；2026-11-30 起保活流写零样本、40Hz 方波已移除。行为细节、取证命令与「零样本是否被判无有效播放」的未验项统一见 [`blackbox-capabilities.md`](blackbox-capabilities.md) BB-03；约束值见 [`constraints.md`](constraints.md) §AVSession。
 
@@ -65,7 +65,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
    ↓ 依赖
 纯函数层     common/*Flow.ets / *Parser.ets / *Sort.ets / *Helper.ets            
    ↓ 依赖
-基础设施层   common/Storage.ets、common/BookSourceEngine.ets、common/ArkBookSourceEngine.ets、common/RuleEngineCore.ets
+基础设施层   common/Storage.ets、common/source/BookSourceEngine.ets、common/source/ArkBookSourceEngine.ets、common/RuleEngineCore.ets
 ```
 
 **四条反向依赖禁则**（违反即分层失效）：
@@ -127,10 +127,10 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 
 | 指标 | 值 | 取法（可复跑） |
 |------|----|----------------|
-| 源码文件 | **107** 个 `.ets` | `find entry/src/main/ets modules -name "*.ets" \| wc -l` |
-| 源码行数 | **15011** 行 | `find entry/src/main/ets modules -name "*.ets" -exec cat {} + \| wc -l` |
-| 最大文件 | `common/ArkBookSourceEngine.ets` **592** 行（编排层 600 上限内） | 见 `line-counts.md` §4 |
-| node UT | **789 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
+| 源码文件 | **109** 个 `.ets` | `find entry/src/main/ets modules -name "*.ets" \| wc -l` |
+| 源码行数 | **14998** 行 | `find entry/src/main/ets modules -name "*.ets" -exec cat {} + \| wc -l` |
+| 最大文件 | `common/source/ArkBookSourceEngine.ets` **592** 行（编排层 600 上限内） | 见 `line-counts.md` §4 |
+| node UT | **792 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
 | 设备 UT | **857** 个 `it()` / **67** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |
 | 用例 | **176** 项 / 11 模块（M01 22 · M02 30 · M03 32 · M04 10 · M05 13 · M06 10 · M07 10 · M08 10 · M09 22 · M10 5 · M11 12） | `for f in docs/usecases/M*.md; do grep -oE '^## [A-Z][0-9]{2}' $f; done \| wc -l` |
 | 文档 | `find docs -name "*.md" \| wc -l`（随收敛变动，不写死） | 同上命令 |
@@ -145,7 +145,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 |------|-----------|----------|------|
 | TTS 播放模式 | `playType:0` + AudioRenderer 自播（design/01 ADR-3、analysis/02 §七） | **当前仅 `playType:0` + PCM 自渲染**：`onComplete(type=0)` 只表示合成给完，`type=1` 永不推进；播放完成由 PCM 队列判定。系统播放回退已删除 | `common/TTSChunker.ets`（`playType:0`）、`common/TTSListenerFactory.ets`、`common/PcmAudioRenderer.ets`、`common/TtsPcmPlaybackFlow.ets` |
 | TTS 单次上限 | 10,000 字符（原 design/00 §7） | **8000** 字符（`MAX_CHUNK_LENGTH`） | `common/TTSManager.ets:21` |
-| INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | **实测 0 违例，且已无 `pathNot` 豁免**：页面改经 `CacheService` / `SearchService` / `ReaderPageControls` 访问引擎与缓存（2026-11-25 收敛，原 6 个直连文件已清零） | `npx dependency-cruiser …` → `✔ no dependency violations found (102 modules)`；`.dependency-cruiser.cjs` 无 `pathNot` |
+| INV-01 违例数 | 「当前有 10 条存量违例」（`dependencies.md` §3 末段） | **实测 0 违例，且已无 `pathNot` 豁免**：页面改经 `CacheService` / `SearchService` / `ReaderPageControls` 访问引擎与缓存（2026-11-25 收敛，原 6 个直连文件已清零） | `npx dependency-cruiser …` → `✔ no dependency violations found (104 modules)`；`.dependency-cruiser.cjs` 无 `pathNot` |
 
 > 结论：文档里的「实测确认」四个字不构成免检理由。凡是涉及系统边界或播放链路的结论，必须能在 `entry/src/main/ets/**` 找到当前代码行号，否则按「待核」处理并写进本节。
 
@@ -153,8 +153,8 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 
 | 编号 | 链路 | 入口 | 出口 | 涉及模块 |
 |---|---|---|---|---|
-| F1 | 搜索 | `BookshelfActions.doSearch` | 结果列表 | `BookSourceEngine`→`ArkBookSourceEngine`、`SearchSort`、`BookshelfManager` |
-| F2 | 导入本地 TXT | `BookshelfActions` 选文件 | 书架出现新书 | `TxtParser`、`LocalBookManager`、`BookshelfManager` |
+| F1 | 搜索 | `SearchService.doSearch` | 结果列表 | `BookSourceEngine`→`ArkBookSourceEngine`、`SearchSort`、`BookshelfManager` |
+| F2 | 导入本地 TXT | `LocalBookImportController` 选文件 | 书架出现新书 | `TxtParser`、`LocalBookManager`、`BookshelfManager` |
 | F3 | 阅读加载 | `ReaderPage.aboutToAppear`/翻章 | 页面渲染 | `BookSourceEngine`、`ContentCache`、`Pagination` |
 | F4 | TTS 播放 | `ReaderPage.togglePlay` | 系统 TTS 出声 | `TTSManager`、`TTSWatchdog`、`TTSPreloadBuffer`、`TTSChunker`、`AVSessionManager` |
 | F5 | 换源 | `ReaderPage` 换源面板 | 新源内容 | `SwitchSourceManager`、`BookSourceEngine`、`BookshelfManager` |

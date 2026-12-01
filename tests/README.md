@@ -59,7 +59,7 @@ describe('MyTest', () => {
   `require("./Foo")`，runner把无扩展名相对路径补 `.ets` 后递归走同一transpile加载器。
 - **@ohos.* / @kit.* stub**：Node下不存在系统能力，runner注入递归Proxy stub
   （`hilog.info` → stderr打印，其余调用同样可见），让被测模块里混着的诊断日志
-  （如SearchSort的logDiag）不炸；**fileIo等IO类stub被调用即说明该模块含真IO，
+  （如 SearchService 的 sortSearchResults）不炸；**fileIo等IO类stub被调用即说明该模块含真IO，
   应留第2层**——这是分层的探测机制。
 - 测试文件约定：`tests/node/*.test.mjs`，runner自动收集执行。
 
@@ -93,7 +93,7 @@ describe('MyTest', () => {
 
 ## 2026-10-11 第2期迁移终态（归档）
 
-**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 776（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
+**第1层终态：全 PASS / exit 0**（`npm run test:node`，blocks/*.ets + wrapper）。当时口径 463 **已作废**：现为 node UT 792（`npm run test:node` 末行）+ 设备 UT 857 `it()` 双口径，永不混称「UT」。
 
 **第2层最近一次真机执行（2026-11-27，WiFi `192.168.0.100:34773`，`.\run-all-tests.ps1`）**：
 `Total 857 / Pass 857 / Fail 0`，100%。此前该层因无设备**从未真正执行过**，首跑暴露 20 条过期用例
@@ -134,6 +134,6 @@ BookshelfNavHelperTest(3) SwitchSourceManagerTest(4) Adversarial部分块等
    原文`expect(2).assertEqual(agg.length)`与其名/后三行断言矛盾（合并语义下应为1），
    在任何环境都跑不绿——迁移副本按作者意图修正为1（原文件未动，待第2期修原文）。
 4. **hilog.infodomain参数**：hilog真实签名是`info(domain, tag, msg)`，被测代码里
-   `logDiag`已封装，stub只求可见不求保真。
+   `sortSearchResults` 已封装诊断日志，stub 只求可见不求保真。
 5. ArkTS禁止无类型字面量等语法在transpile后大多无害（类型注解被剥），
    但`const x: Foo = {...}`对象字面量若引用了import的interface则剥注解后即普通对象，OK。

@@ -132,7 +132,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { sleepTimerNextState } from '../../../modules/reader-core/src/main/ets/ReadingFlow';
+import { sleepTimerNextState } from '../../../modules/playback-core/src/main/ets/SleepTimerFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SleepTimerTest', () => {
     // 定时循环状态机（J02 回归：曾因 stopSleepTimer 先重置导致 if-chain 失效）

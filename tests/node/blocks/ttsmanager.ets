@@ -1,4 +1,4 @@
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
 import { buildSpeakParams } from '../../../modules/playback-core/src/main/ets/TTSChunker';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('TTSManagerTest', () => {
@@ -96,7 +96,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
 import { TtsState, dispatchCallback, shouldEnterStopping } from '../../../modules/playback-core/src/main/ets/TTSStateMachineFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('TTSStateMachineTest', () => {
@@ -417,7 +417,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
 import { splitTextIntoChunks, hardSplit, getParagraphIdx, buildSpeakParams, estimatePcmDurationMs } from '../../../modules/playback-core/src/main/ets/TTSChunker';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('TTSChunkerTest', () => {
@@ -544,7 +544,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
 import { splitTextIntoChunks, buildSpeakParams } from '../../../modules/playback-core/src/main/ets/TTSChunker';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('TTSv2ArchTest', () => {
@@ -615,7 +615,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('TTSConcurrencyLockTest', () => {
     it('isListening_falseAfterClear', 0, () => {
@@ -697,7 +697,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
 import { TtsState } from '../../../modules/playback-core/src/main/ets/TTSStateMachineFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('UnifiedCrossChapterFlowTest', () => {
@@ -783,7 +783,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
 import { TtsState } from '../../../modules/playback-core/src/main/ets/TTSStateMachineFlow';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   // UT 不等待真实的重建就绪延迟（生产 500ms），置 0 让断言保持同步
@@ -1036,7 +1036,7 @@ await sleep(100); // fire → rebuilding=true，等待重建完成
     });
   });
 
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
 import { TtsState } from '../../../modules/playback-core/src/main/ets/TTSStateMachineFlow';
 import EntryAbility from '../../../entry/src/main/ets/entryability/EntryAbility';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';

@@ -49,12 +49,11 @@ npx depcruise "entry/src/main/ets/**/*.ets" "modules/*/src/main/ets/**/*.ets" --
 
 ## 6. 编译环境
 
-```bash
-export JAVA_HOME='E:\soft\DevEco Studio\jbr'
-export DEVECO_SDK_HOME='E:\soft\DevEco Studio\sdk'
-export PATH="/e/soft/DevEco Studio/jbr/bin:$PATH"
-"/e/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+```powershell
+.\build.ps1 -Mode hap
 ```
+
+默认 DevEco 根目录为 `E:\soft\DevEco Studio`，可用 `DEVECO_ROOT` 覆盖；`HVIGORW`、`OHPM`、`DEVECO_SDK_HOME` 可单独覆盖。
 
 装机（有线 / 模拟器）：`hdc install -r entry/build/default/outputs/default/entry-default-signed.hap`
 

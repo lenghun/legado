@@ -1,19 +1,4 @@
 
-import { hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from '@audiobook/shared-infra';
-
-const TAG = 'SearchSort';
-const DIAG_DOMAIN = 0x9901;
-
-/**
- * 搜书管线诊断日志双通道：hilog + FileLogger 一次调用同时写。
- * FileLogger.log 为内存队列缓冲（1s去抖/5s周期批量flush），非逐条同步IO，热路径安全。
- */
-export function logDiag(tag: string, msg: string): void {
-  hilog.info(DIAG_DOMAIN, tag, msg);
-  FileLogger.getInstance().log(tag, msg);
-}
-
 export interface SearchResult {
   name: string;
   author: string;
@@ -75,7 +60,6 @@ export function parseChapterNumber(lastChapter: string): number {
 }
 
 export function sortResults(results: SearchResult[], keyword: string): SearchResult[] {
-  logDiag(TAG, `[sort] keyword=${JSON.stringify(keyword)} in=${results.length}`);
   const arr = [...results];
   const k: string = keyword.trim();
   // 两级排序（2026-11-08 用户拍板）：
@@ -109,11 +93,5 @@ export function sortResults(results: SearchResult[], keyword: string): SearchRes
     }
     return b.sourceCount - a.sourceCount;
   });
-  // 诊断日志：排序出口前3条快照（ArkTS禁无类型字面量，逐条拼接）
-  const top3: string = arr.slice(0, 3).map((r: SearchResult): string => {
-    const mt: MatchType = getMatchType(r.name, keyword);
-    return `{n:${JSON.stringify(r.name)},a:${JSON.stringify(r.author)},mt:${mt}}`;
-  }).join(',');
-  logDiag(TAG, `[sort.top] ${top3}`);
   return arr;
 }

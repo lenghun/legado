@@ -11,6 +11,8 @@ describe('DeviceAcceptanceHarnessTest', () => {
     for (const needle of [
       'install.ps1', 'aa start', 'uitest screenCap -p', 'uitest dumpLayout -p',
       'uitest uiInput click', 'keyEvent HOME', 'hidumper --mem', 'hilog -x',
+      // Step 用 & 创建局部作用域；有书状态必须写脚本级变量，否则阅读/听书永远被跳过。
+      '$script:hasBook',
     ]) {
       expect(script.includes(needle)).assertTrue();
     }

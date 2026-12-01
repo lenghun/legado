@@ -102,8 +102,8 @@
       ]
     },
     {
-      "name": "playback_tts",
-      "srcPath": "./modules/playback-tts",
+      "name": "playback_adapter",
+      "srcPath": "./modules/playback-adapter",
       "targets": [
         {
           "name": "default",

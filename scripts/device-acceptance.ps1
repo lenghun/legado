@@ -73,6 +73,11 @@ function Click-Node($node) {
   & $HDC -t $Address shell "uitest uiInput click $([int]$node.x) $([int]$node.y)" 2>&1 | Out-Null
 }
 
+function Show-ReaderControls {
+  Hdc 'uitest uiInput click 540 1200' | Out-Null
+  Start-Sleep -Milliseconds 700
+}
+
 function Wait-Text([string]$pattern, [int]$seconds = 12) {
   $deadline = (Get-Date).AddSeconds($seconds)
   while ((Get-Date) -lt $deadline) {
@@ -116,6 +121,8 @@ try {
   }
 
   Step 'launch' {
+    Hdc "aa force-stop $Bundle" | Out-Null
+    Start-Sleep -Milliseconds 500
     # 模拟器/真机放置一段时间会自动息屏；息屏时 dumpLayout 为空，先常亮、唤醒、上滑解锁
     Hdc 'power-shell setmode 602' | Out-Null
     Hdc 'power-shell wakeup' | Out-Null
@@ -178,14 +185,14 @@ try {
     Start-Sleep -Seconds 1
   }
 
-  $hasBook = $false
+  $script:hasBook = $false
   Step 'detect-books' {
     $d = Dump 'shelf3'
     $hint = Find-Node $d '^\d+\s*本书'
     if (-not $hint) { throw '书架页缺少「N本书」统计' }
     Log "  $($hint.text)"
-    $pos = Find-Node $d '^读到: '
-    if ($pos) { $hasBook = $true }
+    $bookMatch = [regex]::Match([string]$hint.text, '^(\d+)\s*本书')
+    $script:hasBook = $bookMatch.Success -and ([int]$bookMatch.Groups[1].Value -gt 0)
     Log "  hasBook=$hasBook"
   }
 
@@ -193,12 +200,18 @@ try {
     Step 'reader-open' {
       $d = Dump 'shelf4'
       $pos = Find-Node $d '^读到: '
-      $clickY = [int]($pos.y - 60)
-      if ($clickY -lt 100) { $clickY = [int]$pos.y }
-      & $HDC -t $Address shell "uitest uiInput click $([int]$pos.x) $clickY" 2>&1 | Out-Null
+      if ($pos) {
+        $clickY = [int]($pos.y - 60)
+        if ($clickY -lt 100) { $clickY = [int]$pos.y }
+        & $HDC -t $Address shell "uitest uiInput click $([int]$pos.x) $clickY" 2>&1 | Out-Null
+      } else {
+        $hint = Find-Node $d '^\d+\s*本书'
+        if (-not $hint) { throw '书架页缺少「N本书」统计' }
+        $firstBook = Find-Node $d '.+' 'Text' ([int]$hint.y + 20)
+        Click-Node $firstBook
+      }
       Start-Sleep -Seconds 5
-      & $HDC -t $Address shell "uitest uiInput click 540 1200" 2>&1 | Out-Null
-      Start-Sleep -Milliseconds 700
+      Show-ReaderControls
       $r = Dump 'reader'
       if (-not (Find-Node $r '\d+/\d+章')) { throw '阅读页缺少「章节/总数」进度' }
       if (-not (Find-Node $r '^目录$')) { throw '阅读页缺少「目录」按钮' }
@@ -210,6 +223,7 @@ try {
       $btn = Find-Node $r '^听书$' 'Button'
       Click-Node $btn
       Start-Sleep -Seconds 6
+      Show-ReaderControls
       $r2 = Dump 'tts'
       if (-not (Find-Node $r2 '^暂停$')) { throw '点「听书」后没有出现「暂停」' }
       Shot '05-listening'
@@ -219,6 +233,7 @@ try {
       $r = Dump 'tts2'
       Click-Node (Find-Node $r '^暂停$' 'Button')
       Start-Sleep -Seconds 2
+      Show-ReaderControls
       $r2 = Dump 'paused'
       if (-not (Find-Node $r2 '^听书$')) { throw '暂停后没有回到「听书」' }
       Shot '06-paused'
@@ -230,6 +245,10 @@ try {
       Hdc "aa start -a EntryAbility -b $Bundle" | Out-Null
       Start-Sleep -Seconds 3
       $r = Dump 'foreground'
+      if (-not (Find-Node $r '\d+/\d+章')) {
+        Show-ReaderControls
+        $r = Dump 'foreground'
+      }
       if (-not (Find-Node $r '\d+/\d+章')) { throw '回前台后阅读页未恢复' }
       Shot '07-foreground'
     }

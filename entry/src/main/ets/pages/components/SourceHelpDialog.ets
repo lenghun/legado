@@ -6,7 +6,7 @@
  *  - 固定最大高度 + 可滚动，避免长文本把屏幕撑爆
  *  - 底部单个主按钮，视觉上只有一个行动点
  */
-import { META_FONT_SIZE, TITLE_LARGE, BUTTON_FONT_SIZE, BTN_UNIFORM_RADIUS, BTN_UNIFORM_HEIGHT } from '../../common/StyleSpec';
+import { META_FONT_SIZE, TITLE_LARGE, BUTTON_FONT_SIZE, BTN_UNIFORM_RADIUS, BTN_UNIFORM_HEIGHT } from '../../common/ui/StyleSpec';
 
 interface HelpItem {
   text: string;

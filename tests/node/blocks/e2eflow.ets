@@ -1,11 +1,11 @@
-import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, BG_BUTTON_TOKEN, BG_CARD_TOKEN, BG_MAIN_TOKEN, BODY_FONT_WEIGHT, BODY_LINE_HEIGHT, BUTTON_DISABLED_OPACITY, BUTTON_PRESSED_OPACITY, BUTTON_RADIUS, CARD_PRESSED_OPACITY, CHAPTER_INDEX_FONT_SIZE, CHAPTER_ITEM_FONT_SIZE, READER_LINE_HEIGHT, STATUS_BAR_INSET_DEFAULT, SUBTITLE_FONT_SIZE, TITLE_FONT_SIZE, TITLE_FONT_WEIGHT, TITLE_LINE_HEIGHT, isChapterListStyleConsistent, isChapterListStyleConsistent, isDesignAuditComplete } from '../../../entry/src/main/ets/common/StyleSpec';
+import { BACK_BUTTON_SIZE, BACK_BUTTON_TEXT, BG_BUTTON_TOKEN, BG_CARD_TOKEN, BG_MAIN_TOKEN, BODY_FONT_WEIGHT, BODY_LINE_HEIGHT, BUTTON_DISABLED_OPACITY, BUTTON_PRESSED_OPACITY, BUTTON_RADIUS, CARD_PRESSED_OPACITY, CHAPTER_INDEX_FONT_SIZE, CHAPTER_ITEM_FONT_SIZE, READER_LINE_HEIGHT, STATUS_BAR_INSET_DEFAULT, SUBTITLE_FONT_SIZE, TITLE_FONT_SIZE, TITLE_FONT_WEIGHT, TITLE_LINE_HEIGHT, isChapterListStyleConsistent, isChapterListStyleConsistent, isDesignAuditComplete } from '../../../entry/src/main/ets/common/ui/StyleSpec';
 import { paginate } from '../../../modules/reader-core/src/main/ets/Pagination';
 import { shouldAdvanceOnComplete, getNextReadingTarget } from '../../../modules/reader-core/src/main/ets/ReadingFlow';
-import { ContentCache } from '../../../entry/src/main/ets/common/ContentCache';
-import { BookshelfManager } from '../../../entry/src/main/ets/common/BookshelfManager';
-import { BookSourceManager } from '../../../entry/src/main/ets/common/BookSourceManager';
-import { TTSManager } from '../../../modules/playback-tts/src/main/ets/TTSManager';
-import { BookSourceEngine } from '../../../entry/src/main/ets/common/BookSourceEngine';
+import { ContentCache } from '../../../entry/src/main/ets/common/reader/ContentCache';
+import { BookshelfManager } from '../../../entry/src/main/ets/common/bookshelf/BookshelfManager';
+import { BookSourceManager } from '../../../entry/src/main/ets/common/source/BookSourceManager';
+import { TTSManager } from '../../../modules/playback-adapter/src/main/ets/TTSManager';
+import { BookSourceEngine } from '../../../entry/src/main/ets/common/source/BookSourceEngine';
 import { ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('EndToEndFlowTest', () => {

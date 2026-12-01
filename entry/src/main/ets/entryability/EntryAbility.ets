@@ -3,9 +3,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
 import { FileLogger } from '@audiobook/shared-infra';
-import { TTSManager } from '@audiobook/playback-tts';
-import { ContentCache } from '../common/ContentCache';
-import { installCrashWatcher } from '../common/CrashForensics';
+import { TTSManager } from '@audiobook/playback-adapter';
+import { ContentCache } from '../common/reader/ContentCache';
+import { installCrashWatcher } from '../common/platform/CrashForensics';
 
 const DOMAIN = 0x9900;
 const TAG = 'EntryAbility';

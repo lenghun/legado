@@ -1,5 +1,6 @@
 // 由 entry 与 ohosTest 的实际 import 生成；新增使用点时同步补充，避免整包 export *。
-export { BookItem, BookInfo, ChapterItem, BookSource } from './src/main/ets/BookSourceTypes';
+export { BookItem, BookInfo, ChapterItem, BookSource, SourceInfo } from './src/main/ets/BookSourceTypes';
+export { MAX_SOURCES_PER_BOOK, keepBookSourceKeys } from './src/main/ets/BookshelfSourceFlow';
 export { findChapterByName, chapterKey } from './src/main/ets/ChapterMatch';
 export { emptyContentHint, isContentRuleScripted } from './src/main/ets/ContentRuleSupport';
 export { cleanForMeasure, validateChapterText, isExternalLinkOnly } from './src/main/ets/ContentValidator';

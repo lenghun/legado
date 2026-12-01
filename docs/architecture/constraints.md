@@ -154,7 +154,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 ## 十、搜索约束
 
-- 搜索用 40 并发 worker 池（不是全量 `Promise.all`），源码见 `BookshelfActions.ets` 的 `SEARCH_CONCURRENCY`。
+- 搜索用 40 并发 worker 池（不是全量 `Promise.all`），源码见 `common/search/SearchService.ets` 的 `SEARCH_CONCURRENCY`。
 - 每 5 秒批量刷新一次结果（`SEARCH_REFRESH_MS`），避免逐条 setState 卡 UI。
 - 每批完成后 `this.searchResults = [...]` **重新赋值**触发 ArkUI 重渲染。
 - 单源 HTTP connect/read 超时各 15s（`HttpHelper.ets`）。
@@ -182,7 +182,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 
 ## 十三、StyleSpec 常量
 
-- 唯一色彩/尺寸常量入口：`common/StyleSpec.ets`（63 个在用常量）
+- 唯一色彩/尺寸常量入口：`common/ui/StyleSpec.ets`（63 个在用常量）
 - 禁止在组件里写字面颜色/尺寸；需要新值时先加进 StyleSpec 再引用
 - 死常量判定：除 StyleSpec 自身外全工程零引用 → 删除
 

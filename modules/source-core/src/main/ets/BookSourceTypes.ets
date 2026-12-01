@@ -29,6 +29,12 @@ export interface BookSource {
   weight: number;
 }
 
+/** 搜索结果实际命中的书源标识。 */
+export interface SourceInfo {
+  code: string;
+  name: string;
+}
+
 export interface PendingRequest {
   resolve: (result: string) => void;
   reject: (error: Error) => void;

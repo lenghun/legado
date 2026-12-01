@@ -1,5 +1,5 @@
 
-import { sleepTimerNextState } from '@audiobook/reader-core';
+import { sleepTimerNextState } from '@audiobook/playback-core';
 import { TimerRegistry } from '@audiobook/shared-infra';
 
 export interface SleepTimerCallbacks {

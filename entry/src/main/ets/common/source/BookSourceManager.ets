@@ -3,7 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Storage } from '@audiobook/shared-infra';
 import { BookSourceEngine, BookSource } from './BookSourceEngine';
 import { parseSourceCode as parseSourceCodePure } from '@audiobook/source-core';
-import { SearchResultStore } from './SearchResultStore';
+import { SearchResultStore } from '../search/SearchResultStore';
 export { BookSource };
 export type { ImportResult };
 

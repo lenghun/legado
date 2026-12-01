@@ -218,10 +218,10 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <pre><code class="language-bash"># 全量跑（pre-commit 已接线，见 .git/hooks/pre-commit 顶部）
 npx dependency-cruiser &quot;entry/src/main/ets/**/*.ets&quot; --config .dependency-cruiser.cjs
 </code></pre>
-<p><strong>2026-11-27 实测输出</strong>：</p>
-<pre><code>✔ no dependency violations found (102 modules, 149 dependencies cruised)
+<p><strong>当前实测输出</strong>：</p>
+<pre><code>✔ no dependency violations found (104 modules, 148 dependencies cruised)
 </code></pre>
-<p><strong>当前配置的两条规则</strong>（<code>.dependency-cruiser.cjs:1-23</code>）：</p>
+<p><strong>核心 UI 与循环依赖规则</strong>（<code>.dependency-cruiser.cjs</code>）：</p>
 <table>
 <thead>
 <tr>
@@ -234,22 +234,23 @@ npx dependency-cruiser &quot;entry/src/main/ets/**/*.ets&quot; --config .depende
 <tbody>
 <tr>
 <td><code>pages-not-import-engines</code></td>
-<td><code>pages/</code> 不得 import <code>common/(BookSourceEngine\|HttpHelper\|ContentCache\|SourceParser).ets</code></td>
+<td><code>pages/</code> 不得 import <code>common/(source/BookSourceEngine\|platform/HttpHelper\|reader/ContentCache).ets</code></td>
 <td><strong>error</strong>（拦提交）</td>
 <td><code>.dependency-cruiser.cjs:6-19</code></td>
 </tr>
 <tr>
 <td><code>no-circular</code></td>
 <td>模块依赖图无环</td>
-<td>warn</td>
-<td><code>.dependency-cruiser.cjs:17</code></td>
+<td><strong>error</strong>（拦提交）</td>
+<td><code>.dependency-cruiser.cjs:13</code></td>
 </tr>
 </tbody>
 </table>
+<p>HAR 的目录名 / <code>module.name</code> / 包名一致性、生产代码只走包根公共出口、<code>oh-package.json5</code> 声明与实际 import 一致，由 <code>tests/node/moduleboundaries.test.mjs</code> 三项结构 UT 拦截。</p>
 <p><strong>存量豁免：已清零（2026-11-25）</strong>。<code>pages-not-import-engines</code> 不再使用 <code>pathNot</code>，因此「0 violations」就是字面含义。原来的 6 个直连文件改走门面：
 - <code>CacheService</code>（<code>SettingsView</code> / <code>MainPage</code> / <code>ChapterListPage</code>）——缓存大小/清理/落盘/目录读取；
 - <code>ReaderPageControls</code>（<code>ReaderPage</code>）——目录加载、正文读取（含缓存回写）、相邻章预读；
-- <code>SearchService</code>（<code>BookshelfActions</code> / <code>BookshelfView</code>）——页面只传 sourceCode/关键词/页码。</p>
+- <code>SearchService</code>（<code>BookshelfView</code>）——页面只传关键词、书源与 UI 回调，不持有引擎或搜索缓存。</p>
 <hr />
 <h2 id="3-inv-0107-dependenciesmd-3">3. 架构不变量 INV-01~07（合并自 <code>dependencies.md</code> §3）</h2>
 <blockquote>
@@ -276,7 +277,7 @@ npx dependency-cruiser &quot;entry/src/main/ets/**/*.ets&quot; --config .depende
 <tr>
 <td>INV-02</td>
 <td>模块依赖图无环</td>
-<td>warn</td>
+<td>error，pre-commit 拦截</td>
 <td>depcruiser <code>no-circular</code></td>
 <td>0 环（同上实测输出）</td>
 </tr>
@@ -336,14 +337,14 @@ npx dependency-cruiser &quot;entry/src/main/ets/**/*.ets&quot; --config .depende
 <td>Legado 规则（声明式）</td>
 <td><code>ArkBookSourceEngine</code> + <code>RuleEngineCore</code>（纯 ArkTS，不执行脚本）</td>
 <td>无外部依赖</td>
-<td><code>common/ArkBookSourceEngine.ets</code></td>
+<td><code>common/source/ArkBookSourceEngine.ets</code></td>
 </tr>
 <tr>
 <td>HTTP</td>
 <td><code>@ohos.net.http</code>（封装）</td>
 <td><code>BookSourceEngine.fetchUrl</code> / <code>HttpHelper</code></td>
 <td>低</td>
-<td><code>common/BookSourceEngine.ets</code></td>
+<td><code>common/source/BookSourceEngine.ets</code></td>
 </tr>
 <tr>
 <td>TTS 语音</td>

@@ -4,7 +4,7 @@
  * 为什么单独拆出这个文件：fileIo / util.TextDecoder 在 Node UT 环境不可用
  * （tests/node 的系统能力 stub 只会抛错），把不依赖任何系统能力的算法放这里，
  * Node 侧就能直接加载并针对"多字节字符跨块边界""尾部目录""几十万行"等边界做断言；
- * BookshelfActions 只负责读字节和创建解码器，TxtParser 只负责按行切章节。
+ * LocalBookImportController 只负责读字节和创建解码器，TxtParser 只负责按行切章节。
  */
 
 /** 单块解码回调：stream=true 表示后面还有数据块，解码器需缓存不完整的多字节尾字节。 */

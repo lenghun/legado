@@ -14,9 +14,8 @@ import { window } from '@kit.ArkUI';
 import { slimMemory } from '@audiobook/shared-infra';
 import { formatMemDetailLine, formatMemVMLine, buildMemLimitReport, formatCpuLine,
   NativeMemSnapshot, VMMemSnapshot, MemLimitSnapshot } from '@audiobook/shared-infra';
-import { shouldReleaseBackgroundTask } from '@audiobook/shared-infra';
-
-import { shouldReuseFocusRenderer, KEEPALIVE_VOLUME } from '@audiobook/playback-core';
+import { shouldReuseFocusRenderer, shouldReleaseBackgroundTask, BG_RELEASE_IDLE_MS,
+  KEEPALIVE_VOLUME } from '@audiobook/playback-core';
 
 /** 把已有的 AudioInterruptHandler 注入 PCM 自渲染，避免在 renderer 里反向 import 造成依赖环 */
 class AVPcmInterruptPort implements PcmInterruptPort {
@@ -47,7 +46,6 @@ export class AVSessionManager {
   private static readonly HEARTBEAT_INTERVAL_MS: number = 15000;
   private static readonly MEM_MONITOR_INTERVAL_MS: number = 15000;
   private pausedAt: number = 0; // 进入暂停态的时间戳：定时器可能延迟触发，用它算真实空闲时长
-  private static readonly BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000;
 
   private constructor() {}
 
@@ -326,10 +324,10 @@ export class AVSessionManager {
    */
   private scheduleBgRelease(): void {
     this.cancelBgRelease();
-    this.timers.after('bgRelease', AVSessionManager.BG_RELEASE_IDLE_MS, (): void => {
+    this.timers.after('bgRelease', BG_RELEASE_IDLE_MS, (): void => {
       if (this.tts.isCurrentlyListening()) { return; }
       if (this.pausedAt <= 0) { return; }
-      if (!shouldReleaseBackgroundTask(Date.now() - this.pausedAt, AVSessionManager.BG_RELEASE_IDLE_MS)) { return; }
+      if (!shouldReleaseBackgroundTask(Date.now() - this.pausedAt, BG_RELEASE_IDLE_MS)) { return; }
       const holder: BgStateHolder = { isBgRunning: this.isBgRunning, context: this.context };
       stopBackground(holder).then(() => {
         this.isBgRunning = holder.isBgRunning;

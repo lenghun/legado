@@ -1,8 +1,8 @@
 import { BACK_BUTTON_TEXT,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   TEXT_ON_BUTTON, TITLE_LARGE, SUBTITLE_FONT_SIZE,
-  PAGE_PADDING, FLOAT_MENU_BG_COLOR } from '../../common/StyleSpec';
-import { shouldShowReaderTopBar, shouldShowReaderActionButtons } from '../../common/UiVisibility';
+  PAGE_PADDING, FLOAT_MENU_BG_COLOR } from '../../common/ui/StyleSpec';
+import { shouldShowReaderTopBar, shouldShowReaderActionButtons } from '../../common/ui/UiVisibility';
 
 @Component
 export struct ReaderTopBar {

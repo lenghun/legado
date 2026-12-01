@@ -5,5 +5,5 @@
   "main": "Index.ets",
   "author": "",
   "license": "MIT",
-  "dependencies": { "@audiobook/shared-infra": "file:../shared-infra" }
+  "dependencies": {}
 }

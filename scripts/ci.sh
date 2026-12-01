@@ -108,17 +108,17 @@ elif ! want compile; then
 else
   echo ""
   echo "=== CompileArkTS ==="
-  if [ -z "${DEVECO_SDK_HOME:-}" ]; then
-    export DEVECO_SDK_HOME="E:/soft/DevEco Studio/sdk"
-  fi
-  if [ -z "${JAVA_HOME:-}" ]; then
-    export JAVA_HOME="E:/soft/DevEco Studio/jbr"
-  fi
-  HVIGORW="${HVIGORW:-E:/soft/DevEco Studio/tools/hvigor/bin/hvigorw.bat}"
-  OHPM="${OHPM:-E:/soft/DevEco Studio/tools/ohpm/bin/ohpm.bat}"
+  DEVECO_ROOT="${DEVECO_ROOT:-E:/soft/DevEco Studio}"
+  export DEVECO_SDK_HOME="${DEVECO_SDK_HOME:-$DEVECO_ROOT/sdk}"
+  export JAVA_HOME="${JAVA_HOME:-$DEVECO_ROOT/jbr}"
+  HVIGORW="${HVIGORW:-$DEVECO_ROOT/tools/hvigor/bin/hvigorw.bat}"
+  OHPM="${OHPM:-$DEVECO_ROOT/tools/ohpm/bin/ohpm.bat}"
   # HAR 模块化：先安装本地依赖链接；没有 ohpm 的环境（Linux CI）不影响其余检查
   if [ -f "$OHPM" ]; then
-    "$OHPM" install --all
+    if ! "$OHPM" install --all; then
+      echo "[FAIL] ohpm install --all"
+      exit 1
+    fi
   fi
   # Git Bash 直接认 E:/...；WSL 的 bash 认 /mnt/e/...。两种入口都要能跑，否则门禁在 WSL 下假失败。
   if [ ! -f "$HVIGORW" ]; then

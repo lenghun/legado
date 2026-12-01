@@ -1,18 +1,19 @@
 import { router, window } from '@kit.ArkUI';
 import { BookSource } from '@audiobook/source-core';
-import { BookSourceManager } from '../common/BookSourceManager';
-import { BookshelfManager, BookshelfItem } from '../common/BookshelfManager';
-import { SearchResult } from '@audiobook/source-core';
-import { LazyArray } from '../common/LazyArray';
-import { showAlert } from '../common/AlertDialogHelper';
-import { BookshelfNavHelper, SourceInfo } from '../common/BookshelfNavHelper';
-import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/UiVisibility';
+import { BookSourceManager } from '../common/source/BookSourceManager';
+import { BookshelfManager, BookshelfItem } from '../common/bookshelf/BookshelfManager';
+import { SearchResult, SourceInfo } from '@audiobook/source-core';
+import { LazyArray } from '../common/ui/LazyArray';
+import { showAlert } from '../common/ui/AlertDialogHelper';
+import { BookshelfNavHelper } from '../common/bookshelf/BookshelfNavHelper';
+import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/ui/UiVisibility';
 import { SearchResultsList } from './components/SearchResultsList';
 import { inputMethod } from '@kit.IMEKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FileLogger } from '@audiobook/shared-infra';
-import { pickLocalFile, doSearch, SearchSession } from './BookshelfActions';
-import { SearchResultStore } from '../common/SearchResultStore';
+import { pickLocalFile } from '../common/bookshelf/LocalBookImportController';
+import { doSearch, SearchSession } from '../common/search/SearchService';
+import { SearchResultStore } from '../common/search/SearchResultStore';
 import { BACK_BUTTON_TEXT,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
@@ -21,7 +22,7 @@ import { BACK_BUTTON_TEXT,
   TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
   ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE,
   PAGE_PADDING, BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
-  DIVIDER_COLOR } from '../common/StyleSpec';
+  DIVIDER_COLOR } from '../common/ui/StyleSpec';
 
 const TAG = 'BookshelfView';
 

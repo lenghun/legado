@@ -1,7 +1,7 @@
 import { ChapterItem } from '@audiobook/source-core';
-import { SourceOption } from './SwitchSourceManager';
-import { BookshelfManager } from './BookshelfManager';
-import { LocalBookManager } from './LocalBookManager';
+import { SourceOption } from '../source/SwitchSourceManager';
+import { BookshelfManager } from '../bookshelf/BookshelfManager';
+import { LocalBookManager } from '../bookshelf/LocalBookManager';
 import { ReaderPageControls } from './ReaderPageControls';
 import { sanitizeChapterHtml, isExternalLinkOnly, validateChapterText, emptyContentHint } from '@audiobook/source-core';
 import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '@audiobook/reader-core';

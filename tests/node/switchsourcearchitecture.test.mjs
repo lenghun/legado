@@ -15,7 +15,7 @@ function lineCount(rel) {
 
 describe('SwitchSplitArchitecture', () => {
   it('switchsplit_line_budgets_and_exception_removed', 0, () => {
-    const managerLines = lineCount('entry/src/main/ets/common/SwitchSourceManager.ets');
+    const managerLines = lineCount('entry/src/main/ets/common/source/SwitchSourceManager.ets');
     const sourceFlowLines = lineCount('modules/source-core/src/main/ets/SwitchSourceFlow.ets');
     const refreshFlowLines = lineCount('modules/source-core/src/main/ets/SwitchRefreshFlow.ets');
 

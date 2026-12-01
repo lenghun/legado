@@ -204,8 +204,8 @@ function loadEtsModule(absEtsPath) {
     if (spec === '@audiobook/source-core') {
       return loadEtsModule(path.join(PROJECT_ROOT, 'modules/source-core/Index.ets'));
     }
-    if (spec === '@audiobook/playback-tts') {
-      return loadEtsModule(path.join(PROJECT_ROOT, 'modules/playback-tts/Index.ets'));
+    if (spec === '@audiobook/playback-adapter') {
+      return loadEtsModule(path.join(PROJECT_ROOT, 'modules/playback-adapter/Index.ets'));
     }
     if (spec === '@audiobook/reader-core') {
       return loadEtsModule(path.join(PROJECT_ROOT, 'modules/reader-core/Index.ets'));

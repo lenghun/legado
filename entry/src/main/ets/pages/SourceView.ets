@@ -1,7 +1,7 @@
 import { window } from '@kit.ArkUI';
-import { showAlert } from '../common/AlertDialogHelper';
-import { BookSourceManager, BookSource } from '../common/BookSourceManager';
-import { BookshelfManager } from '../common/BookshelfManager';
+import { showAlert } from '../common/ui/AlertDialogHelper';
+import { BookSourceManager, BookSource } from '../common/source/BookSourceManager';
+import { BookshelfManager } from '../common/bookshelf/BookshelfManager';
 import { doNetworkImport, scanQRCode, doFileImport } from './SourceActions';
 import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
@@ -9,9 +9,9 @@ import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE,
   STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON, ICON_BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
   STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, TAG_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
-  PAGE_PADDING, DIVIDER_COLOR } from '../common/StyleSpec';
+  PAGE_PADDING, DIVIDER_COLOR } from '../common/ui/StyleSpec';
 import { SourceHelpDialog } from './components/SourceHelpDialog';
-import { LazyArray } from '../common/LazyArray';
+import { LazyArray } from '../common/ui/LazyArray';
 
 @Component
 export struct SourceView {
@@ -24,7 +24,7 @@ export struct SourceView {
   @State importDone: number = 0; @State importTotal: number = 0;
   @State importing: boolean = false; @State statusBarInset: number = 36;
   private srcMgr: BookSourceManager = BookSourceManager.getInstance();
-  /** 书源列表数据源（698 源规模必须 LazyForEach，见 common/LazyArray） */
+  /** 书源列表数据源（698 源规模必须 LazyForEach，见 common/ui/LazyArray） */
   private sourceDs: LazyArray<BookSource> = new LazyArray<BookSource>();
   /** 帮助弹窗（结构化说明，替代原文的一坨纯文本 Alert） */
   private helpDialog: CustomDialogController = new CustomDialogController({

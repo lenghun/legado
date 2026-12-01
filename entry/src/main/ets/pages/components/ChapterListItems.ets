@@ -1,10 +1,10 @@
 import { ChapterItem } from '@audiobook/source-core';
 import { TimerRegistry } from '@audiobook/shared-infra';
-import { LazyArray } from '../../common/LazyArray';
+import { LazyArray } from '../../common/ui/LazyArray';
 import { chapterKey } from '@audiobook/source-core';
 import { CHAPTER_ITEM_FONT_SIZE,
   CHAPTER_INDEX_FONT_SIZE,
-  PAGE_PADDING, DIVIDER_COLOR } from '../../common/StyleSpec';
+  PAGE_PADDING, DIVIDER_COLOR } from '../../common/ui/StyleSpec';
 
 @Component
 export struct ChapterListItems {

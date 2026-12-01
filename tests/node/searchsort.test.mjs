@@ -13,7 +13,7 @@ import { loadEtsModule } from './run.mjs';
 
 const m = loadEtsModule(fileURLToPath(new URL('../../modules/source-core/src/main/ets/SearchSort.ets', import.meta.url)));
 const { sortResults, getMatchType, MatchType, makeSearchKey, isSearchNameUsable, normalizeSearchAuthor } = m;
-const searchStore = loadEtsModule(fileURLToPath(new URL('../../entry/src/main/ets/common/SearchResultStore.ets', import.meta.url)));
+const searchStore = loadEtsModule(fileURLToPath(new URL('../../entry/src/main/ets/common/search/SearchResultStore.ets', import.meta.url)));
 const { shouldCacheSearch } = searchStore;
 
 describe('SearchSortTest', () => {

@@ -1,9 +1,9 @@
 import { fileIo } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
-import { ChapterItem } from './BookSourceEngine';
+import { ChapterItem } from '../source/BookSourceEngine';
 import { parseChapters, ParsedChapter } from '@audiobook/source-core';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { keysToTrim, CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from './CacheTrimFlow';
+import { keysToTrim, CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from '../platform/CacheTrimFlow';
 
 interface OldBookData { bookName: string; chapters: ParsedChapter[]; }
 

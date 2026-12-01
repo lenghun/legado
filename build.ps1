@@ -19,10 +19,11 @@ $ErrorActionPreference = "Continue"
 # ============================================================================
 # === Config ===
 # ============================================================================
-$HVIGORW      = "E:\soft\DevEco Studio\tools\hvigor\bin\hvigorw.bat"
-$OHPM         = "E:\soft\DevEco Studio\tools\ohpm\bin\ohpm.bat"
-$HDC          = "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe"
-$APPDIR       = "E:\workspace\read-listen"
+$DEVECO_ROOT  = if ($env:DEVECO_ROOT) { $env:DEVECO_ROOT } else { "E:\soft\DevEco Studio" }
+$HVIGORW      = if ($env:HVIGORW) { $env:HVIGORW } else { Join-Path $DEVECO_ROOT "tools\hvigor\bin\hvigorw.bat" }
+$OHPM         = if ($env:OHPM) { $env:OHPM } else { Join-Path $DEVECO_ROOT "tools\ohpm\bin\ohpm.bat" }
+$HDC          = Join-Path $DEVECO_ROOT "sdk\default\openharmony\toolchains\hdc.exe"
+$APPDIR       = $PSScriptRoot
 $LOG_DIR      = "$APPDIR\test-reports"
 $TIMESTAMP    = Get-Date -Format "yyyyMMdd_HHmmss"
 $BUILD_LOG    = "$LOG_DIR\build_${Mode}_$TIMESTAMP.log"
@@ -41,9 +42,9 @@ Write-Host "================================================================" -F
 Write-Host ""
 
 Write-Host "[Step 0] Setting up environment..." -ForegroundColor Yellow
-$env:JAVA_HOME       = "E:\soft\DevEco Studio\jbr"
-$env:DEVECO_SDK_HOME = "E:\soft\DevEco Studio\sdk"
-$env:PATH            = "E:\soft\DevEco Studio\jbr\bin;" + $env:PATH
+$env:JAVA_HOME = Join-Path $DEVECO_ROOT "jbr"
+if (-not $env:DEVECO_SDK_HOME) { $env:DEVECO_SDK_HOME = Join-Path $DEVECO_ROOT "sdk" }
+$env:PATH = (Join-Path $env:JAVA_HOME "bin") + ";" + $env:PATH
 Write-Host "  JAVA_HOME       = $env:JAVA_HOME"
 Write-Host "  DEVECO_SDK_HOME = $env:DEVECO_SDK_HOME"
 Write-Host "  HVIGORW         = $HVIGORW"
@@ -55,9 +56,22 @@ Write-Host ""
 
 Set-Location $APPDIR
 
+if (-not (Test-Path -LiteralPath $OHPM -PathType Leaf)) {
+  Write-Host "  [FAIL] ohpm not found: $OHPM" -ForegroundColor Red
+  exit 1
+}
+if (-not (Test-Path -LiteralPath $HVIGORW -PathType Leaf)) {
+  Write-Host "  [FAIL] hvigorw not found: $HVIGORW" -ForegroundColor Red
+  exit 1
+}
+
 # HAR 模块化后必须先安装本地依赖链接，否则 @audiobook/* 在干净工作区无法解析
 Write-Host "[Step 0.5] ohpm install --all (local HAR links)..." -ForegroundColor Yellow
 & $OHPM install --all | Out-Host
+if ($LASTEXITCODE -ne 0) {
+  Write-Host "  [FAIL] ohpm install --all failed (exit=$LASTEXITCODE)" -ForegroundColor Red
+  exit 1
+}
 
 # ============================================================================
 # === Step 1: Build ===
@@ -151,7 +165,3 @@ Write-Host "================================================================" -F
 Write-Host "  BUILD SUCCESS" -ForegroundColor Green
 Write-Host "================================================================" -ForegroundColor Green
 exit 0
-
-# === 强制提醒: 编译成功后必须安装到模拟器验证 ===
-Write-Host "`n[REMINDER] 编译成功！请运行 install.ps1 -Device emulator 安装到模拟器验证。" -ForegroundColor Cyan
-Write-Host "[REMINDER] 不要让用户验真机，除非模拟器无法验证。" -ForegroundColor Cyan

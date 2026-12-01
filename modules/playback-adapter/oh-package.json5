@@ -1,5 +1,5 @@
 {
-  "name": "@audiobook/playback-tts",
+  "name": "@audiobook/playback-adapter",
   "version": "1.0.0",
   "description": "开源听书播放适配：TTS、PCM 自渲染、AVSession",
   "main": "Index.ets",
@@ -7,7 +7,6 @@
   "license": "MIT",
   "dependencies": {
     "@audiobook/shared-infra": "file:../shared-infra",
-    "@audiobook/playback-core": "file:../playback-core",
-    "@audiobook/reader-core": "file:../reader-core"
+    "@audiobook/playback-core": "file:../playback-core"
   }
 }

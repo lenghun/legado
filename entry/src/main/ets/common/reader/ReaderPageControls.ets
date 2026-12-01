@@ -1,12 +1,12 @@
 import { router } from '@kit.ArkUI';
-import { BookSourceEngine } from './BookSourceEngine';
+import { BookSourceEngine } from '../source/BookSourceEngine';
 import { ChapterItem } from '@audiobook/source-core';
-import { TTSManager } from '@audiobook/playback-tts';
-import { BookshelfManager } from './BookshelfManager';
-import { BookSourceManager } from './BookSourceManager';
+import { TTSManager } from '@audiobook/playback-adapter';
+import { BookshelfManager } from '../bookshelf/BookshelfManager';
+import { BookSourceManager } from '../source/BookSourceManager';
 import { ContentCache } from './ContentCache';
-import { AVSessionManager } from '@audiobook/playback-tts';
-import { SwitchSourceManager, SourceOption, pickSwitchChapterIndex } from './SwitchSourceManager';
+import { AVSessionManager } from '@audiobook/playback-adapter';
+import { SwitchSourceManager, SourceOption, pickSwitchChapterIndex } from '../source/SwitchSourceManager';
 import { fetchChapterListForSource, ChapterListLoadResult, loadChapterListWithFallback,
   preloadAdjacentChapters } from './ChapterListLoader';
 import { hilog } from '@kit.PerformanceAnalysisKit';

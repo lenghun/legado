@@ -409,9 +409,9 @@ def check_test_only_modules():
     """12. 仅测试可达模块台账 — 每条必须"文件存在 + 生产零 import"（接回生产就删台账行）"""
     ledger = {
         "modules/source-core/src/main/ets/QRImport.ets": "二维码导入未接线（仅 UT）",
-        "common/BatchEdit.ets": "批量编辑选择判定（仅 UT）",
+        "common/bookshelf/BatchEdit.ets": "批量编辑选择判定（仅 UT）",
         "modules/playback-core/src/main/ets/FlipDebounce.ets": "翻页去抖判定（仅 UT）",
-        "common/MockBookSourceEngine.ets": "设备 UT 假引擎",
+        "common/source/MockBookSourceEngine.ets": "设备 UT 假引擎",
     }
     prod_blobs = []
     for f in iter_source_ets():
@@ -462,7 +462,7 @@ def check_version_consistency():
             if m.group(1):
                 version_settings = m.group(1)
             else:
-                style_spec = read_text(ETS_DIR / "common/StyleSpec.ets") or ""
+                style_spec = read_text(ETS_DIR / "common/ui/StyleSpec.ets") or ""
                 ms = re.search(r"APP_VERSION(?::\s*string)?\s*=\s*'([^']+)'", style_spec)
                 version_settings = ms.group(1) if ms else "APP_VERSION"
 

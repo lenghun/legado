@@ -1,4 +1,4 @@
-import { ArkBookSourceEngine, SourceFetch, extractAjaxUrls } from '../../../entry/src/main/ets/common/ArkBookSourceEngine';
+import { ArkBookSourceEngine, SourceFetch, extractAjaxUrls } from '../../../entry/src/main/ets/common/source/ArkBookSourceEngine';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 
 const SOURCE_HTML = JSON.stringify({

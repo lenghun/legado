@@ -10,7 +10,7 @@ const root = path.resolve(here, '..', '..');
 const fixture = path.join(root, 'tests/fixtures/legado');
 const read = (name) => fs.readFileSync(path.join(fixture, name), 'utf8');
 
-const engineMod = loadEtsModule(path.join(root, 'entry/src/main/ets/common/ArkBookSourceEngine.ets'));
+const engineMod = loadEtsModule(path.join(root, 'entry/src/main/ets/common/source/ArkBookSourceEngine.ets'));
 const { ArkBookSourceEngine } = engineMod;
 
 function fixtureHttp() {

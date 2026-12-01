@@ -2,7 +2,7 @@
 // 为什么用纯函数测：LocalBookManager 依赖 @kit.CoreFileKit（fileIo），node 下加载不了；
 // 上限判定/删哪些 key 的逻辑抽到 CacheTrimFlow 后才能在 node UT 里回归。
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
-import { keysToTrim, trimPlan, CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from '../../../entry/src/main/ets/common/CacheTrimFlow';
+import { keysToTrim, trimPlan, CHAPTER_CACHE_MAX, INDEX_CACHE_MAX } from '../../../entry/src/main/ets/common/platform/CacheTrimFlow';
 
 describe('CacheTrimFlowTest', () => {
   /** 模拟 Map 插入序：生成 n 个 key，旧 → 新 */
@@ -125,7 +125,7 @@ describe('CacheTrimFlowTest', () => {
 
   // UT8: LocalBookManager 每次 cache.set 之后都自约束上限（不是只在 trim 时收）
   it('localBookManager_enforcesLimitAfterEachSet', 0, () => {
-    const src = readSource('entry/src/main/ets/common/LocalBookManager.ets');
+    const src = readSource('entry/src/main/ets/common/bookshelf/LocalBookManager.ets');
     const setCount = countOccurrences(src, 'this.chapterCache.set(')
       + countOccurrences(src, 'this.indexCache.set(');
     const enforceCount = countOccurrences(src, 'this.enforceCacheLimits();');
@@ -133,6 +133,6 @@ describe('CacheTrimFlowTest', () => {
     expect(setCount > 0).assertTrue();
     // 告警入口存在且走纯函数 + 默认上限常量
     expect(src.includes('trimCaches(maxChapters: number, maxIndex: number): void')).assertTrue();
-    expect(src.includes("from './CacheTrimFlow'")).assertTrue();
+    expect(src.includes("from '../platform/CacheTrimFlow'")).assertTrue();
   });
 });

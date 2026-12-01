@@ -155,12 +155,12 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <p>只写「怎么验、验到什么算过、环境缺什么会假失败」。数字以实测为准，改完代码顺手更新本页。</p>
 </blockquote>
 <h2 id="1">1. 本地最快闭环（每次改代码）</h2>
-<pre><code class="language-bash">node tests/node/run.mjs          # 期望末行：Total: 789  PASS: 789  FAIL: 0
-python scripts/lint-check.py     # 31 项通过（2 条 BookshelfActions 既有警告）
+<pre><code class="language-bash">node tests/node/run.mjs          # 期望末行：Total: 792  PASS: 792  FAIL: 0
+python scripts/lint-check.py     # 31 项通过（2 条 LocalBookImportController 既有警告）
 bash scripts/slop-scan.sh        # 0 findings
 </code></pre>
 <p>约 15 秒。只验纯逻辑与静态规则，不验 UI/音频。</p>
-<p>覆盖率基线（字节口径，V8 coverage）：<code>node scripts/coverage.mjs --top 20</code>，当前整体 <strong>95.3%</strong>（107 个文件）。新增代码低于 60% 时先补测再用 <code>--min</code> 上闸。</p>
+<p>覆盖率基线（字节口径，V8 coverage）：<code>node scripts/coverage.mjs --top 20</code>，当前整体 <strong>95.4%</strong>（109 个文件）。新增代码低于 60% 时先补测再用 <code>--min</code> 上闸。</p>
 <h2 id="2-pre-commit">2. 提交前（pre-commit 自动跑，等价命令）</h2>
 <pre><code class="language-bash">node tests/node/run.mjs
 bash scripts/consistency-check.sh      # 20 项：行数表/测试数/用例追溯/反幻觉
@@ -174,8 +174,8 @@ python scripts/docs-html.py            # 文档站必须与 Markdown 同步（pr
 <h2 id="3-arkts">3. 编译（ArkTS 类型检查）</h2>
 <pre><code class="language-bash">.\build.ps1 -Mode hap            # 期望 BUILD SUCCESS，产物 entry-default-signed.hap
 </code></pre>
-<p>环境：<code>JAVA_HOME=E:\soft\DevEco Studio\jbr</code>、<code>DEVECO_SDK_HOME=E:\soft\DevEco Studio\sdk</code>。
-签名包只由 <code>build.ps1</code> 产出（内含 <code>ohpm install --all</code>）；手调 <code>hvigorw</code> 会报 keystore 错。</p>
+<p>默认 DevEco 根目录为 <code>E:\soft\DevEco Studio</code>，可用 <code>DEVECO_ROOT</code> 覆盖；<code>HVIGORW</code>、<code>OHPM</code>、<code>DEVECO_SDK_HOME</code> 可单独覆盖。
+签名包只由 <code>build.ps1</code> 产出（内含 <code>ohpm install --all</code>，失败立即退出）；手调 <code>hvigorw</code> 会报 keystore 错。</p>
 <h2 id="4-ut857">4. 设备 UT（857 项）</h2>
 <pre><code class="language-bash">hdc tconn &lt;ip:port&gt;                        # 真机无线调试地址每次可能变
 .\scripts\device-ut.ps1 -Address &lt;ip:port&gt;   # 期望 857/857 PASS（带模拟器重启重试，门禁用这个）

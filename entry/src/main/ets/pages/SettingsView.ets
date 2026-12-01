@@ -1,14 +1,14 @@
 import { window } from '@kit.ArkUI';
-import { CacheService } from '../common/CacheService';
-import { showAlert } from '../common/AlertDialogHelper';
+import { CacheService } from '../common/reader/CacheService';
+import { showAlert } from '../common/ui/AlertDialogHelper';
 import { common, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LogExporter } from '../common/LogExporter';
+import { LogExporter } from '../common/platform/LogExporter';
 import { APP_VERSION, SETTING_SECTION_FONT_SIZE, SETTING_TITLE_FONT_SIZE,
   SETTING_SUBTITLE_FONT_SIZE, SETTING_ARROW_FONT_SIZE, BUTTON_FONT_SIZE,
   BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
   SETTING_SCROLL_BOTTOM,
-  PAGE_PADDING, DIVIDER_COLOR, TITLE_LARGE } from '../common/StyleSpec';
+  PAGE_PADDING, DIVIDER_COLOR, TITLE_LARGE } from '../common/ui/StyleSpec';
 
 const TAG = 'SettingsView';
 

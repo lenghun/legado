@@ -238,7 +238,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
     });
   });
 
-import { shouldAllowSearch } from '../../../entry/src/main/ets/common/UiVisibility';
+import { shouldAllowSearch } from '../../../entry/src/main/ets/common/ui/UiVisibility';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('SearchDebounceTest', () => {
     it('shouldAllowSearch_true_whenNotSearchingAndDebouncePassed', 0, () => {
@@ -275,9 +275,9 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
 import { lineHeightForFontSize, clampFontSize, stepFontSize, parseStoredFontSize,
   locatePageByParagraph, captureReadingAnchor, calcLayoutForScreen, READER_FONT_SIZE_KEY,
   shouldCommitFontSize } from '../../../modules/reader-core/src/main/ets/ReaderLayoutFlow';
-import { buildPages, PageState } from '../../../entry/src/main/ets/common/ReaderPageHelper';
+import { buildPages, PageState } from '../../../entry/src/main/ets/common/reader/ReaderPageHelper';
 import { READER_FONT_MIN, READER_FONT_MAX, READER_FONT_STEP, READER_FONT_DEFAULT }
-  from '../../../entry/src/main/ets/common/StyleSpec';
+  from '../../../entry/src/main/ets/common/ui/StyleSpec';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('FontSizeTest', () => {
     // 361x804vp 真机屏幕（ReaderPageLogicTest 已验证的运行时常量）

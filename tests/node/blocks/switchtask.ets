@@ -2,10 +2,10 @@
 // 覆盖：键格式（无日期段=永不过期）/解析完整性校验；manager 复用分支（done零检索/attach不重跑/重启残留重跑/边算边存/fast-path恢复）；
 // 手动"缓存刷新"（任务在跑忽略/刷新期间旧文件不动+不广播/跑完原子替换+整表重铺/二次刷新忽略/刷新期间重开面板显示旧结果）
 import { SwitchTaskStore, SwitchTaskRecord, SwitchTaskSourceEntry, SwitchTaskIo,
-  parseSwitchTaskRecord, makeSwitchTaskKey, switchTaskBookHash } from '../../../entry/src/main/ets/common/SwitchTaskStore';
-import { SwitchSourceManager, BatchTaskListener } from '../../../entry/src/main/ets/common/SwitchSourceManager';
-import { BookSourceManager, BookSource } from '../../../entry/src/main/ets/common/BookSourceManager';
-import { BookshelfManager, BookshelfItem } from '../../../entry/src/main/ets/common/BookshelfManager';
+  parseSwitchTaskRecord, makeSwitchTaskKey, switchTaskBookHash } from '../../../entry/src/main/ets/common/source/SwitchTaskStore';
+import { SwitchSourceManager, BatchTaskListener } from '../../../entry/src/main/ets/common/source/SwitchSourceManager';
+import { BookSourceManager, BookSource } from '../../../entry/src/main/ets/common/source/BookSourceManager';
+import { BookshelfManager, BookshelfItem } from '../../../entry/src/main/ets/common/bookshelf/BookshelfManager';
 import { BookItem, BookInfo, ChapterItem } from '../../../modules/source-core/src/main/ets/BookSourceTypes';
 import { IBookSourceEngine } from '../../../modules/source-core/src/main/ets/IBookSourceEngine';
 import { describe, it, expect } from 'hypium';

@@ -271,7 +271,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>ReaderPage.handlePageComplete()</code> <code>sleepMinutes === -1</code> 分支 → <code>stopSleepTimer()</code>（移除 <code>-1</code> 守卫，总是重置为 0）→ <code>tts.pause()</code> + <code>tts.clear()</code><br><code>ReadingFlow.sleepTimerNextState()</code> — 定时循环纯函数：0→30→60→90→120→-1→0</td>
+<td><code>ReaderPage.handlePageComplete()</code> <code>sleepMinutes === -1</code> 分支 → <code>stopSleepTimer()</code>（移除 <code>-1</code> 守卫，总是重置为 0）→ <code>tts.pause()</code> + <code>tts.clear()</code><br><code>SleepTimerFlow.sleepTimerNextState()</code> — 定时循环纯函数：0→30→60→90→120→-1→0</td>
 </tr>
 </tbody>
 </table>

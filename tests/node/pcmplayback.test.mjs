@@ -5,7 +5,7 @@ import { loadEtsModule } from './run.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const flow = loadEtsModule(path.join(here, '..', '..', 'modules/playback-core/src/main/ets/TtsPcmPlaybackFlow.ets'));
-const listenerMod = loadEtsModule(path.join(here, '..', '..', 'modules/playback-tts/src/main/ets/TTSListenerFactory.ets'));
+const listenerMod = loadEtsModule(path.join(here, '..', '..', 'modules/playback-adapter/src/main/ets/TTSListenerFactory.ets'));
 
 const { PcmPlaybackBuffer, pcmBytesPerMs, playedMs } = flow;
 const { createTTSListener, ListenerHost } = listenerMod;

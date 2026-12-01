@@ -22,7 +22,7 @@
 | BB-02 | ~~WebView / Chromium 书源执行内核~~（2026-11-05 L4 已移除） | 运行时 | `BookSourceEngine.ets`（门面）、`ArkBookSourceEngine.ets` | `design/34`、`reference/bridge-engine.html` | 4 条 |
 | BB-03 | AVSession / 音频焦点 / 长时任务 | 运行时 | `AVSessionManager.ets`、`AudioInterruptHandler.ets`、`AVSessionBg.ets` | `analysis/09`、`design/15`、 | 6 条 |
 | BB-04 | Legado 书源规则运行时（声明式，不执行脚本） | 运行时 | `RuleEngineCore.ets`、`ArkBookSourceEngine.ets`、`SourceParser.ets` | `design/34`、`usecases/M11` | 5 条 |
-| BB-05 | 系统文件编码（GBK / BOM / 多字节跨块） | 运行时 | `TxtStreamFlow.ets`、`TxtParser.ets`、`BookshelfActions.ets` | `design/16`、、`tests/node/txtstream.test.mjs` | 5 条 |
+| BB-05 | 系统文件编码（GBK / BOM / 多字节跨块） | 运行时 | `TxtStreamFlow.ets`、`TxtParser.ets`、`LocalBookImportController.ets` | `design/16`、、`tests/node/txtstream.test.mjs` | 5 条 |
 | BB-07 | HarmonyOS 后台管理 / 内存回收 | 运行时 | `MyAbilityStage.ets`、`MemWatermark.ets`、`EntryAbility.ets` |  | 5 条 |
 | BB-06 | 本机 loopback 被 VPN 驱动阻断 | **开发环境** | 无项目源码触点；`install.ps1`、`scripts/emulator-verify.py` | `analysis/08` | 4 条 |
 
@@ -98,8 +98,8 @@ Chromium 在独立 render 进程，内存/启动/崩溃不由 App 决定（历�
 |---|---|---|
 | render 进程内存 | **不再产生**（省掉历史口径 48~61MB） | 【代码实测】全仓 `grep -c "@kit.ArkWeb" entry/src/main/ets` = 0 |
 | 规则执行位置 | 主进程 ArkTS（`RuleEngineCore.applyRule`） | 【代码实测】`common/RuleEngineCore.ets` |
-| 单次 HTTP 超时 | 由 `httpFetch` 控制（无 30s 兜底常量） | 【代码实测】`common/HttpHelper.ets` |
-| 目录/正文分页上限 | 各 50 页（`MAX_TOC_PAGES` / `MAX_CONTENT_PAGES`） | 【代码实测】`common/ArkBookSourceEngine.ets` |
+| 单次 HTTP 超时 | 由 `httpFetch` 控制（无 30s 兜底常量） | 【代码实测】`common/platform/HttpHelper.ets` |
+| 目录/正文分页上限 | 各 50 页（`MAX_TOC_PAGES` / `MAX_CONTENT_PAGES`） | 【代码实测】`common/source/ArkBookSourceEngine.ets` |
 | 无效选择器 | 返回 0 个匹配（XPath/伪类白名单外/范围语法） | 【代码实测】`isSupportedSelector` |
 
 **④ 对 App 的硬约束（现行）**：1) 不执行任何源脚本（`@js:`/`<js>`/`java.*` 一律空返回）；2) 无效选择器必须"取不到"而不是瞎匹配；
@@ -108,7 +108,7 @@ Chromium 在独立 render 进程，内存/启动/崩溃不由 App 决定（历�
 **⑤ 取证方法**
 ```bash
 grep -rn "@kit.ArkWeb\|WebviewController\|rawfile('bridge" entry/src/main/ets/ | head   # 应为空
-grep -n "class ArkBookSourceEngine\|selectNodes\|detectLiteralLinkRule" entry/src/main/ets/common/ArkBookSourceEngine.ets
+grep -n "class ArkBookSourceEngine\|selectNodes\|detectLiteralLinkRule" entry/src/main/ets/common/source/ArkBookSourceEngine.ets
 grep -n "isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP" entry/src/main/ets/common/CssSelector.ets entry/src/main/ets/common/RuleEngineCore.ets entry/src/main/ets/common/ReadingFlow.ets
 ```
 日志通道：TAG `ArkBookSourceEngine`；关键行 `[skipEmpty]`（空章跳过）、`parseSource failed`。
@@ -119,9 +119,9 @@ grep -n "isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP" entry/src/main/ets/c
 
 **⑧ 失效信号**（T5 机器检查）
 - `S1` `grep -q "@kit.ArkWeb" entry/src/main/ets/**/*.ets` → 出现即说明 WebView 回退，本节"已移除"不成立
-- `S2` `grep -q "ArkBookSourceEngine" entry/src/main/ets/common/BookSourceEngine.ets` → 引擎门面被改回 WebView 实现
-- `S3` `grep -q "MAX_TOC_PAGES = 50" entry/src/main/ets/common/ArkBookSourceEngine.ets` → 分页上限变化，约束 5 需重算
-- `S4` `grep -q "detectLiteralLinkRule" entry/src/main/ets/common/ArkBookSourceEngine.ets` → A 类源短路逻辑被删
+- `S2` `grep -q "ArkBookSourceEngine" entry/src/main/ets/common/source/BookSourceEngine.ets` → 引擎门面被改回 WebView 实现
+- `S3` `grep -q "MAX_TOC_PAGES = 50" entry/src/main/ets/common/source/ArkBookSourceEngine.ets` → 分页上限变化，约束 5 需重算
+- `S4` `grep -q "detectLiteralLinkRule" entry/src/main/ets/common/source/ArkBookSourceEngine.ets` → A 类源短路逻辑被删
 
 ### BB-03 · AVSession / 音频焦点 / 长时任务
 
@@ -139,14 +139,15 @@ grep -n "isSupportedSelector\|applyCssRule\|MAX_EMPTY_SKIP" entry/src/main/ets/c
 | 内存水位采样周期 | 15s（`MEM_MONITOR_INTERVAL_MS`） | 【代码实测】`:35` |
 | 保活流波形 | **全零样本**（2026-11-30 移除 40Hz ±1 方波；`KEEPALIVE_TONE_HZ`/`keepaliveHalfPeriod` 已不再被 AVSessionManager 使用） | 【代码实测】`AVSessionManager.ets` `holdFocus`：`new Uint8Array(data).fill(0)` |
 | 保活流音量 | `setVolume(KEEPALIVE_VOLUME)` + `silent-mix`（音量单独 try，silent-mix 失败也照样压音量） | 【代码实测】`AVSessionManager.ets` `holdFocus` / `activateFocusRendererAudible` |
-| 暂停后释放配额 | **10 分钟**（`BG_RELEASE_IDLE_MS = 10*60*1000`） | 【代码实测】`AVSessionManager.ets:38`、`MaintenanceFlow.ets:63` |
+| 暂停后释放配额 | **10 分钟**（`BG_RELEASE_IDLE_MS = 10*60*1000`） | 【代码实测】`AVSessionFlow.ets`（阈值与判定）、`AVSessionManager.ets`（定时释放调用） |
 
 **④ 对 App 的硬约束**：1) **DUCK/UNDUCK 处理器必须幂等且无副作用**，UNDUCK 只准记日志、严禁 `tts.resume()`（v2.2.7 挂 resume 导致 6 秒 57 次打断，commit `3190dd0` 回滚）；2) 保活组合是 AVSession 活跃 + 长时任务 + 15s 心跳 + 0.001 静音混流；2026-11-30 起保活流写**全零样本**，40Hz 方波已移除（收益无证据、音量设置失败即底噪）；3) 「写零会被判无有效播放」是旧推测，锁屏长播复测未做——若真机出现挂起，先取证再决定是否恢复非零波形；4) `startBackground` 失败必须回滚显示态；5) 暂停可不停任务（防抖动），但超 10 分钟必须释放配额。不满足 → 锁屏后被挂起/杀掉、音量锯齿、底噪、通知卡卡死。
 
 **⑤ 取证方法**
 ```bash
-grep -n "HEARTBEAT_INTERVAL_MS\|BG_RELEASE_IDLE_MS\|KEEPALIVE_VOLUME\|on('writeData'" modules/playback-tts/src/main/ets/AVSessionManager.ets
-grep -n "KEEPALIVE_VOLUME\|new Uint8Array(data).fill(0)\|BG_RELEASE_IDLE_MS" modules/playback-tts/src/main/ets/AVSessionManager.ets
+grep -n "HEARTBEAT_INTERVAL_MS\|KEEPALIVE_VOLUME\|on('writeData'" modules/playback-adapter/src/main/ets/AVSessionManager.ets
+grep -n "KEEPALIVE_VOLUME\|new Uint8Array(data).fill(0)" modules/playback-adapter/src/main/ets/AVSessionManager.ets
+grep -n "BG_RELEASE_IDLE_MS\|shouldReleaseBackgroundTask" modules/playback-core/src/main/ets/AVSessionFlow.ets
 grep -n "INTERRUPT_HINT_DUCK\|INTERRUPT_HINT_UNDUCK\|count-only\|interrupt_UnDuck" entry/src/main/ets/common/AudioInterruptHandler.ets
 grep -n "startBackgroundRunning\|continuousTaskSuspend\|registerSuspendListener" entry/src/main/ets/common/AVSessionBg.ets
 hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDUCK' | tail -100"
@@ -160,12 +161,12 @@ hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDU
 **⑧ 失效信号**（T5 机器检查）
 - `S1` `grep -q "HEARTBEAT_INTERVAL_MS: number = 15000" …/AVSessionManager.ets` → 心跳周期变，四件套描述过期
 - `S2` `grep -q "new Uint8Array(data).fill(0)" …/AVSessionManager.ets` → 保活流不再是零样本，`40Hz/底噪` 相关结论需重核
-- `S3` `grep -q "new Uint8Array(data).fill(0)" modules/playback-tts/src/main/ets/AVSessionManager.ets` → 零样本写回被删，底噪结论需重核（约束 2/3）
+- `S3` `grep -q "new Uint8Array(data).fill(0)" modules/playback-adapter/src/main/ets/AVSessionManager.ets` → 零样本写回被删，底噪结论需重核（约束 2/3）
 - `S4` `grep -q "count-only" …/AudioInterruptHandler.ets` → UNDUCK 又挂动作，v2.2.7 缺陷复发（约束 1）
-- `S5` `grep -q "BG_RELEASE_IDLE_MS: number = 10 \* 60 \* 1000" …/AVSessionManager.ets` → 配额释放窗口变，约束 5 过期
+- `S5` `grep -q "BG_RELEASE_IDLE_MS: number = 10 \* 60 \* 1000" modules/playback-core/src/main/ets/AVSessionFlow.ets` → 配额释放窗口变，约束 5 过期
 - `S6` `test -f docs/analysis/09-harmonyos音频知识归档.md` → 焦点策略（PAUSE/RESUME/DUCK/STOP 语义）唯一出处缺失
 
-**代码触点**：`AVSessionManager.ets:33/35/38`（心跳/采样/配额）、`holdFocus`（保活 renderer：44.1kHz、silent-mix、0.001、零样本 `writeData`）、`:301/324/437`（配额释放调度/心跳定时器/`checkSessionAlive`）、`:394-420`（`recoverFromSuspend`）、`MaintenanceFlow.ets:63`（释放阈值；频率/半周期常量已不被保活流使用）、`AudioInterruptHandler.ets:60/72/86/95/110`（PAUSE/RESUME/STOP/DUCK/UNDUCK 五分支）、`AVSessionBg.ets:15/45/62`（任务起/停/挂起监听）
+**代码触点**：`AVSessionManager.ets`（心跳/采样/配额释放调度）、`holdFocus`（保活 renderer：44.1kHz、silent-mix、0.001、零样本 `writeData`）、`:301/324/437`（配额释放调度/心跳定时器/`checkSessionAlive`）、`:394-420`（`recoverFromSuspend`）、`AVSessionFlow.ets`（释放阈值与判定；频率/半周期常量已不被保活流使用）、`AudioInterruptHandler.ets:60/72/86/95/110`（PAUSE/RESUME/STOP/DUCK/UNDUCK 五分支）、`AVSessionBg.ets:15/45/62`（任务起/停/挂起监听）
 
 ### BB-04 · Legado 书源脚本运行时（JSON / .js 兼容层）
 
@@ -178,10 +179,10 @@ hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDU
 
 | 观测项 | 数值 | 证据强度 |
 |---|---|---|
-| 目录分页上限 | 50 页（`MAX_TOC_PAGES`） | 【代码实测】`common/ArkBookSourceEngine.ets` |
-| 正文分页上限 | 50 页（`MAX_CONTENT_PAGES`） | 【代码实测】`common/ArkBookSourceEngine.ets` |
-| 正文抢救次数 | ≤2 次额外请求（`MAX_SNIFF_FETCH`） | 【代码实测】`common/ArkBookSourceEngine.ets` |
-| 搜索并发 / 节流 / 结果上限 | 20 源 / 500ms / 100 条 | 【代码实测】`pages/BookshelfActions.ets` |
+| 目录分页上限 | 50 页（`MAX_TOC_PAGES`） | 【代码实测】`common/source/ArkBookSourceEngine.ets` |
+| 正文分页上限 | 50 页（`MAX_CONTENT_PAGES`） | 【代码实测】`common/source/ArkBookSourceEngine.ets` |
+| 正文抢救次数 | ≤2 次额外请求（`MAX_SNIFF_FETCH`） | 【代码实测】`common/source/ArkBookSourceEngine.ets` |
+| 搜索并发 / 节流 / 结果上限 | 40 源 / 5s / 100 条 | 【代码实测】`common/search/SearchService.ets` |
 | 书源规模基线 | legado 合集 9.96MB / **1339 源** | 【文档二手】`analysis/27` 抬头 |
 | 源格式判别 | 首字符 `{`/`[` = JSON，否则按 HTML 解析 | 【代码实测】`ArkBookSourceEngine.isJsonText` |
 
@@ -193,9 +194,9 @@ hdc shell "hilog -x 2>/dev/null | grep -E 'interruptHint_DUCK|interruptHint_UNDU
 
 **⑤ 取证方法**
 ```bash
-grep -n "MAX_TOC_PAGES\|MAX_CONTENT_PAGES\|MAX_SNIFF_FETCH\|detectLiteralLinkRule" entry/src/main/ets/common/ArkBookSourceEngine.ets
+grep -n "MAX_TOC_PAGES\|MAX_CONTENT_PAGES\|MAX_SNIFF_FETCH\|detectLiteralLinkRule" entry/src/main/ets/common/source/ArkBookSourceEngine.ets
 grep -n "export function extractArray\|export function splitMergedChapters" entry/src/main/ets/common/SourceFormatCompat.ets
-grep -n "SEARCH_CONCURRENCY\|SEARCH_REFRESH_MS\|SEARCH_RESULT_MAX" entry/src/main/ets/pages/BookshelfActions.ets
+grep -n "SEARCH_CONCURRENCY\|SEARCH_REFRESH_MS\|SEARCH_RESULT_MAX" entry/src/main/ets/common/search/SearchService.ets
 ```
 
 **⑥ 证据文档位置**：`docs/adr/ADR-001-rule-engine-arkts.md`｜`docs/usecases/M11-规则引擎.md`｜`docs/adr/ADR-001-rule-engine-arkts.md`（历史）｜`tests/node/ruleengine.test.mjs`、`tests/node/arksource.test.mjs`
@@ -203,26 +204,26 @@ grep -n "SEARCH_CONCURRENCY\|SEARCH_REFRESH_MS\|SEARCH_RESULT_MAX" entry/src/mai
 **⑦ 最近核验日期**：2026-11-05｜方式：node UT + parity + 真实网络 E2E；未做真机书源回归（依赖外部站点）。
 
 **⑧ 失效信号**（T5 机器检查）
-- `S1` `grep -q "isJsonText" entry/src/main/ets/common/ArkBookSourceEngine.ets` → 格式分流被改，长篇 JSON 会被当 HTML 解析
-- `S2` `grep -q "MAX_TOC_PAGES = 50" entry/src/main/ets/common/ArkBookSourceEngine.ets` → 目录分页上限变化，死循环风险回归
-- `S3` `grep -q "MAX_CONTENT_PAGES = 50" entry/src/main/ets/common/ArkBookSourceEngine.ets` → 正文分页上限变化
-- `S4` `grep -q "detectLiteralLinkRule" entry/src/main/ets/common/ArkBookSourceEngine.ets` → A 类源短路被删，外链章节会被当正文念
+- `S1` `grep -q "isJsonText" entry/src/main/ets/common/source/ArkBookSourceEngine.ets` → 格式分流被改，长篇 JSON 会被当 HTML 解析
+- `S2` `grep -q "MAX_TOC_PAGES = 50" entry/src/main/ets/common/source/ArkBookSourceEngine.ets` → 目录分页上限变化，死循环风险回归
+- `S3` `grep -q "MAX_CONTENT_PAGES = 50" entry/src/main/ets/common/source/ArkBookSourceEngine.ets` → 正文分页上限变化
+- `S4` `grep -q "detectLiteralLinkRule" entry/src/main/ets/common/source/ArkBookSourceEngine.ets` → A 类源短路被删，外链章节会被当正文念
 
 ### BB-05 · 系统文件编码（GBK / BOM / 多字节跨块）
 
 **① 黑盒名**：HarmonyOS `util.TextDecoder` + `fileIo` 流的字节解码行为，以及用户 TXT 的实际编码分布（UTF-8 / UTF-8+BOM / GBK）。
 
-**② 为什么是黑盒**：我们调用 `fileIo.openSync(uri, READ_ONLY)` 拿到 fd，再 `fileIo.readSync(fd, buf)` 分块读 + `util.TextDecoder.create(enc).decodeWithStream(bytes,{stream:true})`（`BookshelfActions.ets:46-89`）。picker 返回 `file://docs/...`，`statSync(uri)`/`createStreamSync(uri)` 在该设备上解析不了（ENOENT），所以大小也走 `statSync(fd)`。边界：**用户给什么编码事先不知道**；`TextDecoder` 对不完整多字节序列的处理、GBK 与 UTF-8 的判定边界（大量字节在两者下都"能解"但结果不同）都是系统/数据侧语义，App 只能靠探测阈值猜。
+**② 为什么是黑盒**：我们调用 `fileIo.openSync(uri, READ_ONLY)` 拿到 fd，再 `fileIo.readSync(fd, buf)` 分块读 + `util.TextDecoder.create(enc).decodeWithStream(bytes,{stream:true})`（`LocalBookImportController.ets:29-73`）。picker 返回 `file://docs/...`，`statSync(uri)`/`createStreamSync(uri)` 在该设备上解析不了（ENOENT），所以大小也走 `statSync(fd)`。边界：**用户给什么编码事先不知道**；`TextDecoder` 对不完整多字节序列的处理、GBK 与 UTF-8 的判定边界（大量字节在两者下都"能解"但结果不同）都是系统/数据侧语义，App 只能靠探测阈值猜。
 
 **③ 可观测边界行为**
 
 | 观测项 | 数值 | 证据强度 |
 |---|---|---|
-| 导入大小上限 / 单块读取 | **50MB** / **64KB** | 【代码实测】`BookshelfActions.ets:30-31` |
+| 导入大小上限 / 单块读取 | **50MB** / **64KB** | 【代码实测】`LocalBookImportController.ets:13-14` |
 | 编码探测窗口 | 首 **4KB** | 【代码实测】`:32` |
 | GBK 判定阈值 | 探测前 1000 字符中 U+FFFD **> 10** 即判 GBK | 【代码实测】`TxtStreamFlow.ets:61-71` |
-| 让出事件循环 | 每 **16 块（1MB）** `setTimeout(0)` | 【代码实测】`BookshelfActions.ets:33/79-82` |
-| BOM 处理 | `EF BB BF` → 直接按 utf-8 | 【代码实测】`:55-56` |
+| 让出事件循环 | 每 **16 块（1MB）** `setTimeout(0)` | 【代码实测】`LocalBookImportController.ets:16/63-66` |
+| BOM 处理 | `EF BB BF` → 直接按 utf-8 | 【代码实测】`:38-39` |
 | 跨块多字节 | UTF-8 中文 3B / GBK 2B / emoji 4B 都可能跨块 → 必须 `stream:true`，末尾 `stream:false` 冲刷 | 【代码实测】`TxtStreamFlow.ets:24-31/45-52` |
 | 旧实现峰值 | 整文件读入 → 峰值 90~120MB（50MB 书） | 【文档二手】 D1 |
 
@@ -230,8 +231,8 @@ grep -n "SEARCH_CONCURRENCY\|SEARCH_REFRESH_MS\|SEARCH_RESULT_MAX" entry/src/mai
 
 **⑤ 取证方法**
 ```bash
-grep -n "LOCAL_TXT_MAX_BYTES\|LOCAL_TXT_READ_CHUNK\|LOCAL_TXT_PROBE_BYTES\|LOCAL_TXT_YIELD_CHUNKS" entry/src/main/ets/pages/BookshelfActions.ets
-grep -n "looksLikeGbk\|0xFFFD\|new ChunkedTextDecoder" entry/src/main/ets/pages/BookshelfActions.ets entry/src/main/ets/common/TxtStreamFlow.ets
+grep -n "LOCAL_TXT_MAX_BYTES\|LOCAL_TXT_READ_CHUNK\|LOCAL_TXT_PROBE_BYTES\|LOCAL_TXT_YIELD_CHUNKS" entry/src/main/ets/common/bookshelf/LocalBookImportController.ets
+grep -n "looksLikeGbk\|0xFFFD\|new ChunkedTextDecoder" entry/src/main/ets/common/bookshelf/LocalBookImportController.ets modules/source-core/src/main/ets/TxtStreamFlow.ets
 npm run test:node 2>&1 | tail -2      # 本次实测 Total: 601 PASS: 601 FAIL: 0
 node tests/node/run.mjs 2>&1 | grep -iE "txt|gbk|编码" | head -20
 ```
@@ -243,12 +244,12 @@ node tests/node/run.mjs 2>&1 | grep -iE "txt|gbk|编码" | head -20
 
 **⑧ 失效信号**（T5 机器检查）
 - `S1` `grep -q "looksLikeGbk" …/TxtStreamFlow.ets` → 探测函数被删/改名，阈值与局限描述过期
-- `S2` `grep -q "LOCAL_TXT_READ_CHUNK = 64 \* 1024" …/BookshelfActions.ets` → 分块变，峰值内存与跨块论证需重算
-- `S3` `grep -q "LOCAL_TXT_MAX_BYTES = 50 \* 1024 \* 1024" …/BookshelfActions.ets` → 上限变，约束与测试边界过期
+- `S2` `grep -q "LOCAL_TXT_READ_CHUNK = 64 \* 1024" …/LocalBookImportController.ets` → 分块变，峰值内存与跨块论证需重算
+- `S3` `grep -q "LOCAL_TXT_MAX_BYTES = 50 \* 1024 \* 1024" …/LocalBookImportController.ets` → 上限变，约束与测试边界过期
 - `S4` `test -f tests/node/txtstream.test.mjs` → 行为锁定测试消失，本条无机器防线
-- `S5` `grep -q "new ChunkedTextDecoder" …/BookshelfActions.ets` → 回到整文件解码，约束 1 被破坏（内存回归）
+- `S5` `grep -q "new ChunkedTextDecoder" …/LocalBookImportController.ets` → 回到整文件解码，约束 1 被破坏（内存回归）
 
-**代码触点**：`BookshelfActions.ets:30-33`（四常量）、`:46-89`（fd 读取→BOM→探测→流式解码→让出）、`TxtStreamFlow.ets:27-52`（`ChunkedTextDecoder` push/finish）、`:61-71`（`looksLikeGbk`）、`:78-112`（行游标四函数）、`TxtParser.ets:8/42/74/183`（章节正则/`isHeading`/尾部目录/`parseChapters`）
+**代码触点**：`LocalBookImportController.ets:13-16`（四常量）、`:29-73`（fd 读取→BOM→探测→流式解码→让出）、`TxtStreamFlow.ets:27-52`（`ChunkedTextDecoder` push/finish）、`:61-71`（`looksLikeGbk`）、`:78-112`（行游标四函数）、`TxtParser.ets:8/42/74/183`（章节正则/`isHeading`/尾部目录/`parseChapters`）
 
 ### BB-07 · HarmonyOS 后台管理 / 内存回收
 
@@ -276,7 +277,7 @@ node tests/node/run.mjs 2>&1 | grep -iE "txt|gbk|编码" | head -20
 grep -n "onMemoryLevel\|trimLowRiskCaches\|MEMORY_LEVEL_CRITICAL\|flushNow" entry/src/main/ets/abilitystage/MyAbilityStage.ets
 grep -n "isRssOverThreshold\|buildMemLimitReport\|formatMemDetailLine" entry/src/main/ets/common/MemWatermark.ets
 grep -n "errorManager.on\|onBackground\|onForeground\|onDestroy" entry/src/main/ets/entryability/EntryAbility.ets
-grep -n "CHAPTER_CACHE_MAX\|INDEX_CACHE_MAX" entry/src/main/ets/common/CacheTrimFlow.ets
+grep -n "CHAPTER_CACHE_MAX\|INDEX_CACHE_MAX" entry/src/main/ets/common/platform/CacheTrimFlow.ets
 hdc shell "hilog -x 2>/dev/null | grep -E 'memLevel|memLimit|memDetail|crash|freeze' | tail -40"
 ```
 日志通道：DOMAIN `0x9900`（EntryAbility/MyAbilityStage）+ `0x9902`（心跳/水位）；事后验尸用 `hdc shell ls /data/log/faultlog`（应用侧读不到，属系统侧， §D 有 SOP）。

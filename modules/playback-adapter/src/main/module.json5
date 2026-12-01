@@ -1,6 +1,6 @@
 {
   "module": {
-    "name": "playback_tts",
+    "name": "playback_adapter",
     "type": "har",
     "deviceTypes": ["phone", "tablet"]
   }

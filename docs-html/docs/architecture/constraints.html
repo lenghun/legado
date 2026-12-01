@@ -455,7 +455,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <hr />
 <h2 id="_10">十、搜索约束</h2>
 <ul>
-<li>搜索用 40 并发 worker 池（不是全量 <code>Promise.all</code>），源码见 <code>BookshelfActions.ets</code> 的 <code>SEARCH_CONCURRENCY</code>。</li>
+<li>搜索用 40 并发 worker 池（不是全量 <code>Promise.all</code>），源码见 <code>common/search/SearchService.ets</code> 的 <code>SEARCH_CONCURRENCY</code>。</li>
 <li>每 5 秒批量刷新一次结果（<code>SEARCH_REFRESH_MS</code>），避免逐条 setState 卡 UI。</li>
 <li>每批完成后 <code>this.searchResults = [...]</code> <strong>重新赋值</strong>触发 ArkUI 重渲染。</li>
 <li>单源 HTTP connect/read 超时各 15s（<code>HttpHelper.ets</code>）。</li>
@@ -478,7 +478,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <hr />
 <h2 id="stylespec">十三、StyleSpec 常量</h2>
 <ul>
-<li>唯一色彩/尺寸常量入口：<code>common/StyleSpec.ets</code>（63 个在用常量）</li>
+<li>唯一色彩/尺寸常量入口：<code>common/ui/StyleSpec.ets</code>（63 个在用常量）</li>
 <li>禁止在组件里写字面颜色/尺寸；需要新值时先加进 StyleSpec 再引用</li>
 <li>死常量判定：除 StyleSpec 自身外全工程零引用 → 删除</li>
 </ul>

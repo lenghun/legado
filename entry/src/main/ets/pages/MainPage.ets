@@ -1,17 +1,17 @@
 import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
-import { BookSourceManager } from '../common/BookSourceManager';
-import { BookshelfManager } from '../common/BookshelfManager';
-import { CacheService } from '../common/CacheService';
-import { TTSManager } from '@audiobook/playback-tts';
+import { BookSourceManager } from '../common/source/BookSourceManager';
+import { BookshelfManager } from '../common/bookshelf/BookshelfManager';
+import { CacheService } from '../common/reader/CacheService';
+import { TTSManager } from '@audiobook/playback-adapter';
 import { Storage } from '@audiobook/shared-infra';
-import { AVSessionManager } from '@audiobook/playback-tts';
-import { LocalBookManager } from '../common/LocalBookManager';
+import { AVSessionManager } from '@audiobook/playback-adapter';
+import { LocalBookManager } from '../common/bookshelf/LocalBookManager';
 import { FileLogger } from '@audiobook/shared-infra';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BUTTON_FONT_SIZE,
   TAB_BAR_HEIGHT, TAB_BAR_MARGIN_H, TAB_BAR_MARGIN_BOTTOM,
-  TAB_ITEM_RADIUS } from '../common/StyleSpec';
+  TAB_ITEM_RADIUS } from '../common/ui/StyleSpec';
 import { BookshelfView } from './BookshelfView';
 import { SourceView } from './SourceView';
 import { SettingsView } from './SettingsView';

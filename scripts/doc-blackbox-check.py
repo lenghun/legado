@@ -184,46 +184,46 @@ def main():
     grep_q("触点 chunk 上限 8000", "MAX_CHUNK_LENGTH: number = 8000", "modules/playback-core/src/main/ets/AudioTunables.ets")
 
     _out("\n=== 3. BB-02 规则引擎（WebView 已移除，L4）===")
-    grep_q("S1 引擎门面转发 ArkTS", "ArkBookSourceEngine", f"{ETS}/common/BookSourceEngine.ets")
-    grep_q("S2 列表选节点", "selectNodes(", f"{ETS}/common/ArkBookSourceEngine.ets")
-    grep_q("S3 目录分页上限 50", "MAX_TOC_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
+    grep_q("S1 引擎门面转发 ArkTS", "ArkBookSourceEngine", f"{ETS}/common/source/BookSourceEngine.ets")
+    grep_q("S2 列表选节点", "selectNodes(", f"{ETS}/common/source/ArkBookSourceEngine.ets")
+    grep_q("S3 目录分页上限 50", "MAX_TOC_PAGES = 50", f"{ETS}/common/source/ArkBookSourceEngine.ets")
     grep_q("S4 选择器白名单", "isSupportedSelector", f"{ETS}/common/CssSelector.ets")
-    grep_q("触点 A 类源短路", "detectLiteralLinkRule", f"{ETS}/common/ArkBookSourceEngine.ets")
+    grep_q("触点 A 类源短路", "detectLiteralLinkRule", f"{ETS}/common/source/ArkBookSourceEngine.ets")
     grep_q("触点 空章跳过上限", "MAX_EMPTY_SKIP", f"{ETS}/common/ReadingFlow.ets")
 
     _out("\n=== 4. BB-03 AVSession/音频焦点/长时任务 ===")
     grep_q("S1 心跳 15s", "HEARTBEAT_INTERVAL_MS: number = 15000", f"{ETS}/common/AVSessionManager.ets")
-    grep_q("S2 保活音量 0.001", "setVolume(KEEPALIVE_VOLUME)", "modules/playback-tts/src/main/ets/AVSessionManager.ets")
-    grep_q("S3 保活流为零样本（方波已移除）", "new Uint8Array(data).fill(0)", "modules/playback-tts/src/main/ets/AVSessionManager.ets")
+    grep_q("S2 保活音量 0.001", "setVolume(KEEPALIVE_VOLUME)", "modules/playback-adapter/src/main/ets/AVSessionManager.ets")
+    grep_q("S3 保活流为零样本（方波已移除）", "new Uint8Array(data).fill(0)", "modules/playback-adapter/src/main/ets/AVSessionManager.ets")
     grep_q("S4 UNDUCK 只取证", "count-only", f"{ETS}/common/AudioInterruptHandler.ets")
-    grep_q("S5 配额释放 10 分钟", "BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000", f"{ETS}/common/AVSessionManager.ets")
-    grep_q("触点 0.001 音量保活", "KEEPALIVE_VOLUME", "modules/playback-tts/src/main/ets/AVSessionManager.ets")
+    grep_q("S5 配额释放 10 分钟", "BG_RELEASE_IDLE_MS: number = 10 * 60 * 1000", "modules/playback-core/src/main/ets/AVSessionFlow.ets")
+    grep_q("触点 0.001 音量保活", "KEEPALIVE_VOLUME", "modules/playback-adapter/src/main/ets/AVSessionManager.ets")
     grep_q("触点 continuousTaskSuspend", "continuousTaskSuspend", f"{ETS}/common/AVSessionBg.ets")
 
     _out("\n=== 5. BB-04 Legado 书源规则运行时（ArkTS）===")
-    grep_q("S1 格式分流", "isJsonText", f"{ETS}/common/ArkBookSourceEngine.ets")
-    grep_q("S2 目录分页上限 50", "MAX_TOC_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
-    grep_q("S3 正文分页上限 50", "MAX_CONTENT_PAGES = 50", f"{ETS}/common/ArkBookSourceEngine.ets")
-    grep_q("S4 搜索并发 40", "SEARCH_CONCURRENCY = 40", f"{ETS}/pages/BookshelfActions.ets")
-    grep_q("S5 单源硬超时 12s", "SOURCE_TIMEOUT_MS = 12000", f"{ETS}/common/SwitchSourceManager.ets")
+    grep_q("S1 格式分流", "isJsonText", f"{ETS}/common/source/ArkBookSourceEngine.ets")
+    grep_q("S2 目录分页上限 50", "MAX_TOC_PAGES = 50", f"{ETS}/common/source/ArkBookSourceEngine.ets")
+    grep_q("S3 正文分页上限 50", "MAX_CONTENT_PAGES = 50", f"{ETS}/common/source/ArkBookSourceEngine.ets")
+    grep_q("S4 搜索并发 40", "SEARCH_CONCURRENCY = 40", f"{ETS}/common/search/SearchService.ets")
+    grep_q("S5 单源硬超时 12s", "SOURCE_TIMEOUT_MS = 12000", f"{ETS}/common/source/SwitchSourceManager.ets")
     grep_q("触点 结果容错 extractArray", "export function extractArray", f"{ETS}/common/SourceFormatCompat.ets")
     grep_q("触点 合并章拆分", "export function splitMergedChapters", f"{ETS}/common/SourceFormatCompat.ets")
     grep_q("触点 源导入解析", "export function parseSourceCode", f"{ETS}/common/SourceParser.ets")
 
     _out("\n=== 6. BB-05 文件编码 ===")
     grep_q("S1 GBK 探测函数", "looksLikeGbk", f"{ETS}/common/TxtStreamFlow.ets")
-    grep_q("S2 分块 64KB", "LOCAL_TXT_READ_CHUNK = 64 * 1024", f"{ETS}/pages/BookshelfActions.ets")
-    grep_q("S3 导入上限 50MB", "LOCAL_TXT_MAX_BYTES = 50 * 1024 * 1024", f"{ETS}/pages/BookshelfActions.ets")
-    grep_q("S5 流式解码器接线", "new ChunkedTextDecoder", f"{ETS}/pages/BookshelfActions.ets")
-    grep_q("触点 探测窗口 4KB", "LOCAL_TXT_PROBE_BYTES = 4096", f"{ETS}/pages/BookshelfActions.ets")
-    grep_q("触点 BOM 判定", "0xEF", f"{ETS}/pages/BookshelfActions.ets")
+    grep_q("S2 分块 64KB", "LOCAL_TXT_READ_CHUNK = 64 * 1024", f"{ETS}/common/bookshelf/LocalBookImportController.ets")
+    grep_q("S3 导入上限 50MB", "LOCAL_TXT_MAX_BYTES = 50 * 1024 * 1024", f"{ETS}/common/bookshelf/LocalBookImportController.ets")
+    grep_q("S5 流式解码器接线", "new ChunkedTextDecoder", f"{ETS}/common/bookshelf/LocalBookImportController.ets")
+    grep_q("触点 探测窗口 4KB", "LOCAL_TXT_PROBE_BYTES = 4096", f"{ETS}/common/bookshelf/LocalBookImportController.ets")
+    grep_q("触点 BOM 判定", "0xEF", f"{ETS}/common/bookshelf/LocalBookImportController.ets")
 
     _out("\n=== 7. BB-07 后台管理/内存回收 ===")
     grep_q("S1 AbilityStage 存在", "class MyAbilityStage", f"{ETS}/abilitystage/MyAbilityStage.ets")
     grep_q("S2 内存分级处置", "MEMORY_LEVEL_CRITICAL", f"{ETS}/abilitystage/MyAbilityStage.ets")
     grep_q("S3 80% 配额预警", "isRssOverThreshold", f"{ETS}/common/MemWatermark.ets")
     grep_q("S4 冻结留证", "errorManager.on('freeze'", f"{ETS}/entryability/EntryAbility.ets")
-    grep_q("S5 缓存自约束 40", "CHAPTER_CACHE_MAX: number = 40", f"{ETS}/common/CacheTrimFlow.ets")
+    grep_q("S5 缓存自约束 40", "CHAPTER_CACHE_MAX: number = 40", f"{ETS}/common/platform/CacheTrimFlow.ets")
     grep_q("触点 四路 errorManager", "errorManager.on('loopObserver'", f"{ETS}/entryability/EntryAbility.ets")
     grep_q("触点 水位心跳 15s", "MEM_MONITOR_INTERVAL_MS: number = 15000", f"{ETS}/common/AVSessionManager.ets")
 
@@ -237,7 +237,7 @@ def main():
         (f"{ETS}/common/TTSManager.ets", "recreateEngine"),
         (f"{ETS}/common/TTSManager.ets", "createSystemEngine"),
         (f"{ETS}/common/TTSChunker.ets", "buildSpeakParams"),
-        (f"{ETS}/common/ArkBookSourceEngine.ets", "selectNodes"),
+        (f"{ETS}/common/source/ArkBookSourceEngine.ets", "selectNodes"),
         (f"{ETS}/common/CssSelector.ets", "isSupportedSelector"),
         (f"{ETS}/common/ReadingFlow.ets", "decideEmptyChapterAction"),
         (f"{ETS}/common/AVSessionManager.ets", "holdFocus"),
@@ -247,7 +247,7 @@ def main():
         (f"{ETS}/common/TxtStreamFlow.ets", "lineStartBack"),
         (f"{ETS}/common/TxtParser.ets", "parseChapters"),
         (f"{ETS}/common/MemWatermark.ets", "buildMemLimitReport"),
-        (f"{ETS}/common/CacheTrimFlow.ets", "keysToTrim"),
+        (f"{ETS}/common/platform/CacheTrimFlow.ets", "keysToTrim"),
         ("modules/reader-core/src/main/ets/ReaderLayoutFlow.ets", "stepFontSize"),
         (f"{ETS}/pages/components/ReaderControls.ets", "onFontSizeChange"),
     ]
@@ -268,7 +268,7 @@ def main():
     bad("E4 Logger.ets 存在（勘误需更新）") if (ROOT / ETS / "common/Logger.ets").is_file() else ok("E4 common/Logger.ets 不存在（勘误成立）")
     bad("E5 SourceQuality.ets 存在（勘误需更新）") if (ROOT / ETS / "common/SourceQuality.ets").is_file() else ok("E5 common/SourceQuality.ets 不存在（勘误成立）")
     n_bridge = wc_l("docs/reference/bridge-engine.html")
-    n_engine = wc_l("entry/src/main/ets/common/BookSourceEngine.ets")
+    n_engine = wc_l("entry/src/main/ets/common/source/BookSourceEngine.ets")
     ok(f"E6 旧引擎原文 {n_bridge} 行 / 门面 {n_engine} 行（与勘误一致）") if (n_bridge == 881 and n_engine == 55) else bad(f"E6 实测 {n_bridge}/{n_engine} 行（勘误需更新）")
     ok("E8 代码仍有 startWatchdog（三态机口径成立）") if "startWatchdog" in (read(f"{ETS}/common/TTSManager.ets") or "") else bad("E8 看门狗改名（E8 需复核）")
 
