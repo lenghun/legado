@@ -18,7 +18,7 @@
 | 当前 HEAD | 现取 | `git rev-parse --short HEAD` |
 | 工程根 | 仓库根 = DevEco 工程根（`build-profile.json5`、`hvigorfile.ts`、`AppScope/`、`entry/`） | `ls` 根目录 |
 
-> 版本历史见根 `README.md` 的版本表；本文件不复制历史，只在上面写当前值（当前值由 app.json5 派生，改版本时两处同时改或只信 app.json5）。
+> 版本历史见 `git log --oneline`；根 `README.md` 只留当前版本，本文件不复制历史，只写当前值（由 app.json5 派生，改版本时两处同时改或只信 app.json5）。
 
 ---
 
