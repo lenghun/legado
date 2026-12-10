@@ -581,7 +581,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tbody>
 </table>
 <p>监听器实现已外提到 <code>TTSListenerFactory.ets</code>（reqId 闸门 + 回调分派），<code>TTSManager</code> 只保留状态机/重建编排，看门狗外提到 <code>TTSWatchdog</code>。</p>
-<p>在线语音通道另有四条硬约束（都是真机日志定位出来的，改调度前先看）：</p>
+<p>在线语音通道另有六条硬约束（都是真机日志定位出来的，改调度前先看）：</p>
 <ol>
 <li><strong>掐断即作废</strong>：<code>cancelInflight</code> 除了 <code>destroy</code> 连接，还要把对应 <code>FetchTask</code> 标 <code>dead</code> 并从 <code>inflight</code> 摘掉。
    等网编排是「先掐断、同一次调用里紧接着重发同一段」，不作废就会被 inflight 去重借到刚掐死的请求，
@@ -596,6 +596,10 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
    与 4xx（路径/参数/鉴权错）不计——掐断是我们自己丢的连接，4xx 换个地址也是同样的错。
    切换是双向的（备用连续失败 3 次回头探主地址），并在用户改地址时 <code>reset()</code>，
    否则旧地址的失败会被算到新地址头上。</li>
+<li><strong>噪声段落不进朗读队列</strong>：纯符号与单个拉丁字母/数字在 <code>SpeechUnits.isSpeakableUnit</code> 剔除，
+   朗读/预取/预热同源生效——这类行发出去只会换回一段没内容的声音，还白占一次合成请求。
+   注意别在这里顺手删单字：单个汉字是正文（诗歌、强调），只跳「0 个字形」与「1 个拉丁字形」两种。
+   整页都不可读时 <code>speakChapterPage</code> 返回 false，上层必须跳页；不跳就是静默停住（在线通道连请求都不发）。</li>
 </ol>
   <div class="meta">源文件 <code>docs/architecture/constraints.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
 </main>

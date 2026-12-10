@@ -487,7 +487,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>源码行数</td>
-<td><strong>21311</strong> 行</td>
+<td><strong>21399</strong> 行</td>
 <td><code>find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + \| wc -l</code></td>
 </tr>
 <tr>
@@ -497,7 +497,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>node UT</td>
-<td><strong>1072 PASS / 0 FAIL</strong>（唯一权威）</td>
+<td><strong>1086 PASS / 0 FAIL</strong>（唯一权威）</td>
 <td><code>npm run test:node \| tail -1</code></td>
 </tr>
 <tr>
@@ -641,6 +641,11 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
   只播一次。<code>ONLINE_MAX_CHUNK_CHARS = 200</code> 只剩遗留的整页切段路径在用（试听文本、旧调用）。
   单次请求因此可能是一整段（几百字），起播看门狗按字数伸缩（<code>onlineStartWatchdogMs</code>，20s + 20ms/字，上限 90s），
   固定 20 秒会把长段的正常合成误判成哑死。</li>
+<li><strong>噪声段落不进队列</strong>：纯符号（<code>***</code>、<code>——</code>、<code>……</code>、<code>◆◆◆</code>）与单个拉丁字母/数字（页码、选项标记）
+  在 <code>SpeechUnits</code> 就剔除（<code>isSpeakableUnit</code>：去掉标点后只剩 0 个字形，或只剩 1 个拉丁字形即视为噪声；
+  单个汉字保留，单字成段是正文）。既不进朗读队列，也不进预取与预热，<strong>连请求都不会发</strong>。
+  整页都是这种行时 <code>speakChapterPage</code> 返回 false，阅读页按「本页读完」继续下一页；
+  手动翻到这种页则停播 —— 不停的话上一页的旧队列会接着读完，声音与页面对不上。</li>
 <li><strong>预取（向上看三段，跨页不落空）</strong>：<code>prefetchTexts(chunks, i, depth, nextPageChunks)</code> 从 <code>chunks[i+1]</code> 取
   <code>depth</code> 个段落单元，本页取不满就继续吃下一页的单元（<code>TTSPreloadBuffer.peek</code> 只读不消费，翻页时那批单元仍整批交给下一页朗读）；
   结果进内存缓存（键含 voice/speed/pitch/style/volume，改参数自动失效）。</li>
