@@ -250,7 +250,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li><strong>docs/analysis/02-架构约束.md</strong> —— 行数红线+委托边界</li>
 <li><strong>docs/analysis/06（锁屏/保活）+ 09（音频知识）</strong> —— 最难的音频架构专题</li>
 <li><strong>docs/analysis/03踩坑 + 04错题</strong> —— 历史教训（别再踩）</li>
-<li><strong>tests/node/</strong> —— node UT <strong>1056</strong> 全绿；设备 ohosTest <strong>857</strong>（双口径永不混称，权威见 <code>docs/architecture/overview.md</code> §6）</li>
+<li><strong>tests/node/</strong> —— node UT <strong>1072</strong> 全绿；设备 ohosTest <strong>857</strong>（双口径永不混称，权威见 <code>docs/architecture/overview.md</code> §6）</li>
 <li><strong>entry/src/main/ets/</strong> —— 代码本体（common/纯逻辑 → pages/薄UI）</li>
 </ol>
 <h2 id="_3">功能</h2>
@@ -266,6 +266,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li>本地 TXT 导入</li>
 <li>二维码扫描导入书源</li>
 <li>换源面板</li>
+<li>关于页与合规信息：版本/构建号、隐私政策全文、问题反馈（一键复制脱敏诊断、导出日志、跳转 Issues）、开源仓库与许可</li>
 <li>纯黑 OLED 主题</li>
 </ul>
 <h2 id="_4">目录结构</h2>
@@ -299,12 +300,11 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 ├── docs/                 ← 文档体系（三类：用例/分析/设计 + 流程/报告）
 │   ├── README.md         ← 文档体系总索引
 │   ├── usecases/         ← 用例文档（按模块拆，7字段全细节）
-│   ├── analysis/         ← 分析文档（需求/风险/数据模型/约束/ADR）
-│   ├── design/           ← 设计文档（架构/接口契约/数据流/算法）
-│   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
-│   ├── reports/          ← 验证报告（覆盖率/验证结果）
-│   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
-├── tests/                ← node UT **1056** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
+│   ├── architecture/     ← 架构现状（overview/constraints/行数表/黑盒能力）
+│   ├── adr/              ← 架构决策记录（ADR-001~008）
+│   ├── reference/        ← 参考资料
+│   └── workflow/         ← 流程规范（文档优先/测试约束/Slop）
+├── tests/                ← node UT **1072** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
 │   └── node/blocks/      ← 测试块（stateful/ttsmanager/ruleengine/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 └── README.md             ← 本文件

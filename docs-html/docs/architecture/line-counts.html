@@ -211,7 +211,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tbody>
 <tr>
 <td><code>pages/MainPage.ets</code></td>
-<td>入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序</td>
+<td>入口页：3 Tab 容器 + 启动页时序</td>
 <td style="text-align: right;">1000</td>
 <td style="text-align: right;">132 ✅</td>
 </tr>
@@ -247,9 +247,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>pages/SettingsView.ets</code></td>
-<td>设置页（缓存/在线语音入口/正文净化开关与规则/日志导出与清空/关于）</td>
+<td>设置页（缓存/在线语音入口/正文净化开关与规则/日志导出与清空/关于入口）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">269 ✅</td>
+<td style="text-align: right;">247 ✅</td>
 </tr>
 <tr>
 <td><code>pages/PurifyRulePage.ets</code></td>
@@ -534,6 +534,18 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td style="text-align: right;">144 ✅</td>
 </tr>
 <tr>
+<td><code>common/platform/PrivacyText.ets</code></td>
+<td>隐私政策正文（分节单一来源 + 关键声明清单 + 纯文本版）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">137 ✅</td>
+</tr>
+<tr>
+<td><code>common/platform/FeedbackInfo.ets</code></td>
+<td>问题反馈诊断信息（机型/版本/通道/日志，地址只报是否配置）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">84 ✅</td>
+</tr>
+<tr>
 <td><code>modules/playback-core/src/main/ets/TTSStateMachineFlow.ets</code></td>
 <td>三态机决策纯函数（dispatchCallback / shouldEnterStopping）</td>
 <td style="text-align: right;">1000</td>
@@ -655,9 +667,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>common/ui/StyleSpec.ets</code></td>
-<td>UI 常量 token（颜色/字号/间距）</td>
+<td>UI 常量 token（颜色/字号/间距/版本号与版本码）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">160 ✅</td>
+<td style="text-align: right;">163 ✅</td>
 </tr>
 <tr>
 <td><code>modules/source-core/src/main/ets/BookshelfSourceFlow.ets</code></td>
@@ -1007,11 +1019,29 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td style="text-align: right;">800</td>
 <td style="text-align: right;">199 ✅</td>
 </tr>
+<tr>
+<td><code>pages/AboutPage.ets</code></td>
+<td>关于页：应用身份 + 隐私政策/问题反馈/仓库/许可入口</td>
+<td style="text-align: right;">800</td>
+<td style="text-align: right;">133 ✅</td>
+</tr>
+<tr>
+<td><code>pages/PrivacyPage.ets</code></td>
+<td>隐私政策页（单 Text 渲染分节正文 + 生效日期）</td>
+<td style="text-align: right;">800</td>
+<td style="text-align: right;">49 ✅</td>
+</tr>
+<tr>
+<td><code>pages/FeedbackPage.ets</code></td>
+<td>问题反馈页：脱敏诊断卡 + 复制/导出日志/跳转 Issues</td>
+<td style="text-align: right;">800</td>
+<td style="text-align: right;">192 ✅</td>
+</tr>
 </tbody>
 </table>
 <!-- END:LINE-TABLE -->
 
-<p><strong>合计</strong>：133 个 <code>.ets</code> / 20735 行（<code>find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l</code>）。</p>
+<p><strong>合计</strong>：138 个 <code>.ets</code> / 21311 行（<code>find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l</code>）。</p>
 <hr />
 <h2 id="3">3. 生成与校验（复制即可跑）</h2>
 <p><strong>生成（重写表格区，保留职责列与上限列；说明列只有人工改）</strong></p>

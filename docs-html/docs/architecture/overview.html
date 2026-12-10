@@ -251,7 +251,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 </tbody>
 </table>
-<p>依赖方向：<code>entry</code> 组装所有 HAR；仅 <code>playback-adapter</code> 依赖 <code>shared-infra + playback-core</code>，三个 core 包均无 HAR 依赖。各 HAR 只通过根 <code>Index.ets</code> 暴露接口（依赖图实测：(128 modules, 188 dependencies cruised)）；
+<p>依赖方向：<code>entry</code> 组装所有 HAR；仅 <code>playback-adapter</code> 依赖 <code>shared-infra + playback-core</code>，三个 core 包均无 HAR 依赖。各 HAR 只通过根 <code>Index.ets</code> 暴露接口（依赖图实测：(133 modules, 199 dependencies cruised)）；
 构建前必须 <code>ohpm install --all</code> 安装本地 <code>file:../modules/*</code> 链接（<code>build.ps1</code> 与 <code>ci.sh</code> 已内置）。</p>
 <hr />
 <h2 id="2">2. 进程与信任边界（架构第一课：先判断故障落在哪个进程）</h2>
@@ -482,12 +482,12 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tbody>
 <tr>
 <td>源码文件</td>
-<td><strong>133</strong> 个 <code>.ets</code></td>
+<td><strong>138</strong> 个 <code>.ets</code></td>
 <td><code>find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" \| wc -l</code></td>
 </tr>
 <tr>
 <td>源码行数</td>
-<td><strong>20735</strong> 行</td>
+<td><strong>21311</strong> 行</td>
 <td><code>find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + \| wc -l</code></td>
 </tr>
 <tr>
@@ -497,7 +497,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>node UT</td>
-<td><strong>1056 PASS / 0 FAIL</strong>（唯一权威）</td>
+<td><strong>1072 PASS / 0 FAIL</strong>（唯一权威）</td>
 <td><code>npm run test:node \| tail -1</code></td>
 </tr>
 <tr>
@@ -622,6 +622,13 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td><code>ReaderContentController.loadContent</code> / <code>PurifyRulePage</code> / 阅读页长按选中</td>
 <td>排版/朗读用的干净正文</td>
 <td><code>ContentPurifier</code>、<code>PurifyRules</code>、<code>TextPurifySetting</code></td>
+</tr>
+<tr>
+<td>F9</td>
+<td>关于与合规</td>
+<td>设置页「关于」→ <code>AboutPage</code></td>
+<td>隐私政策全文 / 脱敏诊断 / 仓库与许可</td>
+<td><code>PrivacyText</code>、<code>FeedbackInfo</code>、<code>LogExporter</code></td>
 </tr>
 </tbody>
 </table>
