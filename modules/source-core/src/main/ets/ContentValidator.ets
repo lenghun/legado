@@ -144,6 +144,33 @@ export function validateChapterText(text: string): ContentValidationResult {
 }
 
 /**
+ * 本地导入文件（TXT）的判定：只认「真的读不了」两种情况——空内容、纯符号/数字垃圾（乱码）。
+ *
+ * 为什么不能走 validateChapterText：那套黑名单是给**网络取回**的响应做的。盗版 TXT 是批量抓下来的，
+ * 书里常年带着「正在手打中，请稍等」「章节错误」这类原始水印行，一命中就把整章当反爬页挡掉，
+ * 用户视角就是「本地导入的书打不开」，而且点重试每次都一样（2026-12-11 真机：ch=2067 命中「正在手打」）。
+ * 正文由用户自己提供，反爬/删页/HTML 残留这些「源站出了问题」的信号在这里没有意义；
+ * 长度与中英比例也不参与——TXT 里一句话的章节、纯英文小说都合法。
+ */
+export function validateLocalChapterText(text: string): ContentValidationResult {
+  if (!text || text.trim().length === 0) {
+    const empty: ContentValidationResult = { ok: false, score: 0, reason: '内容为空' };
+    return empty;
+  }
+  const cleaned = cleanForMeasure(text);
+  const cjk = countMatches(cleaned, CJK_RE);
+  const letters = countMatches(cleaned, LETTER_RE);
+  if (cjk === 0 && letters === 0) {
+    const garbage: ContentValidationResult = {
+      ok: false, score: 0, reason: '纯符号/数字垃圾内容(无任何中英文)'
+    };
+    return garbage;
+  }
+  const pass: ContentValidationResult = { ok: true, score: 100, reason: '本地文件' };
+  return pass;
+}
+
+/**
  * 正文是否只是「一个外部链接」。
  * A 类源的正文规则就是 `@js:baseUrl`（音视频/下载链接章节）——这类内容不能拿去朗读，
  * 否则 TTS 会把 http://... 一字一句念出来。识别后由调用方改成提示。

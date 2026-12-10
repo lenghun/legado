@@ -4,7 +4,8 @@ import { BookshelfManager } from '../bookshelf/BookshelfManager';
 import { LocalBookManager } from '../bookshelf/LocalBookManager';
 import { ReaderPageControls } from './ReaderPageControls';
 import { buildChapterParagraphs } from './ReaderPageHelper';
-import { sanitizeChapterHtml, isExternalLinkOnly, validateChapterText, emptyContentHint } from '@audiobook/source-core';
+import { sanitizeChapterHtml, isExternalLinkOnly, validateChapterText,
+  validateLocalChapterText, emptyContentHint } from '@audiobook/source-core';
 import { purifyIfEnabled } from './TextPurifySetting';
 import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '@audiobook/reader-core';
 import { SwitchUpdate, SwitchUpdateBuffer, applySwitchRow } from '@audiobook/source-core';
@@ -116,7 +117,6 @@ export class ReaderContentController {
         const chName = params.chapterList[ui.currentIdx].name;
         ui.statusMsg = `正在加载：${chName}`;
         text = await LocalBookManager.getInstance().getChapterContentAsync(params.bookUrl || params.bookKey, ui.currentIdx);
-        ui.statusMsg = '';
       } else {
         text = await this.host.readerControls().readChapterText(params.sourceCode, url);
       }
@@ -158,7 +158,10 @@ export class ReaderContentController {
         }
       }
       if (text.trim()) { this.host.setEmptySkipCount(0); ui.isAutoSkipping = false; }
-      const verdictNow = validateChapterText(text);
+      // 本地 TXT 不走反爬/错误页黑名单：盗版 TXT 里本来就有「正在手打」这类水印行，
+      // 按网络响应那套判，命中即整章挡死，重试也没用（2026-12-11 真机）。
+      const isLocal: boolean = params.sourceCode === 'local';
+      const verdictNow = isLocal ? validateLocalChapterText(text) : validateChapterText(text);
       if (ui.errorMsg) {
         // 链接型提示优先，不被「空正文」覆盖
       } else if (!text.trim()) {
@@ -169,8 +172,10 @@ export class ReaderContentController {
         }
         FileLogger.getInstance().logCritical(TAG, `[loadContent] EMPTY ch=${ui.currentIdx} → ${ui.errorMsg}`);
       } else if (!verdictNow.ok) {
-        ui.errorMsg = `正文疑似反爬/错误页（${verdictNow.reason}），可重试或换源`;
-        FileLogger.getInstance().logCritical(TAG, `[loadContent] SUSPECT ch=${ui.currentIdx} reason=${verdictNow.reason}`);
+        ui.errorMsg = isLocal
+          ? `本地文件该章内容异常（${verdictNow.reason}），可重试或重新导入`
+          : `正文疑似反爬/错误页（${verdictNow.reason}），可重试或换源`;
+        FileLogger.getInstance().logCritical(TAG, `[loadContent] SUSPECT ch=${ui.currentIdx} src=${params.sourceCode} reason=${verdictNow.reason}`);
       }
       ui.content = text;
       // 段落构造与「下一章首页预热」共用一份规则（ReaderPageHelper.buildChapterParagraphs）：
@@ -188,7 +193,10 @@ export class ReaderContentController {
       ui.errorMsg = `第${ui.currentIdx + 1}章加载失败，请重试或换源`;
       ui.statusMsg = '';
       ui.content = ''; ui.paragraphs = []; this.host.setAutoContinue(false);
-    } finally { ui.loading = false; }
+    } finally {
+      // statusMsg 统一在这里收：早退（页面已销毁）与异常都不该把「正在加载：xxx」留在顶栏
+      ui.statusMsg = ''; ui.loading = false;
+    }
   }
 
   openSwitchPanel(): void {

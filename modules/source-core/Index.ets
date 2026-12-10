@@ -3,7 +3,7 @@ export { BookItem, BookInfo, ChapterItem, BookSource, SourceInfo } from './src/m
 export { MAX_SOURCES_PER_BOOK, keepBookSourceKeys } from './src/main/ets/BookshelfSourceFlow';
 export { findChapterByName, chapterKey } from './src/main/ets/ChapterMatch';
 export { emptyContentHint, isContentRuleScripted } from './src/main/ets/ContentRuleSupport';
-export { cleanForMeasure, validateChapterText, isExternalLinkOnly } from './src/main/ets/ContentValidator';
+export { cleanForMeasure, validateChapterText, validateLocalChapterText, isExternalLinkOnly } from './src/main/ets/ContentValidator';
 export { queryAll } from './src/main/ets/CssSelector';
 export { DomNode, parseHtml, textContent, innerHtml } from './src/main/ets/HtmlDom';
 export { sanitizeChapterHtml } from './src/main/ets/HtmlSanitizer';

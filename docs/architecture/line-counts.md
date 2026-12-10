@@ -27,7 +27,7 @@
 |------|------|-----:|-----:|
 | `pages/MainPage.ets` | 入口页：3 Tab 容器 + 启动页时序 | 1000 | 132 ✅ |
 | `pages/ReaderPage.ets` | 阅读页：渲染/手势/组件装配 + 宿主适配 + 正文选中建净化规则 + 在线语音面板接线 | 1000 | 721 ✅ |
-| `common/reader/ReaderContentController.ets` | 章节加载/换源编排（ReaderContentHost 注入）+ 正文净化接线 | 1000 | 311 ✅ |
+| `common/reader/ReaderContentController.ets` | 章节加载/换源编排（ReaderContentHost 注入）+ 正文净化接线 | 1000 | 319 ✅ |
 | `common/reader/TextPurifySetting.ets` | 正文净化开关 / 自定义规则 / 内置词禁用表（Storage）+ 阅读/预热共用的净化入口 | 1000 | 102 ✅ |
 | `pages/BookshelfView.ets` | 书架页：书架 + 搜索 + 本地导入入口 | 1000 | 358 ✅ |
 | `pages/SourceView.ets` | 书源页：导入 + 校验 + 启停开关（操作区等宽按钮） | 1000 | 278 ✅ |
@@ -75,7 +75,7 @@
 | `modules/playback-adapter/src/main/ets/AudioInterruptHandler.ets` | 音频焦点中断（DUCK/UNDUCK/STOP）转发与幂等处理 | 1000 | 195 ✅ |
 | `modules/playback-core/src/main/ets/AudioInterruptFlow.ets` | 中断后自动恢复决策（PAUSE/STOP/RESUME + 退避重试 + 放弃，纯函数） | 1000 | 109 ✅ |
 | `common/reader/ReaderPageHelper.ets` | 阅读页纯函数（布局 / 分页 / 段落单元朗读 / 空页跳过 / 下一页与下一章音频预热 / 前进宽度估算） | 1000 | 166 ✅ |
-| `modules/source-core/src/main/ets/ContentValidator.ets` | 章节正文有效性校验（纯函数） | 1000 | 157 ✅ |
+| `modules/source-core/src/main/ets/ContentValidator.ets` | 章节正文有效性校验（远端打分 + 本地只看空/乱码，纯函数） | 1000 | 184 ✅ |
 | `modules/source-core/src/main/ets/ContentPurifier.ets` | 正文广告净化（网址行/站点推广语/采集重复段 + 用户规则 + 内置词禁用表，纯函数） | 1000 | 177 ✅ |
 | `modules/source-core/src/main/ets/PurifyRules.ets` | 净化规则（归一化/校验/宽容解析/增删/整段与片段命中/内置词禁用表与列表视图，纯函数） | 1000 | 277 ✅ |
 | `common/platform/LogExporter.ets` | 日志导出与清空（纯函数拼接 + 占用摘要） | 1000 | 144 ✅ |
@@ -165,7 +165,7 @@
 | `pages/FeedbackPage.ets` | 问题反馈页：脱敏诊断卡 + 复制/导出日志/跳转 Issues | 800 | 192 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：138 个 `.ets` / 21406 行（`find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l`）。
+**合计**：138 个 `.ets` / 21441 行（`find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l`）。
 
 ---
 

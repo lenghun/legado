@@ -225,7 +225,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td><code>common/reader/ReaderContentController.ets</code></td>
 <td>章节加载/换源编排（ReaderContentHost 注入）+ 正文净化接线</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">311 ✅</td>
+<td style="text-align: right;">319 ✅</td>
 </tr>
 <tr>
 <td><code>common/reader/TextPurifySetting.ets</code></td>
@@ -511,9 +511,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/source-core/src/main/ets/ContentValidator.ets</code></td>
-<td>章节正文有效性校验（纯函数）</td>
+<td>章节正文有效性校验（远端打分 + 本地只看空/乱码，纯函数）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">157 ✅</td>
+<td style="text-align: right;">184 ✅</td>
 </tr>
 <tr>
 <td><code>modules/source-core/src/main/ets/ContentPurifier.ets</code></td>
@@ -1041,7 +1041,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </table>
 <!-- END:LINE-TABLE -->
 
-<p><strong>合计</strong>：138 个 <code>.ets</code> / 21406 行（<code>find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l</code>）。</p>
+<p><strong>合计</strong>：138 个 <code>.ets</code> / 21441 行（<code>find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l</code>）。</p>
 <hr />
 <h2 id="3">3. 生成与校验（复制即可跑）</h2>
 <p><strong>生成（重写表格区，保留职责列与上限列；说明列只有人工改）</strong></p>

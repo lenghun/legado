@@ -197,9 +197,17 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   });
 
 import { MOCK_CHAPTER_CONTENT } from '../../../entry/src/main/ets/common/source/MockBookSourceEngine';
-import { validateChapterText, cleanForMeasure , isExternalLinkOnly } from '../../../modules/source-core/src/main/ets/ContentValidator';
+import { validateChapterText, validateLocalChapterText, cleanForMeasure , isExternalLinkOnly } from '../../../modules/source-core/src/main/ets/ContentValidator';
 import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
   describe('ContentValidatorTest', () => {
+    /** 读仓库内源码做接线断言（契约测试：只验写法，不跑 UI） */
+    function readSource(relativeFromRepoRoot: string): string {
+      const fs = require('node:fs');
+      const p = require('node:path');
+      const runDir = p.dirname(p.resolve(process.argv[1])); // run.mjs 所在 = <repo>/tests/node
+      const repoRoot = p.dirname(p.dirname(runDir));        // 再上两级 = <repo>
+      return fs.readFileSync(p.join(repoRoot, relativeFromRepoRoot), 'utf8');
+    }
     // --- 正常正文通过 ---
     it('CV_normalChineseContent_passes', 0, () => {
       const r = validateChapterText(MOCK_CHAPTER_CONTENT);
@@ -311,6 +319,56 @@ import { describe, it, expect, beforeAll, beforeEach } from 'hypium';
       expect(false).assertEqual(isExternalLinkOnly('请点击章节链接下载：https://x.com/a.mp3'));
       expect(false).assertEqual(isExternalLinkOnly('正文第一段'));
       expect(false).assertEqual(isExternalLinkOnly(''));
+    });
+
+    // --- 本地导入 TXT：水印行不该把整章挡死（2026-12-11 真机 ch=2067） ---
+    const WATERMARK_CHAPTER: string =
+      '正在手打中，请稍等片刻，内容更新后，请重新刷新页面。\n' +
+      '刘备看着眼前的竹简，半天没有说话。他知道这一步踏出去，就再也回不了头了。\n' +
+      '“大哥，你在想什么？”关羽的声音从门外传来。';
+
+    it('LV_typingWatermarkInLocalText_passes', 0, () => {
+      const r = validateLocalChapterText(WATERMARK_CHAPTER);
+      expect(true).assertEqual(r.ok);
+      expect('本地文件').assertEqual(r.reason);
+    });
+
+    it('LV_sameTextStillFailsForRemoteSource', 0, () => {
+      // 网络取回时这条保护必须还在：本地放宽不能顺手把远端也放宽
+      const r = validateChapterText(WATERMARK_CHAPTER);
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('LV_shortSingleSentenceChapter_passes', 0, () => {
+      // TXT 里一句话的章节合法，长度阈值不参与
+      expect(true).assertEqual(validateLocalChapterText('他走了。').ok);
+    });
+
+    it('LV_englishOnlyChapter_passes', 0, () => {
+      expect(true).assertEqual(validateLocalChapterText('The quick brown fox jumps over the lazy dog.').ok);
+    });
+
+    it('LV_empty_fails', 0, () => {
+      expect(false).assertEqual(validateLocalChapterText('').ok);
+      expect(false).assertEqual(validateLocalChapterText('   \n\t ').ok);
+    });
+
+    it('LV_symbolGarbage_fails', 0, () => {
+      const r = validateLocalChapterText('1234567890······『』【】'.repeat(15));
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('LV_mojibake_fails', 0, () => {
+      // 编码探测失败留下的替换字符：真的读不了，要提示而不是静默显示乱码
+      const r = validateLocalChapterText('\uFFFD\uFFFD\uFFFD\uFFFD'.repeat(50));
+      expect(false).assertEqual(r.ok);
+    });
+
+    it('LV_readerRoutesLocalThroughLocalValidator', 0, () => {
+      // 接线断言：本地分支必须走 validateLocalChapterText，不能被改回单一入口
+      const src: string = readSource('entry/src/main/ets/common/reader/ReaderContentController.ets');
+      expect(src.includes('validateLocalChapterText(text)')).assertTrue();
+      expect(src.includes("params.sourceCode === 'local'")).assertTrue();
     });
 
 });

@@ -66,7 +66,7 @@ HarmonyOS NEXT 上的小说听书应用：导入 Legado 书源，搜到书就能
 | 书源规则 | Legado 格式，纯 ArkTS 规则引擎 + 白名单表达式求值（无 WebView、无 eval） |
 | 后台播放 | AVSession + `audioPlayback` 长时任务 + 静音混流保活 + 15s 心跳 |
 | 存储 | preferences + 应用沙箱文件（日志按天轮转，单文件 8MB 上限） |
-| 测试 | node UT 1086 用例全绿（离线，无需设备）+ 设备 ohosTest 857 项 |
+| 测试 | node UT 1095 用例全绿（离线，无需设备）+ 设备 ohosTest 857 项 |
 
 ## 目录结构
 

@@ -168,6 +168,15 @@ describe('purify chapter with user rules', () => {
     expect(isAdLine(line)).assertFalse();
     expect(isAdLine(line, [rule('顺便说一句，这个站还不错', RULE_MODE_LINE)])).assertTrue();
   });
+
+  it('typing_watermark_line_is_dropped', 0, () => {
+    // 盗版 TXT 的抓取水印，带句末标点、够长，只能靠内置强推广词整行丢
+    expect(isAdLine('正在手打中，请稍等片刻，内容更新后，请重新刷新页面。')).assertTrue();
+    const src = '　　他推开门，走了进去。\n正在手打中，请稍等片刻，内容更新后，请重新刷新页面。\n　　屋里没人。';
+    const out = purifyChapterText(src, '');
+    expect(out.includes('正在手打')).assertFalse();
+    expect(out.includes('他推开门')).assertTrue();
+  });
 });
 
 // 内置强推广词（ContentPurifier.AD_STRONG）作为默认规则直接出现在列表里，可逐条关闭
