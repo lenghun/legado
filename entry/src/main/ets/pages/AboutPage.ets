@@ -33,6 +33,7 @@ struct AboutPage {
   private showLicense(): void {
     showAlert('开源许可',
       '本应用以 MIT 许可开源，源码见仓库。\n' +
+      '上游 AtomGit 上的 read-listen 项目同样以 MIT 开源，本应用是其个人修改版。\n' +
       '系统能力（TTS、AVSession、AVPlayer、网络）由 HarmonyOS 提供。\n' +
       '开发期依赖（测试框架、依赖检查工具）不随应用打包。',
       '知道了', () => {});
@@ -116,6 +117,12 @@ struct AboutPage {
             Divider().color(this.themeColors.divider).strokeWidth(1).margin({ left: PAGE_PADDING, right: PAGE_PADDING })
             this.RowItem($r('app.string.about_license'), '', () => { this.showLicense(); })
           }
+
+          // 来源声明：与 README 顶部同一说法
+          Text($r('app.string.about_upstream_note'))
+            .fontSize(FOOTER_FONT_SIZE).fontColor(this.themeColors.textHint)
+            .width('100%').textAlign(TextAlign.Center).lineHeight(16)
+            .padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 10 })
 
           Text($r('app.string.about_footer'))
             .fontSize(FOOTER_FONT_SIZE).fontColor(this.themeColors.textHint)

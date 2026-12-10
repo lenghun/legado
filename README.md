@@ -3,6 +3,11 @@
 HarmonyOS NEXT 上的小说听书应用：导入 Legado 书源，搜到书就能听，锁屏和后台不断。
 数据只有一个去处——你自己的设备。
 
+> **来源声明**：本项目是 [AtomGit 上的 read-listen](https://atomgit.com/gcw_9HtxXGlJ/read-listen)
+> 的**个人修改版**——在上游代码基础上按自己的需求改造、增补并维护，不是上游官方发布版本。
+> 上游以 MIT 许可开源，本仓库沿用同一许可；两边代码与版本各自演进，不保证同步。
+> 现在维护的副本在 <https://github.com/lenghun/legado>，问题以本仓库为准。
+
 | 项 | 值 |
 |---|---|
 | 平台 | HarmonyOS NEXT（API 24），ArkTS 严格模式 |

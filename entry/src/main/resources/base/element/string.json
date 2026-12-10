@@ -357,6 +357,10 @@
       "value": "开源许可"
     },
     {
+      "name": "about_upstream_note",
+      "value": "本应用是 AtomGit 上 read-listen 项目的个人修改版，非上游官方发布"
+    },
+    {
       "name": "about_footer",
       "value": "© 2026 澄阅 · 不收集、不上传你的个人数据\nHarmonyOS NEXT 应用 · MIT License"
     },

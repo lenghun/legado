@@ -160,12 +160,12 @@
 | `modules/shared-infra/src/main/ets/ConfigBackup.ets` | 配置备份纯逻辑（键过滤/文件命名/滚动保留/严格校验/书架与在线语音摘要） | 450 | 143 ✅ |
 | `common/platform/ConfigBackupIO.ets` | 配置备份 IO：自动备份/导出/导入/恢复 + 刷主题/书源/书架/在线语音 | 450 | 233 ✅ |
 | `pages/BackupSettingPage.ets` | 备份设置页：自动开关、本地列表、立即备份、导入导出 | 800 | 199 ✅ |
-| `pages/AboutPage.ets` | 关于页：应用身份 + 隐私政策/问题反馈/仓库/许可入口 | 800 | 133 ✅ |
+| `pages/AboutPage.ets` | 关于页：应用身份 + 隐私政策/问题反馈/仓库/许可入口 + 来源声明 | 800 | 140 ✅ |
 | `pages/PrivacyPage.ets` | 隐私政策页（单 Text 渲染分节正文 + 生效日期） | 800 | 49 ✅ |
 | `pages/FeedbackPage.ets` | 问题反馈页：脱敏诊断卡 + 复制/导出日志/跳转 Issues | 800 | 192 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：138 个 `.ets` / 21399 行（`find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l`）。
+**合计**：138 个 `.ets` / 21406 行（`find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l`）。
 
 ---
 
