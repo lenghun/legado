@@ -53,6 +53,37 @@ export class Storage {
     }
   }
 
+  /** 全量偏好快照，供配置备份使用。本项目所有配置都经 put(string) 写入，非字符串值忽略。 */
+  async snapshot(): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    if (!this.prefs) return out;
+    try {
+      const all: Record<string, Object> = await this.prefs.getAll() as Record<string, Object>;
+      const keys: string[] = Object.keys(all);
+      for (let i = 0; i < keys.length; i++) {
+        const value: Object = all[keys[i]];
+        if (typeof value === 'string') out[keys[i]] = value as string;
+      }
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'snapshot failed: %s', String(e));
+    }
+    return out;
+  }
+
+  /** 恢复备份时一次写入、一次 flush，避免上百个键逐条落盘。 */
+  async putBatch(values: Record<string, string>): Promise<void> {
+    if (!this.prefs) return;
+    try {
+      const keys: string[] = Object.keys(values);
+      for (let i = 0; i < keys.length; i++) {
+        this.prefs.putSync(keys[i], values[keys[i]]);
+      }
+      await this.prefs.flush();
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'putBatch failed: %s', String(e));
+    }
+  }
+
   /**
    * 清理历史版本遗留的 preferences 死键（2026-11-02 存储审计）。
    * 实测：preferences 660KB 里 357KB 是 search_cache_ 与 switch_source_cache_ 这两类前缀的键，

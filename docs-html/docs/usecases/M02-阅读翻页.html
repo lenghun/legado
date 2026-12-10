@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>M02 阅读翻页 — 用例文档（B01-B15） · 开源听书文档</title>
+<title>M02 阅读翻页 — 用例文档（B01-B15） · 澄阅文档</title>
 <style>
 :root{
   --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
@@ -74,14 +74,14 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </style></head>
 <body><div class="layout">
 <nav class="side">
-  <div class="brand">开源听书 · 文档</div>
+  <div class="brand">澄阅 · 文档</div>
   <div class="sub">v2.3.21 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
 <a data-nav href="../../README.html">听书</a>
-<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
-<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<a data-nav href="../../docs/README.html">澄阅 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（澄阅）</a>
 <h4>架构<span class='count'>7</span></h4>
 <a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
 <a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
@@ -171,6 +171,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li><a href="#b30">B30 听书时翻回上一页立即读新页</a></li>
 <li><a href="#b27">B27 目录选章跳转到第一章第一页</a></li>
 <li><a href="#b28">B28 翻页跨章时新章节从第一页开始</a></li>
+<li><a href="#b31">B31 正文广告净化（网址 / 站点推广语）</a></li>
+<li><a href="#b32">B32 正文选中 → 加入净化规则</a></li>
+<li><a href="#b33">B33 内置净化规则默认在列表里，可关停</a></li>
 <li><a href="#_3">代码追溯：阅读推进纯函数</a></li>
 </ul>
 </li>
@@ -1428,6 +1431,135 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tr>
 <td><strong>代码追溯</strong></td>
 <td><code>ReaderPage.flipRight</code>：<code>const wasListening = this.isListening</code> → <code>this.tts.stopOnly()</code>（内部走 <code>requestStopThen</code>）→ <code>setChapter(currentIdx+1)</code> → <code>loadContent()</code> → <code>.then(() =&gt; { setPage(0); if (wasListening) { flipTtsToPage(); } })</code>；<code>flipTtsToPage</code> 记 <code>ttsPageStartPara</code> 后调 <code>tts.flipToPage()</code>（同样走 <code>requestStopThen</code>）。注意：<strong>不存在</strong> <code>FlipTtsResume</code> 模块参与生产路径（该模块 2026-11-25 已删，自 <code>055edbe</code> 引入即未被接线）。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="b31">B31 正文广告净化（网址 / 站点推广语）</h2>
+<blockquote>
+<p><strong>2026-12-04 新增</strong>：小说站插在正文里的「请记住本站域名 www.xxx.com」「手机版阅读 m.xxx.com」「天才一秒记住本站」会跟着排版进正文、还被 TTS 念出来。
+现在在分页之前统一净化；开关在设置页「朗读设置 → 正文净化」，默认开。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>书源正文里带推广行（如 <code>请记住本站域名：www.xxx.com</code>）；设置页「正文净化」为开</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 打开该章<br>2. 观察正文与朗读<br>3. 关掉开关后翻到下一章再看</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>带广告的章节 HTML</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>UI：广告行整行不出现；正文行里夹的网址被抹掉、句子保留<br>UI：段落首行缩进不变（跨页段落仍能正确合并）<br>朗读：不再念出网址与推广语<br>hilog: <code>[purify] ch=&lt;idx&gt; &lt;before&gt;→&lt;after&gt; 字（-&lt;n&gt;）</code><br>关掉开关后：换章重新加载，广告恢复显示（已加载的章不重排）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待真机验证（净化规则由 <code>tests/node/contentpurify.test.mjs</code> 17 条覆盖）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>ReaderContentController.loadContent</code> → <code>sanitizeChapterHtml</code> →（非外链）<code>purifyIfEnabled</code> → <code>purifyChapterText</code>；章末预热 <code>ReaderPageHelper.warmNextChapterFirstPage</code> → <code>prepareChapterText</code>；开关 <code>TextPurifySetting.isContentPurifyEnabled</code>（键 <code>content_purify_v1</code>，默认开）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="b32">B32 正文选中 → 加入净化规则</h2>
+<blockquote>
+<p><strong>2026-12-04 新增</strong>：内置词表只能覆盖常见站点，每个源还有自己那几句推广词。
+现在正文可长按选中，选中的文字能直接落成净化规则（整段删除 / 只删这段），规则也能在设置页手输与删除。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>打开有残留广告的章节；设置页「正文净化」为开</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 长按正文里那句广告（或拖手柄扩选）<br>2. 选中菜单点「整段删除」<br>3. 再长按选中正文里夹的推广尾巴，点「只删这段」<br>4. 设置 → 净化规则，查看列表并可删除<br>5. 换章再回来看效果</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>正文选中区间 / 规则页手输文字</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>未朗读时：菜单落规则后按原页码重新加载，选中那一整段立刻消失（hilog <code>[purifyRule] add mode=line ...</code>）<br>朗读中：不打断当前段，弹提示「换页或重进本章后生效」<br>片段规则：只抹掉那几个字，句子其余部分保留<br>设置页「净化规则」副标题显示 <code>已添加 N 条自定义规则</code><br>规则页：列表置顶新规则、显示模式标签、可删除；内置词固定列在自定义之后并标「内置」；坏规则（纯标点）提示无效</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待真机验证（规则纯逻辑与三处接线由 <code>tests/node/purifyrules.test.mjs</code> + <code>contentpurify.test.mjs</code> 覆盖）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td>阅读页 <code>Text.copyOption(LocalDevice)</code> + <code>bindSelectionMenu(TextSpanType.TEXT, PurifySelMenu, LONG_PRESS)</code> → <code>onTextSelectionChange</code> 记 <code>selText</code> → <code>applySelectionRule(mode)</code> → <code>TextPurifySetting.addPurifyRule</code>（键 <code>content_purify_rules_v1</code>）→ 未朗读时 <code>savedPage=currentPage; loadContent()</code>；规则页 <code>PurifyRulePage</code> 走同一 <code>addPurifyRule</code> / <code>removePurifyRuleAt</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="b33">B33 内置净化规则默认在列表里，可关停</h2>
+<blockquote>
+<p><strong>2026-12-04 新增</strong>：内置强推广词（<code>AD_STRONG</code>，38 条）以前写死在代码里，用户只看到「删了」但不知道删的是什么，
+遇到误删也没法关。现在它们作为默认规则项出现在规则页，可逐条关闭与重新启用。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>打开设置 → 净化规则</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 进入规则页，观察列表与顶部条数<br>2. 找到内置项「笔趣阁」，点行尾「关闭」并确认<br>3. 换章加载含「笔趣阁」的正文，看该行是否还在<br>4. 回规则页把「笔趣阁」点「启用」<br>5. 再换章看是否恢复删除</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>无</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>列表 = 自定义规则（新加的在最上）+ 内置规则（标「内置」，行尾是「关闭」）<br>顶部条数细分：<code>共 N 条：自定义 X 条 · 内置 Y 条</code><br>关闭后该行标「已关闭」、行尾变「启用」；净化跳过该词，含它的行不再被整行删<br>启用后恢复；内置项没有「删除」（词表在代码里，只能关）<br>hilog 无异常；设置页副标题只数自定义条数，不把 38 条内置算进去</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待真机验证（列表视图/禁用表/净化跳过由 <code>tests/node/purifyrules.test.mjs</code> 覆盖）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>PurifyRulePage.aboutToAppear</code> → <code>getRuleView()</code> = <code>buildRuleView(builtinStrongRules(), getPurifyRules(), getDisabledBuiltin())</code>；行尾动作 <code>onAction</code> → 内置走 <code>setBuiltinRuleEnabled(text, on)</code>（<code>content_purify_builtin_off_v1</code> + <code>disableRule</code>/<code>enableRule</code>）、自定义走 <code>removePurifyRuleAt</code>；净化侧 <code>purifyIfEnabled</code> 把 <code>getDisabledBuiltin()</code> 传进 <code>purifyChapterText</code>，<code>isAdLine</code> 用 <code>containsAnyEnabled</code> 跳过已关闭词</td>
 </tr>
 </tbody>
 </table>

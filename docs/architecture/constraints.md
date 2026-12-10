@@ -194,6 +194,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 | 回前台 | 仅当“该播没播”时补一次续读；SPEAKING 不打扰 | `onAppForeground` |
 | 引擎哑死（doSpeak 后 4s 无 onStart） | 重建引擎 → 重读当前段，每段最多 1 次 | `startWatchdog` |
 | 进度停滞（5s 巡检无推进） | 分级：先重读，再重建，最后放弃并上报 | `TTSWatchdog.checkProgress` |
+| 网络类错误（切网/断网/超时，含 -2） | 保持朗读中，退避 2→3→5→8→13→21→30s 重发**同一段**；30 分钟才放弃并告知用户。等网期间起播看门狗只顺延、不判哑死（此时没有在途请求，但那不是「没出声」） | `TtsNetworkWait` / `startExtensionMs` |
 
 | 常量 | 值 | 含义 |
 |---|---|---|
@@ -203,6 +204,25 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 | `START_WATCHDOG_MS` | 4000 | 哑死判定 |
 | `PROGRESS_CHECK_MS` | 5000 | 推进巡检周期 |
 | `PROGRESS_MIN_BUDGET_MS` | 60000 | 推进预算下限 |
-| `MAX_ERROR_RETRY` | 2 | 单段合成失败重试上限 |
+| `MAX_ERROR_RETRY` | 2 | 单段合成失败重试上限（网络类错误不消耗该预算，走 `TtsNetworkWait`） |
+| `NET_WAIT_MAX_MS` | 1800000 | 等网恢复总预算，超时才暂停并告知用户 |
+| `NET_WAIT_RECHECK_MS` | 15000 | 等网期间起播看门狗的复查间隔（只顺延，不消耗重建预算） |
+| `ENDPOINT_FAILOVER_THRESHOLD` | 3 | 主/备地址切换阈值：同一端点连续失败 3 次换另一个，成功一次清零 |
 
 监听器实现已外提到 `TTSListenerFactory.ets`（reqId 闸门 + 回调分派），`TTSManager` 只保留状态机/重建编排，看门狗外提到 `TTSWatchdog`。
+
+在线语音通道另有四条硬约束（都是真机日志定位出来的，改调度前先看）：
+
+1. **掐断即作废**：`cancelInflight` 除了 `destroy` 连接，还要把对应 `FetchTask` 标 `dead` 并从 `inflight` 摘掉。
+   等网编排是「先掐断、同一次调用里紧接着重发同一段」，不作废就会被 inflight 去重借到刚掐死的请求，
+   必然以 2300007 再失败一轮（用户点「继续」始终没声音）。
+2. **当前段优先占槽**：总并发 2、预取只占 1 时当前段才拿得到槽；两个槽都被预取/上一代请求占住时，
+   `pumpQueue` 必须踢掉一条（先预取、再上一代），不能让它排队等 30 秒读超时。
+3. **非朗读态的错误一律丢弃**：用户已暂停/清场后迟到的错误不能记进 `MAX_ERROR_RETRY`，
+   否则下一段的预算被无谓消耗，真出错时反而先放弃。
+4. **暂停只丢「还没发出的预取」**：在途的当前段请求与已合成字节必须留下（续读要复用），
+   排队中的预取属于上一段，续读后会抢唯一的预取槽。
+5. **端点失败才换地址**：`EndpointFailover` 只数「通路类错误 + 5xx」，客户端主动掐断（`cancelled`）
+   与 4xx（路径/参数/鉴权错）不计——掐断是我们自己丢的连接，4xx 换个地址也是同样的错。
+   切换是双向的（备用连续失败 3 次回头探主地址），并在用户改地址时 `reset()`，
+   否则旧地址的失败会被算到新地址头上。

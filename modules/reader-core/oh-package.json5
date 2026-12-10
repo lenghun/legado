@@ -1,7 +1,7 @@
 {
   "name": "@audiobook/reader-core",
   "version": "1.0.0",
-  "description": "开源听书阅读纯逻辑：分页、阅读流程、排版与字号",
+  "description": "澄阅阅读纯逻辑：分页、阅读流程、排版与字号",
   "main": "Index.ets",
   "author": "",
   "license": "MIT",

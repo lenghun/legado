@@ -1,4 +1,5 @@
 import { textToSpeech } from '@kit.CoreSpeechKit';
+import { MIN_CHUNK_CHARS, MIN_MERGE_TEXT_CHARS } from './AudioTunables';
 
 const PCM_BYTES_PER_MS = 32; // 16000Hz * 1ch * 2 bytes(S16LE) / 1000ms = 32 bytes/ms
 const PLAYBACK_SAFETY_MS = 50;
@@ -97,4 +98,12 @@ export function buildSpeakParams(speed: number, volume: number, pitch: number, r
   };
   const params: textToSpeech.SpeakParams = { requestId: requestId, extraParams: extraParam };
   return params;
+}
+
+/**
+ * speak / 预读队列 / 章末预热必须用同一个合并阈值，否则同一页文本会切出不同的 chunk，
+ * 缓存键对不上、预热全部落空（2026-12-03：翻页仍然顿一下的真因之一）。
+ */
+export function mergeMinForText(text: string): number {
+  return text.length >= MIN_MERGE_TEXT_CHARS ? MIN_CHUNK_CHARS : 0;
 }

@@ -24,7 +24,7 @@ $ErrorActionPreference = "Continue"
 $HDC      = "E:\soft\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe"
 $APPDIR   = "E:\workspace\read-listen"
 $MAIN_HAP = "$APPDIR\entry\build\default\outputs\default\entry-default-signed.hap"
-$BUNDLE   = "com.opensource.audiobook"
+$BUNDLE   = "net.coldsoul.legado"
 $ABILITY  = "EntryAbility"
 
 $EMULATOR = "127.0.0.1:5555"

@@ -35,7 +35,7 @@ npx dependency-cruiser "entry/src/main/ets/**/*.ets" --config .dependency-cruise
 **当前实测输出**：
 
 ```
-✔ no dependency violations found (104 modules, 148 dependencies cruised)
+✔ no dependency violations found (133 modules, 199 dependencies cruised)
 ```
 
 **核心 UI 与循环依赖规则**（`.dependency-cruiser.cjs`）：

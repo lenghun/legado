@@ -4,3 +4,4 @@ export { AVSessionManager } from './src/main/ets/AVSessionManager';
 export { SleepTimerHelper } from './src/main/ets/SleepTimerHelper';
 export { TTSManager } from './src/main/ets/TTSManager';
 export { TTSState } from '@audiobook/playback-core';
+export { OnlineTtsEngine, OnlineTtsHost } from './src/main/ets/OnlineTtsEngine';

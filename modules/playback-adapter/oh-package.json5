@@ -1,7 +1,7 @@
 {
   "name": "@audiobook/playback-adapter",
   "version": "1.0.0",
-  "description": "开源听书播放适配：TTS、PCM 自渲染、AVSession",
+  "description": "澄阅播放适配：TTS、PCM 自渲染、AVSession",
   "main": "Index.ets",
   "author": "",
   "license": "MIT",

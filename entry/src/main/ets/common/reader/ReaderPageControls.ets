@@ -164,12 +164,6 @@ export class ReaderPageControls {
     }
   }
 
-  cycleSpeed(speeds: number[], speedIdx: number, onSetSpeedIdx: (idx: number) => void): void {
-    const newIdx = (speedIdx + 1) % speeds.length;
-    this.tts.setSpeed(speeds[newIdx]);
-    onSetSpeedIdx(newIdx);
-  }
-
   updateAVSession(bookName: string, chapterList: ChapterItem[], currentIdx: number, pageContent: string[]): void {
     const chapterName = chapterList?.[currentIdx]?.name || '';
     const totalChars = pageContent.join('').replace(/\s/g, '').length;

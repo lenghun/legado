@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-第0层自动化检查脚本 — 开源听书项目
+第0层自动化检查脚本 — 澄阅项目
 每次改完代码必须跑，不通过不允许提交。
 
 使用：python scripts/lint-check.py
@@ -1109,7 +1109,7 @@ def main():
         pass
 
     print("=" * 60)
-    print("第0层自动化检查 — 开源听书项目")
+    print("第0层自动化检查 — 澄阅项目")
     print("=" * 60)
 
     checks = [

@@ -1,7 +1,7 @@
 import { fileIo, picker } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from '@audiobook/shared-infra';
+import { FileLogger, formatLogSize } from '@audiobook/shared-infra';
 
 const TAG = 'LogExporter';
 const DOMAIN = 0x9901;
@@ -12,6 +12,22 @@ export interface ExportResult {
   success: boolean;
   message: string;
   filePath: string;
+}
+
+/** 日志占用摘要（设置页副标题）：文案在中间层拼好，UI 只做展示 */
+export interface LogUsage {
+  fileCount: number;
+  totalBytes: number;
+  sizeText: string;
+  /** 有文件才允许清空；空目录时按钮置灰 */
+  hasFiles: boolean;
+  subtitle: string;
+}
+
+/** 清空结果：删了几个、释放多少（清空前先量，删完就量不到了） */
+export interface ClearLogResult {
+  deleted: number;
+  freedText: string;
 }
 
 export function truncateToLatestLines(content: string, maxLines: number): string {
@@ -49,6 +65,42 @@ export function formatExportResultMessage(success: boolean, path: string, error:
 
 export function getAvailableLogFiles(): string[] {
   return FileLogger.getInstance().getLogFiles();
+}
+
+/** 副标题与置灰判定（纯函数，供 UT 钉住文案口径） */
+export function buildLogUsage(fileCount: number, totalBytes: number): LogUsage {
+  const sizeText = formatLogSize(totalBytes);
+  return {
+    fileCount: fileCount,
+    totalBytes: totalBytes,
+    sizeText: sizeText,
+    hasFiles: fileCount > 0,
+    subtitle: fileCount > 0 ? `${fileCount} 个文件 · ${sizeText}` : '暂无日志文件',
+  };
+}
+
+/** 清空前的确认文案：说清删什么、不删什么 */
+export function buildClearLogMessage(fileCount: number, sizeText: string): string {
+  return `• 将删除 ${fileCount} 个日志文件（${sizeText}）\n• 清空后从新文件重新记录\n• 已导出到下载目录的日志不受影响`;
+}
+
+export function buildClearLogDoneMessage(deleted: number, freedText: string): string {
+  if (deleted <= 0) { return '没有可清空的日志文件'; }
+  return `已清空 ${deleted} 个日志文件（${freedText}）`;
+}
+
+export function getLogUsage(): LogUsage {
+  const stats = FileLogger.getInstance().getLogStats();
+  return buildLogUsage(stats.fileCount, stats.totalBytes);
+}
+
+/** 清空全部日志（含滚动副本与待写队列）；先量后删，否则释放量永远是 0 */
+export function clearAllLogs(): ClearLogResult {
+  const logger = FileLogger.getInstance();
+  const before = logger.getLogStats();
+  const deleted = logger.clearLogs();
+  hilog.info(DOMAIN, TAG, 'clearAllLogs deleted=%d freed=%s', deleted, formatLogSize(before.totalBytes));
+  return { deleted: deleted, freedText: formatLogSize(before.totalBytes) };
 }
 
 export class LogExporter {

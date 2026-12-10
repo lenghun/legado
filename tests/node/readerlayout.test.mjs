@@ -74,3 +74,41 @@ describe('ReaderLayoutAdvanceTest', () => {
       .assertEqual(oldWay.content.join(''));
   });
 });
+
+describe('PaginationNoDuplicate', () => {
+  it('long_paragraph_is_split_once_no_repeat', 0, () => {
+    // 超长段落跨页时必须严格守恒：拼接（去掉缩进与换行）应等于原文，
+    // 多一个字就是「读两遍」，少一个字就是「丢句」。
+    const long = '汉'.repeat(1500);
+    const paras = ['第1章 测试', long, '结尾段'];
+    const r = paginate(paras, 38, 20, 2, estimateAdvance);
+    const joined = r.content.join('').replace(/[　\n]/g, '');
+    const expected = paras.join('');
+    if (joined !== expected) {
+      let d = 0; while (d < joined.length && d < expected.length && joined[d] === expected[d]) d++;
+      throw new Error('diff@' + d + ' joined=' + joined.length + ' expected=' + expected.length);
+    }
+    expect(joined).assertEqual(expected);
+    expect(r.content.length > 2).assertTrue();
+    // 跨页段落：同一段被切成多页时，各页 paraStart 都指向该段
+    let longPages = 0;
+    for (let i = 0; i < r.content.length; i++) {
+      if (r.paraStart[i] === 1) { longPages++; }
+    }
+    expect(longPages > 1).assertTrue();
+  });
+
+  it('every_page_fits_budget_after_split', 0, () => {
+    const long = '汉'.repeat(1500);
+    const r = paginate(['标题', long], 38, 20, 2, estimateAdvance);
+    for (let i = 0; i < r.content.length; i++) {
+      const entries = r.content[i].split('\n').filter((s) => s.length > 0);
+      let lines = 0;
+      for (const e of entries) {
+        const adv = estimateAdvance(e);
+        lines += adv <= 38 ? 1 : Math.ceil(adv / 38);
+      }
+      expect(lines <= 20).assertTrue();
+    }
+  });
+});

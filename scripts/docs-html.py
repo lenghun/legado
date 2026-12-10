@@ -192,11 +192,11 @@ def render_page(doc: Doc, body: str, toc: str, nav: str, version: str) -> str:
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · 开源听书文档</title>
+<title>{title} · 澄阅文档</title>
 <style>{CSS}</style></head>
 <body><div class="layout">
 <nav class="side">
-  <div class="brand">开源听书 · 文档</div>
+  <div class="brand">澄阅 · 文档</div>
   <div class="sub">v{html.escape(version)} · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   {nav}
@@ -245,16 +245,16 @@ def build_index(docs: list[Doc], version: str) -> str:
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>开源听书 · 文档总览</title><style>{CSS}</style></head>
+<title>澄阅 · 文档总览</title><style>{CSS}</style></head>
 <body><div class="layout">
 <nav class="side">
-  <div class="brand">开源听书 · 文档</div>
+  <div class="brand">澄阅 · 文档</div>
   <div class="sub">v{html.escape(version)} · 共 {len(docs)} 篇</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   {build_nav(docs, 'index.html')}
 </nav>
 <main>
-  <div class="hero"><h1>开源听书 · 文档总览</h1>
+  <div class="hero"><h1>澄阅 · 文档总览</h1>
     <p>HarmonyOS NEXT 小说听书 App · ArkTS 严格模式 · 版本 v{html.escape(version)}</p></div>
   <a class="diagram" href="docs/architecture/architecture.html">
     <div class="t">系统架构图 →</div>

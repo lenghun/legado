@@ -7,6 +7,11 @@ export { cleanForMeasure, validateChapterText, isExternalLinkOnly } from './src/
 export { queryAll } from './src/main/ets/CssSelector';
 export { DomNode, parseHtml, textContent, innerHtml } from './src/main/ets/HtmlDom';
 export { sanitizeChapterHtml } from './src/main/ets/HtmlSanitizer';
+export { purifyChapterText, isAdLine, containsUrl, stripUrls, builtinStrongRules } from './src/main/ets/ContentPurifier';
+export { PurifyRule, RULE_MODE_LINE, RULE_MODE_FRAGMENT, RULE_MAX_CHARS, RULE_MAX_COUNT, NO_RULES, NO_TEXTS,
+  normalizeRuleText, isValidRuleText, parseRules, serializeRules, addRule, removeRuleAt, findRuleIndex,
+  matchLineRule, applyFragmentRules, parseTextList, serializeTextList, isTextDisabled, disableRule, enableRule,
+  buildRuleView } from './src/main/ets/PurifyRules';
 export { IBookSourceEngine } from './src/main/ets/IBookSourceEngine';
 export { primeAjaxCache, clearAjaxCache } from './src/main/ets/JsExprRuntime';
 export { extractBookNameFromUri } from './src/main/ets/LocalBookImport';

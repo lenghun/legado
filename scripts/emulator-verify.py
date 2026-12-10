@@ -110,7 +110,7 @@ def step3_install(device):
 def step4_launch(device):
     """步骤4: 启动应用"""
     print(f"\n[步骤4] 启动应用...")
-    success, output = run(f'"{HDC}" -t {device} shell "aa start -a EntryAbility -b com.opensource.audiobook"', timeout=15)
+    success, output = run(f'"{HDC}" -t {device} shell "aa start -a EntryAbility -b net.coldsoul.legado"', timeout=15)
     if 'successfully' in output or success:
         print("  ✅ 启动成功")
         return True
@@ -133,7 +133,7 @@ def step5_verify_version(device):
 
 def main():
     print("=" * 60)
-    print("虚拟机/真机验证 — 开源听书项目")
+    print("虚拟机/真机验证 — 澄阅项目")
     print("=" * 60)
     
     # 步骤1: 检查设备

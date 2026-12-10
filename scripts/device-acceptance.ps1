@@ -1,6 +1,6 @@
 param(
   [string]$Address = '127.0.0.1:10001',
-  [string]$Bundle = 'com.opensource.audiobook',
+  [string]$Bundle = 'net.coldsoul.legado',
   [string]$OutDir = 'test-reports\device-acceptance',
   [switch]$SkipInstall
 )

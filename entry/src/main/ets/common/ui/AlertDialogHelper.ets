@@ -1,4 +1,7 @@
-import { DANGER_RED, ACCENT_BLUE, TEXT_ON_BUTTON, BTN_UNIFORM_RADIUS } from './StyleSpec';
+import { BTN_UNIFORM_RADIUS } from './StyleSpec';
+
+import { ThemeColors } from '@audiobook/shared-infra';
+import { currentTheme } from './ThemeSetting';
 
 export interface AlertButtonConfig {
   value: string;
@@ -23,6 +26,7 @@ export function buildAlertConfig(
   secondaryText: string = '',
   isDestructive: boolean = false
 ): AlertConfig {
+  const colors: ThemeColors = currentTheme();
   const secondaryAction: () => void = () => {};
   if (isDestructive) {
     const config: AlertConfig = {
@@ -30,14 +34,15 @@ export function buildAlertConfig(
       message: message,
       primaryButton: {
         value: primaryText,
-        fontColor: DANGER_RED,
-        backgroundColor: $r('app.color.danger_red'),
+        fontColor: colors.onButton,
+        backgroundColor: colors.danger,
         borderRadius: BTN_UNIFORM_RADIUS,
         action: primaryAction,
       },
       secondaryButton: {
         value: secondaryText,
-        backgroundColor: $r('app.color.bg_button'),
+        fontColor: colors.textPrimary,
+        backgroundColor: colors.bgButton,
         borderRadius: BTN_UNIFORM_RADIUS,
         action: secondaryAction,
       },
@@ -49,13 +54,15 @@ export function buildAlertConfig(
     message: message,
     primaryButton: {
       value: primaryText,
-      backgroundColor: $r('app.color.accent_blue'),
+      fontColor: colors.onButton,
+      backgroundColor: colors.accent,
       borderRadius: BTN_UNIFORM_RADIUS,
       action: primaryAction,
     },
     secondaryButton: {
       value: secondaryText,
-      backgroundColor: $r('app.color.bg_button'),
+      fontColor: colors.textPrimary,
+      backgroundColor: colors.bgButton,
       borderRadius: BTN_UNIFORM_RADIUS,
       action: secondaryAction,
     },
@@ -64,7 +71,8 @@ export function buildAlertConfig(
 }
 
 /**
- * 显示自定义弹窗 — 标题居中、内容左对齐、按钮有背景框+圆角
+ * 显示自定义弹窗 — 标题居中、内容左对齐、按钮有背景框+圆角。
+ * 颜色取自当前主题（非组件代码读 AppStorage），主题切换后下一次弹窗即跟随。
  */
 export function showAlert(
   title: string,
@@ -74,38 +82,36 @@ export function showAlert(
   secondaryText: string = '',
   isDestructive: boolean = false
 ): void {
-  const primaryColor: string = isDestructive ? DANGER_RED : ACCENT_BLUE;
-  const primaryBg: ResourceColor = isDestructive
-    ? $r('app.color.danger_red') : $r('app.color.accent_blue');
+  const colors: ThemeColors = currentTheme();
+  const primaryColor: string = isDestructive ? colors.danger : colors.accent;
+  const primaryBg: ResourceColor = isDestructive ? colors.danger : colors.accent;
 
   if (secondaryText.length > 0) {
-    // 有两个按钮时：主按钮accent_blue+白字+圆角20，次按钮bg_button+灰字+圆角20
     AlertDialog.show({
       title: title,
       message: message,
       alignment: DialogAlignment.Center,
       primaryButton: {
         value: primaryText,
-        fontColor: TEXT_ON_BUTTON,
+        fontColor: colors.onButton,
         backgroundColor: primaryBg,
         action: primaryAction,
       },
       secondaryButton: {
         value: secondaryText,
         fontColor: primaryColor,
-        backgroundColor: $r('app.color.bg_button'),
+        backgroundColor: colors.bgButton,
         action: () => {},
       },
     });
   } else {
-    // 单按钮"知道了" — 带明显按钮框（背景色+圆角20）
     AlertDialog.show({
       title: title,
       message: message,
       alignment: DialogAlignment.Center,
       confirm: {
         value: primaryText,
-        fontColor: TEXT_ON_BUTTON,
+        fontColor: colors.onButton,
         backgroundColor: primaryBg,
         action: primaryAction,
       },

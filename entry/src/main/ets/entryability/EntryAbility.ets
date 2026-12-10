@@ -1,4 +1,4 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want, errorManager } from '@kit.AbilityKit';
+import { AbilityConstant, UIAbility, Want, errorManager } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { notificationManager } from '@kit.NotificationKit';
@@ -17,11 +17,8 @@ export default class EntryAbility extends UIAbility {
     hilog.info(DOMAIN, TAG, 'onCreate: launchReason=%d', launchParam.launchReason);
     FileLogger.getInstance().init(this.context.filesDir);
     FileLogger.getInstance().log(TAG, `onCreate: launchReason=${launchParam.launchReason}`);
-    try {
-      this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'onCreate: setColorMode failed: %{public}s', JSON.stringify(err));
-    }
+    // 色模式由主题系统统一管（restoreTheme 在 Storage 就绪后设置），这里不再硬编码 DARK：
+    // 否则浅色/羊皮纸主题启动时会 DARK→LIGHT 反复触发配置变更，页面反复重建表现为纯黑屏。
     this.registerCrashForensics();
   }
 

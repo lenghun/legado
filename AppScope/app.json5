@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.opensource.audiobook",
+    "bundleName": "net.coldsoul.legado",
     "vendor": "listenbook",
     "versionCode": 1002130,
     "versionName": "2.3.21",

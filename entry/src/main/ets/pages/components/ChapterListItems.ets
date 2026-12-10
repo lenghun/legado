@@ -1,13 +1,16 @@
 import { ChapterItem } from '@audiobook/source-core';
-import { TimerRegistry } from '@audiobook/shared-infra';
+import { TimerRegistry, ThemeColors } from '@audiobook/shared-infra';
 import { LazyArray } from '../../common/ui/LazyArray';
 import { chapterKey } from '@audiobook/source-core';
-import { CHAPTER_ITEM_FONT_SIZE,
-  CHAPTER_INDEX_FONT_SIZE,
-  PAGE_PADDING, DIVIDER_COLOR } from '../../common/ui/StyleSpec';
+import { CHAPTER_ITEM_FONT_SIZE, CHAPTER_INDEX_FONT_SIZE, PAGE_PADDING } from '../../common/ui/StyleSpec';
 
 @Component
 export struct ChapterListItems {
+  @StorageProp('themePreset') themePreset: string = 'dark';
+  @StorageProp('themeBg') themeBg: string = '';
+  @StorageProp('themeText') themeText: string = '';
+  @StorageProp('themeColors') themeColors: ThemeColors = ThemeColors.dark();
+
   @Prop @Watch('syncData') chapters: ChapterItem[];
   @Prop currentChapterIndex: number = -1;
   @Prop @Watch('syncData') searchText: string = '';
@@ -46,9 +49,9 @@ export struct ChapterListItems {
         ListItem() {
           Row() {
             Text(`${this.getOriginalIndex(fIdx) + 1}.`).fontSize(CHAPTER_INDEX_FONT_SIZE)
-              .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? $r('app.color.accent_blue') : $r('app.color.text_hint')).width(40)
+              .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? this.themeColors.accent : this.themeColors.textHint).width(40)
             Text(item.name).fontSize(CHAPTER_ITEM_FONT_SIZE)
-              .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? $r('app.color.accent_blue') : $r('app.color.text_primary'))
+              .fontColor(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? this.themeColors.accent : this.themeColors.textPrimary)
               .fontWeight(this.getOriginalIndex(fIdx) === this.currentChapterIndex ? FontWeight.Bold : FontWeight.Regular)
               .maxLines(1).layoutWeight(1)
           }

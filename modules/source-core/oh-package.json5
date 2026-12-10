@@ -1,7 +1,7 @@
 {
   "name": "@audiobook/source-core",
   "version": "1.0.0",
-  "description": "开源听书书源核心：规则解析、校验、换源纯逻辑",
+  "description": "澄阅书源核心：规则解析、校验、换源纯逻辑",
   "main": "Index.ets",
   "author": "",
   "license": "MIT",

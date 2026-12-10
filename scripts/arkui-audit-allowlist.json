@@ -15,6 +15,16 @@
       "check": "A4_foreach_biglist",
       "path": "entry/src/main/ets/pages/BookshelfView.ets",
       "reason": "searchHistory 最多 MAX_KEYWORDS=5 条，ForEach 已足够；LazyForEach 对 5 项反而增加复杂度"
+    },
+    {
+      "check": "A4_foreach_biglist",
+      "path": "entry/src/main/ets/pages/PurifyRulePage.ets",
+      "reason": "规则表上限 RULE_MAX_COUNT=300 条但常态 <30（每个源那几句推广词），行高固定且要按索引删除；改 LazyForEach 需额外维护数据源与索引同步，反而更容易错"
+    },
+    {
+      "check": "A4_foreach_biglist",
+      "path": "entry/src/main/ets/pages/BackupSettingPage.ets",
+      "reason": "本地备份由 pruneBackupNames 固定只保留 BACKUP_KEEP_COUNT=7 份，列表长度有硬上限，ForEach 足够"
     }
   ]
 }

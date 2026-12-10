@@ -37,3 +37,20 @@ export function shouldRotateLog(sizeBytes: number, maxBytes: number): boolean {
   if (maxBytes <= 0) { return false; }
   return sizeBytes >= maxBytes;
 }
+
+/**
+ * 是否本 App 的日志文件（含滚动副本 app_YYYYMMDD.log.1 / .2）。
+ * 「清空日志」按这个名字前缀删，同目录还有在线 TTS 的音频暂存，不能按扩展名乱删。
+ */
+export function isLogFileName(name: string): boolean {
+  return name.startsWith('app_') && name.indexOf('.log') >= 0;
+}
+
+/** 日志占用的人类可读文本（统计口径与清空提示共用，避免两处各算一套） */
+export function formatLogSize(bytes: number): string {
+  if (!(bytes > 0)) { return '0 B'; }
+  if (bytes < 1024) { return `${bytes} B`; }
+  const kb = bytes / 1024;
+  if (kb < 1024) { return `${kb.toFixed(1)} KB`; }
+  return `${(kb / 1024).toFixed(1)} MB`;
+}

@@ -10,6 +10,7 @@ import { BACK_BUTTON_TEXT,
   TOP_BAR_PADDING_H,
   PAGE_PADDING, BUTTON_FONT_SIZE } from '../common/ui/StyleSpec';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { ThemeColors } from '@audiobook/shared-infra';
 
 const TAG = 'ChapterListPage';
 
@@ -30,6 +31,11 @@ interface BookParams {
 @Entry
 @Component
 struct ChapterListPage {
+  @StorageProp('themePreset') themePreset: string = 'dark';
+  @StorageProp('themeBg') themeBg: string = '';
+  @StorageProp('themeText') themeText: string = '';
+  @StorageProp('themeColors') themeColors: ThemeColors = ThemeColors.dark();
+
   @State chapters: ChapterItem[] = [];
   @State statusBarInset: number = 36;
   @State searchText: string = '';
@@ -67,19 +73,19 @@ struct ChapterListPage {
       Row({ space: TOP_BAR_PADDING_H }) {
         Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
           .width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
-          .backgroundColor($r('app.color.bg_button'))
-          .fontColor($r('app.color.text_primary'))
+          .backgroundColor(this.themeColors.bgButton)
+          .fontColor(this.themeColors.textPrimary)
           .borderRadius(BTN_UNIFORM_RADIUS)
           .onClick(() => { router.back(); })
         TextInput({ placeholder: '搜索章节...', text: this.searchText })
-          .fontSize(BUTTON_FONT_SIZE).fontColor($r('app.color.text_primary')).layoutWeight(1)
+          .fontSize(BUTTON_FONT_SIZE).fontColor(this.themeColors.textPrimary).layoutWeight(1)
           .height(SEARCH_UNIFORM_HEIGHT)
-          .backgroundColor($r('app.color.bg_button')).borderRadius(SEARCH_UNIFORM_RADIUS)
-          .placeholderColor($r('app.color.text_hint'))
+          .backgroundColor(this.themeColors.bgButton).borderRadius(SEARCH_UNIFORM_RADIUS)
+          .placeholderColor(this.themeColors.textHint)
           .onChange((v: string) => { this.searchText = v; })
         if (this.searchText.length > 0) {
           Button('✕').width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT).fontSize(BUTTON_FONT_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BTN_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textSecondary).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.searchText = ''; })
         }
       }
@@ -95,7 +101,7 @@ struct ChapterListPage {
       })
     }
     .width('100%').height('100%')
-    .backgroundColor($r('app.color.bg_main')).expandSafeArea()
+    .backgroundColor(this.themeColors.bgMain).expandSafeArea()
   }
 
     private openChapter(index: number): void {

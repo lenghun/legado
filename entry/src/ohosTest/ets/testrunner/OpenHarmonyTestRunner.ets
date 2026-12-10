@@ -16,7 +16,7 @@ export default class OpenHarmonyTestRunner {
     hilog.info(DOMAIN, TAG, 'onRun — launching TestAbility for real UIAbilityContext');
     const abilityDelegator: abilityDelegatorRegistry.AbilityDelegator = abilityDelegatorRegistry.getAbilityDelegator();
     const want: Want = {
-      bundleName: 'com.opensource.audiobook',
+      bundleName: 'net.coldsoul.legado',
       abilityName: 'TestAbility',
       moduleName: 'entry_test'
     };

@@ -2,6 +2,13 @@
   "src": [
     "pages/MainPage",
     "pages/ChapterListPage",
-    "pages/ReaderPage"
+    "pages/ReaderPage",
+    "pages/ThemeSettingPage",
+    "pages/OnlineTtsSettingPage",
+    "pages/PurifyRulePage",
+    "pages/BackupSettingPage",
+    "pages/AboutPage",
+    "pages/PrivacyPage",
+    "pages/FeedbackPage"
   ]
 }

@@ -10,24 +10,21 @@ import { shouldSearchButtonBeEnabled, getNoSourceHint } from '../common/ui/UiVis
 import { SearchResultsList } from './components/SearchResultsList';
 import { inputMethod } from '@kit.IMEKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { FileLogger } from '@audiobook/shared-infra';
+import { FileLogger, ThemeColors } from '@audiobook/shared-infra';
 import { pickLocalFile } from '../common/bookshelf/LocalBookImportController';
 import { doSearch, SearchSession } from '../common/search/SearchService';
 import { SearchResultStore } from '../common/search/SearchResultStore';
-import { BACK_BUTTON_TEXT,
-  BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
-  SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
-  TOP_BAR_PADDING_H, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH,
-  EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE,
-  TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE,
-  ICON_BUTTON_FONT_SIZE, TEXT_ON_BUTTON, HINT_SMALL_FONT_SIZE,
-  PAGE_PADDING, BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
-  DIVIDER_COLOR } from '../common/ui/StyleSpec';
+import { BACK_BUTTON_TEXT, BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS, SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS, TOP_BAR_PADDING_H, SEARCH_BUTTON_WIDTH, MORE_BUTTON_WIDTH, EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE, TITLE_FONT_SIZE, META_FONT_SIZE, SUBTITLE_FONT_SIZE, ICON_BUTTON_FONT_SIZE, HINT_SMALL_FONT_SIZE, PAGE_PADDING, BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE } from '../common/ui/StyleSpec';
 
 const TAG = 'BookshelfView';
 
 @Component
 export struct BookshelfView {
+  @StorageProp('themePreset') themePreset: string = 'dark';
+  @StorageProp('themeBg') themeBg: string = '';
+  @StorageProp('themeText') themeText: string = '';
+  @StorageProp('themeColors') themeColors: ThemeColors = ThemeColors.dark();
+
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
   @StorageLink('bookshelfHasSearch') @Watch('onSearchOverlayChanged') hasSearchOverlay: boolean = false;
   @State keyword: string = ''; @State searching: boolean = false;
@@ -189,16 +186,16 @@ export struct BookshelfView {
         if (this.hasSearchOverlay) {
           Button(BACK_BUTTON_TEXT, { type: ButtonType.Normal })
             .width(BTN_UNIFORM_HEIGHT).height(BTN_UNIFORM_HEIGHT)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(BTN_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textPrimary).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.searchResults = []; this.keyword = ''; this.hasSearchOverlay = false; this.refreshSearchHistory(); })
         }
         TextInput({ placeholder: '搜索书名或作者', text: this.keyword })
           .layoutWeight(1).height(SEARCH_UNIFORM_HEIGHT)
-          .backgroundColor($r('app.color.bg_button'))
+          .backgroundColor(this.themeColors.bgButton)
           .borderRadius(SEARCH_UNIFORM_RADIUS)
-          .fontColor($r('app.color.text_primary'))
+          .fontColor(this.themeColors.textPrimary)
           .fontSize(SEARCH_HINT_FONT_SIZE)
-          .placeholderColor($r('app.color.text_hint'))
+          .placeholderColor(this.themeColors.textHint)
           .placeholderFont({ size: SEARCH_HINT_FONT_SIZE })
           .onChange((v: string) => {
             this.keyword = v;
@@ -220,7 +217,7 @@ export struct BookshelfView {
           .onSubmit(() => { this.doSearchAction(); })
         Button('搜索', { type: ButtonType.Normal })
           .width(SEARCH_BUTTON_WIDTH).height(BTN_UNIFORM_HEIGHT)
-          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+          .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
           .enabled(shouldSearchButtonBeEnabled(this.searching, this.sources.length))
           .onClick(() => {
             inputMethod.getController().stopInputSession().catch((e: Error) => {
@@ -232,7 +229,7 @@ export struct BookshelfView {
           })
         Button('⋮', { type: ButtonType.Normal })
           .width(MORE_BUTTON_WIDTH).height(BTN_UNIFORM_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
-          .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+          .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }
       .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
@@ -241,7 +238,7 @@ export struct BookshelfView {
         Row({ space: TOP_BAR_PADDING_H }) {
           Button('导入本地', { type: ButtonType.Normal })
             .height(BTN_UNIFORM_HEIGHT)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showMoreActions = false; this.pickLocalFileAction(); })
         }
         .width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, bottom: 4 })
@@ -251,18 +248,18 @@ export struct BookshelfView {
         Column({ space: 4 }) {
           Row() {
             Text('最近搜索')
-              .fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+              .fontSize(HINT_SMALL_FONT_SIZE).fontColor(this.themeColors.textSecondary)
             Blank()
             Button('清除历史', { type: ButtonType.Normal })
               .height(28).fontSize(HINT_SMALL_FONT_SIZE)
-              .backgroundColor(Color.Transparent).fontColor($r('app.color.accent_blue'))
+              .backgroundColor(Color.Transparent).fontColor(this.themeColors.accent)
               .onClick(() => { this.clearSearchHistory(); })
           }.width('100%')
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(this.searchHistory, (kw: string) => {
               Button(kw, { type: ButtonType.Normal })
                 .height(30).fontSize(HINT_SMALL_FONT_SIZE)
-                .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary'))
+                .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textPrimary)
                 .borderRadius(15).margin({ right: 8, bottom: 6 }).padding({ left: 12, right: 12 })
                 .onClick(() => { this.searchFromHistory(kw); })
             }, (kw: string) => kw)
@@ -275,11 +272,11 @@ export struct BookshelfView {
       if (!this.hasSearchOverlay) {
         if (this.searching && this.searchProgress) {
           Text(this.searchProgress)
-            .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor($r('app.color.accent_blue'))
+            .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor(this.themeColors.accent)
             .padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
         } else {
           Text(`${this.bookshelf.length}本书 · ${this.sources.length}个书源 · 长按删除`)
-            .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+            .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor(this.themeColors.textSecondary)
             .padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
         }
       }
@@ -297,15 +294,15 @@ export struct BookshelfView {
               Row({ space: 12 }) {
                 Column() {
                   // 三级文字：书名白色粗→作者中灰→进度暗灰
-                  Text(item.bookName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+                  Text(item.bookName).fontSize(TITLE_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor(this.themeColors.textPrimary).maxLines(1)
                   Row({ space: 6 }) {
-                    Text(item.author).fontSize(SUBTITLE_FONT_SIZE).fontColor($r('app.color.text_secondary')).maxLines(1).layoutWeight(1)
+                    Text(item.author).fontSize(SUBTITLE_FONT_SIZE).fontColor(this.themeColors.textSecondary).maxLines(1).layoutWeight(1)
                     if (item.sourceUrls.length > 1) {
-                      Text(`${item.sourceUrls.length}源`).fontSize(META_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+                      Text(`${item.sourceUrls.length}源`).fontSize(META_FONT_SIZE).fontColor(this.themeColors.textSecondary)
                     }
                   }
                   if (item.lastChapterName) {
-                    Text('读到: ' + item.lastChapterName).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_hint')).maxLines(1)
+                    Text('读到: ' + item.lastChapterName).fontSize(HINT_SMALL_FONT_SIZE).fontColor(this.themeColors.textHint).maxLines(1)
                   }
                 }
                 .alignItems(HorizontalAlign.Start).layoutWeight(1)
@@ -324,17 +321,17 @@ export struct BookshelfView {
           }, (item: BookshelfItem) => item.bookKey)
         }
         .width('100%').layoutWeight(1)
-        .divider({ strokeWidth: 1, color: DIVIDER_COLOR, startMargin: PAGE_PADDING, endMargin: PAGE_PADDING })
+        .divider({ strokeWidth: 1, color: this.themeColors.divider, startMargin: PAGE_PADDING, endMargin: PAGE_PADDING })
       } else if (!this.searching) {
         // 空状态：居中紧凑，不撑满
         Column({ space: 12 }) {
           Text('📚')
             .fontSize(48)
-          Text($r('app.string.empty_bookshelf_title')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-          Text($r('app.string.empty_bookshelf_hint')).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          Text($r('app.string.empty_bookshelf_title')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor(this.themeColors.textSecondary)
+          Text($r('app.string.empty_bookshelf_hint')).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor(this.themeColors.textHint)
           Button('搜索小说', { type: ButtonType.Normal })
             .height(BTN_UNIFORM_HEIGHT).fontSize(BUTTON_FONT_SIZE)
-            .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
+            .backgroundColor(this.themeColors.accent).fontColor(this.themeColors.onButton)
             .borderRadius(BTN_UNIFORM_RADIUS).padding({ left: 32, right: 32 })
             .margin({ top: 8 })
             .onClick(() => { inputMethod.getController().stopInputSession().catch((e: Error) => {
@@ -350,12 +347,12 @@ export struct BookshelfView {
         Column({ space: 4 }) {
           LoadingProgress().width(28).height(28)
           if (this.searchProgress) {
-            Text(this.searchProgress).fontSize(HINT_SMALL_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+            Text(this.searchProgress).fontSize(HINT_SMALL_FONT_SIZE).fontColor(this.themeColors.textSecondary)
           }
         }
         .width('100%').margin({ bottom: 12 })
       }
     }
-    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
+    .width('100%').height('100%').backgroundColor(this.themeColors.bgMain)
   }
 }

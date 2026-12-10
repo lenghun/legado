@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>行数表（line-counts） · 开源听书文档</title>
+<title>行数表（line-counts） · 澄阅文档</title>
 <style>
 :root{
   --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
@@ -74,14 +74,14 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </style></head>
 <body><div class="layout">
 <nav class="side">
-  <div class="brand">开源听书 · 文档</div>
+  <div class="brand">澄阅 · 文档</div>
   <div class="sub">v2.3.21 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
 <a data-nav href="../../README.html">听书</a>
-<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
-<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<a data-nav href="../../docs/README.html">澄阅 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（澄阅）</a>
 <h4>架构<span class='count'>7</span></h4>
 <a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
 <a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
@@ -213,25 +213,31 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td><code>pages/MainPage.ets</code></td>
 <td>入口页：3 Tab 容器 + 隐藏 WebView 宿主 + 启动时序</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">102 ✅</td>
+<td style="text-align: right;">132 ✅</td>
 </tr>
 <tr>
 <td><code>pages/ReaderPage.ets</code></td>
-<td>阅读页：渲染/手势/组件装配 + 宿主适配</td>
+<td>阅读页：渲染/手势/组件装配 + 宿主适配 + 正文选中建净化规则 + 在线语音面板接线</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">521 ✅</td>
+<td style="text-align: right;">699 ✅</td>
 </tr>
 <tr>
 <td><code>common/reader/ReaderContentController.ets</code></td>
-<td>章节加载/换源编排（ReaderContentHost 注入）</td>
+<td>章节加载/换源编排（ReaderContentHost 注入）+ 正文净化接线</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">300 ✅</td>
+<td style="text-align: right;">311 ✅</td>
+</tr>
+<tr>
+<td><code>common/reader/TextPurifySetting.ets</code></td>
+<td>正文净化开关 / 自定义规则 / 内置词禁用表（Storage）+ 阅读/预热共用的净化入口</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">102 ✅</td>
 </tr>
 <tr>
 <td><code>pages/BookshelfView.ets</code></td>
 <td>书架页：书架 + 搜索 + 本地导入入口</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">361 ✅</td>
+<td style="text-align: right;">358 ✅</td>
 </tr>
 <tr>
 <td><code>pages/SourceView.ets</code></td>
@@ -241,15 +247,21 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>pages/SettingsView.ets</code></td>
-<td>设置页：缓存 + 自测 + 测试书</td>
+<td>设置页（缓存/在线语音入口/正文净化开关与规则/日志导出与清空/关于）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">169 ✅</td>
+<td style="text-align: right;">269 ✅</td>
+</tr>
+<tr>
+<td><code>pages/PurifyRulePage.ets</code></td>
+<td>净化规则编辑页（内置规则列默认项可关停 + 手输新增 / 两种模式 / 删除）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">218 ✅</td>
 </tr>
 <tr>
 <td><code>pages/ChapterListPage.ets</code></td>
 <td>目录页：薄查看器（router.back + onPageShow）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">107 ✅</td>
+<td style="text-align: right;">113 ✅</td>
 </tr>
 <tr>
 <td><code>common/bookshelf/LocalBookImportController.ets</code></td>
@@ -265,57 +277,93 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>pages/components/ReaderControls.ets</code></td>
-<td>阅读页控制栏（含字号 A± 内联实现）</td>
+<td>阅读页控制栏（字号/定时滑杆 + ± 步进；在线语音摘要行 / 系统引擎语速行）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">105 ✅</td>
+<td style="text-align: right;">171 ✅</td>
+</tr>
+<tr>
+<td><code>pages/components/OnlineVoicePanel.ets</code></td>
+<td>阅读页在线语音参数弹层（音色/风格/语速/音调/音量/预取，草稿保存）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">172 ✅</td>
+</tr>
+<tr>
+<td><code>pages/components/SliderStepRow.ets</code></td>
+<td>设置页调节行（标题 + −/滑杆/+ + 行尾数值，@Prop 单向下行）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">73 ✅</td>
 </tr>
 <tr>
 <td><code>pages/components/SwitchSourcePanel.ets</code></td>
 <td>换源面板</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">129 ✅</td>
+<td style="text-align: right;">130 ✅</td>
 </tr>
 <tr>
 <td><code>pages/components/SearchResultsList.ets</code></td>
 <td>搜索结果列表</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">89 ✅</td>
+<td style="text-align: right;">95 ✅</td>
 </tr>
 <tr>
 <td><code>pages/components/ChapterListItems.ets</code></td>
 <td>章节列表项</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">80 ✅</td>
+<td style="text-align: right;">83 ✅</td>
 </tr>
 <tr>
 <td><code>pages/components/ReaderTopBar.ets</code></td>
 <td>阅读页顶栏</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">62 ✅</td>
+<td style="text-align: right;">65 ✅</td>
 </tr>
 <tr>
 <td><code>pages/components/ReaderStateView.ets</code></td>
 <td>阅读页状态视图（空态/错误/加载）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">64 ✅</td>
+<td style="text-align: right;">68 ✅</td>
 </tr>
 <tr>
 <td><code>pages/components/ProgressBar.ets</code></td>
 <td>顶部 2px 进度细条（脉动动画）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">22 ✅</td>
+<td style="text-align: right;">28 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/TTSManager.ets</code></td>
-<td>TTS 编排 + 三态状态机（IDLE/SPEAKING/STOPPING）+ 引擎回调，看门狗/预读/计时器已拆出</td>
+<td>TTS 编排：停稳协议 + 状态机 + 看门狗 + 系统/在线通道接入 + 改参数后重排预取 + 暂停后全量重置 + 中断恢复接线 + 切网等网续读 + 续读保留合成音频</td>
+<td style="text-align: right;">800</td>
+<td style="text-align: right;">800 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-adapter/src/main/ets/TtsInterruptResume.ets</code></td>
+<td>系统中断自动恢复编排：STOP 后探测焦点、退避重试、拿到焦点全量重置续读</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">594 ✅</td>
+<td style="text-align: right;">85 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-adapter/src/main/ets/TtsNetworkWait.ets</code></td>
+<td>切网/断网等网续读：网络类错误不判死、退避重发同一段、网络回来立刻重发</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">129 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-adapter/src/main/ets/NetworkMonitor.ets</code></td>
+<td>默认网络可用性监听（netAvailable/netLost → 回调）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">66 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-adapter/src/main/ets/AudioFocusProbe.ets</code></td>
+<td>临时静音 AUDIOBOOK 流探测音频焦点是否可用</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">72 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/TtsRecovery.ets</code></td>
-<td>引擎重建/前后台/看门狗恢复编排</td>
+<td>引擎重建/前后台/看门狗恢复编排 + 恢复前全量重置</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">163 ✅</td>
+<td style="text-align: right;">178 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/TtsPcmController.ets</code></td>
@@ -333,7 +381,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td><code>modules/playback-adapter/src/main/ets/PcmAudioRenderer.ets</code></td>
 <td>PCM 自渲染（onData→AudioRenderer，段边界不重建，5ms 淡入淡出，underrun 计数）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">252 ✅</td>
+<td style="text-align: right;">253 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-core/src/main/ets/TtsPcmPlaybackFlow.ets</code></td>
@@ -361,9 +409,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/AVSessionManager.ets</code></td>
-<td>媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001，零样本)</td>
+<td>媒体会话 + 锁屏/通知栏 + 保活 focusRenderer(0.001，零样本) + 中断播放态同步</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">554 ✅</td>
+<td style="text-align: right;">573 ✅</td>
 </tr>
 <tr>
 <td><code>common/bookshelf/LocalBookManager.ets</code></td>
@@ -385,9 +433,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/shared-infra/src/main/ets/FileLogger.ets</code></td>
-<td>落盘日志 + ST/EV 结构化事件流</td>
+<td>文件日志（分天轮转 + 批量落盘 + 目录查询 + 占用统计与清空）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">303 ✅</td>
+<td style="text-align: right;">369 ✅</td>
 </tr>
 <tr>
 <td><code>common/platform/CrashForensics.ets</code></td>
@@ -417,19 +465,19 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td><code>modules/shared-infra/src/main/ets/Storage.ets</code></td>
 <td>preferences + 文件 IO 唯一入口</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">139 ✅</td>
+<td style="text-align: right;">170 ✅</td>
 </tr>
 <tr>
 <td><code>common/ui/AlertDialogHelper.ets</code></td>
 <td>统一弹窗参数构建（纯函数）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">114 ✅</td>
+<td style="text-align: right;">120 ✅</td>
 </tr>
 <tr>
 <td><code>common/reader/ReaderPageControls.ets</code></td>
 <td>阅读页控制逻辑（持有 SwitchSourceManager，并代理引擎/缓存访问）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">190 ✅</td>
+<td style="text-align: right;">184 ✅</td>
 </tr>
 <tr>
 <td><code>common/reader/CacheService.ets</code></td>
@@ -445,15 +493,21 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/AudioInterruptHandler.ets</code></td>
-<td>音频焦点中断（DUCK/UNDUCK/STOP）幂等处理</td>
+<td>音频焦点中断（DUCK/UNDUCK/STOP）转发与幂等处理</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">182 ✅</td>
+<td style="text-align: right;">195 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-core/src/main/ets/AudioInterruptFlow.ets</code></td>
+<td>中断后自动恢复决策（PAUSE/STOP/RESUME + 退避重试 + 放弃，纯函数）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">109 ✅</td>
 </tr>
 <tr>
 <td><code>common/reader/ReaderPageHelper.ets</code></td>
-<td>阅读页纯函数（布局 / 分页 / 朗读页 / 前进宽度估算）</td>
+<td>阅读页纯函数（布局 / 分页 / 段落单元朗读 / 下一页与下一章音频预热 / 前进宽度估算）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">93 ✅</td>
+<td style="text-align: right;">161 ✅</td>
 </tr>
 <tr>
 <td><code>modules/source-core/src/main/ets/ContentValidator.ets</code></td>
@@ -462,10 +516,22 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td style="text-align: right;">157 ✅</td>
 </tr>
 <tr>
-<td><code>common/platform/LogExporter.ets</code></td>
-<td>日志导出（纯函数拼接）</td>
+<td><code>modules/source-core/src/main/ets/ContentPurifier.ets</code></td>
+<td>正文广告净化（网址行/站点推广语/采集重复段 + 用户规则 + 内置词禁用表，纯函数）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">92 ✅</td>
+<td style="text-align: right;">177 ✅</td>
+</tr>
+<tr>
+<td><code>modules/source-core/src/main/ets/PurifyRules.ets</code></td>
+<td>净化规则（归一化/校验/宽容解析/增删/整段与片段命中/内置词禁用表与列表视图，纯函数）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">277 ✅</td>
+</tr>
+<tr>
+<td><code>common/platform/LogExporter.ets</code></td>
+<td>日志导出与清空（纯函数拼接 + 占用摘要）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">144 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-core/src/main/ets/TTSStateMachineFlow.ets</code></td>
@@ -481,9 +547,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/shared-infra/src/main/ets/MaintenanceFlow.ets</code></td>
-<td>存储与日志卫生判定（prefs 死键 / 日志轮转）</td>
+<td>存储与日志卫生判定（prefs 死键 / 日志轮转 / 日志文件名与体积格式）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">39 ✅</td>
+<td style="text-align: right;">56 ✅</td>
 </tr>
 <tr>
 <td><code>common/platform/CacheTrimFlow.ets</code></td>
@@ -511,15 +577,21 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/playback-core/src/main/ets/SleepTimerFlow.ets</code></td>
-<td>睡眠定时档位循环（纯函数）</td>
+<td>睡眠定时档位循环（纯函数，滑杆 UI 已改走 ReaderAdjustFlow）</td>
 <td style="text-align: right;">1000</td>
 <td style="text-align: right;">9 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-core/src/main/ets/ReaderAdjustFlow.ets</code></td>
+<td>语速/定时/通用步进纯逻辑（0.1 步进 / 1 分钟步进 / 任意 step 归格点 / 两端夹取）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">86 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-core/src/main/ets/TTSChunker.ets</code></td>
 <td>分块（长章节短段合并）+ speak 参数构建（playType 注入）+ PCM 时长估算</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">100 ✅</td>
+<td style="text-align: right;">109 ✅</td>
 </tr>
 <tr>
 <td><code>modules/source-core/src/main/ets/SearchSort.ets</code></td>
@@ -619,9 +691,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/AVSessionBg.ets</code></td>
-<td>长时任务申请 / 停止 + 挂起监听</td>
+<td>长时任务申请 / 停止（失败也清本地标志）+ 挂起监听</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">82 ✅</td>
+<td style="text-align: right;">87 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-core/src/main/ets/FlipTtsAction.ets</code></td>
@@ -631,9 +703,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/SleepTimerHelper.ets</code></td>
-<td>睡眠定时辅助</td>
+<td>睡眠定时辅助（setMinutes 直落任意分钟 + 档位循环兼容）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">54 ✅</td>
+<td style="text-align: right;">62 ✅</td>
 </tr>
 <tr>
 <td><code>common/bookshelf/BookshelfNavHelper.ets</code></td>
@@ -693,7 +765,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td><code>entryability/EntryAbility.ets</code></td>
 <td>UIAbility 入口 + 崩溃/冻结取证注册</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">149 ✅</td>
+<td style="text-align: right;">146 ✅</td>
 </tr>
 <tr>
 <td><code>abilitystage/MyAbilityStage.ets</code></td>
@@ -753,7 +825,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td><code>pages/components/SourceHelpDialog.ets</code></td>
 <td>书源帮助弹窗</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">103 ✅</td>
+<td style="text-align: right;">107 ✅</td>
 </tr>
 <tr>
 <td><code>modules/source-core/src/main/ets/JsExprFlow.ets</code></td>
@@ -811,9 +883,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/TTSWatchdog.ets</code></td>
-<td>startWatchdog + 进度看门狗计时与预算判断，恢复动作由 TTSManager 注入</td>
+<td>startWatchdog（后台冻结不武装）+ 进度看门狗计时与预算判断，恢复动作由 TTSManager 注入 + 合成在途/等网期间顺延哑死判定</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">123 ✅</td>
+<td style="text-align: right;">148 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-adapter/src/main/ets/TTSEngineFactory.ets</code></td>
@@ -822,34 +894,40 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td style="text-align: right;">25 ✅</td>
 </tr>
 <tr>
+<td><code>modules/playback-core/src/main/ets/SpeechUnits.ets</code></td>
+<td>段落单元还原（取消切段：整段一请求，跨页残段合并、末段归属结束页）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">134 ✅</td>
+</tr>
+<tr>
 <td><code>modules/playback-core/src/main/ets/TTSPreloadBuffer.ets</code></td>
 <td>下一页预加载缓冲与 token 校验</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">40 ✅</td>
+<td style="text-align: right;">68 ✅</td>
 </tr>
 <tr>
 <td><code>modules/shared-infra/Index.ets</code></td>
 <td>HAR 对外出口（只 re-export）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">6 ✅</td>
+<td style="text-align: right;">15 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-core/Index.ets</code></td>
 <td>HAR 对外出口（只 re-export）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">12 ✅</td>
+<td style="text-align: right;">17 ✅</td>
 </tr>
 <tr>
 <td><code>modules/source-core/Index.ets</code></td>
 <td>HAR 对外出口（只 re-export）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">23 ✅</td>
+<td style="text-align: right;">28 ✅</td>
 </tr>
 <tr>
 <td><code>modules/playback-adapter/Index.ets</code></td>
 <td>HAR 对外出口（只 re-export）</td>
 <td style="text-align: right;">1000</td>
-<td style="text-align: right;">6 ✅</td>
+<td style="text-align: right;">7 ✅</td>
 </tr>
 <tr>
 <td><code>modules/reader-core/src/main/ets/ReaderLayoutFlow.ets</code></td>
@@ -863,11 +941,77 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td style="text-align: right;">1000</td>
 <td style="text-align: right;">8 ✅</td>
 </tr>
+<tr>
+<td><code>modules/playback-core/src/main/ets/OnlineTtsFlow.ets</code></td>
+<td>在线语音纯逻辑：配置（主/备地址）/URL 归一化/请求体/音色风格表/参数夹取/摘要文本/错误码/mp3 头判定 + 网络类错误与等网退避 + 端点故障切换状态机</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">473 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-core/src/main/ets/OnlineRequestTrace.ets</code></td>
+<td>在线请求记录：序号/时刻/端点/字数/耗时/结果环形缓冲 + 设置页文案</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">108 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-adapter/src/main/ets/OnlineTtsEngine.ets</code></td>
+<td>在线语音引擎：POST 整段 mp3 + 只读 fd fdSrc 播放 + 预取缓存 + 下一段预备播放器 + 配置代次 + 并发调度/失败重试 + 切网掐断作废在途请求 + 当前段优先占槽 + 通路失败直交等网 + 主备端点切换 + 请求级记录</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">873 ✅</td>
+</tr>
+<tr>
+<td><code>modules/playback-adapter/src/main/ets/TtsOnlineBridge.ets</code></td>
+<td>在线通道装配：读配置（含备用地址）/建引擎/回调转发/系统与在线模式切换 + 合成在途顺延 + 续读复用引擎</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">227 ✅</td>
+</tr>
+<tr>
+<td><code>pages/OnlineTtsSettingPage.ets</code></td>
+<td>在线语音设置页（音色/风格/语速/音调/音量/预取 + 试听 + 主备服务地址 + 接口请求记录）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">319 ✅</td>
+</tr>
+<tr>
+<td><code>pages/ThemeSettingPage.ets</code></td>
+<td>主题设置页（四套预设 + 自定义背景/字色 + 实时预览）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">178 ✅</td>
+</tr>
+<tr>
+<td><code>common/ui/ThemeSetting.ets</code></td>
+<td>主题配置读写（Storage 持久化 + AppStorage 发布 + 系统色模式）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">69 ✅</td>
+</tr>
+<tr>
+<td><code>modules/shared-infra/src/main/ets/ThemeSpec.ets</code></td>
+<td>主题色板纯逻辑（预设/自定义派生/配置归一化）</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">220 ✅</td>
+</tr>
+<tr>
+<td><code>modules/shared-infra/src/main/ets/ConfigBackup.ets</code></td>
+<td>配置备份纯逻辑（键过滤/文件命名/滚动保留/严格校验/书架与在线语音摘要）</td>
+<td style="text-align: right;">450</td>
+<td style="text-align: right;">143 ✅</td>
+</tr>
+<tr>
+<td><code>common/platform/ConfigBackupIO.ets</code></td>
+<td>配置备份 IO：自动备份/导出/导入/恢复 + 刷主题/书源/书架/在线语音</td>
+<td style="text-align: right;">450</td>
+<td style="text-align: right;">233 ✅</td>
+</tr>
+<tr>
+<td><code>pages/BackupSettingPage.ets</code></td>
+<td>备份设置页：自动开关、本地列表、立即备份、导入导出</td>
+<td style="text-align: right;">800</td>
+<td style="text-align: right;">199 ✅</td>
+</tr>
 </tbody>
 </table>
 <!-- END:LINE-TABLE -->
 
-<p><strong>合计</strong>：109 个 <code>.ets</code> / 14998 行（<code>find entry/src/main/ets modules -name "*.ets" -exec cat {} + | wc -l</code>）。</p>
+<p><strong>合计</strong>：133 个 <code>.ets</code> / 20735 行（<code>find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l</code>）。</p>
 <hr />
 <h2 id="3">3. 生成与校验（复制即可跑）</h2>
 <p><strong>生成（重写表格区，保留职责列与上限列；说明列只有人工改）</strong></p>

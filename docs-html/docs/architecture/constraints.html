@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>架构约束与实现细则（constraints） · 开源听书文档</title>
+<title>架构约束与实现细则（constraints） · 澄阅文档</title>
 <style>
 :root{
   --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
@@ -74,14 +74,14 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </style></head>
 <body><div class="layout">
 <nav class="side">
-  <div class="brand">开源听书 · 文档</div>
+  <div class="brand">澄阅 · 文档</div>
   <div class="sub">v2.3.21 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
 <a data-nav href="../../README.html">听书</a>
-<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
-<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<a data-nav href="../../docs/README.html">澄阅 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（澄阅）</a>
 <h4>架构<span class='count'>7</span></h4>
 <a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
 <a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
@@ -512,6 +512,11 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <td>分级：先重读，再重建，最后放弃并上报</td>
 <td><code>TTSWatchdog.checkProgress</code></td>
 </tr>
+<tr>
+<td>网络类错误（切网/断网/超时，含 -2）</td>
+<td>保持朗读中，退避 2→3→5→8→13→21→30s 重发<strong>同一段</strong>；30 分钟才放弃并告知用户。等网期间起播看门狗只顺延、不判哑死（此时没有在途请求，但那不是「没出声」）</td>
+<td><code>TtsNetworkWait</code> / <code>startExtensionMs</code></td>
+</tr>
 </tbody>
 </table>
 <table>
@@ -556,11 +561,42 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tr>
 <td><code>MAX_ERROR_RETRY</code></td>
 <td>2</td>
-<td>单段合成失败重试上限</td>
+<td>单段合成失败重试上限（网络类错误不消耗该预算，走 <code>TtsNetworkWait</code>）</td>
+</tr>
+<tr>
+<td><code>NET_WAIT_MAX_MS</code></td>
+<td>1800000</td>
+<td>等网恢复总预算，超时才暂停并告知用户</td>
+</tr>
+<tr>
+<td><code>NET_WAIT_RECHECK_MS</code></td>
+<td>15000</td>
+<td>等网期间起播看门狗的复查间隔（只顺延，不消耗重建预算）</td>
+</tr>
+<tr>
+<td><code>ENDPOINT_FAILOVER_THRESHOLD</code></td>
+<td>3</td>
+<td>主/备地址切换阈值：同一端点连续失败 3 次换另一个，成功一次清零</td>
 </tr>
 </tbody>
 </table>
 <p>监听器实现已外提到 <code>TTSListenerFactory.ets</code>（reqId 闸门 + 回调分派），<code>TTSManager</code> 只保留状态机/重建编排，看门狗外提到 <code>TTSWatchdog</code>。</p>
+<p>在线语音通道另有四条硬约束（都是真机日志定位出来的，改调度前先看）：</p>
+<ol>
+<li><strong>掐断即作废</strong>：<code>cancelInflight</code> 除了 <code>destroy</code> 连接，还要把对应 <code>FetchTask</code> 标 <code>dead</code> 并从 <code>inflight</code> 摘掉。
+   等网编排是「先掐断、同一次调用里紧接着重发同一段」，不作废就会被 inflight 去重借到刚掐死的请求，
+   必然以 2300007 再失败一轮（用户点「继续」始终没声音）。</li>
+<li><strong>当前段优先占槽</strong>：总并发 2、预取只占 1 时当前段才拿得到槽；两个槽都被预取/上一代请求占住时，
+   <code>pumpQueue</code> 必须踢掉一条（先预取、再上一代），不能让它排队等 30 秒读超时。</li>
+<li><strong>非朗读态的错误一律丢弃</strong>：用户已暂停/清场后迟到的错误不能记进 <code>MAX_ERROR_RETRY</code>，
+   否则下一段的预算被无谓消耗，真出错时反而先放弃。</li>
+<li><strong>暂停只丢「还没发出的预取」</strong>：在途的当前段请求与已合成字节必须留下（续读要复用），
+   排队中的预取属于上一段，续读后会抢唯一的预取槽。</li>
+<li><strong>端点失败才换地址</strong>：<code>EndpointFailover</code> 只数「通路类错误 + 5xx」，客户端主动掐断（<code>cancelled</code>）
+   与 4xx（路径/参数/鉴权错）不计——掐断是我们自己丢的连接，4xx 换个地址也是同样的错。
+   切换是双向的（备用连续失败 3 次回头探主地址），并在用户改地址时 <code>reset()</code>，
+   否则旧地址的失败会被算到新地址头上。</li>
+</ol>
   <div class="meta">源文件 <code>docs/architecture/constraints.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
 </main>
 </div><script>

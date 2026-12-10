@@ -1,4 +1,4 @@
-# AGENTS.md — 开源听书（read-listen）
+# AGENTS.md — 澄阅（read-listen）
 
 > **本文件是每次会话自动注入的规则层**：只放「永远要在上下文里」的东西（≤120 行）。
 > 更细的规则在 `docs/context.md`（改代码前必读）与 `docs/architecture/constraints.md`。
@@ -6,7 +6,7 @@
 ## 1. 项目事实（不写数字，现取）
 
 - HarmonyOS NEXT 小说听书 App：导入 Legado 书源 → 搜索开书 → TTS 听书（后台/锁屏可播）→ 本地 TXT
-- Bundle：`com.opensource.audiobook`｜ArkTS 严格模式｜根目录即 DevEco 工程
+- Bundle：`net.coldsoul.legado`｜ArkTS 严格模式｜根目录即 DevEco 工程
 - 版本号：`grep -E "versionName|versionCode" AppScope/app.json5`｜HEAD：`git rev-parse --short HEAD`
 - node UT：`node tests/node/run.mjs` 末行｜设备 UT：`grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets`
 

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "开源听书 · 系统架构",
+    "title": "澄阅 · 系统架构",
     "subtitle": "entry → 编排层 → 5 个 HAR → 系统能力",
     "locale": "zh-CN",
     "output": "docs/architecture/architecture.html",

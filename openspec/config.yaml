@@ -1,8 +1,8 @@
 schema: spec-driven
 
 context: |
-  开源听书：HarmonyOS NEXT 6.1+ 小说听书App（ArkTS严格模式）
-  - Bundle: com.opensource.audiobook, API 24
+  澄阅：HarmonyOS NEXT 6.1+ 小说听书App（ArkTS严格模式）
+  - Bundle: net.coldsoul.legado, API 24
   - 语言: ArkTS（禁any/unknown/delete/Set；每文件<500行）
   - 架构: 业务逻辑在common/，UI在pages/（薄层）；SSOT双统一入口setPage/setChapter
   - 铁律: 修改代码前必读 AGENTS.md + docs/architecture/invariants.md（INV-01~07架构不变量）

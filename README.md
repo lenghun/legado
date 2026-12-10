@@ -37,7 +37,7 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 6. **docs/analysis/02-架构约束.md** —— 行数红线+委托边界
 7. **docs/analysis/06（锁屏/保活）+ 09（音频知识）** —— 最难的音频架构专题
 8. **docs/analysis/03踩坑 + 04错题** —— 历史教训（别再踩）
-9. **tests/node/** —— node UT **792** 全绿；设备 ohosTest **857**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
+9. **tests/node/** —— node UT **1072** 全绿；设备 ohosTest **857**（双口径永不混称，权威见 `docs/architecture/overview.md` §6）
 10. **entry/src/main/ets/** —— 代码本体（common/纯逻辑 → pages/薄UI）
 
 ## 功能
@@ -47,10 +47,13 @@ HarmonyOS NEXT 小说听书应用。导入 Legado 书源 → 搜索小说 → TT
 - 章节列表 + TTS 朗读（每段高亮同步）
 - 后台播放 + 锁屏控制 + 通知栏常驻
 - 书架 + 阅读位置记忆
-- 倍速调节（0.5x~2.0x）+ 睡眠定时
+- 在线语音参数面板（阅读页控制栏直接改音色/风格/语速/音调/音量/预取；保存后当前段不打断、下一段起用新参数重新预取）
+- 语速调节（0.5x~2.0x，滑杆拖动 / ±0.1 点按，系统 TTS 模式）+ 睡眠定时（1~120 分钟，1 分钟一步；最左为「本节后」）
+- 正文净化（隐藏夹在正文里的站点广告与网址，默认开；规则可编辑：内置 38 条推广词默认列在规则页、可逐条关停，设置页手输/删除，阅读时长按选中正文即可「整段删除 / 只删这段」）
 - 本地 TXT 导入
 - 二维码扫描导入书源
 - 换源面板
+- 关于页与合规信息：版本/构建号、隐私政策全文、问题反馈（一键复制脱敏诊断、导出日志、跳转 Issues）、开源仓库与许可
 - 纯黑 OLED 主题
 
 ## 目录结构
@@ -86,12 +89,11 @@ read-listen/              ← git 根目录 = DevEco 工程根目录
 ├── docs/                 ← 文档体系（三类：用例/分析/设计 + 流程/报告）
 │   ├── README.md         ← 文档体系总索引
 │   ├── usecases/         ← 用例文档（按模块拆，7字段全细节）
-│   ├── analysis/         ← 分析文档（需求/风险/数据模型/约束/ADR）
-│   ├── design/           ← 设计文档（架构/接口契约/数据流/算法）
-│   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
-│   ├── reports/          ← 验证报告（覆盖率/验证结果）
-│   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
-├── tests/                ← node UT **792** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
+│   ├── architecture/     ← 架构现状（overview/constraints/行数表/黑盒能力）
+│   ├── adr/              ← 架构决策记录（ADR-001~008）
+│   ├── reference/        ← 参考资料
+│   └── workflow/         ← 流程规范（文档优先/测试约束/Slop）
+├── tests/                ← node UT **1072** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
 │   └── node/blocks/      ← 测试块（stateful/ttsmanager/ruleengine/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 └── README.md             ← 本文件

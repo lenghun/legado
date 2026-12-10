@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>M03 听书播放 — 用例文档（C01-C20） · 开源听书文档</title>
+<title>M03 听书播放 — 用例文档（C01-C20） · 澄阅文档</title>
 <style>
 :root{
   --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
@@ -74,14 +74,14 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </style></head>
 <body><div class="layout">
 <nav class="side">
-  <div class="brand">开源听书 · 文档</div>
+  <div class="brand">澄阅 · 文档</div>
   <div class="sub">v2.3.21 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
 <a data-nav href="../../README.html">听书</a>
-<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
-<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<a data-nav href="../../docs/README.html">澄阅 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（澄阅）</a>
 <h4>架构<span class='count'>7</span></h4>
 <a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
 <a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
@@ -148,8 +148,8 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li><a href="#c06">C06 读完一章自动切章</a></li>
 <li><a href="#c07">C07 暂停听书</a></li>
 <li><a href="#c08">C08 恢复续播（不从头开始）</a></li>
-<li><a href="#c09-101520">C09 倍速循环 1.0→1.5→2.0</a></li>
-<li><a href="#c10">C10 倍速后继续播放</a></li>
+<li><a href="#c09">C09 在线语音面板调语速（保存后下一段生效）</a></li>
+<li><a href="#c10">C10 改语速后继续播放</a></li>
 <li><a href="#c11">C11 听书中翻下一页</a></li>
 <li><a href="#c12">C12 听书中翻上一页</a></li>
 <li><a href="#c13">C13 听书中目录选章</a></li>
@@ -173,6 +173,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li><a href="#c30-onstop-isuserpaused">C30 用户暂停后 onStop 不重播 — isUserPaused 防护</a></li>
 <li><a href="#c31-v225">C31 后台保活双保险（v2.2.5+）</a></li>
 <li><a href="#c32-duckunduckv228">C32 DUCK/UNDUCK中断处理（v2.2.8+）</a></li>
+<li><a href="#c33">C33 阅读页直接调在线语音参数（音色/风格/音调/音量/预取）</a></li>
 <li><a href="#_3">代码追溯：媒体会话与后台纯函数</a></li>
 </ul>
 </li>
@@ -554,7 +555,11 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tbody>
 </table>
 <hr />
-<h2 id="c09-101520">C09 倍速循环 1.0→1.5→2.0</h2>
+<h2 id="c09">C09 在线语音面板调语速（保存后下一段生效）</h2>
+<blockquote>
+<p><strong>2026-12-04 改</strong>：在线语音模式下，阅读页控制栏不再单独放「语速」行 —— 语速连同音色/风格/音调/音量/预取
+一起收进「在线语音」参数面板。保存只换参数：当前段不打断，紧跟其后的几段立刻用新参数重新预取，下一段起生效。</p>
+</blockquote>
 <table>
 <thead>
 <tr>
@@ -565,36 +570,40 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tbody>
 <tr>
 <td><strong>前置条件</strong></td>
-<td>ReaderPage 已打开，控制栏可见</td>
+<td>ReaderPage 已打开、正在听书；设置页已启用在线语音（控制栏出现「在线语音」行）</td>
 </tr>
 <tr>
 <td><strong>操作步骤</strong></td>
-<td>1. 点击屏幕中央显示控制栏<br>2. 点击左下角倍速按钮 <code>(182,2660)</code><br>3. 重复点击观察循环</td>
+<td>1. 点屏幕中央显示控制栏<br>2. 点「在线语音」行打开面板<br>3. 语速行点 <code>+</code> 两次（→1.10x），再把滑杆拖到 1.50x<br>4. 点「保存」<br>5. 观察行尾摘要与后续几段</td>
 </tr>
 <tr>
 <td><strong>输入</strong></td>
-<td>无</td>
+<td>语速 1.50x</td>
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td>按钮文字循环: <code>1x</code> → <code>1.5x</code> → <code>2x</code> → <code>1x</code><br>SPEEDS 数组: <code>[1.0, 1.5, 2.0]</code><br>hilog: <code>TTSManager setSpeed: &lt;value&gt;</code>（如有）<br><code>TTSManager.speed</code> 与按钮文字一致</td>
+<td>面板内拖动时行尾数字实时变（草稿），当前正在播的这段<strong>不受影响</strong><br>保存后面板关闭，控制栏摘要变 <code>晓晓 · 温柔 · 1.50x</code><br>当前段按原速播完、<strong>不重读</strong>；下一段起是新语速<br>hilog: <code>[onlineVoice] saved voice=... speed=1.5 ...</code> 与 <code>[reprefetch] liveCfg from=N/M depth=2 texts=2</code><br>再打开面板回填 1.50x（引擎与 Storage <code>online_tts_config_v1</code> 都是新值）</td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
-<td>首次点击: <code>1x</code> → <code>1.5x</code> ✅</td>
+<td>⏳ 待真机验证（摘要口径、「保存不打断/不重排」由 <code>tests/node/onlinepanel.test.mjs</code> 锁死）</td>
 </tr>
 <tr>
 <td><strong>状态</strong></td>
-<td>✅ 已验证（单次循环验证，完整循环待补）</td>
+<td>⏳ 待验证</td>
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>ReaderPage</code> 倍速按钮 onClick → <code>speedIdx = (speedIdx+1) % SPEEDS.length</code> → <code>tts.setSpeed(SPEEDS[speedIdx])</code></td>
+<td><code>ReaderControls</code>「在线语音」行 → <code>ReaderPage.openOnlinePanel</code> → <code>OnlineVoicePanel</code>（<code>@State</code> 草稿）→ 保存 <code>submit()</code> → <code>ReaderPage.applyOnlineVoice</code> → <code>TTSManager.applyOnlineConfigLive</code> → <code>TtsOnlineBridge.apply</code>（keepOnline → <code>OnlineTtsEngine.setConfig</code> 作废旧缓存）→ <code>reprefetchFollowing</code>（<code>prefetchTexts</code> + <code>preload.peek</code>）→ <code>online.warm</code></td>
 </tr>
 </tbody>
 </table>
+<blockquote>
+<p>系统 TTS 模式（未启用在线语音）下控制栏仍是原来的「语速」行：<code>handleSpeedChange</code> → <code>TTSManager.setSpeed</code>
+→ 落盘 <code>SPEED_KEY</code> 并重读当前段。在线模式该行由「在线语音」行取代，避免同一页有两个语速入口。</p>
+</blockquote>
 <hr />
-<h2 id="c10">C10 倍速后继续播放</h2>
+<h2 id="c10">C10 改语速后继续播放</h2>
 <table>
 <thead>
 <tr>
@@ -605,31 +614,31 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tbody>
 <tr>
 <td><strong>前置条件</strong></td>
-<td>C09 已通过，倍速已切换</td>
+<td>C09 已通过，语速已改为 1.50x，仍在朗读</td>
 </tr>
 <tr>
 <td><strong>操作步骤</strong></td>
-<td>（在 TTS 播放中切换倍速，观察是否立即生效）</td>
+<td>观察保存后的当前段与随后各段</td>
 </tr>
 <tr>
 <td><strong>输入</strong></td>
-<td>新倍速值</td>
+<td>新语速值</td>
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td>TTS 不中断，下一段合成使用新倍速<br>hilog: <code>onStart</code> 后 <code>onData</code> 继续正常<br>播放时长与倍速成反比（2x 时时长减半）</td>
+<td>当前段继续出声到结束，<strong>没有</strong>从头重读<br>下一段起音频明显变快；<code>[speak] ... chars=</code> 正常、无起播看门狗超时<br>旧参数的在途请求不落缓存（hilog 里 <code>[prefetch]</code> 之后不会出现旧 speed 的 <code>[speak] cache hit</code>）</td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
-<td>⏳ 待采集（需对比 1x 和 1.5x 的 durationMs）</td>
+<td>⏳ 待真机验证（不打断由 <code>tests/node/onlinepanel.test.mjs</code> 的「live_apply_never_stops_playback」锁死）</td>
 </tr>
 <tr>
 <td><strong>状态</strong></td>
-<td>✅ 已验证（UT覆盖） 待验证</td>
+<td>⏳ 待验证</td>
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>TTSManager.setSpeed()</code> → <code>ttsEngine.setSpeed()</code> → 下一次 <code>speak()</code> 使用新速度</td>
+<td><code>TTSManager.applyOnlineConfigLive</code> → <code>TtsOnlineBridge.apply</code> → <code>OnlineTtsEngine.setConfig</code>（<code>cfgEpoch++</code>、清缓存、释放预备播放器）→ <code>TTSManager.reprefetchFollowing</code> → <code>OnlineTtsEngine.warmTexts</code></td>
 </tr>
 </tbody>
 </table>
@@ -1046,13 +1055,13 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tbody>
 <tr>
 <td>✅ 已验证</td>
-<td>8</td>
-<td>C01,C04,C05,C08,C09,C11,C15,C16</td>
+<td>7</td>
+<td>C01,C04,C05,C08,C11,C15,C16</td>
 </tr>
 <tr>
 <td>⏳ 待验证</td>
-<td>13</td>
-<td>C02,C03,C06,C07,C10,C12,C13,C14,C17,C18,C19,C20,C21,C22,C23,C24,C25</td>
+<td>18</td>
+<td>C02,C03,C06,C07,C09,C10,C12,C13,C14,C17,C18,C19,C20,C21,C22,C23,C24,C25</td>
 </tr>
 <tr>
 <td>❌ 失败</td>
@@ -1329,7 +1338,7 @@ C17 已验证 5/10 段连续推进，剩余 5 段待补。</p>
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td>hilog: <code>AVSession activated OK</code><br>hilog: <code>setPlaying: PLAY</code> + <code>startBackground: AUDIO_PLAYBACK OK</code><br>网易云音乐会暂停<br>锁屏/通知栏显示"开源听书"的卡片<br><strong>不应出现</strong> 网易云音乐的卡片覆盖</td>
+<td>hilog: <code>AVSession activated OK</code><br>hilog: <code>setPlaying: PLAY</code> + <code>startBackground: AUDIO_PLAYBACK OK</code><br>网易云音乐会暂停<br>锁屏/通知栏显示"澄阅"的卡片<br><strong>不应出现</strong> 网易云音乐的卡片覆盖</td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
@@ -1369,7 +1378,7 @@ C17 已验证 5/10 段连续推进，剩余 5 段待补。</p>
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td>通知栏显示"开源听书"音乐控制卡片<br>卡片显示：书名、章节名、进度条、暂停/播放按钮、上一首/下一首按钮<br>hilog: <code>notification enabled=true</code></td>
+<td>通知栏显示"澄阅"音乐控制卡片<br>卡片显示：书名、章节名、进度条、暂停/播放按钮、上一首/下一首按钮<br>hilog: <code>notification enabled=true</code></td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
@@ -1492,6 +1501,49 @@ C17 已验证 5/10 段连续推进，剩余 5 段待补。</p>
 - 实测事件高频（6秒DUCK×57次），handler必须幂等无副作用（错题#19：v2.2.7曾挂tts.resume导致chunk反复重启、跨段间隔拉爆）
 - RESUME（真焦点恢复，如电话结束）分支保留恢复逻辑，与UNDUCK语义不同</p>
 <p><strong>验收</strong>：播音中跨段间隔正常；日志有DUCK取证记录；锁屏音质排查依赖此取证。</p>
+<h2 id="c33">C33 阅读页直接调在线语音参数（音色/风格/音调/音量/预取）</h2>
+<blockquote>
+<p><strong>2026-12-04 新增</strong>：以前改音色要退出阅读页去设置页，回来还得重新起播。现在控制栏「在线语音」行点开就是参数面板，
+保存后从下一段起生效。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>前置条件</strong></td>
+<td>阅读页正在用在线语音朗读</td>
+</tr>
+<tr>
+<td><strong>操作步骤</strong></td>
+<td>1. 控制栏点「在线语音」<br>2. 音色换成「云希 · 清朗」、风格换成「平静舒缓」<br>3. 音调 +5Hz、音量 −20%、预取段数 2→3<br>4. 保存<br>5. 再打开面板核对</td>
+</tr>
+<tr>
+<td><strong>输入</strong></td>
+<td>上述参数</td>
+</tr>
+<tr>
+<td><strong>期望结果</strong></td>
+<td>面板是草稿：点遮罩/「取消」退出不改变当前播放<br>保存后当前段不打断，下一段起换音色/风格/音调/音量<br>预取段数改大后 hilog <code>[reprefetch] ... depth=3 texts=3</code><br>重开面板五项都是刚保存的值；控制栏摘要音色同步更新<br>设置页「在线语音」进去看到的也是同一份配置（同一个键 <code>online_tts_config_v1</code>）</td>
+</tr>
+<tr>
+<td><strong>实际证据</strong></td>
+<td>⏳ 待真机验证（面板不落值/只交参数由 <code>tests/node/onlinepanel.test.mjs</code> 覆盖）</td>
+</tr>
+<tr>
+<td><strong>状态</strong></td>
+<td>⏳ 待验证</td>
+</tr>
+<tr>
+<td><strong>代码追溯</strong></td>
+<td><code>ReaderControls</code> 在线语音行 → <code>ReaderPage.openOnlinePanel</code>（<code>tts.isOnlineActive()</code> 才给入口）→ <code>OnlineVoicePanel</code>（四个 <code>SliderStepRow</code> + 两个 <code>Select</code>，<code>@State</code> 草稿）→ <code>submit()</code> 里 <code>enabled</code>/<code>baseUrl</code> 原样带回 → <code>ReaderPage.applyOnlineVoice</code> → <code>TTSManager.applyOnlineConfigLive</code></td>
+</tr>
+</tbody>
+</table>
 <h2 id="_3">代码追溯：媒体会话与后台纯函数</h2>
 <table>
 <thead>

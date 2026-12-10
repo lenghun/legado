@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>M10 睡眠定时 — 用例文档（J01-J05） · 开源听书文档</title>
+<title>M10 睡眠定时 — 用例文档（J01-J05） · 澄阅文档</title>
 <style>
 :root{
   --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
@@ -74,14 +74,14 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </style></head>
 <body><div class="layout">
 <nav class="side">
-  <div class="brand">开源听书 · 文档</div>
+  <div class="brand">澄阅 · 文档</div>
   <div class="sub">v2.3.21 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
 <a data-nav href="../../README.html">听书</a>
-<a data-nav href="../../docs/README.html">开源听书 · 文档（L0）</a>
-<a data-nav href="../../docs/context.html">Context：read-listen（开源听书）</a>
+<a data-nav href="../../docs/README.html">澄阅 · 文档（L0）</a>
+<a data-nav href="../../docs/context.html">Context：read-listen（澄阅）</a>
 <h4>架构<span class='count'>7</span></h4>
 <a data-nav href="../../docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
 <a data-nav href="../../docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
@@ -139,8 +139,8 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
   <div class="crumb">docs/usecases/M10-睡眠定时.md</div>
   <div class="toc"><div class="cap">本页目录</div><ul>
 <li><a href="#m10-j01-j05">M10 睡眠定时 — 用例文档（J01-J05）</a><ul>
-<li><a href="#j01-30">J01 设置 30 分钟</a></li>
-<li><a href="#j02-306090120">J02 定时循环 30→60→90→120→本节后→关</a></li>
+<li><a href="#j01-30">J01 滑杆设定 30 分钟</a></li>
+<li><a href="#j02-1">J02 加减每次 1 分钟（滑杆步进一致）</a></li>
 <li><a href="#j03">J03 本节后停止</a></li>
 <li><a href="#j04">J04 倒计时显示</a></li>
 <li><a href="#j05">J05 定时到停止</a></li>
@@ -150,13 +150,15 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </ul></div>
   <h1 id="m10-j01-j05">M10 睡眠定时 — 用例文档（J01-J05）</h1>
 <blockquote>
-<p>模块对应代码：<code>entry/src/main/ets/pages/ReaderPage.ets</code>（toggleSleepTimer/stopSleepTimer）、<code>entry/src/main/ets/common/TTSManager.ets</code>（pause/clear）
+<p>模块对应代码：<code>entry/src/main/ets/pages/ReaderPage.ets</code>（handleSleepChange/stopSleepTimer）、<code>entry/src/main/ets/pages/components/ReaderControls.ets</code>（定时行滑杆 + ±）、<code>modules/playback-adapter/src/main/ets/SleepTimerHelper.ets</code>（setMinutes）、<code>modules/playback-core/src/main/ets/ReaderAdjustFlow.ets</code>（步进纯函数）
 用例编号：J01-J05（共 5 项）
 验证环境：模拟器 <code>127.0.0.1:5555</code>
-日志标签：<code>A09901</code>（ReaderPage）、<code>A09902</code>（TTSManager）</p>
+日志标签：<code>A09901</code>（ReaderPage）、<code>A09902</code>（TTSManager）
+交互变更（2026-12-03）：定时不再是「点一下换一档」的循环按钮，改为与字号行同款的 <strong>− 滑杆 +</strong> 三件套。
+滑杆最左 <code>−1</code> = 本节后，往右 <code>0</code> = 关闭，<code>1~120</code> = 倒计时分钟数；左右按钮每次 1 分钟。</p>
 </blockquote>
 <hr />
-<h2 id="j01-30">J01 设置 30 分钟</h2>
+<h2 id="j01-30">J01 滑杆设定 30 分钟</h2>
 <table>
 <thead>
 <tr>
@@ -167,11 +169,11 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tbody>
 <tr>
 <td><strong>前置条件</strong></td>
-<td>ReaderPage 已加载，TTS 可见控制栏</td>
+<td>ReaderPage 已加载，TTS 正在播放（控制栏出现定时行）</td>
 </tr>
 <tr>
 <td><strong>操作步骤</strong></td>
-<td>1. 点击屏幕中央 <code>(660,1200)</code> 显示控制栏<br>2. 点击"定时"按钮 <code>(1138,2660)</code></td>
+<td>1. 点击屏幕中央 <code>(660,1200)</code> 显示控制栏<br>2. 拖动「定时」行滑杆到刻度 30，或从 0 连点 <code>+</code> 30 次</td>
 </tr>
 <tr>
 <td><strong>输入</strong></td>
@@ -179,24 +181,24 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td>UI: 按钮文字从"定时"变为"30min"<br><code>sleepMinutes=30</code><br><code>sleepRemaining=30</code><br><code>sleepTimerId</code> 非 -1（interval 启动）<br>hilog: 无错误</td>
+<td>UI: 行尾数值从"关"变为"30min"<br><code>sleepMinutes=30</code><br><code>sleepRemaining=30</code><br><code>SleepTimerHelper.isRunning()=true</code>（每 60s 一次的 interval 已起）<br>hilog: 无错误</td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
-<td><code>定时</code> → <code>30min</code> ✅</td>
+<td>旧档位按钮「定时→30min」已验 ✅；滑杆/加减交互 ⏳ 待真机验证（纯逻辑见 <code>tests/node/readeradjust.test.mjs</code>）</td>
 </tr>
 <tr>
 <td><strong>状态</strong></td>
-<td>✅ 已验证</td>
+<td>⏳ 待验证（交互重写）</td>
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>ReaderPage.toggleSleepTimer()</code>: <code>prev=0</code> → <code>sleepMinutes=30</code> → <code>sleepRemaining=30</code> → <code>setInterval(60000)</code></td>
+<td><code>ReaderControls</code> 定时行 <code>Slider.onChange(value, mode)</code> 仅在 <code>End</code>/<code>Click</code> 时 <code>commit=true</code> → <code>ReaderPage.handleSleepChange(30, true)</code> → <code>clampSleepMinutes(30)</code> → <code>SleepTimerHelper.setMinutes(30)</code> → <code>timers.every('sleep', 60000, ...)</code></td>
 </tr>
 </tbody>
 </table>
 <hr />
-<h2 id="j02-306090120">J02 定时循环 30→60→90→120→本节后→关</h2>
+<h2 id="j02-1">J02 加减每次 1 分钟（滑杆步进一致）</h2>
 <table>
 <thead>
 <tr>
@@ -211,7 +213,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>操作步骤</strong></td>
-<td>1. 连续点击"定时"按钮 5 次</td>
+<td>1. 点一次「定时」行的 <code>+</code><br>2. 再点两次 <code>−</code><br>3. 拖动滑杆到最右端</td>
 </tr>
 <tr>
 <td><strong>输入</strong></td>
@@ -219,19 +221,19 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td>循环: <code>30min</code> → <code>60min</code> → <code>90min</code> → <code>120min</code> → <code>本节后</code> → <code>定时</code>（关闭）<br><code>toggleSleepTimer()</code> 用 <code>const prev = this.sleepMinutes</code> 在 stop 前捕获<br>if-chain 判断 <code>prev</code>: 0→30→60→90→120→-1→0<br>每次 <code>stopSleepTimer()</code> 清旧 interval，新值启动新 interval</td>
+<td>每点一次数值 ±1 分钟：<code>30</code> → <code>31</code> → <code>30</code> → <code>29</code><br>拖动到最右端 = <code>120min</code>（上限，<code>+</code> 同时置灰）<br>最左端是「本节后」，再往左不越界（<code>−</code> 置灰）<br>每次落值只保留一个 interval（旧倒计时先撤），剩余分钟不会被上一次的值覆盖</td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
-<td>❌ 首次验证失败：卡在 30min（bug：旧代码 <code>stopSleepTimer()</code> 先重置 <code>sleepMinutes=0</code>，if-chain 永远走第一个分支）<br>✅ 代码验证通过（2026-08-02）：<code>const prev = this.sleepMinutes</code> 捕获 → if-chain 正确<br>⏳ 待模拟器验证运行行为</td>
+<td>⏳ 待真机验证</td>
 </tr>
 <tr>
 <td><strong>状态</strong></td>
-<td>⏳ 待模拟器验证（代码正确，待行为验证）</td>
+<td>⏳ 待验证（交互重写）</td>
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>ReaderPage.toggleSleepTimer()</code>: <code>const prev = this.sleepMinutes; this.stopSleepTimer(); if (prev===0) ... else if (prev===30) ...</code>（已验证正确）</td>
+<td><code>ReaderControls.StepButton('+')</code> → <code>stepSleepMinutes(v, +1)</code> → <code>handleSleepChange(v, true)</code>；滑杆 <code>step: SLEEP_STEP_MINUTES=1</code>；<code>SleepTimerHelper.setMinutes()</code> 内部先 <code>stop()</code> 再起 interval<br>旧档位循环 <code>SleepTimerHelper.toggle()</code>（纯函数 <code>sleepTimerNextState</code>：0→30→60→90→120→-1→0）保留为模块兼容入口，阅读页 UI 已不再调用</td>
 </tr>
 </tbody>
 </table>
@@ -247,11 +249,11 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tbody>
 <tr>
 <td><strong>前置条件</strong></td>
-<td>TTS 正在播放，定时设为"本节后"（<code>sleepMinutes=-1</code>）</td>
+<td>TTS 正在播放，定时滑杆拖到最左端（<code>sleepMinutes=-1</code>）</td>
 </tr>
 <tr>
 <td><strong>操作步骤</strong></td>
-<td>1. 循环定时到"本节后"<br>2. 等待当前章节播放完</td>
+<td>1. 滑杆拖到最左（行尾显示"本节后"）<br>2. 等待当前章节播放完</td>
 </tr>
 <tr>
 <td><strong>输入</strong></td>
@@ -259,11 +261,11 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td><code>handlePageComplete()</code> 检测 <code>sleepMinutes === -1</code><br><code>autoContinue=false</code><br><code>stopSleepTimer()</code> 调用并<strong>重置 <code>sleepMinutes=0</code></strong>（一次性触发：本节结束后定时器即消耗，恢复播放不会再次自动停止）<br><code>tts.pause()</code> + <code>tts.clear()</code>（清空已排队内容，与 J05 定时到行为一致）<br><code>isPlaying=false</code><br><code>statusMsg='本节已播完，定时停止'</code><br>UI: 显示"本节已播完，定时停止"，定时按钮恢复"定时"（<code>sleepMinutes=0</code>）</td>
+<td><code>handlePageComplete()</code> 检测 <code>sleepMinutes === SLEEP_AFTER_SECTION</code><br><code>autoContinue=false</code><br><code>stopSleepTimer()</code> 调用并<strong>重置 <code>sleepMinutes=0</code></strong>（一次性触发：本节结束后定时器即消耗，恢复播放不会再次自动停止）<br><code>tts.pause()</code> + <code>tts.clear()</code>（清空已排队内容，与 J05 定时到行为一致）<br><code>isPlaying=false</code><br><code>statusMsg='本节已播完，定时停止'</code><br>UI: 显示"本节已播完，定时停止"，定时行尾恢复"关"（<code>sleepMinutes=0</code>）</td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
-<td>⏳ 待采集（代码已修复：补充 tts.clear() + 移除 stopSleepTimer 的 -1 守卫实现一次性触发）</td>
+<td>⏳ 待采集（代码路径未变，仅入口从循环按钮换成滑杆最左端）</td>
 </tr>
 <tr>
 <td><strong>状态</strong></td>
@@ -271,7 +273,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>ReaderPage.handlePageComplete()</code> <code>sleepMinutes === -1</code> 分支 → <code>stopSleepTimer()</code>（移除 <code>-1</code> 守卫，总是重置为 0）→ <code>tts.pause()</code> + <code>tts.clear()</code><br><code>SleepTimerFlow.sleepTimerNextState()</code> — 定时循环纯函数：0→30→60→90→120→-1→0</td>
+<td><code>ReaderPage.handlePageComplete()</code> <code>sleepMinutes === SLEEP_AFTER_SECTION</code> 分支 → <code>stopSleepTimer()</code>（总是重置为 0）→ <code>tts.pause()</code> + <code>tts.clear()</code><br><code>ReaderAdjustFlow.SLEEP_AFTER_SECTION = -1</code>（定时行滑杆下界）</td>
 </tr>
 </tbody>
 </table>
@@ -291,7 +293,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>操作步骤</strong></td>
-<td>1. 等待 1 分钟<br>2. 检查倒计时</td>
+<td>1. 等待 1 分钟<br>2. 检查行尾数值</td>
 </tr>
 <tr>
 <td><strong>输入</strong></td>
@@ -299,7 +301,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td><code>setInterval(60000)</code> 每分钟触发<br><code>sleepRemaining--</code><br>UI: 按钮显示剩余分钟（如"29min"）<br><code>sleepRemaining</code> 递减</td>
+<td><code>timers.every('sleep', 60000, ...)</code> 每分钟触发<br><code>sleepRemaining--</code><br>UI: 行尾显示剩余分钟（如"29min"），<strong>滑杆位置停在设定值不动</strong><br><code>sleepRemaining</code> 递减</td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
@@ -311,7 +313,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>ReaderPage.toggleSleepTimer()</code>: <code>setInterval(() =&gt; { this.sleepRemaining--; ... }, 60000)</code></td>
+<td><code>SleepTimerHelper.setMinutes()</code> 内的 <code>timers.every</code> 回调 → <code>callbacks.onTick(remaining)</code> → <code>ReaderPage.sleepRemaining</code> → <code>ReaderControls.timerText()</code></td>
 </tr>
 </tbody>
 </table>
@@ -339,7 +341,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>期望结果</strong></td>
-<td>: <code>sleepRemaining &lt;= 0</code><br>对应实现: <code>stopSleepTimer()</code><br>对应实现: <code>autoContinue=false</code><br>对应实现: <code>tts.pause()</code> + <code>tts.clear()</code><br>对应实现: <code>isPlaying=false</code><br>对应实现: <code>statusMsg='定时结束'</code><br>UI: 按钮变回"听书"，显示"定时结束"</td>
+<td>: <code>sleepRemaining &lt;= 0</code><br>对应实现: <code>SleepTimerHelper.stop()</code><br>对应实现: <code>autoContinue=false</code><br>对应实现: <code>tts.pause()</code> + <code>tts.clear()</code><br>对应实现: <code>isPlaying=false</code><br>对应实现: <code>statusMsg='定时结束'</code><br>UI: 主按钮变回"听书"，显示"定时结束"，定时行尾回到"关"</td>
 </tr>
 <tr>
 <td><strong>实际证据</strong></td>
@@ -351,7 +353,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><strong>代码追溯</strong></td>
-<td><code>ReaderPage.toggleSleepTimer()</code>: <code>sleepRemaining &lt;= 0</code> 分支</td>
+<td><code>SleepTimerHelper</code> 的 <code>remaining &lt;= 0</code> 分支 → <code>onExpire</code> → <code>ReaderPage</code> 的 onExpire 回调（pause/clear/重置 state）</td>
 </tr>
 </tbody>
 </table>
@@ -368,18 +370,18 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <tbody>
 <tr>
 <td>✅ 已验证</td>
-<td>1</td>
-<td>J01</td>
+<td>0</td>
+<td>—</td>
 </tr>
 <tr>
 <td>⏳ 待模拟器验证</td>
 <td>2</td>
-<td>J02,J03（代码正确，待行为验证）</td>
+<td>J01,J03（交互重写，代码路径已审）</td>
 </tr>
 <tr>
 <td>⏳ 待验证</td>
-<td>2</td>
-<td>J04,J05</td>
+<td>3</td>
+<td>J02,J04,J05</td>
 </tr>
 <tr>
 <td>❌ 失败</td>
@@ -389,8 +391,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tbody>
 </table>
 <blockquote>
-<p>注：J02/J03 代码已验证正确（2026-08-02），但需模拟器验证运行行为。
-验证步骤：启动 TTS → 连续点击定时按钮 5 次 → 观察循环 30min→60min→90min→120min→本节后→定时。</p>
+<p>注：J01 的旧证据（点按钮「定时→30min」）属于已下线的档位循环交互；滑杆/加减行为由
+<code>tests/node/readeradjust.test.mjs</code> 覆盖纯逻辑（夹取、±1、-1/120 两端、单 interval），真机手感待验。
+验证步骤：启动 TTS → 控制栏拖动定时滑杆到 30 → 点 <code>+</code>/<code>−</code> 各一次 → 等 1 分钟看行尾递减 → 拖到最左等本节播完。</p>
 </blockquote>
   <div class="meta">源文件 <code>docs/usecases/M10-睡眠定时.md</code> · 由 <code>scripts/docs-html.py</code> 生成</div>
 </main>

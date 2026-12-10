@@ -67,3 +67,6 @@ __pycache__/
 
 # 旧版图工具缓存（graphify），已废弃
 /docs/graphify-out/
+
+# WorkBuddy 本地工作区（记忆与临时文件，不入库）
+.workbuddy/

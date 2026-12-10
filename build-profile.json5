@@ -5,33 +5,20 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "storeFile": "E:/workspace/Certificate/audiobook.p12",
-          "storePassword": "0000001A40D0BDF331B0B209F3E1DDA3A3ADCDC02CD89BE8EFDCA394EC007E24381243FE7AA8A5F7DFED",
-          "keyAlias": "audiobook",
-          "keyPassword": "0000001A134E0F10ED9A9DA64BFAB96E5B7DE7579BD4ACA80293DFF69F825D06EB208DC7B29FA5C8F1E9",
-          "signAlg": "SHA256withECDSA",
-          "profile": "E:/workspace/Certificate/audiobook.p7b",
-          "certpath": "E:/workspace/Certificate/audiobook.cer"
-        }
-      },
-      {
-        "name": "zidong",
-        "type": "HarmonyOS",
-        "material": {
-          "certpath": "C:\\Users\\magic book\\.ohos\\config\\zidong_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.cer",
+          "certpath": "C:\\Users\\Administrator\\.ohos\\config\\default_read-listen_Ux6Pa-m81WlNP827A_XQfB5o_2OB_qHPOKBS8YGA-u8=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001B00281FAE32B493441C35A827D83410A985B3EBD86ED71E347BC83CF36CE764AF57F87F870B82BB",
-          "profile": "C:\\Users\\magic book\\.ohos\\config\\zidong_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.p7b",
+          "keyPassword": "0000001BBE8B37F154699C2714F1E5DE96069ADD7EDF06D8342F95FFFFA8D550210CAED550F7D2ADEED86C",
+          "profile": "C:\\Users\\Administrator\\.ohos\\config\\default_read-listen_Ux6Pa-m81WlNP827A_XQfB5o_2OB_qHPOKBS8YGA-u8=.p7b",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\magic book\\.ohos\\config\\zidong_read-listen_B6bDhiHQMT9gNvLOFHay04fwEbsG_y-H4Cd3pW_QI84=.p12",
-          "storePassword": "0000001BBD3151B7B8C9581EF7B8C3C5D000EFEEF7BAB286BDC0E818A158008B78B00C555A04B87E1EF8FC"
+          "storeFile": "C:\\Users\\Administrator\\.ohos\\config\\default_read-listen_Ux6Pa-m81WlNP827A_XQfB5o_2OB_qHPOKBS8YGA-u8=.p12",
+          "storePassword": "0000001BE5FC112C75F0C22A058E58C7D31A06AA5382BE297168736C957478BFF762428B0BF9058F50AF29"
         }
       }
     ],
     "products": [
       {
         "name": "default",
-        "signingConfig": "zidong",
+        "signingConfig": "default",
         "targetSdkVersion": "5.1.0(18)",
         "compatibleSdkVersion": "5.1.0(18)",
         "runtimeOS": "HarmonyOS",

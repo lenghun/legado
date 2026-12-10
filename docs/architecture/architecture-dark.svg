@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg viewBox="0 0 1320 872" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="blueprint" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" xmlns="http://www.w3.org/2000/svg" width="1320" height="872" data-theme="dark" data-archify-bake="static">
-        <title id="archify-diagram-title">开源听书 · 系统架构</title>
+        <title id="archify-diagram-title">澄阅 · 系统架构</title>
         <desc id="archify-diagram-description">entry → 编排层 → 5 个 HAR → 系统能力</desc>
         <style><![CDATA[
 /*

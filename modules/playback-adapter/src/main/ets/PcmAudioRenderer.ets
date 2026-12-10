@@ -19,14 +19,14 @@ export type PcmRendererFactory = (sampleRate: number) => Promise<PcmRendererLike
 /** 音频中断端口：生产走 AudioInterruptHandler；UT 可断言 attach/detach 成对 */
 export interface PcmInterruptPort {
   attach(renderer: PcmRendererLike): void;
-  detach(): void;
+  detach(renderer?: PcmRendererLike): void;
 }
 
 /** 默认不直接挂 AudioInterruptHandler：那会形成 TTSManager→PcmAudioRenderer→AudioInterruptHandler→TTSManager 的环。
  *  真正的端口由 AVSessionManager 注入（它已持有中断处理器）；未注入时由现有 holdFocus 流兜底。 */
 class NoopPcmInterruptPort implements PcmInterruptPort {
   attach(_renderer: PcmRendererLike): void {}
-  detach(): void {}
+  detach(_renderer?: PcmRendererLike): void {}
 }
 
 const defaultInterrupts: PcmInterruptPort = new NoopPcmInterruptPort();
@@ -205,7 +205,8 @@ export class PcmAudioRenderer {
     if (this.renderer) {
       const r = this.renderer;
       this.renderer = null;
-      this.interrupts.detach();
+      // 只摘这条流自己的中断监听：保活流/其它 PCM 流还要继续收系统提示。
+      this.interrupts.detach(r);
       r.stop().then((): Promise<void> => r.release()).catch((e: Error): void => {
         hilog.error(DOMAIN, TAG, 'renderer stop/release failed: %s', String(e));
       });

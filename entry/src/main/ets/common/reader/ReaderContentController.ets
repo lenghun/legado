@@ -3,7 +3,9 @@ import { SourceOption } from '../source/SwitchSourceManager';
 import { BookshelfManager } from '../bookshelf/BookshelfManager';
 import { LocalBookManager } from '../bookshelf/LocalBookManager';
 import { ReaderPageControls } from './ReaderPageControls';
+import { buildChapterParagraphs } from './ReaderPageHelper';
 import { sanitizeChapterHtml, isExternalLinkOnly, validateChapterText, emptyContentHint } from '@audiobook/source-core';
+import { purifyIfEnabled } from './TextPurifySetting';
 import { decideEmptyChapterAction, MAX_EMPTY_SKIP } from '@audiobook/reader-core';
 import { SwitchUpdate, SwitchUpdateBuffer, applySwitchRow } from '@audiobook/source-core';
 import { STATUS_MISS } from '@audiobook/source-core';
@@ -121,10 +123,20 @@ export class ReaderContentController {
       if (!this.host.isPageAlive()) { FileLogger.getInstance().log(TAG, `[loadContent] abort ch=${ui.currentIdx}`); return; }
       FileLogger.getInstance().log(TAG, `[loadContent] ok ch=${ui.currentIdx} len=${text.length} src=${params.sourceCode}`);
       text = sanitizeChapterHtml(text);
+      const chName = params.chapterList[ui.currentIdx].name;
       if (isExternalLinkOnly(text)) {
         ui.errorMsg = `本章是外部链接（音视频/下载），当前版本不朗读链接章节：\n${text.trim()}`;
         FileLogger.getInstance().logCritical(TAG, `[loadContent] LINK_ONLY ch=${ui.currentIdx} url=${text.trim()}`);
         text = '';
+      } else {
+        // 正文净化：站点推广行 / 行内网址 / 采集重复段。必须在判空与分页之前做，
+        // 否则广告会跟着分页进排版、被 TTS 念出来（开关默认开，见 TextPurifySetting）。
+        const beforePurify: number = text.length;
+        text = purifyIfEnabled(text, chName);
+        if (text.length !== beforePurify) {
+          FileLogger.getInstance().log(TAG,
+            `[purify] ch=${ui.currentIdx} ${beforePurify}→${text.length} 字（-${beforePurify - text.length}）`);
+        }
       }
       if (!text.trim()) {
         this.host.setEmptySkipCount(this.host.getEmptySkipCount() + 1);
@@ -161,10 +173,9 @@ export class ReaderContentController {
         FileLogger.getInstance().logCritical(TAG, `[loadContent] SUSPECT ch=${ui.currentIdx} reason=${verdictNow.reason}`);
       }
       ui.content = text;
-      const chName = params.chapterList[ui.currentIdx].name;
-      const paras: string[] = text ? text.split(/[\n]+/).filter((p: string) => p.trim().length > 0) : [];
-      paras.unshift((params.sourceCode === 'local' || chName.startsWith('第')) ? chName : `第${ui.currentIdx + 1}章 ${chName}`);
-      ui.paragraphs = paras;
+      // 段落构造与「下一章首页预热」共用一份规则（ReaderPageHelper.buildChapterParagraphs）：
+      // 两边文本差一个字，预热出来的音频就命中不了缓存。
+      ui.paragraphs = buildChapterParagraphs(text, chName, params.sourceCode, ui.currentIdx);
       this.host.buildPagesAndSetPage(ui.savedPage); ui.savedPage = 0;
       this.host.preloadAdjacentNow();
       if (params.bookKey) {

@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "小说听书应用，导入书源搜索小说，TTS语音朗读"
+      "value": "澄阅，书源阅读与 TTS 语音朗读应用"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "开源听书"
+      "value": "澄阅"
     },
     {
       "name": "EntryAbility_label",
-      "value": "开源听书"
+      "value": "澄阅"
     },
     {
       "name": "reason_internet",
@@ -19,6 +19,10 @@
     {
       "name": "reason_background",
       "value": "后台听书时保持语音播放不中断"
+    },
+    {
+      "name": "reason_network",
+      "value": "网络切换或恢复时继续朗读，不必手动重新开始"
     },
     {
       "name": "empty_bookshelf_title",
@@ -87,6 +91,314 @@
     {
       "name": "source_help_title",
       "value": "书源使用说明"
+    },
+    {
+      "name": "action_back",
+      "value": "返回"
+    },
+    {
+      "name": "online_tts_page_title",
+      "value": "在线语音"
+    },
+    {
+      "name": "online_tts_switch_title",
+      "value": "使用在线语音"
+    },
+    {
+      "name": "online_service_guide",
+      "value": "没有服务地址？点此查看部署教程"
+    },
+    {
+      "name": "online_tts_voice",
+      "value": "音色"
+    },
+    {
+      "name": "online_tts_style",
+      "value": "语音风格"
+    },
+    {
+      "name": "reader_speed_label",
+      "value": "语速"
+    },
+    {
+      "name": "reader_timer_label",
+      "value": "定时"
+    },
+    {
+      "name": "reader_timer_off",
+      "value": "关"
+    },
+    {
+      "name": "reader_timer_after_section",
+      "value": "本节后"
+    },
+    {
+      "name": "setting_purify_title",
+      "value": "正文净化"
+    },
+    {
+      "name": "setting_purify_on",
+      "value": "隐藏正文里的站点广告、推广语与网址"
+    },
+    {
+      "name": "setting_purify_off",
+      "value": "已关闭，广告与网址会照常显示和朗读"
+    },
+    {
+      "name": "setting_purify_rules_title",
+      "value": "净化规则"
+    },
+    {
+      "name": "setting_purify_rules_none",
+      "value": "无自定义规则，可在正文长按选中添加"
+    },
+    {
+      "name": "purify_rule_page_title",
+      "value": "净化规则"
+    },
+    {
+      "name": "purify_rule_input_hint",
+      "value": "输入要屏蔽的文字或网址片段"
+    },
+    {
+      "name": "purify_rule_mode_line",
+      "value": "整段删除"
+    },
+    {
+      "name": "purify_rule_mode_fragment",
+      "value": "只删这段"
+    },
+    {
+      "name": "purify_rule_add",
+      "value": "添加"
+    },
+    {
+      "name": "purify_rule_delete",
+      "value": "删除"
+    },
+    {
+      "name": "purify_rule_mode_hint",
+      "value": "整段删除：出现这几个字的整段正文都不再显示；只删这段：只抹掉这几个字，句子其余部分保留。"
+    },
+    {
+      "name": "purify_rule_select_hint",
+      "value": "阅读时在正文里长按选中，菜单里也能直接加入规则。"
+    },
+    {
+      "name": "purify_rule_empty",
+      "value": "还没有自定义规则"
+    },
+    {
+      "name": "purify_rule_empty_hint",
+      "value": "内置规则清不掉的广告，在这里粘贴那几句话，或阅读时选中后加入"
+    },
+    {
+      "name": "purify_rule_master_hint",
+      "value": "规则在「正文净化」开启时生效；新增后换章重新加载即生效。"
+    },
+    {
+      "name": "purify_rule_copy",
+      "value": "复制"
+    },
+    {
+      "name": "purify_rule_builtin_tag",
+      "value": "内置"
+    },
+    {
+      "name": "purify_rule_disabled_tag",
+      "value": "已关闭"
+    },
+    {
+      "name": "purify_rule_disable",
+      "value": "关闭"
+    },
+    {
+      "name": "purify_rule_enable",
+      "value": "启用"
+    },
+    {
+      "name": "online_tts_tune",
+      "value": "调整"
+    },
+    {
+      "name": "online_tts_save",
+      "value": "保存"
+    },
+    {
+      "name": "online_tts_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "online_tts_live_hint",
+      "value": "保存后从下一段起用新参数重新预取，当前这段不会被打断。"
+    },
+    {
+      "name": "theme_page_title",
+      "value": "主题外观"
+    },
+    {
+      "name": "theme_preview_title",
+      "value": "章节标题"
+    },
+    {
+      "name": "theme_preview_body",
+      "value": "这是正文预览。主题会应用到书架、书源、设置和阅读页。"
+    },
+    {
+      "name": "theme_preview_hint",
+      "value": "较弱的提示文字"
+    },
+    {
+      "name": "theme_preview_primary",
+      "value": "主要按钮"
+    },
+    {
+      "name": "theme_preview_secondary",
+      "value": "次要按钮"
+    },
+    {
+      "name": "backup_page_title",
+      "value": "配置备份"
+    },
+    {
+      "name": "backup_auto_title",
+      "value": "自动备份"
+    },
+    {
+      "name": "backup_auto_sub",
+      "value": "每天首次启动时备份，保留最近 7 份"
+    },
+    {
+      "name": "backup_last_title",
+      "value": "上次自动备份"
+    },
+    {
+      "name": "backup_never",
+      "value": "尚未备份"
+    },
+    {
+      "name": "backup_actions",
+      "value": "备份操作"
+    },
+    {
+      "name": "backup_now",
+      "value": "立即备份"
+    },
+    {
+      "name": "backup_export",
+      "value": "导出备份"
+    },
+    {
+      "name": "backup_import",
+      "value": "导入备份"
+    },
+    {
+      "name": "backup_list_title",
+      "value": "本地备份"
+    },
+    {
+      "name": "backup_empty",
+      "value": "暂无本地备份"
+    },
+    {
+      "name": "backup_restore",
+      "value": "恢复"
+    },
+    {
+      "name": "backup_delete",
+      "value": "删除"
+    },
+    {
+      "name": "backup_tip",
+      "value": "备份保存在本机；导出的文件请妥善保管。"
+    },
+    {
+      "name": "backup_busy",
+      "value": "正在处理…"
+    },
+    {
+      "name": "online_request_log_title",
+      "value": "接口请求记录"
+    },
+    {
+      "name": "online_request_log_refresh",
+      "value": "刷新"
+    },
+    {
+      "name": "online_request_log_empty",
+      "value": "还没有请求。保存并试听后，这里会留下每次合成的时间、端点、字数、耗时与结果。"
+    },
+    {
+      "name": "about_page_title",
+      "value": "关于"
+    },
+    {
+      "name": "about_app_name",
+      "value": "澄阅"
+    },
+    {
+      "name": "about_app_desc",
+      "value": "导入 Legado 书源，安静地听书"
+    },
+    {
+      "name": "about_section_legal",
+      "value": "条款与反馈"
+    },
+    {
+      "name": "about_section_open",
+      "value": "开源"
+    },
+    {
+      "name": "about_repo",
+      "value": "开源仓库"
+    },
+    {
+      "name": "about_license",
+      "value": "开源许可"
+    },
+    {
+      "name": "about_footer",
+      "value": "© 2026 澄阅 · 不收集、不上传你的个人数据\nHarmonyOS NEXT 应用 · MIT License"
+    },
+    {
+      "name": "about_enter_sub",
+      "value": "版本、隐私政策、问题反馈"
+    },
+    {
+      "name": "privacy_page_title",
+      "value": "隐私政策"
+    },
+    {
+      "name": "feedback_page_title",
+      "value": "问题反馈"
+    },
+    {
+      "name": "feedback_intro",
+      "value": "诊断信息已替你填好，复制后补上现象即可提交；不点导出就不会上传任何东西。"
+    },
+    {
+      "name": "feedback_diag_title",
+      "value": "诊断信息"
+    },
+    {
+      "name": "feedback_copy",
+      "value": "复制诊断信息"
+    },
+    {
+      "name": "feedback_export_log",
+      "value": "导出日志"
+    },
+    {
+      "name": "feedback_open_issues",
+      "value": "打开 Issues"
+    },
+    {
+      "name": "feedback_warn",
+      "value": "日志里可能含书源地址与书名：公开提交前请自行检查，或先在「设置 → 关于」清空日志再复现一次。"
+    },
+    {
+      "name": "feedback_what_to_write",
+      "value": "建议写清：什么时候、点了什么、看到什么、能否稳定复现。若是断网、来电、锁屏后出的问题，请一并写明。"
     }
   ]
 }

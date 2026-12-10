@@ -185,9 +185,12 @@ function loadEtsModule(absEtsPath) {
   const moduleDir = path.dirname(key);
   const localRequire = (spec) => {
     if (spec.startsWith('.')) {
-      // 相对路径：解析到同目录（或向上）的.ets
+      // 相对路径：解析到同目录（或向上）的.ets。
+      // ArkTS 的 import 不带扩展名（`./TTSChunker`），这里补一次 `.ets` 再试，
+      // 否则「带相对依赖的模块」（如 TTSPreloadBuffer → TTSChunker）无法被 node UT 直接加载。
       const resolved = path.resolve(moduleDir, spec);
       if (fs.existsSync(resolved)) return loadEtsModule(resolved);
+      if (fs.existsSync(`${resolved}.ets`)) return loadEtsModule(`${resolved}.ets`);
       throw new Error(`[run.mjs] cannot resolve .ets import "${spec}" from ${key}`);
     }
     if (spec === 'hypium') {

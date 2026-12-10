@@ -1,12 +1,18 @@
 import { fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
-import { shouldRotateLog } from './MaintenanceFlow';
+import { shouldRotateLog, isLogFileName } from './MaintenanceFlow';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TimerRegistry } from './TimerRegistry';
 
 const TAG = 'FileLogger';
 const DOMAIN = 0x9905;
 const EVT_TAG = 'EVT';
+
+/** 日志占用统计（设置页「清空日志」的副标题与确认文案共用） */
+export interface LogStats {
+  fileCount: number;
+  totalBytes: number;
+}
 
 /**
  * [ST] 状态变迁行拼接（纯函数，供UT直接测试）。设计: docs/design/播放状态机与事件溯源日志设计.md §4.1
@@ -53,6 +59,9 @@ export class FileLogger {
     if (!FileLogger.instance) { FileLogger.instance = new FileLogger(); }
     return FileLogger.instance;
   }
+
+  /** 供需要落临时文件的模块复用同一目录（如在线 TTS 的音频暂存）。 */
+  getFilesDirValue(): string { return this.filesDir; }
 
   init(filesDir: string): void {
     this.filesDir = filesDir;
@@ -299,5 +308,62 @@ export class FileLogger {
         }
       }
     }
+  }
+
+  /** 日志占用（含滚动副本 app_xxx.log.1/.2），供设置页显示与清空前提示 */
+  getLogStats(): LogStats {
+    if (!this.filesDir) { return { fileCount: 0, totalBytes: 0 }; }
+    let count = 0;
+    let bytes = 0;
+    try {
+      const names = fileIo.listFileSync(this.filesDir);
+      for (let i = 0; i < names.length; i++) {
+        const name = names[i];
+        if (!isLogFileName(name)) { continue; }
+        try {
+          bytes += Number(fileIo.statSync(`${this.filesDir}/${name}`).size);
+          count++;
+        } catch (e) {
+          hilog.warn(DOMAIN, TAG, 'getLogStats stat failed: %s', (e as Error).message);
+        }
+      }
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'getLogStats list failed: %s', (e as Error).message);
+      return { fileCount: 0, totalBytes: 0 };
+    }
+    return { fileCount: count, totalBytes: bytes };
+  }
+
+  /**
+   * 清空全部日志（含滚动副本），返回删掉的文件数。
+   * 待写队列必须一起丢：只删文件的话，1 秒防抖内攒下的行会被原样写回新文件，
+   * 用户看起来就是「清了但内容还在」。
+   */
+  clearLogs(): number {
+    this.timers.cancel('flush');
+    this.cancelCriticalFlush();
+    this.logQueue = [];
+    if (!this.filesDir) { return 0; }
+    let names: string[] = [];
+    try {
+      names = fileIo.listFileSync(this.filesDir);
+    } catch (e) {
+      hilog.error(DOMAIN, TAG, 'clearLogs list failed: %s', (e as Error).message);
+      return 0;
+    }
+    let deleted = 0;
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      // 同目录还有在线 TTS 的音频暂存，按「app_ 前缀 + .log」认，别按扩展名乱删
+      if (!isLogFileName(name)) { continue; }
+      try {
+        fileIo.unlinkSync(`${this.filesDir}/${name}`);
+        deleted++;
+      } catch (e) {
+        hilog.warn(DOMAIN, TAG, 'clearLogs unlink failed: %s', (e as Error).message);
+      }
+    }
+    hilog.info(DOMAIN, TAG, '[clearLogs] deleted=%d files', deleted);
+    return deleted;
   }
 }

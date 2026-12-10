@@ -7,6 +7,8 @@
  *  - 底部单个主按钮，视觉上只有一个行动点
  */
 import { META_FONT_SIZE, TITLE_LARGE, BUTTON_FONT_SIZE, BTN_UNIFORM_RADIUS, BTN_UNIFORM_HEIGHT } from '../../common/ui/StyleSpec';
+import { ThemeColors } from '@audiobook/shared-infra';
+
 
 interface HelpItem {
   text: string;
@@ -49,17 +51,19 @@ const SECTIONS: HelpSection[] = [
 
 @CustomDialog
 export struct SourceHelpDialog {
+  @StorageProp('themeColors') themeColors: ThemeColors = ThemeColors.dark();
+
   controller?: CustomDialogController;
 
   build() {
     Column({ space: 14 }) {
       Row() {
         Text($r('app.string.source_help_title'))
-          .fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
+          .fontSize(TITLE_LARGE).fontWeight(FontWeight.Medium).fontColor(this.themeColors.textPrimary)
           .layoutWeight(1)
         Button('关闭', { type: ButtonType.Normal })
           .fontSize(BUTTON_FONT_SIZE).height(32).padding({ left: 14, right: 14 })
-          .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary'))
+          .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textSecondary)
           .borderRadius(BTN_UNIFORM_RADIUS)
           .onClick(() => { this.controller?.close(); })
       }.width('100%').alignItems(VerticalAlign.Center)
@@ -69,15 +73,15 @@ export struct SourceHelpDialog {
           ForEach(SECTIONS, (sec: HelpSection) => {
             Column({ space: 8 }) {
               Text(sec.title)
-                .fontSize(META_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor($r('app.color.accent_blue'))
+                .fontSize(META_FONT_SIZE).fontWeight(FontWeight.Medium).fontColor(this.themeColors.accent)
               ForEach(sec.items, (it: HelpItem) => {
                 Row({ space: 8 }) {
-                  Text('·').fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+                  Text('·').fontSize(META_FONT_SIZE).fontColor(this.themeColors.textHint)
                   Text(it.text)
-                    .fontSize(META_FONT_SIZE).fontColor($r('app.color.text_primary'))
+                    .fontSize(META_FONT_SIZE).fontColor(this.themeColors.textPrimary)
                     .fontWeight(FontWeight.Medium)
                   Text(it.hint)
-                    .fontSize(META_FONT_SIZE).fontColor($r('app.color.text_hint'))
+                    .fontSize(META_FONT_SIZE).fontColor(this.themeColors.textHint)
                     .layoutWeight(1).maxLines(2)
                 }.width('100%').alignItems(VerticalAlign.Top)
               }, (it: HelpItem) => it.text)
@@ -91,13 +95,13 @@ export struct SourceHelpDialog {
 
       Button('知道了', { type: ButtonType.Normal })
         .width('100%').height(BTN_UNIFORM_HEIGHT)
-        .backgroundColor($r('app.color.accent_blue')).fontColor(Color.White)
+        .backgroundColor(this.themeColors.accent).fontColor(this.themeColors.onButton)
         .borderRadius(BTN_UNIFORM_RADIUS)
         .onClick(() => { this.controller?.close(); })
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 18, bottom: 18 })
-    .backgroundColor($r('app.color.bg_main'))
+    .backgroundColor(this.themeColors.bgMain)
     .borderRadius(16)
   }
 }

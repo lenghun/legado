@@ -19,6 +19,8 @@ export interface TtsRecoveryHost {
   getBgProactiveRebuild(): boolean;
   getBgSuspended(): boolean;
   setBgSuspended(v: boolean): void;
+  /** 段已装填但始终没有 onStarted：后台网络挂住时状态仍是 SPEAKING，必须能识别。 */
+  isAwaitingStart(): boolean;
   getMachineState(): TtsState;
   recreateEngine(): Promise<void>;
   speakTargetChunk(): void;
@@ -75,6 +77,15 @@ export class TtsRecovery {
     return 'reread';
   }
 
+  /**
+   * 暂停后的继续播放：复用重建链路，但重建动作在宿主侧做「全量重置」
+   * （引擎/缓存/预备播放器/定时器/状态机全部归零），只保留章节与当前段位置。
+   */
+  async freshStart(reason: string): Promise<string> {
+    FileLogger.getInstance().logCritical(TAG, `[${reason}] full reset before resume`);
+    return this.rebuildThenReread(reason, false);
+  }
+
   async onAppBackground(): Promise<void> {
     const tStart: number = Date.now();
     if (!this.host.getBgProactiveRebuild()) {
@@ -117,7 +128,11 @@ export class TtsRecovery {
       `[onAppForeground] wasBg=${wasBg} listening=${this.host.isCurrentlyListening()} state=${this.host.getMachineState()} chunk=${this.host.getCurrentChunk()}/${this.host.getTotalChunks()}`);
     if (!wasBg) { return; }
     if (!this.host.isCurrentlyListening() || this.host.getTotalChunks() === 0) { return; }
-    if (this.host.getMachineState() === TtsState.SPEAKING) { return; }
+    // 2026-12-06：后台期间网络请求挂住、看门狗已撤，回前台时状态仍是 SPEAKING。
+    // 只看状态就 return 会永远停在「显示朗读中但没声音」，直到用户手动暂停。
+    if (this.host.getMachineState() === TtsState.SPEAKING && !this.host.isAwaitingStart()) { return; }
+    FileLogger.getInstance().logCritical(TAG,
+      `[onAppForeground] reread: state=${this.host.getMachineState()} awaitingStart=${this.host.isAwaitingStart()} chunk=${this.host.getCurrentChunk()}`);
     this.host.rereadCurrentChunk();
   }
 

@@ -52,7 +52,7 @@ m = re.search(r"Total: (\d+)\s+PASS: (\d+)\s+FAIL: (\d+)", out)
 total = int(m.group(1)) if m else -1
 ok("node UT 全绿（FAIL=0）", bool(m) and m.group(3) == "0", m.group(0) if m else "no match")
 for f in ("README.md", "docs/architecture/overview.md"):
-    nums = [int(x) for x in re.findall(r"node UT \*{0,2}(\d{3})", read(f))]
+    nums = [int(x) for x in re.findall(r"node UT \*{0,2}(\d+)", read(f))]
     ok("%s 的 node UT 数字=实测 %d" % (f, total), all(n == total for n in nums), nums)
 
 # 2) 设备 UT 口径
@@ -217,6 +217,8 @@ thresholds = [
     ("STOP_SETTLE_MS", "modules/playback-core/src/main/ets/AudioTunables.ets", 300, "300"),
     ("MIN_CHUNK_CHARS", "modules/playback-core/src/main/ets/AudioTunables.ets", 60, "60"),
     ("MIN_MERGE_TEXT_CHARS", "modules/playback-core/src/main/ets/AudioTunables.ets", 300, "300"),
+    ("NET_WAIT_RECHECK_MS", "modules/playback-adapter/src/main/ets/TTSManager.ets", 15000, "15000"),
+    ("ENDPOINT_FAILOVER_THRESHOLD", "modules/playback-core/src/main/ets/OnlineTtsFlow.ets", 3, "3"),
 ]
 for name, rel, expect, token in thresholds:
     m = re.search(name + r"(?::\s*[A-Za-z0-9_<>\[\]| ]+)?\s*=\s*(\d+)", read(rel))

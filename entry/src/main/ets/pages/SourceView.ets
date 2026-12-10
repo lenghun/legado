@@ -3,18 +3,18 @@ import { showAlert } from '../common/ui/AlertDialogHelper';
 import { BookSourceManager, BookSource } from '../common/source/BookSourceManager';
 import { BookshelfManager } from '../common/bookshelf/BookshelfManager';
 import { doNetworkImport, scanQRCode, doFileImport } from './SourceActions';
-import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS,
-  SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS,
-  TOP_BAR_PADDING_H, MORE_BUTTON_WIDTH,
-  EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE,
-  STATUS_LINE_FONT_SIZE, TEXT_ON_BUTTON, ICON_BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE,
-  STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, TAG_FONT_SIZE, SOURCE_NAME_FONT_SIZE,
-  PAGE_PADDING, DIVIDER_COLOR } from '../common/ui/StyleSpec';
+import { BTN_UNIFORM_HEIGHT, BTN_UNIFORM_RADIUS, SEARCH_UNIFORM_HEIGHT, SEARCH_UNIFORM_RADIUS, TOP_BAR_PADDING_H, EMPTY_STATE_FONT_SIZE, EMPTY_STATE_SUB_FONT_SIZE, STATUS_LINE_FONT_SIZE, ICON_BUTTON_FONT_SIZE, SEARCH_HINT_FONT_SIZE, STATUS_MSG_FONT_SIZE, TAG_SMALL_FONT_SIZE, SOURCE_NAME_FONT_SIZE, PAGE_PADDING } from '../common/ui/StyleSpec';
 import { SourceHelpDialog } from './components/SourceHelpDialog';
 import { LazyArray } from '../common/ui/LazyArray';
+import { ThemeColors } from '@audiobook/shared-infra';
 
 @Component
 export struct SourceView {
+  @StorageProp('themePreset') themePreset: string = 'dark';
+  @StorageProp('themeBg') themeBg: string = '';
+  @StorageProp('themeText') themeText: string = '';
+  @StorageProp('themeColors') themeColors: ThemeColors = ThemeColors.dark();
+
   @Prop @Watch('onRefresh') refreshTrigger: number = 0;
   @State allSources: BookSource[] = []; @State filteredSources: BookSource[] = [];
   @State filterKeyword: string = ''; @State showMoreActions: boolean = false;
@@ -106,12 +106,12 @@ export struct SourceView {
       Row({ space: TOP_BAR_PADDING_H }) {
         TextInput({ placeholder: '搜索书源...', text: this.filterKeyword })
           .layoutWeight(1).height(SEARCH_UNIFORM_HEIGHT)
-          .backgroundColor($r('app.color.bg_button')).borderRadius(SEARCH_UNIFORM_RADIUS).fontColor($r('app.color.text_primary'))
-          .placeholderColor($r('app.color.text_hint'))
+          .backgroundColor(this.themeColors.bgButton).borderRadius(SEARCH_UNIFORM_RADIUS).fontColor(this.themeColors.textPrimary)
+          .placeholderColor(this.themeColors.textHint)
           .onChange((v: string) => { this.filterKeyword = v; this.applyFilter(); })
         Button('⋮', { type: ButtonType.Normal })
           .width(SEARCH_UNIFORM_HEIGHT).height(SEARCH_UNIFORM_HEIGHT).fontSize(ICON_BUTTON_FONT_SIZE)
-          .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary'))
+          .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textSecondary)
           .borderRadius(SEARCH_UNIFORM_RADIUS)
           .onClick(() => { this.showMoreActions = !this.showMoreActions; })
       }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
@@ -123,26 +123,26 @@ export struct SourceView {
         Column({ space: 8 }) {
           Row({ space: 8 }) {
             Button('网络导入', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
-              .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .backgroundColor(this.themeColors.accent).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
               .onClick(() => { this.showMoreActions = false; this.networkImportUrl = ''; this.showImportInput = true; })
             Button('文件导入', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
-              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
               .onClick(() => { this.showMoreActions = false; this.startFileImport(); })
           }.width('100%')
           Row({ space: 8 }) {
             Button('二维码导入', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
-              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
               .onClick(() => { this.showMoreActions = false; this.startScanQRCode(); })
             Button('批量编辑', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
-              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
               .onClick(() => { this.showMoreActions = false; this.batchMode = true; this.selectedUrls = []; })
           }.width('100%')
           Row({ space: 8 }) {
             Button('检测清除', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
-              .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+              .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
               .onClick(() => { this.showMoreActions = false; this.doCheckClean(); })
             Button('帮助', { type: ButtonType.Normal }).height(44).fontSize(14).layoutWeight(1)
-              .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_hint')).borderRadius(BTN_UNIFORM_RADIUS)
+              .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textHint).borderRadius(BTN_UNIFORM_RADIUS)
               .onClick(() => { this.showMoreActions = false; this.helpDialog.open(); })
           }.width('100%')
         }
@@ -154,35 +154,35 @@ export struct SourceView {
         Row({ space: TOP_BAR_PADDING_H }) {
           TextInput({ placeholder: '书源URL或合集链接', text: this.networkImportUrl })
             .layoutWeight(1).height(SEARCH_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_primary')).borderRadius(SEARCH_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textPrimary).borderRadius(SEARCH_UNIFORM_RADIUS)
             .onChange((v: string) => { this.networkImportUrl = v })
           Button('导入', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.accent).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { if (this.networkImportUrl) { this.showImportInput = false; this.startNetworkImport(); } })
           Button('取消', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.bg_button')).fontColor($r('app.color.text_secondary')).borderRadius(BTN_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textSecondary).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.showImportInput = false; })
         }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, bottom: 4 })
       }
 
       if (this.checkStatus) {
-        Row({ space: 8 }) { LoadingProgress().width(20).height(20).color($r('app.color.accent_blue'))
-          Text(this.checkStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.accent_blue'))
+        Row({ space: 8 }) { LoadingProgress().width(20).height(20).color(this.themeColors.accent)
+          Text(this.checkStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor(this.themeColors.accent)
         }.width('100%').padding(PAGE_PADDING)
       }
       if (this.importStatus) {
         Column({ space: 6 }) {
           Row({ space: 8 }) {
-            LoadingProgress().width(18).height(18).color($r('app.color.accent_blue'))
-            Text(this.importStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.accent_blue')).layoutWeight(1)
+            LoadingProgress().width(18).height(18).color(this.themeColors.accent)
+            Text(this.importStatus).fontSize(STATUS_MSG_FONT_SIZE).fontColor(this.themeColors.accent).layoutWeight(1)
             if (this.importTotal > 0) {
               Text(`${this.importDone}/${this.importTotal}`)
-                .fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_hint'))
+                .fontSize(STATUS_MSG_FONT_SIZE).fontColor(this.themeColors.textHint)
             }
           }.width('100%').alignItems(VerticalAlign.Center)
           if (this.importTotal > 0) {
             Progress({ value: this.importDone, total: this.importTotal, type: ProgressType.Linear })
-              .width('100%').height(4).color($r('app.color.accent_blue'))
+              .width('100%').height(4).color(this.themeColors.accent)
           }
         }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 6, bottom: 6 })
       }
@@ -190,26 +190,26 @@ export struct SourceView {
       if (this.batchMode) {
         // 批量操作栏：三个动作等宽（layoutWeight），字号从 10 提到 13，间距统一 8
         Row({ space: 8 }) {
-          Text(`已选 ${this.selectedUrls.length} 项`).fontSize(STATUS_MSG_FONT_SIZE).fontColor($r('app.color.text_secondary')).layoutWeight(1.4)
+          Text(`已选 ${this.selectedUrls.length} 项`).fontSize(STATUS_MSG_FONT_SIZE).fontColor(this.themeColors.textSecondary).layoutWeight(1.4)
           Button('全选', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(13).layoutWeight(1)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { const all: string[] = []; for (const s of this.filteredSources) { all.push(s.url); } this.selectedUrls = all; })
           Button('删除', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(13).layoutWeight(1)
-            .backgroundColor($r('app.color.danger_red')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.danger).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { if (this.selectedUrls.length === 0) return; const count = this.selectedUrls.length;
               showAlert('批量删除', `确定删除选中的 ${count} 个书源？`, '删除', () => {
                 for (const url of this.selectedUrls) { this.srcMgr.removeSource(url); BookshelfManager.getInstance().removeSourceFromBooks(url); }
                 this.allSources = this.srcMgr.getAllSources(); this.applyFilter(); this.batchMode = false; this.selectedUrls = [];
               }, '取消', true); })
           Button('完成', { type: ButtonType.Normal }).height(BTN_UNIFORM_HEIGHT).fontSize(13).layoutWeight(1)
-            .backgroundColor($r('app.color.bg_button')).fontColor(TEXT_ON_BUTTON).borderRadius(BTN_UNIFORM_RADIUS)
+            .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.onButton).borderRadius(BTN_UNIFORM_RADIUS)
             .onClick(() => { this.batchMode = false; this.selectedUrls = []; })
         }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 4, bottom: 4 })
       }
 
       if (!this.batchMode) {
         Text(`${this.allSources.length} 个书源 · 已启用 ${this.srcMgr.getEnabledCount()} 个 · 长按删除`)
-          .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
+          .width('100%').fontSize(STATUS_LINE_FONT_SIZE).fontColor(this.themeColors.textSecondary)
           .padding({ left: PAGE_PADDING, top: 4, bottom: 4 })
       }
 
@@ -217,11 +217,11 @@ export struct SourceView {
         Column({ space: 12 }) {
           Text('📥')
             .fontSize(48)
-          Text($r('app.string.empty_source_title')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor($r('app.color.text_secondary'))
-          Text($r('app.string.empty_source_hint')).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor($r('app.color.text_hint'))
+          Text($r('app.string.empty_source_title')).fontSize(EMPTY_STATE_FONT_SIZE).fontColor(this.themeColors.textSecondary)
+          Text($r('app.string.empty_source_hint')).fontSize(EMPTY_STATE_SUB_FONT_SIZE).fontColor(this.themeColors.textHint)
           Button('导入书源', { type: ButtonType.Normal })
             .height(BTN_UNIFORM_HEIGHT).fontSize(SEARCH_HINT_FONT_SIZE)
-            .backgroundColor($r('app.color.accent_blue')).fontColor(TEXT_ON_BUTTON)
+            .backgroundColor(this.themeColors.accent).fontColor(this.themeColors.onButton)
             .borderRadius(BTN_UNIFORM_RADIUS).padding({ left: 32, right: 32 })
             .margin({ top: 8 })
             .onClick(() => { this.showMoreActions = true; })
@@ -243,10 +243,10 @@ export struct SourceView {
                 }
                 Column({ space: 2 }) {
                   Text(source.name).fontSize(SOURCE_NAME_FONT_SIZE)
-                    .fontColor(source.available ? $r('app.color.text_primary') : $r('app.color.text_hint'))
+                    .fontColor(source.available ? this.themeColors.textPrimary : this.themeColors.textHint)
                     .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
                   if (!source.available) {
-                    Text($r('app.string.source_invalid')).fontSize(TAG_SMALL_FONT_SIZE).fontColor($r('app.color.danger_red'))
+                    Text($r('app.string.source_invalid')).fontSize(TAG_SMALL_FONT_SIZE).fontColor(this.themeColors.danger)
                   }
                 }.alignItems(HorizontalAlign.Start).layoutWeight(1)
 
@@ -270,9 +270,9 @@ export struct SourceView {
         }
         .width('100%').layoutWeight(1)
         .cachedCount(10)
-        .divider({ strokeWidth: 1, color: DIVIDER_COLOR, startMargin: PAGE_PADDING, endMargin: PAGE_PADDING })
+        .divider({ strokeWidth: 1, color: this.themeColors.divider, startMargin: PAGE_PADDING, endMargin: PAGE_PADDING })
       }
     }
-    .width('100%').height('100%').backgroundColor($r('app.color.bg_main'))
+    .width('100%').height('100%').backgroundColor(this.themeColors.bgMain)
   }
 }

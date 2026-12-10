@@ -16,7 +16,7 @@ export async function startBackground(holder: BgStateHolder): Promise<boolean> {
   if (holder.isBgRunning || !holder.context) return true;
   try {
     const wantAgentInfo: wantAgent.WantAgentInfo = {
-      wants: [{ bundleName: 'com.opensource.audiobook', abilityName: 'EntryAbility' }],
+      wants: [{ bundleName: 'net.coldsoul.legado', abilityName: 'EntryAbility' }],
       operationType: wantAgent.OperationType.START_ABILITY,
       requestCode: 0,
       wantAgentFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG],
@@ -46,11 +46,16 @@ export async function stopBackground(holder: BgStateHolder): Promise<void> {
   if (!holder.isBgRunning || !holder.context) return;
   try {
     await backgroundTaskManager.stopBackgroundRunning(holder.context);
-    holder.isBgRunning = false;
   } catch (e) {
-    hilog.error(DOMAIN, TAG, 'stopBackground failed: %s', String(e));
-    FileLogger.getInstance().logCritical(TAG, `stopBackground failed: ${String(e)}`);
+    const err = e as BusinessError;
+    // 失败也必须清标志（2026-12-05 真机根因）：系统取消过长时任务后，再 stop 会失败。
+    // 若 catch 只记日志、标志留在 true，startBackground 会被短路，后台播放再无任务保护，
+    // 进程被冻结后段推进没有回调 —— 表现就是「后台读两段就停，切前台才继续」。
+    // BusinessError 直接 String() 只会得到 [object Object]，必须取 code/message。
+    hilog.error(DOMAIN, TAG, 'stopBackground failed: code=%d msg=%s', err.code, err.message);
+    FileLogger.getInstance().logCritical(TAG, `stopBackground failed: code=${err.code} msg=${err.message}`);
   }
+  holder.isBgRunning = false;
   FileLogger.getInstance().log(TAG, `stopBackground isBgRunning=${holder.isBgRunning}`);
 }
 

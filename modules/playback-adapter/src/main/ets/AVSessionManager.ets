@@ -1,7 +1,7 @@
 import { avSession } from '@kit.AVSessionKit';
 import { common, wantAgent } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
-import { TTSManager } from './TTSManager';
+import { TTSManager, TtsPlaybackStatePort } from './TTSManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { audio } from '@kit.AudioKit';
 import { FileLogger } from '@audiobook/shared-infra';
@@ -23,7 +23,22 @@ class AVPcmInterruptPort implements PcmInterruptPort {
     AudioInterruptHandler.getInstance().attach(renderer as audio.AudioRenderer);
   }
 
-  detach(): void { AudioInterruptHandler.getInstance().detach(); }
+  detach(renderer?: PcmRendererLike): void {
+    if (renderer) {
+      AudioInterruptHandler.getInstance().detach(renderer as audio.AudioRenderer);
+    } else {
+      AudioInterruptHandler.getInstance().detach();
+    }
+  }
+}
+
+/** 系统中断暂停/自动续读时同步通知栏；用户点播控仍由 AVSession 回调自己处理。 */
+class AVInterruptPlaybackPort implements TtsPlaybackStatePort {
+  onPlaybackState(playing: boolean): void {
+    AVSessionManager.getInstance().setPlaying(playing).catch((e: Error): void => {
+      FileLogger.getInstance().logCritical('AVSessionManager', `system interrupt playback sync failed: ${e.message}`);
+    });
+  }
 }
 
 const TAG = 'AVSessionManager';
@@ -60,13 +75,14 @@ export class AVSessionManager {
     if (this.session) return;
     this.context = context;
     try {
-      this.session = await avSession.createAVSession(context, '开源听书', 'audio');
+      this.session = await avSession.createAVSession(context, '澄阅', 'audio');
       this.tts.setPcmInterruptPort(new AVPcmInterruptPort());
+      this.tts.setPlaybackStatePort(new AVInterruptPlaybackPort());
 
       // setLaunchAbility: 点击通知栏可拉起 EntryAbility
       try {
         const wantAgentInfo: wantAgent.WantAgentInfo = {
-          wants: [{ bundleName: 'com.opensource.audiobook', abilityName: 'EntryAbility' }],
+          wants: [{ bundleName: 'net.coldsoul.legado', abilityName: 'EntryAbility' }],
           operationType: wantAgent.OperationType.START_ABILITY,
           requestCode: 0,
           wantAgentFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG],
@@ -123,7 +139,7 @@ export class AVSessionManager {
 
       // Set initial metadata + playback state BEFORE activate (required by docs)
       const initialMetadata: avSession.AVMetadata = {
-        assetId: '0', title: '准备中', artist: '开源听书', album: '开源听书',
+        assetId: '0', title: '准备中', artist: '澄阅', album: '澄阅',
         duration: 999999, // positive placeholder so system renders notification card; -1 causes skip
       };
       await this.session.setAVMetadata(initialMetadata);
@@ -171,7 +187,7 @@ export class AVSessionManager {
     // 系统把 duration/elapsedTime 当毫秒处理 → 用字数×300ms 估算（每字约300ms朗读）
       try {
       const metadata: avSession.AVMetadata = {
-        assetId: '1', title: chapterName, artist: bookName, album: '开源听书',
+        assetId: '1', title: chapterName, artist: bookName, album: '澄阅',
         duration: this.totalChars * 300, // 字数×300ms，进度条按比例显示
       };
       await this.session.setAVMetadata(metadata);
@@ -217,8 +233,8 @@ export class AVSessionManager {
         // Attach audio interrupt handler to this renderer for audio focus monitoring
         AudioInterruptHandler.getInstance().attach(this.focusRenderer);
       } else {
-        // Detach audio interrupt handler before releasing renderer
-        AudioInterruptHandler.getInstance().detach();
+        // 只摘保活流自己的监听：PCM 流的 audioInterrupt 还要用来收 RESUME。
+        if (this.focusRenderer) { AudioInterruptHandler.getInstance().detach(this.focusRenderer); }
         if (this.silenceWriter && this.focusRenderer) { this.focusRenderer.off('writeData', this.silenceWriter); }
         this.silenceWriter = null;
         if (this.focusRenderer) { await this.focusRenderer.stop(); await this.focusRenderer.release(); this.focusRenderer = null; }
@@ -269,7 +285,10 @@ export class AVSessionManager {
       };
       await this.session.setAVPlaybackState(state);
       if (isPlaying) {
-        const bgHolder: BgStateHolder = { isBgRunning: this.isBgRunning, context: this.context };
+        // 本地标志只是「上次申请的结果」，不是系统当前持有状态：暂停期间长时任务可能被
+        // 系统回收，或上次 stop 失败留下假 true。每次转播放都强制走一次申请，
+        // 重复的 9800005 由 startBackground 当作已持有时兜底（2026-12-05 后台冻结根因）。
+        const bgHolder: BgStateHolder = { isBgRunning: false, context: this.context };
         this.isBgRunning = await startBackground(bgHolder);
         if (!this.isBgRunning) {
           hilog.error(DOMAIN, TAG, 'startBackground failed — rolling back to PAUSE');

@@ -12,6 +12,8 @@ export interface TTSWatchdogHost {
   getTotalChunks(): number;
   getSpeed(): number;
   isRebuildingNow(): boolean;
+  /** 应用是否在后台：后台冻结会挂起 setTimeout，解冻后补触发的看门狗必然迟到。 */
+  isBgSuspended(): boolean;
   onStartTimeout(): void;
   onStartGiveUp(): void;
   onProgressStall(escalation: number): void;
@@ -22,14 +24,26 @@ export interface TTSWatchdogHost {
 export class TTSWatchdog {
   private timers: TimerRegistry = new TimerRegistry();
   private host: TTSWatchdogHost;
+  /**
+   * 哑死判定的顺延来源：当前段还在等 HTTP（切网/弱网）时返回这一段的正常合成预算，
+   * 返回 -1 表示不必顺延。没有它，一次切网就会把「还在下载」误判成引擎哑死。
+   */
+  private startExtensionMs: () => number;
   private lastChunkStartTs: number = 0;
   private lastChunkChars: number = 0;
   private progressEscalation: number = 0;
   private rebuildCount: number = 0;
 
-  constructor(host: TTSWatchdogHost) { this.host = host; }
+  constructor(host: TTSWatchdogHost, startExtensionMs: () => number) {
+    this.host = host;
+    this.startExtensionMs = startExtensionMs;
+  }
 
   armStart(ms: number): void {
+    // 后台冻结时 setTimeout 被系统挂起，解冻后补触发的事件必然迟到：
+    // 拿它判「哑死」会误伤正常段（2026-12-05：后台 9 分钟真空，解冻即重试重读）。
+    // 后台不武装；回前台由 onAppForeground 对「该播没播」补一次续读。
+    if (this.host.isBgSuspended()) { return; }
     this.timers.after('start', ms, (): void => { this.onStartFired(); });
   }
 
@@ -86,6 +100,15 @@ export class TTSWatchdog {
         `[startWatchdog] fired but state=${this.host.getMachineState()} isListening=${this.host.isCurrentlyListening()} → ignore`);
       return;
     }
+    // 还在等 HTTP（切网/弱网/长段合成）或网络本身还没回来，就不算哑死：顺延，且不消耗
+    // 「只重建一次」的预算。等网期间没有在途请求，所以顺延来源不止 isFetching（见 TTSManager）。
+    const extend: number = this.startExtensionMs();
+    if (extend > 0) {
+      FileLogger.getInstance().logCritical(TAG,
+        `[startWatchdog] still pending → defer ${extend}ms (chunk=${this.host.getCurrentChunk()})`);
+      this.armStart(extend);
+      return;
+    }
     if (this.rebuildCount >= 1) {
       FileLogger.getInstance().logCritical(TAG,
         `[startWatchdog] no onStart after rebuild → give up auto recovery (chunk=${this.host.getCurrentChunk()})`);
@@ -93,8 +116,10 @@ export class TTSWatchdog {
       return;
     }
     this.rebuildCount++;
+    // 不写「引擎哑死 → 重建引擎」：在线通道没有本地引擎，这里的动作只是重发当前段
+    // （网络类错误会转「等网」），原来那句话会让真机排查看错方向（2026-12-10）。
     FileLogger.getInstance().logCritical(TAG,
-      `[startWatchdog] no onStart in time → engine is mute → recreateEngine (chunk=${this.host.getCurrentChunk()})`);
+      `[startWatchdog] no onStart in time → retry current chunk (chunk=${this.host.getCurrentChunk()})`);
     this.host.onStartTimeout();
   }
 

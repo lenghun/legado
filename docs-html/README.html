@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>听书 · 开源听书文档</title>
+<title>听书 · 澄阅文档</title>
 <style>
 :root{
   --bg:#0e1116; --panel:#151a21; --fg:#e6edf3; --muted:#93a1b1; --border:#232b36;
@@ -74,14 +74,14 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </style></head>
 <body><div class="layout">
 <nav class="side">
-  <div class="brand">开源听书 · 文档</div>
+  <div class="brand">澄阅 · 文档</div>
   <div class="sub">v2.3.21 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
 <a data-nav href="README.html" class="active">听书</a>
-<a data-nav href="docs/README.html">开源听书 · 文档（L0）</a>
-<a data-nav href="docs/context.html">Context：read-listen（开源听书）</a>
+<a data-nav href="docs/README.html">澄阅 · 文档（L0）</a>
+<a data-nav href="docs/context.html">Context：read-listen（澄阅）</a>
 <h4>架构<span class='count'>7</span></h4>
 <a data-nav href="docs/architecture/arkui-review-rules.html">ArkUI/ArkTS 审查规则（吸收自 Open…</a>
 <a data-nav href="docs/architecture/blackbox-capabilities.html">黑盒能力图谱（Blackbox Capabilit…</a>
@@ -250,7 +250,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li><strong>docs/analysis/02-架构约束.md</strong> —— 行数红线+委托边界</li>
 <li><strong>docs/analysis/06（锁屏/保活）+ 09（音频知识）</strong> —— 最难的音频架构专题</li>
 <li><strong>docs/analysis/03踩坑 + 04错题</strong> —— 历史教训（别再踩）</li>
-<li><strong>tests/node/</strong> —— node UT <strong>792</strong> 全绿；设备 ohosTest <strong>857</strong>（双口径永不混称，权威见 <code>docs/architecture/overview.md</code> §6）</li>
+<li><strong>tests/node/</strong> —— node UT <strong>1056</strong> 全绿；设备 ohosTest <strong>857</strong>（双口径永不混称，权威见 <code>docs/architecture/overview.md</code> §6）</li>
 <li><strong>entry/src/main/ets/</strong> —— 代码本体（common/纯逻辑 → pages/薄UI）</li>
 </ol>
 <h2 id="_3">功能</h2>
@@ -260,7 +260,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li>章节列表 + TTS 朗读（每段高亮同步）</li>
 <li>后台播放 + 锁屏控制 + 通知栏常驻</li>
 <li>书架 + 阅读位置记忆</li>
-<li>倍速调节（0.5x~2.0x）+ 睡眠定时</li>
+<li>在线语音参数面板（阅读页控制栏直接改音色/风格/语速/音调/音量/预取；保存后当前段不打断、下一段起用新参数重新预取）</li>
+<li>语速调节（0.5x~2.0x，滑杆拖动 / ±0.1 点按，系统 TTS 模式）+ 睡眠定时（1~120 分钟，1 分钟一步；最左为「本节后」）</li>
+<li>正文净化（隐藏夹在正文里的站点广告与网址，默认开；规则可编辑：内置 38 条推广词默认列在规则页、可逐条关停，设置页手输/删除，阅读时长按选中正文即可「整段删除 / 只删这段」）</li>
 <li>本地 TXT 导入</li>
 <li>二维码扫描导入书源</li>
 <li>换源面板</li>
@@ -302,7 +304,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 │   ├── workflow/         ← 流程规范（工作流/文档优先/测试约束/Slop）
 │   ├── reports/          ← 验证报告（覆盖率/验证结果）
 │   └── archive/          ← 旧文档+过程日志归档（opencode任务/QA日志）
-├── tests/                ← node UT **792** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
+├── tests/                ← node UT **1056** 全绿（npm run test:node）；设备 UT **857**（权威见 docs/architecture/overview.md §6）
 │   └── node/blocks/      ← 测试块（stateful/ttsmanager/ruleengine/...）
 ├── test-reports/         ← 测试报告归档（git忽略，本地回溯）
 └── README.md             ← 本文件
