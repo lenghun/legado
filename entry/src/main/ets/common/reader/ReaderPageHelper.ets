@@ -64,16 +64,20 @@ export function calcReadChars(pageContent: string[], upToPage: number): number {
   return readChars;
 }
 
+/**
+ * 读某一页。返回 false = 这一页没有可朗读的段落（空页，或只有分隔线与页码），
+ * 调用方必须跳页 —— 否则朗读会静默停在这一页（在线通道连请求都不会发）。
+ */
 export function speakChapterPage(tts: TTSManager, controls: ReaderPageControls, pageContent: string[],
   currentPage: number, bookName: string, chapterList: ChapterItem[], currentIdx: number,
-  indentChars: number): void {
+  indentChars: number): boolean {
   const pageText = pageContent[currentPage] || '';
-  if (!pageText) return;
+  if (!pageText) { return false; }
   controls.updateAVSession(bookName, chapterList, currentIdx, pageContent);
   const readChars = calcReadChars(pageContent, currentPage);
   // 朗读单元 = 完整自然段（跨页被切断的段在这里合并成整段，读一次）。
   const plan: SpeechUnitPlan = buildPageSpeechUnits(pageContent, currentPage, indentChars);
-  if (plan.units.length === 0) return;
+  if (plan.units.length === 0) { return false; }
   if (tts.isEngineReady()) {
     tts.speakUnits(plan); AVSessionManager.getInstance().setPlaying(true, readChars);
   } else {
@@ -86,6 +90,7 @@ export function speakChapterPage(tts: TTSManager, controls: ReaderPageControls, 
       AVSessionManager.getInstance().setPlaying(false, readChars);
     });
   }
+  return true;
 }
 
 export function preloadNextPageText(tts: TTSManager, pageContent: string[],

@@ -9,7 +9,7 @@ export { SPEED_MIN, SPEED_MAX, SPEED_STEP, SPEED_DEFAULT, SLEEP_AFTER_SECTION, S
 export { splitTextIntoChunks, hardSplit, getParagraphIdx, estimatePcmDurationMs, buildSpeakParams, mergeMinForText } from './src/main/ets/TTSChunker';
 export { PcmPlaybackBuffer, pcmBytesPerMs, playedMs } from './src/main/ets/TtsPcmPlaybackFlow';
 export { PreloadTake, TTSPreloadBuffer } from './src/main/ets/TTSPreloadBuffer';
-export { SpeechUnitPlan, buildPageSpeechUnits, collectCarryBefore, isParagraphStart, splitPageLines, stripLeadingIndent, emptySpeechUnitPlan, planFromText } from './src/main/ets/SpeechUnits';
+export { SpeechUnitPlan, buildPageSpeechUnits, collectCarryBefore, isParagraphStart, splitPageLines, stripLeadingIndent, emptySpeechUnitPlan, planFromText, isReadableGlyph, isSpeakableUnit } from './src/main/ets/SpeechUnits';
 export { progressBudgetMs, ProgressReport, describeProgress } from './src/main/ets/TTSProgressFlow';
 export { TtsState, dispatchCallback, shouldEnterStopping, TtsMachine } from './src/main/ets/TTSStateMachineFlow';
 export { TTSState, TTSStateCallback } from './src/main/ets/TTSTypes';

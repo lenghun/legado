@@ -11,6 +11,8 @@
  * - 段首归属于「段落结束的那一页」：本页末尾若续接到下一页，这半句本页不读，
  *   留到下一页与后半合并成整段读一次；
  * - 本页首行若是上一页某段的下半，则向前回溯把所有续接行拼回来，补齐整段。
+ * - 纯符号（分隔线、装饰符）与单个字母/数字（页码、选项标记）不进队列：
+ *   这类行发出去只会换回一段没内容的声音，还白占一次合成请求。
  *
  * 纯逻辑、无 ohos 依赖，node UT 可测。
  */
@@ -45,6 +47,72 @@ export function stripLeadingIndent(line: string, indentChars: number): string {
     return line.substring(indentChars).trim();
   }
   return line.trim();
+}
+
+/**
+ * 可朗读性判定：纯符号与单个字母/数字不进朗读队列。
+ *
+ * 正文里真的会出现这类行 —— 分隔线 `***`/`——`/`……`、装饰符 `◆◆◆`、页码 `1`、选项标记 `A`。
+ * 发给语音服务只会换回一段没有内容的声音，还白占一次合成请求。
+ *
+ * 口径 = 去掉空白/标点/符号后还剩几个「承载语义的字形」：
+ * - 0 个 → 纯符号，跳过；
+ * - 1 个且是字母/数字 → 页码或标记，跳过；
+ * - 1 个但是汉字/假名 → 保留（单字成段是正文，诗歌与强调都这么写）；
+ * - ≥2 个 → 保留（两个字母的 "OK" 是台词，照读）。
+ */
+export function isReadableGlyph(code: number): boolean {
+  if (code >= 0x4E00 && code <= 0x9FFF) { return true; }   // 汉字基本区
+  if (code >= 0x3400 && code <= 0x4DBF) { return true; }   // 汉字扩展 A
+  if (code >= 0x3040 && code <= 0x30FF) { return true; }   // 日文假名
+  if (code >= 0xAC00 && code <= 0xD7AF) { return true; }   // 谚文
+  if (code >= 0x0E00 && code <= 0x0E7F) { return true; }   // 泰文
+  if (code >= 0x0400 && code <= 0x04FF) { return true; }   // 西里尔
+  if (code >= 0x0370 && code <= 0x03FF) { return true; }   // 希腊
+  if (code >= 0x00C0 && code <= 0x024F) { return code !== 0x00D7 && code !== 0x00F7; } // 拉丁扩展，去掉 × ÷
+  if (code >= 0x30 && code <= 0x39) { return true; }       // 0-9
+  if (code >= 0x41 && code <= 0x5A) { return true; }       // A-Z
+  if (code >= 0x61 && code <= 0x7A) { return true; }       // a-z
+  if (code >= 0xFF10 && code <= 0xFF19) { return true; }   // 全角 ０-９
+  if (code >= 0xFF21 && code <= 0xFF3A) { return true; }   // 全角 Ａ-Ｚ
+  if (code >= 0xFF41 && code <= 0xFF5A) { return true; }   // 全角 ａ-ｚ
+  return false;
+}
+
+/** 单个拉丁字母或数字：页码、选项标记、分卷编号，读出来没有意义。 */
+function isLatinOrDigitGlyph(code: number): boolean {
+  if (code >= 0x30 && code <= 0x39) { return true; }
+  if (code >= 0x41 && code <= 0x5A) { return true; }
+  if (code >= 0x61 && code <= 0x7A) { return true; }
+  if (code >= 0xFF10 && code <= 0xFF19) { return true; }
+  if (code >= 0xFF21 && code <= 0xFF3A) { return true; }
+  return code >= 0xFF41 && code <= 0xFF5A;
+}
+
+/** 该段是否值得朗读：见本段开头的口径说明。 */
+export function isSpeakableUnit(text: string): boolean {
+  if (!text) { return false; }
+  let count: number = 0;
+  let firstCode: number = -1;
+  for (let i: number = 0; i < text.length; i++) {
+    const code: number = text.charCodeAt(i);
+    if (!isReadableGlyph(code)) { continue; }
+    count++;
+    if (count === 1) {
+      firstCode = code;
+    } else {
+      return true;
+    }
+  }
+  if (count === 0) { return false; }
+  return !isLatinOrDigitGlyph(firstCode);
+}
+
+/** 只把说得出来的段落放进队列；unitLines 同步跳过，行号仍指向原文行（高亮换算不受影响）。 */
+function appendUnit(units: string[], unitLines: number[], text: string, line: number): void {
+  if (!isSpeakableUnit(text)) { return; }
+  units.push(text);
+  unitLines.push(line);
 }
 
 /**
@@ -99,15 +167,11 @@ export function buildPageSpeechUnits(pageContent: string[], page: number,
 
   let i: number = 0;
   if (headContinues) {
-    units.push(carry + lines[0].trim());
-    unitLines.push(0);
+    appendUnit(units, unitLines, carry + lines[0].trim(), 0);
     i = 1;
   }
   for (; i <= lastIdx; i++) {
-    const text: string = stripLeadingIndent(lines[i], indentChars);
-    if (text.length === 0) { continue; }
-    units.push(text);
-    unitLines.push(i);
+    appendUnit(units, unitLines, stripLeadingIndent(lines[i], indentChars), i);
   }
   return { units: units, unitLines: unitLines };
 }
@@ -124,11 +188,8 @@ export function planFromText(text: string): SpeechUnitPlan {
   const units: string[] = [];
   const unitLines: number[] = [];
   const lines: string[] = splitPageLines(text);
-  for (let i = 0; i < lines.length; i++) {
-    const t: string = lines[i].trim();
-    if (t.length === 0) { continue; }
-    units.push(t);
-    unitLines.push(i);
+  for (let i: number = 0; i < lines.length; i++) {
+    appendUnit(units, unitLines, lines[i].trim(), i);
   }
   return { units: units, unitLines: unitLines };
 }

@@ -12,7 +12,7 @@ import { PagePara, calcPageLayout, buildPages as buildPagesFn, updatePageParas a
   PageState } from '../common/reader/ReaderPageHelper';
 import { lineHeightForFontSize, clampFontSize, parseStoredFontSize,
   locatePageByParagraph, captureReadingAnchor, shouldCommitFontSize, READER_FONT_SIZE_KEY } from '@audiobook/reader-core';
-import { buildPageSpeechUnits, clampSpeedStep, clampSleepMinutes, SPEED_DEFAULT, SLEEP_AFTER_SECTION,
+import { buildPageSpeechUnits, SpeechUnitPlan, clampSpeedStep, clampSleepMinutes, SPEED_DEFAULT, SLEEP_AFTER_SECTION,
   OnlineTtsConfig, onlineSummaryText } from '@audiobook/playback-core';
 import { RULE_MODE_LINE, RULE_MODE_FRAGMENT, RULE_MAX_CHARS, isValidRuleText } from '@audiobook/source-core';
 import { addPurifyRule, getUserRuleCount } from '../common/reader/TextPurifySetting';
@@ -272,7 +272,17 @@ struct ReaderPage {
 
   private speakChapter(): void {
     this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage] || 0; // 朗读文本=当前页（onStateChange 同步触发前先记基准）
-    FileLogger.getInstance().log(TAG, `[speakChapter] ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages} paras=${this.pageContent?.length || 0}`); speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage, this.params.bookName, this.params.chapterList, this.currentIdx, this.INDENT_CHARS); }
+    FileLogger.getInstance().log(TAG, `[speakChapter] ch=${this.currentIdx} page=${this.currentPage}/${this.totalPages} paras=${this.pageContent?.length || 0}`);
+    const started: boolean = speakChapterPage(this.tts, this.controls, this.pageContent, this.currentPage,
+      this.params.bookName, this.params.chapterList, this.currentIdx, this.INDENT_CHARS);
+    if (!started) {
+      // 这页只有分隔线/页码（没有可朗读段落）：不发请求也不朗读，按「本页读完」继续下一页。
+      // 不跳的话在线通道连请求都不会发，朗读会静默停在这里。
+      FileLogger.getInstance().logCritical(TAG,
+        `[speakChapter] no speakable unit → skip page ${this.currentPage}/${this.totalPages}`);
+      this.handlePageComplete();
+    }
+  }
   private preloadNextPageText(): void { preloadNextPageText(this.tts, this.pageContent, this.currentPage, this.totalPages, this.currentIdx, this.INDENT_CHARS); }
   /** 章末：本页是本章最后一页时，顺手把下一章首页的音频也预热掉（翻章不再等首次合成）。 */
   private warmNextChapterPage(): void {
@@ -291,7 +301,19 @@ struct ReaderPage {
   /** 翻页朗读明路统一封装：先记朗读页全局起始段再 flipToPage（设计27：重排后高亮换算基准） */
   private flipTtsToPage(): void {
     this.ttsPageStartPara = this.pageState.pageParaStart[this.currentPage] || 0;
-    this.tts.flipToPage(buildPageSpeechUnits(this.pageContent, this.currentPage, this.INDENT_CHARS));
+    const plan: SpeechUnitPlan = buildPageSpeechUnits(this.pageContent, this.currentPage, this.INDENT_CHARS);
+    if (plan.units.length === 0) {
+      // 手动翻到只有符号的页（分隔线、插图页）：不发请求也不朗读，并把上一页的声音停掉 ——
+      // 不停止的话旧 chunks 会继续读完，听得见的声音和眼睛看到的页面不是同一页。
+      FileLogger.getInstance().logCritical(TAG, `[flipToPage] no speakable unit → stop on page ${this.currentPage}`);
+      this.tts.stopOnly();
+      this.isListening = false; this.readingParaIdx = -1; this.applyHighlight();
+      AVSessionManager.getInstance().setPlaying(false).catch((e: Error) => {
+        FileLogger.getInstance().logCritical(TAG, `[flipToPage] setPlaying(false) failed: ${e.message}`);
+      });
+      return;
+    }
+    this.tts.flipToPage(plan);
   }
   /**
    * 设计27/简报19 B4：字号提交拆两步 — 拖动中轻量预览，松手后重提交。
