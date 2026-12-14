@@ -21,7 +21,8 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { FileLogger } from '@audiobook/shared-infra';
 import {
   OnlineTtsConfig, speechUrl, buildSpeechBody, isMp3Bytes, onlineCacheKey, describeOnlineError,
-  isNetworkErrorCode, isEndpointFailureCode, ENDPOINT_FAILOVER_THRESHOLD, endpointBaseUrl, hasBackupUrl,
+  isNetworkErrorCode, isEndpointFailureCode, isAuthErrorCode, buildAuthHeader,
+  ENDPOINT_FAILOVER_THRESHOLD, endpointBaseUrl, hasBackupUrl,
   hostOf, normalizeBaseUrl, EndpointFailover, onlineRequestTrace, traceClock,
 } from '@audiobook/playback-core';
 
@@ -547,6 +548,13 @@ export class OnlineTtsEngine {
     // 通路类失败原地再打一次同一条路毫无意义：地址不可用要记账（可能切备用），
     // 由宿主走等网恢复；只有服务端明确回错才值得 350ms 后原地重试。
     if (isNetworkErrorCode(r.code)) { return r; }
+    // 401/403 = 密码不对或没填：同一条请求再打一次还是 401，纯浪费一次往返与一个日志序号，
+    // 直接交给宿主提示「访问密码不对」。也正因为不原地重试，这里的失败不会被误当成端点故障去切备用。
+    if (isAuthErrorCode(r.code)) {
+      FileLogger.getInstance().logCritical(TAG,
+        `[http] auth rejected code=${r.code} chars=${task.text.length} → ask user to check password`);
+      return r;
+    }
     FileLogger.getInstance().log(TAG,
       `[http] retry once chars=${task.text.length} code=${r.code} prefetch=${!task.notifyError}`);
     await this.delay(RETRY_DELAY_MS);
@@ -611,6 +619,9 @@ export class OnlineTtsEngine {
       return { bytes: null, code: -8, reason: `服务地址不合法：${url}` };
     }
     const body: string = buildSpeechBody(cfg, text);
+    // 访问密码：OpenAI 兼容写法 `Authorization: Bearer xxx`。空密码不设头 = 与旧行为一致。
+    // 只记「有没有带」，密码本身绝不进日志/请求记录。
+    const auth: string = buildAuthHeader(cfg);
     // 请求记录：seq 与日志 `[req#N]` 一致；开始/耗时/结果三段都在，事后不用反推
     const seq: number = onlineRequestTrace.nextSeq();
     const clock: string = traceClock(new Date());
@@ -618,11 +629,12 @@ export class OnlineTtsEngine {
     const prefetch: boolean = !task.notifyError;
     const t0: number = Date.now();
     FileLogger.getInstance().log(TAG,
-      `[req#${seq}] start host=${host} endpoint=${useBackup ? 'backup' : 'primary'} chars=${text.length} prefetch=${prefetch} reqId=${task.reqId}`);
+      `[req#${seq}] start host=${host} endpoint=${useBackup ? 'backup' : 'primary'} chars=${text.length} prefetch=${prefetch} auth=${auth.length > 0 ? 'on' : 'off'} reqId=${task.reqId}`);
     const slot: ActiveRequest = { req: http.createHttp(), cancelled: false, task: task };
     this.active.push(slot);
     try {
       const header: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (auth.length > 0) { header['Authorization'] = auth; }
       const resp: http.HttpResponse = await slot.req.request(url, {
         method: http.RequestMethod.POST,
         header: header,

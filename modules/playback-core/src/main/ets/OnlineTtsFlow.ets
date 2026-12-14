@@ -206,6 +206,11 @@ export interface OnlineTtsConfig {
   baseUrl: string;
   /** 备用地址（可空）：主地址连续失败 ENDPOINT_FAILOVER_THRESHOLD 次后接管。 */
   backupUrl: string;
+  /**
+   * 访问密码（可空）：服务端用 `ACCESS_PASSWORD` secret 开启校验时填，留空 = 不校验。
+   * 只发 `Authorization: Bearer <密码>`，不放 URL（不进日志、不进请求记录的 host 行）。
+   */
+  password: string;
   voice: string;
   /** 0.5 ~ 2.0，与服务端 speed 同区间，无需换算。 */
   speed: number;
@@ -224,6 +229,7 @@ export const DEFAULT_ONLINE_TTS_CONFIG: OnlineTtsConfig = {
   enabled: false,
   baseUrl: ONLINE_DEFAULT_BASE_URL,
   backupUrl: '',
+  password: '',
   voice: ONLINE_DEFAULT_VOICE,
   speed: 1.0,
   pitch: 0,
@@ -256,6 +262,43 @@ export function normalizeBaseUrl(raw: string): string {
 
 export function speechUrl(baseUrl: string): string {
   return `${normalizeBaseUrl(baseUrl)}${ONLINE_SPEECH_PATH}`;
+}
+
+/** 访问密码上限：够长的口令了，再长只能是误粘贴。 */
+export const ONLINE_PASSWORD_MAX_CHARS: number = 256;
+
+/**
+ * 密码归一化：只去首尾空白。
+ * HTTP 头本身会 trim，值里留着空格只会造成「看起来一样却 401」，所以本地先对齐。
+ */
+export function normalizePassword(raw: string): string {
+  if (!raw) { return ''; }
+  return raw.trim();
+}
+
+/**
+ * 请求头值——按 **OpenAI 兼容** 方式：`Authorization: Bearer <密码>`。
+ * 服务端同时认 `x-api-key` 与 `?token=`，但那两种是给别的客户端/`<audio src>` 用的；
+ * 本 App 能自定义头，用 Bearer 才不会把密码写进 URL（URL 会进日志、缓存与代理记录）。
+ * 空密码返回空串 = 不设这个头，服务端没开 `ACCESS_PASSWORD` 时行为与以前完全一致。
+ */
+export function buildAuthHeader(c: OnlineTtsConfig): string {
+  const pwd: string = normalizePassword(c.password);
+  if (pwd.length === 0) { return ''; }
+  return `Bearer ${pwd}`;
+}
+
+/** 换行/制表符会把请求头拼坏（头注入），也几乎必然是误粘贴。 */
+export function hasHeaderBreak(s: string): boolean {
+  return /[\r\n\t]/.test(s);
+}
+
+/**
+ * 凭证类错误：密码错 / 没填密码。换地址、原地重试都不会变对，必须直接告诉用户。
+ * 与端点失败（5xx/网络）分开，避免把「密码错」记成「这个地址不可用」而切备用。
+ */
+export function isAuthErrorCode(code: number): boolean {
+  return code === 401 || code === 403;
 }
 
 export function clampSpeed(v: number): number {
@@ -311,6 +354,7 @@ export function normalizeOnlineConfig(c: OnlineTtsConfig): OnlineTtsConfig {
     enabled: c.enabled,
     baseUrl: normalizeBaseUrl(c.baseUrl),
     backupUrl: normalizeBaseUrl(c.backupUrl),
+    password: normalizePassword(c.password),
     voice: c.voice.trim().length > 0 ? c.voice.trim() : ONLINE_DEFAULT_VOICE,
     speed: clampSpeed(c.speed),
     pitch: clampPitch(c.pitch),
@@ -364,6 +408,12 @@ export function validateOnlineConfig(c: OnlineTtsConfig): OnlineValidation {
   }
   if (c.voice.trim().length === 0) return { valid: false, reason: '请选择音色' };
   if (c.style.trim().length === 0) return { valid: false, reason: '请选择语音风格' };
+  if (hasHeaderBreak(c.password)) {
+    return { valid: false, reason: '访问密码不能含换行或制表符' };
+  }
+  if (normalizePassword(c.password).length > ONLINE_PASSWORD_MAX_CHARS) {
+    return { valid: false, reason: `访问密码最多 ${ONLINE_PASSWORD_MAX_CHARS} 个字符` };
+  }
   return { valid: true, reason: '' };
 }
 
@@ -396,6 +446,7 @@ export function deserializeOnlineConfig(raw: string): OnlineTtsConfig {
       enabled: o['enabled'] === true,
       baseUrl: str('baseUrl', d.baseUrl),
       backupUrl: str('backupUrl', d.backupUrl),
+      password: str('password', d.password),
       voice: str('voice', d.voice),
       speed: num('speed', d.speed),
       pitch: num('pitch', d.pitch),
@@ -421,7 +472,8 @@ export function describeOnlineError(code: number): string {
   if (code === 2300006) return '响应解析失败';
   if (code === 201) return '缺少网络权限';
   if (code === 400) return '服务端拒绝请求（参数或文本不合法）';
-  if (code === 401 || code === 403) return '服务端拒绝访问（鉴权或额度）';
+  if (code === 401) return '访问密码不对（服务端开了 ACCESS_PASSWORD，或密码已改）';
+  if (code === 403) return '服务端拒绝访问（密码错误或来源被限制）';
   if (code === 404) return '接口路径不对（应为 /v1/audio/speech）';
   if (code === 429) return '请求过于频繁，被服务端限流';
   if (code >= 500) return '服务端内部错误（Worker 或上游 Edge TTS 失败）';

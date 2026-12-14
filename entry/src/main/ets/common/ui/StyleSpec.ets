@@ -55,10 +55,10 @@ export const SEARCH_BUTTON_WIDTH: number = 64;
 
 export const EMPTY_STATE_FONT_SIZE: number = 15;
 
-export const APP_VERSION: string = '2.3.21';
+export const APP_VERSION: string = '2.3.22';
 
 /** 与 AppScope/app.json5 的 versionCode 保持一致（问题反馈里带出来，方便对上 HAP 版本） */
-export const APP_VERSION_CODE: number = 1002130;
+export const APP_VERSION_CODE: number = 1002131;
 
 export const EMPTY_STATE_SUB_FONT_SIZE: number = 13;
 

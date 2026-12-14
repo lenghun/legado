@@ -75,7 +75,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <body><div class="layout">
 <nav class="side">
   <div class="brand">澄阅 · 文档</div>
-  <div class="sub">v2.3.21 · Markdown 可视化</div>
+  <div class="sub">v2.3.22 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
@@ -147,7 +147,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li><a href="#_7">从源码跑起来</a></li>
 <li><a href="#_8">文档</a></li>
 <li><a href="#_9">隐私</a></li>
-<li><a href="#v2321">当前版本：v2.3.21</a></li>
+<li><a href="#v2322">当前版本：v2.3.22</a></li>
 </ul>
 </li>
 </ul></div>
@@ -155,10 +155,8 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <p>HarmonyOS NEXT 上的小说听书应用：导入 Legado 书源，搜到书就能听，锁屏和后台不断。
 数据只有一个去处——你自己的设备。</p>
 <blockquote>
-<p><strong>来源声明</strong>：本项目是 <a href="https://atomgit.com/gcw_9HtxXGlJ/read-listen">AtomGit 上的 read-listen</a>
-的<strong>个人修改版</strong>——在上游代码基础上按自己的需求改造、增补并维护，不是上游官方发布版本。
-上游以 MIT 许可开源，本仓库沿用同一许可；两边代码与版本各自演进，不保证同步。
-现在维护的副本在 <a href="https://github.com/lenghun/legado">https://github.com/lenghun/legado</a>，问题以本仓库为准。</p>
+<p><strong>来源声明</strong>：本项目是 <a href="https://atomgit.com/gcw_9HtxXGlJ/read-listen">AtomGit 上的 read-listen</a> 的<strong>个人修改版</strong>——按自己的需求改造增补，
+非上游官方发布；上游与本仓库同为 MIT，两边版本各自演进。维护副本在 <a href="https://github.com/lenghun/legado">https://github.com/lenghun/legado</a>，问题以本仓库为准。</p>
 </blockquote>
 <table>
 <thead>
@@ -178,7 +176,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>版本</td>
-<td>2.3.21（versionCode 1002130）</td>
+<td>2.3.22（versionCode 1002131）</td>
 </tr>
 <tr>
 <td>许可</td>
@@ -215,6 +213,8 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <h2 id="_4">在线语音（可选）</h2>
 <p>设置 → 在线语音，填服务地址后启用。协议对齐开源项目 <a href="https://github.com/wangwangit/tts">wangwangit/tts</a> 的 <code>/v1/audio/speech</code>，自建一个 Worker 就能用。</p>
 <ul>
+<li><strong>访问密码（可选）</strong>：服务端开了 <code>ACCESS_PASSWORD</code> 校验就填上，按 OpenAI 兼容方式走请求头 <code>Authorization: Bearer &lt;密码&gt;</code>；
+  留空 = 不校验。密码不进 URL、不进日志（只写 <code>auth=on/off</code>），401/403 直接提示密码不对，不白重试也不切备用。</li>
 <li><strong>主备两个地址</strong>：主地址连续 3 次「连不上 / 5xx」自动切备用；备用连续失败 3 次会回头探主地址。4xx 与「我们自己掐断的请求」不计入失败。</li>
 <li><strong>请求留痕</strong>：每次合成写 <code>[req#N] start</code> 与 <code>[req#N] done ok|fail cost=&lt;ms&gt;</code>；设置页「接口请求记录」看最近 12 次。</li>
 <li><strong>网络错误不算失败</strong>：切网、断网、读超时只当「此刻发不出去」，保持朗读中，按 2→3→5→8→13→21→30 秒退避重发同一段，30 分钟拿不到才暂停并告知。</li>
@@ -255,7 +255,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>测试</td>
-<td>node UT 1095 用例全绿（离线，无需设备）+ 设备 ohosTest 857 项</td>
+<td>node UT 1103 用例全绿（离线，无需设备）+ 设备 ohosTest 857 项</td>
 </tr>
 </tbody>
 </table>
@@ -342,7 +342,7 @@ npx depcruise &quot;entry/src/main/ets/**/*.ets&quot; &quot;modules/*/src/main/e
 </table>
 <h2 id="_9">隐私</h2>
 <p>不收集、不上传、不出售个人数据：书架、书源、进度、设置、日志都在设备上。离开设备的只有两类——你主动发起的书源请求，和开启在线语音后的朗读文本（发往你自己填的地址）。不申请相机、麦克风、通讯录、位置、相册权限。完整条款见 <code>PRIVACY.md</code>，与应用内「设置 → 关于 → 隐私政策」同源。</p>
-<h2 id="v2321">当前版本：v2.3.21</h2>
+<h2 id="v2322">当前版本：v2.3.22</h2>
 <table>
 <thead>
 <tr>
@@ -352,8 +352,8 @@ npx depcruise &quot;entry/src/main/ets/**/*.ets&quot; &quot;modules/*/src/main/e
 </thead>
 <tbody>
 <tr>
-<td>v2.3.21</td>
-<td>鸿蒙单端；在线语音主备地址与请求记录；关于 / 隐私 / 反馈</td>
+<td>v2.3.22</td>
+<td>在线语音访问密码（OpenAI 兼容 Bearer）；本地 TXT 水印不再误判反爬</td>
 </tr>
 </tbody>
 </table>

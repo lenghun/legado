@@ -14,6 +14,8 @@ const {
   voiceLabel, styleLabel, normalizeOnlineConfig, buildSpeechBody, validateOnlineConfig,
   serializeOnlineConfig, deserializeOnlineConfig, describeOnlineError, isMp3Bytes, onlineCacheKey,
   prefetchTexts, onlineStartWatchdogMs, ONLINE_START_BASE_MS, ONLINE_START_MAX_MS,
+  ONLINE_PASSWORD_MAX_CHARS, normalizePassword, buildAuthHeader, hasHeaderBreak, isAuthErrorCode,
+  onlineSummaryText, isEndpointFailureCode,
 } = mod;
 
 const { TTSPreloadBuffer } = loadEtsModule(
@@ -515,5 +517,90 @@ describe('resume keeps synthesized audio (app_20261209.log)', () => {
     const cancel = dispose.indexOf("this.engine.cancelInflight('dispose')");
     expect(cancel >= 0).assertTrue();
     expect(cancel < dispose.indexOf('this.engine = null')).assertTrue();
+  });
+});
+
+// 服务端 2026-12-14 加了 ACCESS_PASSWORD（tts-voice-magic v2.1.0）：App 用 OpenAI 兼容的
+// `Authorization: Bearer` 带密码；空密码不设头，旧部署行为完全不变。
+describe('online access password (OpenAI-compatible bearer)', () => {
+  const engineSrc = fs.readFileSync(
+    path.join(here, '..', '..', 'modules/playback-adapter/src/main/ets/OnlineTtsEngine.ets'), 'utf8');
+
+  it('default_is_empty_so_old_deployments_unchanged', 0, () => {
+    expect('').assertEqual(DEFAULT_ONLINE_TTS_CONFIG.password);
+    expect('').assertEqual(buildAuthHeader(DEFAULT_ONLINE_TTS_CONFIG));
+    expect(true).assertEqual(validateOnlineConfig(cfg({ enabled: true, baseUrl: 'https://tts.example.com' })).valid);
+  });
+
+  it('normalize_trims_only_outer_space', 0, () => {
+    expect('').assertEqual(normalizePassword(''));
+    expect('').assertEqual(normalizePassword('   '));
+    expect('s3cret').assertEqual(normalizePassword('  s3cret  '));
+    expect('s3 cret').assertEqual(normalizePassword('s3 cret'));
+    const n = normalizeOnlineConfig(cfg({ password: '  abc  ' }));
+    expect('abc').assertEqual(n.password);
+  });
+
+  it('auth_header_is_bearer', 0, () => {
+    expect('Bearer abc').assertEqual(buildAuthHeader(cfg({ password: 'abc' })));
+    // 首尾空白先归一，避免「看起来一样却 401」
+    expect('Bearer abc').assertEqual(buildAuthHeader(cfg({ password: '  abc  ' })));
+  });
+
+  it('password_survives_serialize_roundtrip_and_old_json', 0, () => {
+    const c = normalizeOnlineConfig(cfg({ enabled: true, baseUrl: 'https://tts.example.com', password: 'p@ss' }));
+    const back = deserializeOnlineConfig(serializeOnlineConfig(c));
+    expect('p@ss').assertEqual(back.password);
+    // 老版本存在本机的配置没有这个字段：必须落空串而不是抛错/变成 undefined
+    const legacy = deserializeOnlineConfig('{"enabled":true,"baseUrl":"https://tts.example.com","voice":"zh-CN-XiaoxiaoNeural"}');
+    expect('').assertEqual(legacy.password);
+  });
+
+  it('validate_rejects_header_breaks_and_overlong', 0, () => {
+    expect(true).assertEqual(hasHeaderBreak('a\nb'));
+    expect(true).assertEqual(hasHeaderBreak('a\tb'));
+    expect(false).assertEqual(hasHeaderBreak('a b'));
+    const r = validateOnlineConfig(cfg({ enabled: true, baseUrl: 'https://tts.example.com', password: 'a\r\nX: y' }));
+    expect(false).assertEqual(r.valid);
+    expect(r.reason.indexOf('换行') >= 0).assertTrue();
+    const long = validateOnlineConfig(cfg({
+      enabled: true, baseUrl: 'https://tts.example.com', password: 'x'.repeat(ONLINE_PASSWORD_MAX_CHARS + 1),
+    }));
+    expect(false).assertEqual(long.valid);
+  });
+
+  it('auth_error_is_not_endpoint_failure_and_not_network', 0, () => {
+    expect(true).assertEqual(isAuthErrorCode(401));
+    expect(true).assertEqual(isAuthErrorCode(403));
+    expect(false).assertEqual(isAuthErrorCode(404));
+    expect(false).assertEqual(isAuthErrorCode(503));
+    expect(false).assertEqual(isAuthErrorCode(2300007));
+    // 密码错不能记成「这个地址不可用」，否则会切到备用地址继续 401
+    expect(false).assertEqual(isEndpointFailureCode(401));
+    expect(describeOnlineError(401).indexOf('密码') >= 0).assertTrue();
+  });
+
+  it('setting_page_keeps_every_config_state', 0, () => {
+    // 加字段时最容易犯的错：改 @State 块时顺手删掉一行（2026-12-14 真机编译才报 voice 不存在）。
+    // 页面状态与 OnlineTtsConfig 字段必须一一对应，缺一个就是「保存后参数丢失」或编译失败。
+    const pageSrc = fs.readFileSync(
+      path.join(here, '..', '..', 'entry/src/main/ets/pages/OnlineTtsSettingPage.ets'), 'utf8');
+    for (const f of ['enabled', 'baseUrl', 'backupUrl', 'password', 'voice', 'speed', 'pitch', 'style', 'volume', 'prefetch']) {
+      expect(pageSrc.includes(` ${f}: `)).assertTrue();
+    }
+    expect(pageSrc.includes('password: this.password')).assertTrue();
+    expect(pageSrc.includes('this.password = c.password')).assertTrue();
+  });
+
+  it('password_never_leaks_into_summary_or_log_fields', 0, () => {
+    // 摘要显示在阅读页控件上，绝不能带出密码
+    const c = normalizeOnlineConfig(cfg({ password: 'topsecret' }));
+    expect(onlineSummaryText(c).indexOf('topsecret')).assertEqual(-1);
+    // 日志只写 auth=on/off
+    expect(engineSrc.includes("auth=${auth.length > 0 ? 'on' : 'off'}")).assertTrue();
+    // 密码只能进请求头，不能拼进 URL（URL 会进日志、缓存、代理记录）
+    expect(engineSrc.includes("?token=")).assertFalse();
+    expect(engineSrc.includes("header['Authorization'] = auth")).assertTrue();
+    expect(engineSrc.includes('isAuthErrorCode(r.code)')).assertTrue();
   });
 });

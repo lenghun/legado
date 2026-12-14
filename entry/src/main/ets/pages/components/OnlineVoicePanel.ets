@@ -78,7 +78,8 @@ export struct OnlineVoicePanel {
   /** 只交参数：enabled / baseUrl 原样带回，面板不负责切模式与换地址 */
   private submit(): void {
     this.onSave(normalizeOnlineConfig({
-      enabled: this.cfg.enabled, baseUrl: this.cfg.baseUrl, backupUrl: this.cfg.backupUrl, voice: this.voice,
+      enabled: this.cfg.enabled, baseUrl: this.cfg.baseUrl, backupUrl: this.cfg.backupUrl,
+      password: this.cfg.password, voice: this.voice,
       speed: this.speed, pitch: this.pitch, style: this.style, volume: this.volume,
       prefetch: this.prefetch,
     }));
