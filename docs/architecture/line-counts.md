@@ -37,7 +37,7 @@
 | `common/bookshelf/LocalBookImportController.ets` | 本地 TXT 选择、分块读取与导入编排 | 1000 | 123 ✅ |
 | `pages/SourceActions.ets` | 书源动作纯函数（doNetworkImport / scanQRCode） | 1000 | 141 ✅ |
 | `pages/components/ReaderControls.ets` | 阅读页控制栏（字号/定时滑杆 + ± 步进；在线语音摘要行 / 系统引擎语速行） | 1000 | 171 ✅ |
-| `pages/components/OnlineVoicePanel.ets` | 阅读页在线语音参数弹层（音色/风格/语速/音调/音量/预取，草稿保存；地址与密码原样透传） | 1000 | 173 ✅ |
+| `pages/components/OnlineVoicePanel.ets` | 阅读页在线语音参数弹层（音色/风格/语速/音调/音量/预取，草稿保存；主备地址与各自密码原样透传） | 1000 | 174 ✅ |
 | `pages/components/SliderStepRow.ets` | 设置页调节行（标题 + −/滑杆/+ + 行尾数值，@Prop 单向下行） | 1000 | 73 ✅ |
 | `pages/components/SwitchSourcePanel.ets` | 换源面板 | 1000 | 130 ✅ |
 | `pages/components/SearchResultsList.ets` | 搜索结果列表 | 1000 | 95 ✅ |
@@ -149,11 +149,11 @@
 | `modules/playback-adapter/Index.ets` | HAR 对外出口（只 re-export） | 1000 | 7 ✅ |
 | `modules/reader-core/src/main/ets/ReaderLayoutFlow.ets` | 纯函数/阅读域逻辑 | 1000 | 81 ✅ |
 | `modules/reader-core/Index.ets` | HAR 对外出口（只 re-export） | 1000 | 8 ✅ |
-| `modules/playback-core/src/main/ets/OnlineTtsFlow.ets` | 在线语音纯逻辑：配置（主/备地址/访问密码）/URL 归一化/请求体/Bearer 头/音色风格表/参数夹取/摘要文本/错误码/mp3 头判定 + 网络类错误与等网退避 + 端点故障切换状态机 | 1000 | 525 ✅ |
+| `modules/playback-core/src/main/ets/OnlineTtsFlow.ets` | 在线语音纯逻辑：配置（主/备地址 + 各自访问密码）/URL 归一化/请求体/按端点取 Bearer 头/音色风格表/参数夹取/摘要文本/错误码/mp3 头判定 + 网络类错误与等网退避 + 端点故障切换状态机 | 1000 | 549 ✅ |
 | `modules/playback-core/src/main/ets/OnlineRequestTrace.ets` | 在线请求记录：序号/时刻/端点/字数/耗时/结果环形缓冲 + 设置页文案 | 1000 | 108 ✅ |
-| `modules/playback-adapter/src/main/ets/OnlineTtsEngine.ets` | 在线语音引擎：POST 整段 mp3 + 只读 fd fdSrc 播放 + 预取缓存 + 下一段预备播放器 + 配置代次 + 并发调度/失败重试 + 切网掐断作废在途请求 + 当前段优先占槽 + 通路失败直交等网 + 主备端点切换 + 请求级记录 + Bearer 访问密码（401/403 不重试） | 1000 | 885 ✅ |
-| `modules/playback-adapter/src/main/ets/TtsOnlineBridge.ets` | 在线通道装配：读配置（含备用地址）/建引擎/回调转发/系统与在线模式切换 + 合成在途顺延 + 续读复用引擎 | 1000 | 227 ✅ |
-| `pages/OnlineTtsSettingPage.ets` | 在线语音设置页（音色/风格/语速/音调/音量/预取 + 试听 + 主备服务地址 + 访问密码 + 接口请求记录） | 1000 | 332 ✅ |
+| `modules/playback-adapter/src/main/ets/OnlineTtsEngine.ets` | 在线语音引擎：POST 整段 mp3 + 只读 fd fdSrc 播放 + 预取缓存 + 下一段预备播放器 + 配置代次 + 并发调度/失败重试 + 切网掐断作废在途请求 + 当前段优先占槽 + 通路失败直交等网 + 主备端点切换 + 请求级记录 + 按端点取 Bearer 密码（401/403 不重试） | 1000 | 885 ✅ |
+| `modules/playback-adapter/src/main/ets/TtsOnlineBridge.ets` | 在线通道装配：读配置（含备用地址与密码）/建引擎/回调转发/系统与在线模式切换 + 合成在途顺延 + 续读复用引擎 | 1000 | 228 ✅ |
+| `pages/OnlineTtsSettingPage.ets` | 在线语音设置页（音色/风格/语速/音调/音量/预取 + 试听 + 主备服务地址 + 主备各自访问密码 + 接口请求记录） | 1000 | 344 ✅ |
 | `pages/ThemeSettingPage.ets` | 主题设置页（四套预设 + 自定义背景/字色 + 实时预览） | 1000 | 178 ✅ |
 | `common/ui/ThemeSetting.ets` | 主题配置读写（Storage 持久化 + AppStorage 发布 + 系统色模式） | 1000 | 69 ✅ |
 | `modules/shared-infra/src/main/ets/ThemeSpec.ets` | 主题色板纯逻辑（预设/自定义派生/配置归一化） | 1000 | 220 ✅ |
@@ -165,7 +165,7 @@
 | `pages/FeedbackPage.ets` | 问题反馈页：脱敏诊断卡 + 复制/导出日志/跳转 Issues | 800 | 192 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：138 个 `.ets` / 21521 行（`find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l`）。
+**合计**：138 个 `.ets` / 21559 行（`find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l`）。
 
 ---
 

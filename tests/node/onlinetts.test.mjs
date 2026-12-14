@@ -14,8 +14,8 @@ const {
   voiceLabel, styleLabel, normalizeOnlineConfig, buildSpeechBody, validateOnlineConfig,
   serializeOnlineConfig, deserializeOnlineConfig, describeOnlineError, isMp3Bytes, onlineCacheKey,
   prefetchTexts, onlineStartWatchdogMs, ONLINE_START_BASE_MS, ONLINE_START_MAX_MS,
-  ONLINE_PASSWORD_MAX_CHARS, normalizePassword, buildAuthHeader, hasHeaderBreak, isAuthErrorCode,
-  onlineSummaryText, isEndpointFailureCode,
+  ONLINE_PASSWORD_MAX_CHARS, normalizePassword, buildAuthHeader, buildEndpointAuthHeader,
+  hasHeaderBreak, isAuthErrorCode, onlineSummaryText, isEndpointFailureCode,
 } = mod;
 
 const { TTSPreloadBuffer } = loadEtsModule(
@@ -528,7 +528,9 @@ describe('online access password (OpenAI-compatible bearer)', () => {
 
   it('default_is_empty_so_old_deployments_unchanged', 0, () => {
     expect('').assertEqual(DEFAULT_ONLINE_TTS_CONFIG.password);
+    expect('').assertEqual(DEFAULT_ONLINE_TTS_CONFIG.backupPassword);
     expect('').assertEqual(buildAuthHeader(DEFAULT_ONLINE_TTS_CONFIG));
+    expect('').assertEqual(buildEndpointAuthHeader(DEFAULT_ONLINE_TTS_CONFIG, true));
     expect(true).assertEqual(validateOnlineConfig(cfg({ enabled: true, baseUrl: 'https://tts.example.com' })).valid);
   });
 
@@ -541,19 +543,38 @@ describe('online access password (OpenAI-compatible bearer)', () => {
     expect('abc').assertEqual(n.password);
   });
 
-  it('auth_header_is_bearer', 0, () => {
-    expect('Bearer abc').assertEqual(buildAuthHeader(cfg({ password: 'abc' })));
+  it('auth_header_is_bearer_per_endpoint', 0, () => {
+    const c = cfg({ password: 'abc', backupPassword: ' backup-secret ' });
+    expect('Bearer abc').assertEqual(buildAuthHeader(c));
+    expect('Bearer backup-secret').assertEqual(buildEndpointAuthHeader(c, true));
     // 首尾空白先归一，避免「看起来一样却 401」
     expect('Bearer abc').assertEqual(buildAuthHeader(cfg({ password: '  abc  ' })));
+    // 切到备用后只认备用密码；显式留空表示这台服务不校验，不能误用主密码发过去
+    expect('').assertEqual(buildEndpointAuthHeader(cfg({ password: 'main', backupPassword: '' }), true));
+    // 老配置（字段缺失）反序列化后继承主密码，升级切备用不至于突然 401
+    const legacy = deserializeOnlineConfig('{"enabled":true,"baseUrl":"https://tts.example.com","password":"main"}');
+    expect('Bearer main').assertEqual(buildEndpointAuthHeader(legacy, true));
+    expect('Bearer only-backup').assertEqual(
+      buildEndpointAuthHeader(cfg({ password: '', backupPassword: 'only-backup' }), true));
   });
 
   it('password_survives_serialize_roundtrip_and_old_json', 0, () => {
-    const c = normalizeOnlineConfig(cfg({ enabled: true, baseUrl: 'https://tts.example.com', password: 'p@ss' }));
+    const c = normalizeOnlineConfig(cfg({
+      enabled: true, baseUrl: 'https://tts.example.com', password: 'p@ss', backupPassword: 'b@ck',
+    }));
     const back = deserializeOnlineConfig(serializeOnlineConfig(c));
     expect('p@ss').assertEqual(back.password);
-    // 老版本存在本机的配置没有这个字段：必须落空串而不是抛错/变成 undefined
+    expect('b@ck').assertEqual(back.backupPassword);
+    // 老版本存在本机的配置没有这个字段：主密码落空串，不能抛错/变成 undefined
     const legacy = deserializeOnlineConfig('{"enabled":true,"baseUrl":"https://tts.example.com","voice":"zh-CN-XiaoxiaoNeural"}');
     expect('').assertEqual(legacy.password);
+    expect('').assertEqual(legacy.backupPassword);
+    // 升级前只存了主密码：切备用必须沿用，否则老用户一 failover 就 401
+    const v322 = deserializeOnlineConfig('{"enabled":true,"baseUrl":"https://tts.example.com","password":"only-key"}');
+    expect('only-key').assertEqual(v322.backupPassword);
+    // 显式写空串表示「备用不校验」，不能被上面的继承逻辑覆盖
+    const explicit = deserializeOnlineConfig('{"enabled":true,"baseUrl":"https://tts.example.com","password":"only-key","backupPassword":""}');
+    expect('').assertEqual(explicit.backupPassword);
   });
 
   it('validate_rejects_header_breaks_and_overlong', 0, () => {
@@ -567,6 +588,16 @@ describe('online access password (OpenAI-compatible bearer)', () => {
       enabled: true, baseUrl: 'https://tts.example.com', password: 'x'.repeat(ONLINE_PASSWORD_MAX_CHARS + 1),
     }));
     expect(false).assertEqual(long.valid);
+    // 备用密码同样要拦，不能让它把请求头拼坏
+    const badBackup = validateOnlineConfig(cfg({
+      enabled: true, baseUrl: 'https://tts.example.com', password: 'ok', backupPassword: 'a\r\nX: y',
+    }));
+    expect(false).assertEqual(badBackup.valid);
+    expect(badBackup.reason.indexOf('备用') >= 0).assertTrue();
+    const longBackup = validateOnlineConfig(cfg({
+      enabled: true, baseUrl: 'https://tts.example.com', backupPassword: 'x'.repeat(ONLINE_PASSWORD_MAX_CHARS + 1),
+    }));
+    expect(false).assertEqual(longBackup.valid);
   });
 
   it('auth_error_is_not_endpoint_failure_and_not_network', 0, () => {
@@ -585,17 +616,34 @@ describe('online access password (OpenAI-compatible bearer)', () => {
     // 页面状态与 OnlineTtsConfig 字段必须一一对应，缺一个就是「保存后参数丢失」或编译失败。
     const pageSrc = fs.readFileSync(
       path.join(here, '..', '..', 'entry/src/main/ets/pages/OnlineTtsSettingPage.ets'), 'utf8');
-    for (const f of ['enabled', 'baseUrl', 'backupUrl', 'password', 'voice', 'speed', 'pitch', 'style', 'volume', 'prefetch']) {
+    for (const f of ['enabled', 'baseUrl', 'backupUrl', 'password', 'backupPassword', 'voice', 'speed', 'pitch', 'style', 'volume', 'prefetch']) {
       expect(pageSrc.includes(` ${f}: `)).assertTrue();
     }
-    expect(pageSrc.includes('password: this.password')).assertTrue();
-    expect(pageSrc.includes('this.password = c.password')).assertTrue();
+    for (const f of ['password', 'backupPassword']) {
+      expect(pageSrc.includes(`${f}: this.${f}`)).assertTrue();
+      expect(pageSrc.includes(`this.${f} = c.${f}`)).assertTrue();
+      expect(pageSrc.includes(`this.${f} = cfg.${f}`)).assertTrue();
+    }
+  });
+
+  it('engine_picks_auth_by_active_endpoint', 0, () => {
+    // 必须按 useBackup 取对应密码：写死 buildAuthHeader(cfg) 会让备用端点永远发主密码。
+    expect(engineSrc.includes('buildEndpointAuthHeader(cfg, useBackup)')).assertTrue();
+    expect(false).assertEqual(engineSrc.includes('buildAuthHeader(cfg)'));
+    const bridgeSrc = fs.readFileSync(
+      path.join(here, '..', '..', 'modules/playback-adapter/src/main/ets/TtsOnlineBridge.ets'), 'utf8');
+    const panelSrc = fs.readFileSync(
+      path.join(here, '..', '..', 'entry/src/main/ets/pages/components/OnlineVoicePanel.ets'), 'utf8');
+    expect(bridgeSrc.includes('backupPassword: this.cfg.backupPassword')).assertTrue();
+    expect(panelSrc.includes('backupPassword: this.cfg.backupPassword')).assertTrue();
   });
 
   it('password_never_leaks_into_summary_or_log_fields', 0, () => {
     // 摘要显示在阅读页控件上，绝不能带出密码
-    const c = normalizeOnlineConfig(cfg({ password: 'topsecret' }));
+    const c = normalizeOnlineConfig(cfg({ password: 'topsecret', backupPassword: 'backupsecret' }));
     expect(onlineSummaryText(c).indexOf('topsecret')).assertEqual(-1);
+    expect(onlineSummaryText(c).indexOf('backupsecret')).assertEqual(-1);
+    expect(serializeOnlineConfig(c).indexOf('backupsecret') >= 0).assertTrue(); // 偏好文件里要能存住，但界面/日志不显示
     // 日志只写 auth=on/off
     expect(engineSrc.includes("auth=${auth.length > 0 ? 'on' : 'off'}")).assertTrue();
     // 密码只能进请求头，不能拼进 URL（URL 会进日志、缓存、代理记录）

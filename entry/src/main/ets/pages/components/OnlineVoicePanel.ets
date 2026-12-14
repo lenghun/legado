@@ -79,7 +79,8 @@ export struct OnlineVoicePanel {
   private submit(): void {
     this.onSave(normalizeOnlineConfig({
       enabled: this.cfg.enabled, baseUrl: this.cfg.baseUrl, backupUrl: this.cfg.backupUrl,
-      password: this.cfg.password, voice: this.voice,
+      password: this.cfg.password, backupPassword: this.cfg.backupPassword,
+      voice: this.voice,
       speed: this.speed, pitch: this.pitch, style: this.style, volume: this.volume,
       prefetch: this.prefetch,
     }));

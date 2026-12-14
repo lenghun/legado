@@ -148,7 +148,8 @@ export class TtsOnlineBridge {
     if (next === this.cfg.speed) { return; }
     this.cfg = normalizeOnlineConfig({
       enabled: this.cfg.enabled, baseUrl: this.cfg.baseUrl, backupUrl: this.cfg.backupUrl,
-      password: this.cfg.password, voice: this.cfg.voice, speed: next,
+      password: this.cfg.password, backupPassword: this.cfg.backupPassword,
+      voice: this.cfg.voice, speed: next,
       pitch: this.cfg.pitch, style: this.cfg.style, volume: this.cfg.volume, prefetch: this.cfg.prefetch,
     });
     if (this.engine) { this.engine.setConfig(this.cfg); }

@@ -21,7 +21,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { FileLogger } from '@audiobook/shared-infra';
 import {
   OnlineTtsConfig, speechUrl, buildSpeechBody, isMp3Bytes, onlineCacheKey, describeOnlineError,
-  isNetworkErrorCode, isEndpointFailureCode, isAuthErrorCode, buildAuthHeader,
+  isNetworkErrorCode, isEndpointFailureCode, isAuthErrorCode, buildEndpointAuthHeader,
   ENDPOINT_FAILOVER_THRESHOLD, endpointBaseUrl, hasBackupUrl,
   hostOf, normalizeBaseUrl, EndpointFailover, onlineRequestTrace, traceClock,
 } from '@audiobook/playback-core';
@@ -621,7 +621,7 @@ export class OnlineTtsEngine {
     const body: string = buildSpeechBody(cfg, text);
     // 访问密码：OpenAI 兼容写法 `Authorization: Bearer xxx`。空密码不设头 = 与旧行为一致。
     // 只记「有没有带」，密码本身绝不进日志/请求记录。
-    const auth: string = buildAuthHeader(cfg);
+    const auth: string = buildEndpointAuthHeader(cfg, useBackup);
     // 请求记录：seq 与日志 `[req#N]` 一致；开始/耗时/结果三段都在，事后不用反推
     const seq: number = onlineRequestTrace.nextSeq();
     const clock: string = traceClock(new Date());

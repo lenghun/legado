@@ -207,10 +207,15 @@ export interface OnlineTtsConfig {
   /** 备用地址（可空）：主地址连续失败 ENDPOINT_FAILOVER_THRESHOLD 次后接管。 */
   backupUrl: string;
   /**
-   * 访问密码（可空）：服务端用 `ACCESS_PASSWORD` secret 开启校验时填，留空 = 不校验。
+   * 主地址访问密码（可空）：服务端用 `ACCESS_PASSWORD` secret 开启校验时填，留空 = 不校验。
    * 只发 `Authorization: Bearer <密码>`，不放 URL（不进日志、不进请求记录的 host 行）。
    */
   password: string;
+  /**
+   * 备用地址访问密码（可空）：主备服务可能由不同人部署、密码不同。
+   * 留空 = 备用服务不校验；旧配置没有这个字段时反序列化继承主密码（升级后切备用不会突然 401）。
+   */
+  backupPassword: string;
   voice: string;
   /** 0.5 ~ 2.0，与服务端 speed 同区间，无需换算。 */
   speed: number;
@@ -230,6 +235,7 @@ export const DEFAULT_ONLINE_TTS_CONFIG: OnlineTtsConfig = {
   baseUrl: ONLINE_DEFAULT_BASE_URL,
   backupUrl: '',
   password: '',
+  backupPassword: '',
   voice: ONLINE_DEFAULT_VOICE,
   speed: 1.0,
   pitch: 0,
@@ -283,7 +289,15 @@ export function normalizePassword(raw: string): string {
  * 空密码返回空串 = 不设这个头，服务端没开 `ACCESS_PASSWORD` 时行为与以前完全一致。
  */
 export function buildAuthHeader(c: OnlineTtsConfig): string {
-  const pwd: string = normalizePassword(c.password);
+  return buildEndpointAuthHeader(c, false);
+}
+
+/**
+ * 按本次请求实际使用的端点取密码：主地址用 password，切到备用后用 backupPassword。
+ * 不能用同一份密码——主备常常是两套独立部署，各设各的 ACCESS_PASSWORD。
+ */
+export function buildEndpointAuthHeader(c: OnlineTtsConfig, useBackup: boolean): string {
+  const pwd: string = normalizePassword(useBackup ? c.backupPassword : c.password);
   if (pwd.length === 0) { return ''; }
   return `Bearer ${pwd}`;
 }
@@ -355,6 +369,7 @@ export function normalizeOnlineConfig(c: OnlineTtsConfig): OnlineTtsConfig {
     baseUrl: normalizeBaseUrl(c.baseUrl),
     backupUrl: normalizeBaseUrl(c.backupUrl),
     password: normalizePassword(c.password),
+    backupPassword: normalizePassword(c.backupPassword),
     voice: c.voice.trim().length > 0 ? c.voice.trim() : ONLINE_DEFAULT_VOICE,
     speed: clampSpeed(c.speed),
     pitch: clampPitch(c.pitch),
@@ -409,10 +424,16 @@ export function validateOnlineConfig(c: OnlineTtsConfig): OnlineValidation {
   if (c.voice.trim().length === 0) return { valid: false, reason: '请选择音色' };
   if (c.style.trim().length === 0) return { valid: false, reason: '请选择语音风格' };
   if (hasHeaderBreak(c.password)) {
-    return { valid: false, reason: '访问密码不能含换行或制表符' };
+    return { valid: false, reason: '主地址访问密码不能含换行或制表符' };
+  }
+  if (hasHeaderBreak(c.backupPassword)) {
+    return { valid: false, reason: '备用地址访问密码不能含换行或制表符' };
   }
   if (normalizePassword(c.password).length > ONLINE_PASSWORD_MAX_CHARS) {
-    return { valid: false, reason: `访问密码最多 ${ONLINE_PASSWORD_MAX_CHARS} 个字符` };
+    return { valid: false, reason: `主地址访问密码最多 ${ONLINE_PASSWORD_MAX_CHARS} 个字符` };
+  }
+  if (normalizePassword(c.backupPassword).length > ONLINE_PASSWORD_MAX_CHARS) {
+    return { valid: false, reason: `备用地址访问密码最多 ${ONLINE_PASSWORD_MAX_CHARS} 个字符` };
   }
   return { valid: true, reason: '' };
 }
@@ -447,6 +468,9 @@ export function deserializeOnlineConfig(raw: string): OnlineTtsConfig {
       baseUrl: str('baseUrl', d.baseUrl),
       backupUrl: str('backupUrl', d.backupUrl),
       password: str('password', d.password),
+      // 老配置只有一份 password：缺字段时继承它，升级后切备用不会突然 401。
+      // 显式写了 backupPassword（包括空串）就尊重用户：空 = 备用服务不校验。
+      backupPassword: str('backupPassword', str('password', d.password)),
       voice: str('voice', d.voice),
       speed: num('speed', d.speed),
       pitch: num('pitch', d.pitch),

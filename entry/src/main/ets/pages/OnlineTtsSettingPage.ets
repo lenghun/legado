@@ -32,8 +32,10 @@ struct OnlineTtsSettingPage {
   @State useOnline: boolean = false;
   @State baseUrl: string = '';
   @State backupUrl: string = '';
-  /** 访问密码：服务端设了 ACCESS_PASSWORD 才需要，空 = 不校验（旧部署行为不变） */
+  /** 主地址密码：服务端设了 ACCESS_PASSWORD 才需要，空 = 不校验（旧部署行为不变） */
   @State password: string = '';
+  /** 备用地址密码：主备可能各设各的；空 = 备用不校验 */
+  @State backupPassword: string = '';
   @State voice: string = '';
   @State speed: number = 1.0;
   @State pitch: number = 0;
@@ -54,6 +56,7 @@ struct OnlineTtsSettingPage {
     this.baseUrl = c.baseUrl;
     this.backupUrl = c.backupUrl;
     this.password = c.password;
+    this.backupPassword = c.backupPassword;
     this.voice = c.voice;
     this.speed = c.speed;
     this.pitch = c.pitch;
@@ -76,6 +79,7 @@ struct OnlineTtsSettingPage {
       baseUrl: this.baseUrl,
       backupUrl: this.backupUrl,
       password: this.password,
+      backupPassword: this.backupPassword,
       voice: this.voice,
       speed: this.speed,
       pitch: this.pitch,
@@ -146,6 +150,7 @@ struct OnlineTtsSettingPage {
     this.baseUrl = cfg.baseUrl;
     this.backupUrl = cfg.backupUrl;
     this.password = cfg.password;
+    this.backupPassword = cfg.backupPassword;
     if (cfg.enabled && preview) {
       this.mgr.speak(PREVIEW_TEXT, 0);
       return;
@@ -262,14 +267,21 @@ struct OnlineTtsSettingPage {
               .borderRadius(BTN_UNIFORM_RADIUS)
               .onChange((v: string) => { this.backupUrl = v; })
             this.Hint(`主地址连续失败 ${ENDPOINT_FAILOVER_THRESHOLD} 次自动切到备用；备用也连续失败 ${ENDPOINT_FAILOVER_THRESHOLD} 次会回头再试主地址。留空则一直用主地址。`)
-            this.FieldLabel('访问密码（可选）')
+            this.FieldLabel('主地址访问密码（可选）')
             TextInput({ placeholder: '服务端没设密码就留空', text: this.password })
               .type(InputType.Password)
               .height(FIELD_HEIGHT).fontSize(SETTING_TITLE_FONT_SIZE)
               .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textPrimary)
               .borderRadius(BTN_UNIFORM_RADIUS)
               .onChange((v: string) => { this.password = v; })
-            this.Hint('服务端设了访问密码（ACCESS_PASSWORD）才需要填。按 OpenAI 兼容方式放在请求头 Authorization: Bearer 里，不进地址也不进日志；密码只存在本机偏好，随备份一起导出。')
+            this.FieldLabel('备用地址访问密码（可选）')
+            TextInput({ placeholder: '留空 = 备用服务不校验', text: this.backupPassword })
+              .type(InputType.Password)
+              .height(FIELD_HEIGHT).fontSize(SETTING_TITLE_FONT_SIZE)
+              .backgroundColor(this.themeColors.bgButton).fontColor(this.themeColors.textPrimary)
+              .borderRadius(BTN_UNIFORM_RADIUS)
+              .onChange((v: string) => { this.backupPassword = v; })
+            this.Hint('主备若由不同服务部署，密码各填各的。按 OpenAI 兼容方式放在请求头 Authorization: Bearer 里，不进地址也不进日志；密码只存在本机偏好，随备份一起导出。旧配置没填备用密码时会沿用主地址密码。')
             Row() {
               Text($r('app.string.online_service_guide'))
                 .fontSize(SETTING_SUBTITLE_FONT_SIZE).fontColor(this.themeColors.accent)
