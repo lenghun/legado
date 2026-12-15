@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "net.coldsoul.legado",
     "vendor": "listenbook",
-    "versionCode": 1002132,
-    "versionName": "2.3.23",
+    "versionCode": 1002133,
+    "versionName": "2.3.24",
     "buildVersion": "1",
     "icon": "$media:layered_image",
     "label": "$string:app_name"

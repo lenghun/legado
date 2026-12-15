@@ -64,7 +64,7 @@ describe('backup payload', () => {
   function sample() {
     const p = new BackupPayload();
     p.createdAt = '2026-12-06T11:00:00';
-    p.appVersion = '2.3.23';
+    p.appVersion = '2.3.24';
     p.settings['theme_preset_v1'] = 'dark';
     p.settings['reader_font_size'] = '22';
     p.files[BACKUP_SOURCE_FILE] = '[{"name":"x"}]';

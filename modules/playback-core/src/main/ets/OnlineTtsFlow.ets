@@ -28,6 +28,10 @@ export const ONLINE_START_BASE_MS: number = 20000;
 export const ONLINE_START_PER_CHAR_MS: number = 20;
 /** 起播看门狗上限，防止异常长段落把判定拖到天荒地老。 */
 export const ONLINE_START_MAX_MS: number = 90000;
+/** 请求超时（秒）：连接与读取共用这个值；到点就算这次请求超时。 */
+export const ONLINE_TIMEOUT_DEFAULT_SEC: number = 10;
+export const ONLINE_TIMEOUT_MIN_SEC: number = 3;
+export const ONLINE_TIMEOUT_MAX_SEC: number = 120;
 
 /**
  * 起播看门狗按字数伸缩。
@@ -216,6 +220,8 @@ export interface OnlineTtsConfig {
    * 留空 = 备用服务不校验；旧配置没有这个字段时反序列化继承主密码（升级后切备用不会突然 401）。
    */
   backupPassword: string;
+  /** 请求超时（秒）：连接与读取共用；超过即判这次请求超时，可由用户在设置页调整。 */
+  timeoutSec: number;
   voice: string;
   /** 0.5 ~ 2.0，与服务端 speed 同区间，无需换算。 */
   speed: number;
@@ -236,6 +242,7 @@ export const DEFAULT_ONLINE_TTS_CONFIG: OnlineTtsConfig = {
   backupUrl: '',
   password: '',
   backupPassword: '',
+  timeoutSec: ONLINE_TIMEOUT_DEFAULT_SEC,
   voice: ONLINE_DEFAULT_VOICE,
   speed: 1.0,
   pitch: 0,
@@ -338,6 +345,12 @@ export function clampPrefetch(v: number): number {
   return Math.max(0, Math.min(ONLINE_PREFETCH_MAX, Math.round(v)));
 }
 
+/** 请求超时夹到 3~120 秒；旧配置没有这个字段时由 deserialize 落默认值 10 秒。 */
+export function clampTimeoutSec(v: number): number {
+  if (isNaN(v)) return ONLINE_TIMEOUT_DEFAULT_SEC;
+  return Math.max(ONLINE_TIMEOUT_MIN_SEC, Math.min(ONLINE_TIMEOUT_MAX_SEC, Math.round(v)));
+}
+
 export function voiceLabel(id: string): string {
   for (const v of ONLINE_VOICES) {
     if (v.id === id) return v.label;
@@ -370,6 +383,7 @@ export function normalizeOnlineConfig(c: OnlineTtsConfig): OnlineTtsConfig {
     backupUrl: normalizeBaseUrl(c.backupUrl),
     password: normalizePassword(c.password),
     backupPassword: normalizePassword(c.backupPassword),
+    timeoutSec: clampTimeoutSec(c.timeoutSec),
     voice: c.voice.trim().length > 0 ? c.voice.trim() : ONLINE_DEFAULT_VOICE,
     speed: clampSpeed(c.speed),
     pitch: clampPitch(c.pitch),
@@ -471,6 +485,7 @@ export function deserializeOnlineConfig(raw: string): OnlineTtsConfig {
       // 老配置只有一份 password：缺字段时继承它，升级后切备用不会突然 401。
       // 显式写了 backupPassword（包括空串）就尊重用户：空 = 备用服务不校验。
       backupPassword: str('backupPassword', str('password', d.password)),
+      timeoutSec: num('timeoutSec', d.timeoutSec),
       voice: str('voice', d.voice),
       speed: num('speed', d.speed),
       pitch: num('pitch', d.pitch),

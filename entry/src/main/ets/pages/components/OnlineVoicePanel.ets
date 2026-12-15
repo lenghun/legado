@@ -83,6 +83,7 @@ export struct OnlineVoicePanel {
       voice: this.voice,
       speed: this.speed, pitch: this.pitch, style: this.style, volume: this.volume,
       prefetch: this.prefetch,
+      timeoutSec: this.cfg.timeoutSec,
     }));
   }
 

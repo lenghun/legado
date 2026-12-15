@@ -16,6 +16,7 @@ const {
   prefetchTexts, onlineStartWatchdogMs, ONLINE_START_BASE_MS, ONLINE_START_MAX_MS,
   ONLINE_PASSWORD_MAX_CHARS, normalizePassword, buildAuthHeader, buildEndpointAuthHeader,
   hasHeaderBreak, isAuthErrorCode, onlineSummaryText, isEndpointFailureCode,
+  clampTimeoutSec, ONLINE_TIMEOUT_DEFAULT_SEC, ONLINE_TIMEOUT_MIN_SEC, ONLINE_TIMEOUT_MAX_SEC,
 } = mod;
 
 const { TTSPreloadBuffer } = loadEtsModule(
@@ -650,5 +651,54 @@ describe('online access password (OpenAI-compatible bearer)', () => {
     expect(engineSrc.includes("?token=")).assertFalse();
     expect(engineSrc.includes("header['Authorization'] = auth")).assertTrue();
     expect(engineSrc.includes('isAuthErrorCode(r.code)')).assertTrue();
+  });
+});
+
+// 请求超时原先写死：连接 10 秒、读 30 秒。用户要「十秒就算超时」，并且能自己调。
+// 现在合并成一个 timeoutSec（默认 10，3~120），连接与读取共用，到点即判超时。
+describe('online request timeout (user configurable)', () => {
+  const engineSrc = fs.readFileSync(
+    path.join(here, '..', '..', 'modules/playback-adapter/src/main/ets/OnlineTtsEngine.ets'), 'utf8');
+  const pageSrc = fs.readFileSync(
+    path.join(here, '..', '..', 'entry/src/main/ets/pages/OnlineTtsSettingPage.ets'), 'utf8');
+
+  it('defaults_to_ten_seconds_and_clamps', 0, () => {
+    expect(10).assertEqual(ONLINE_TIMEOUT_DEFAULT_SEC);
+    expect(10).assertEqual(DEFAULT_ONLINE_TTS_CONFIG.timeoutSec);
+    expect(10).assertEqual(clampTimeoutSec(10));
+    expect(ONLINE_TIMEOUT_MIN_SEC).assertEqual(clampTimeoutSec(1));
+    expect(ONLINE_TIMEOUT_MAX_SEC).assertEqual(clampTimeoutSec(999));
+    expect(30).assertEqual(clampTimeoutSec(30.4));
+    expect(ONLINE_TIMEOUT_DEFAULT_SEC).assertEqual(clampTimeoutSec(NaN));
+  });
+
+  it('normalize_deserialize_and_legacy_default', 0, () => {
+    expect(25).assertEqual(normalizeOnlineConfig(cfg({ timeoutSec: 25 })).timeoutSec);
+    expect(3).assertEqual(normalizeOnlineConfig(cfg({ timeoutSec: -5 })).timeoutSec);
+    const c = normalizeOnlineConfig(cfg({ timeoutSec: 15 }));
+    expect(15).assertEqual(deserializeOnlineConfig(serializeOnlineConfig(c)).timeoutSec);
+    // 升级前的配置没有这个字段：落 10 秒，不能变成 NaN/undefined 让 http 模块直接报错
+    const legacy = deserializeOnlineConfig('{"enabled":true,"baseUrl":"https://tts.example.com","prefetch":3}');
+    expect(ONLINE_TIMEOUT_DEFAULT_SEC).assertEqual(legacy.timeoutSec);
+  });
+
+  it('engine_uses_configured_timeout_for_connect_and_read', 0, () => {
+    // 两个写死的常量必须删掉，否则用户怎么调都不生效
+    expect(false).assertEqual(engineSrc.includes('const CONNECT_TIMEOUT_MS'));
+    expect(false).assertEqual(engineSrc.includes('const READ_TIMEOUT_MS'));
+    expect(engineSrc.includes('cfg.timeoutSec * 1000')).assertTrue();
+    expect(engineSrc.includes('connectTimeout: timeoutMs')).assertTrue();
+    expect(engineSrc.includes('readTimeout: timeoutMs')).assertTrue();
+    // 设置页要能改并保存；面板/语速同步不能把值弄丢
+    expect(pageSrc.includes('@State timeoutSec: number')).assertTrue();
+    expect(pageSrc.includes('timeoutSec: this.timeoutSec')).assertTrue();
+    expect(pageSrc.includes('this.timeoutSec = c.timeoutSec')).assertTrue();
+    expect(pageSrc.includes('this.timeoutSec = cfg.timeoutSec')).assertTrue();
+    const bridgeSrc = fs.readFileSync(
+      path.join(here, '..', '..', 'modules/playback-adapter/src/main/ets/TtsOnlineBridge.ets'), 'utf8');
+    const panelSrc = fs.readFileSync(
+      path.join(here, '..', '..', 'entry/src/main/ets/pages/components/OnlineVoicePanel.ets'), 'utf8');
+    expect(bridgeSrc.includes('timeoutSec: this.cfg.timeoutSec')).assertTrue();
+    expect(panelSrc.includes('timeoutSec: this.cfg.timeoutSec')).assertTrue();
   });
 });

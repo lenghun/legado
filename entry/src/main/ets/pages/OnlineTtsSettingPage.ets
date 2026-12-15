@@ -11,6 +11,7 @@ import {
   OnlineTtsConfig, DEFAULT_ONLINE_TTS_CONFIG, ONLINE_VOICES, ONLINE_STYLES,
   normalizeOnlineConfig, validateOnlineConfig, voiceLabel, styleLabel,
   ENDPOINT_FAILOVER_THRESHOLD, onlineRequestTrace,
+  ONLINE_TIMEOUT_MIN_SEC, ONLINE_TIMEOUT_MAX_SEC,
 } from '@audiobook/playback-core';
 import { showAlert } from '../common/ui/AlertDialogHelper';
 import { SliderStepRow } from './components/SliderStepRow';
@@ -42,6 +43,7 @@ struct OnlineTtsSettingPage {
   @State style: string = 'general';
   @State volume: number = 0;
   @State prefetch: number = 2;
+  @State timeoutSec: number = 10;
   @State statusBarInset: number = 36;
   @State saving: boolean = false;
   /** 接口请求记录（最近 N 次，最新在前，换行拼好一次渲染）+ 一句话成功率概览 */
@@ -63,6 +65,7 @@ struct OnlineTtsSettingPage {
     this.style = c.style;
     this.volume = c.volume;
     this.prefetch = c.prefetch;
+    this.timeoutSec = c.timeoutSec;
     this.refreshTrace();
   }
 
@@ -86,6 +89,7 @@ struct OnlineTtsSettingPage {
       style: this.style,
       volume: this.volume,
       prefetch: this.prefetch,
+      timeoutSec: this.timeoutSec,
     };
     return normalizeOnlineConfig(raw);
   }
@@ -151,6 +155,7 @@ struct OnlineTtsSettingPage {
     this.backupUrl = cfg.backupUrl;
     this.password = cfg.password;
     this.backupPassword = cfg.backupPassword;
+    this.timeoutSec = cfg.timeoutSec;
     if (cfg.enabled && preview) {
       this.mgr.speak(PREVIEW_TEXT, 0);
       return;
@@ -248,6 +253,12 @@ struct OnlineTtsSettingPage {
               onValueChange: (v: number): void => { this.prefetch = v === 1 ? 2 : v; },
             })
             this.Hint('预取 = 当前段还在播时，提前把后面几段请求下来（含下一页首段）；建议 3 段，1 段实测追不上合成耗时会自动按 2 段处理；0 = 关闭预取。')
+            SliderStepRow({
+              labelText: '请求超时', valueText: `${this.timeoutSec} 秒`,
+              cur: this.timeoutSec, minValue: ONLINE_TIMEOUT_MIN_SEC, maxValue: ONLINE_TIMEOUT_MAX_SEC, stepValue: 1,
+              onValueChange: (v: number): void => { this.timeoutSec = v; },
+            })
+            this.Hint('连接和读取共用：超过这个秒数就算本次请求超时，按网络问题等恢复并重发同一段，不会跳段。默认 10 秒，合成慢的服务可调大。')
           }.width('100%').padding({ left: PAGE_PADDING, right: PAGE_PADDING, top: 12, bottom: 12 })
 
           Divider().color(this.themeColors.divider).strokeWidth(1)

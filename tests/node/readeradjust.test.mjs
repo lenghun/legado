@@ -217,7 +217,7 @@ describe('settings rows use component props', () => {
 
   it('page_uses_slider_step_row_instead_of_builder_param', 0, () => {
     expect(page.includes('SliderStepRow(')).assertTrue();
-    expect((page.match(/SliderStepRow\(\{/g) || []).length).assertEqual(4);
+    expect((page.match(/SliderStepRow\(\{/g) || []).length).assertEqual(5);
     expect(/@Builder\s+SliderRow\(/.test(page)).assertFalse();
   });
 

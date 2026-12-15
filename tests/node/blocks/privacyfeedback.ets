@@ -9,7 +9,7 @@ import {
 
 function env(over: Record<string, Object>): FeedbackEnv {
   return Object.assign({
-    appName: '澄阅', version: '2.3.23', versionCode: 1002132,
+    appName: '澄阅', version: '2.3.24', versionCode: 1002133,
     brand: 'HUAWEI', model: 'Mate 60', osVersion: 'HarmonyOS 5.0.0',
     onlineEnabled: false, endpointConfigured: false,
     cacheChapters: 12, logFiles: 3, logSizeText: '1.2 MB',
@@ -86,7 +86,7 @@ describe('FeedbackInfoTest', () => {
 
   it('feedback_body_carries_version_device_channel_and_logs', 0, () => {
     const body = buildFeedbackBody(env({ onlineEnabled: true, endpointConfigured: true }));
-    expect(body.includes('2.3.23 (1002132)')).assertTrue();
+    expect(body.includes('2.3.24 (1002133)')).assertTrue();
     expect(body.includes('HUAWEI Mate 60')).assertTrue();
     expect(body.includes('在线语音')).assertTrue();
     expect(body.includes('3 个文件 · 1.2 MB')).assertTrue();
@@ -104,6 +104,6 @@ describe('FeedbackInfoTest', () => {
   it('diag_line_is_single_line_for_chat_paste', 0, () => {
     const line = buildDiagLine(env({}));
     expect(line.includes('\n')).assertFalse();
-    expect(line).assertEqual('澄阅 2.3.23 (1002132) · HUAWEI Mate 60 · HarmonyOS 5.0.0 · 系统 TTS');
+    expect(line).assertEqual('澄阅 2.3.24 (1002133) · HUAWEI Mate 60 · HarmonyOS 5.0.0 · 系统 TTS');
   });
 });

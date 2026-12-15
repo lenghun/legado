@@ -7,7 +7,7 @@
  * 现在的语义：网络类错误**不算失败**，只算「此刻发不出去」——
  *  1. 保持 isListening=true（UI/播控仍是朗读中，只是还没声音）；
  *  2. 按 2→3→5→8→13→21→30 秒退避重发同一段（同一段，绝不跳段、不重读已播内容）；
- *  3. 系统报告网络可用时立刻掐掉在途请求（切网后旧 socket 已死，等超时要 30 秒）并立刻重发；
+ *  3. 系统报告网络可用时立刻掐掉在途请求（切网后旧 socket 已死，等超时要按设置等 10 秒起）并立刻重发；
  *  4. 连续 30 分钟拿不到网络才暂停并告知用户，交给用户决定。
  *
  * 状态判定（哪些错误码算网络类）在 playback-core 的 isNetworkErrorCode，这里只做编排。
@@ -106,7 +106,7 @@ export class TtsNetworkWait implements NetMonitorHost {
 
   onNetworkLost(): void {
     if (!this.host.isCurrentlyListening()) { return; }
-    // 切网瞬间旧连接已死：主动掐掉，别让当前段白等 30 秒读超时。
+    // 切网瞬间旧连接已死：主动掐掉，别让当前段白等读超时。
     this.host.cancelInflight('netLost');
   }
 

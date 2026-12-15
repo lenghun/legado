@@ -27,9 +27,6 @@ import {
 } from '@audiobook/playback-core';
 
 const TAG = 'OnlineTts';
-const CONNECT_TIMEOUT_MS = 10000;
-/** 200 字一次合成实测 2~6 秒，读超时给足 30 秒（服务端还会并发分块 + 重试）。 */
-const READ_TIMEOUT_MS = 30000;
 /**
  * 真机 2026-12-06：warmPage + warmMany + primeNext 曾同时打 3 个请求，
  * 服务端直接 2300056 / 2300028 超时。总并发封顶 2，且给当前段留一个槽：
@@ -37,7 +34,7 @@ const READ_TIMEOUT_MS = 30000;
  */
 const MAX_INFLIGHT = 2;
 const MAX_PREFETCH_INFLIGHT = 1;
-/** 失败后的快速重试间隔：比 30 秒读超时短得多，用户几乎无感。 */
+/** 失败后的快速重试间隔：比用户设置的读超时短得多，用户几乎无感。 */
 const RETRY_DELAY_MS = 350;
 
 export interface OnlineTtsHost {
@@ -622,6 +619,8 @@ export class OnlineTtsEngine {
     // 访问密码：OpenAI 兼容写法 `Authorization: Bearer xxx`。空密码不设头 = 与旧行为一致。
     // 只记「有没有带」，密码本身绝不进日志/请求记录。
     const auth: string = buildEndpointAuthHeader(cfg, useBackup);
+    // 请求超时由用户在设置页调（默认 10 秒）：连接与读取共用，到点即判这次请求超时。
+    const timeoutMs: number = Math.max(1000, Math.round(cfg.timeoutSec * 1000));
     // 请求记录：seq 与日志 `[req#N]` 一致；开始/耗时/结果三段都在，事后不用反推
     const seq: number = onlineRequestTrace.nextSeq();
     const clock: string = traceClock(new Date());
@@ -640,8 +639,8 @@ export class OnlineTtsEngine {
         header: header,
         extraData: body,
         expectDataType: http.HttpDataType.ARRAY_BUFFER,
-        connectTimeout: CONNECT_TIMEOUT_MS,
-        readTimeout: READ_TIMEOUT_MS,
+        connectTimeout: timeoutMs,
+        readTimeout: timeoutMs,
       });
       const status: number = resp.responseCode;
       // 切网时被主动掐断：即使 destroy 后仍拿到一份残缺响应，也按网络类错误重发，不能判成「不是音频」。
@@ -713,7 +712,7 @@ export class OnlineTtsEngine {
 
   /**
    * 掐断所有在途请求（切网/断网时用）。旧连接在新网络下不会再有响应，
-   * 留着只能白等 30 秒读超时；destroy 后对应的 Promise 会立刻以网络类错误结束，
+   * 留着只能白等读超时；destroy 后对应的 Promise 会立刻以网络类错误结束，
    * 由 TtsNetworkWait 用新网络重发同一段。
    *
    * 掐断的同时把任务一起作废：调用方（等网编排）都是「先掐断、紧接着重发同一段」，

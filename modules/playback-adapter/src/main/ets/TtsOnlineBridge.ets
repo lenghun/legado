@@ -151,6 +151,7 @@ export class TtsOnlineBridge {
       password: this.cfg.password, backupPassword: this.cfg.backupPassword,
       voice: this.cfg.voice, speed: next,
       pitch: this.cfg.pitch, style: this.cfg.style, volume: this.cfg.volume, prefetch: this.cfg.prefetch,
+      timeoutSec: this.cfg.timeoutSec,
     });
     if (this.engine) { this.engine.setConfig(this.cfg); }
   }
@@ -172,7 +173,7 @@ export class TtsOnlineBridge {
 
   dispose(): void {
     if (this.engine) {
-      // 先掐在途 HTTP：引擎对象马上被丢掉，不掐的话这些请求会占着连接跑满 30 秒读超时，
+      // 先掐在途 HTTP：引擎对象马上被丢掉，不掐的话这些请求会占着连接跑满读超时，
       // 后续请求跟着一起排队超时（真机表现为「点播放一直没声」）。
       this.engine.cancelInflight('dispose');
       this.engine.stop();
