@@ -62,13 +62,14 @@ export function isNetworkErrorCode(code: number): boolean {
 }
 
 /** 等网络恢复期间的总预算：超过就暂停并告知用户，不再无限空转。 */
-export const NET_WAIT_MAX_MS: number = 30 * 60 * 1000;
+/** 等网总预算：3 分钟还没发不出去就暂停，别让用户干等半小时。 */
+export const NET_WAIT_MAX_MS: number = 3 * 60 * 1000;
 /** 网络切换后第一次重发的固定延迟：给系统把路由/默认网卡切过去留一点时间。 */
 export const NET_RETRY_FIRST_MS: number = 300;
 
 /**
  * 端口级失败判定：真机 2026-12-10 主地址 `tts.coldsoul.net` 连续超时（2300028），
- * 客户端只能干等 30 分钟——这类失败说明「这个 host 此刻不可用」，值得换个地址再试。
+ * 客户端只能干等——这类失败说明「这个 host 此刻不可用」，值得换个地址再试。
  * 4xx 不算：路径/参数/鉴权都不对，换个地址一模一样（备用地址默认同路径）。
  */
 export function isEndpointFailureCode(code: number): boolean {
@@ -121,6 +122,17 @@ export class EndpointFailover {
   recordFailure(): string {
     this.fails++;
     if (this.fails < ENDPOINT_FAILOVER_THRESHOLD) { return 'stable'; }
+    this.fails = 0;
+    this.backup = !this.backup;
+    return this.backup ? 'switch_backup' : 'switch_primary';
+  }
+
+  /**
+   * 立即换到另一端（不等 ENDPOINT_FAILOVER_THRESHOLD 次累积）。
+   * 用于两种「换一端才有可能对」的失败：401/403（主备密码各设各的）、等网重发（换路试）。
+   * 返回值与 recordFailure 的切换事件同形状，方便日志复用。
+   */
+  flip(): string {
     this.fails = 0;
     this.backup = !this.backup;
     return this.backup ? 'switch_backup' : 'switch_primary';

@@ -44,7 +44,7 @@ describe('network error classification', () => {
     expect(nextNetworkRetryDelayMs(7)).assertEqual(30000);
     expect(nextNetworkRetryDelayMs(99)).assertEqual(30000);
     expect(NET_RETRY_FIRST_MS < 1000).assertTrue();
-    expect(NET_WAIT_MAX_MS).assertEqual(30 * 60 * 1000);
+    expect(NET_WAIT_MAX_MS).assertEqual(3 * 60 * 1000);
   });
 });
 
@@ -190,5 +190,45 @@ describe('waiting for network must not look like a mute engine (app_20261210.log
     // 在线通道没有本地引擎可重建，日志里写「engine is mute → recreateEngine」会误导真机排查。
     expect(watchdog.includes('engine is mute')).assertFalse();
     expect(watchdog.includes('retry current chunk')).assertTrue();
+  });
+});
+
+describe('primary/backup alternation while waiting for network', () => {
+  const manager = read('modules/playback-adapter/src/main/ets/TTSManager.ets');
+  const engine = read('modules/playback-adapter/src/main/ets/OnlineTtsEngine.ets');
+  const bridge = read('modules/playback-adapter/src/main/ets/TtsOnlineBridge.ets');
+
+  it('every_network_retry_flips_to_the_other_endpoint', () => {
+    // 每次等网重发都换另一端：主失败→备→主→备，不等 3 次阈值慢慢切。
+    // 等网重发必经 cancelInflight('netRetry') → retryCurrentChunk()，交替放在前者，不碰 TTSManager 的 800 行预算。
+    const fn = bridge.slice(bridge.indexOf('cancelInflight(reason: string): void {'),
+      bridge.indexOf('getConfig(): OnlineTtsConfig'));
+    expect(fn.includes("reason === 'netRetry'")).assertTrue();
+    expect(fn.includes("flipEndpointForRetry('netRetry')")).assertTrue();
+    expect(manager.includes('this.online.cancelInflight(reason)')).assertTrue();
+    expect(manager.includes('retryCurrentChunk(): void')).assertTrue();
+    const flip = engine.slice(engine.indexOf('flipEndpointForRetry(reason: string): void {'),
+      engine.indexOf('private delay('));
+    expect(flip.includes('hasBackupUrl(this.cfg)')).assertTrue();
+    expect(flip.includes('this.endpoint.flip()')).assertTrue();
+  });
+
+  it('auth_failure_flips_endpoint_but_never_retries_in_place', () => {
+    // 401/403：不原地重试（重打一次还是 401），但主备各有自己的密码，换一端有可能就对。
+    const fn = engine.slice(engine.indexOf('private noteEndpoint('), engine.indexOf('private delay('));
+    expect(fn.includes('isAuthErrorCode(r.code)')).assertTrue();
+    expect(fn.indexOf('isAuthErrorCode(r.code)') < fn.indexOf("flipEndpointForRetry('auth')")).assertTrue();
+    const retry = engine.slice(engine.indexOf('private async requestWithRetry('),
+      engine.indexOf('private noteEndpoint('));
+    // auth 分支必须在 delay 之前就 return，不能落到「350ms 后原地再打一次」那条路上。
+    expect(retry.indexOf('isAuthErrorCode(r.code)') < retry.indexOf('this.delay(RETRY_DELAY_MS)')).assertTrue();
+    const authBlock = retry.slice(retry.indexOf('if (isAuthErrorCode(r.code))'),
+      retry.indexOf('this.delay(RETRY_DELAY_MS)'));
+    expect(authBlock.includes('return r;')).assertTrue();
+  });
+
+  it('flip_is_a_pure_immediate_switch', () => {
+    // 纯逻辑契约在 blocks/failover.ets 里；这里只锁定它已被导出给引擎使用。
+    expect(engine.includes('this.endpoint.flip()')).assertTrue();
   });
 });

@@ -194,7 +194,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 | 回前台 | 仅当“该播没播”时补一次续读；SPEAKING 不打扰 | `onAppForeground` |
 | 引擎哑死（doSpeak 后 4s 无 onStart） | 重建引擎 → 重读当前段，每段最多 1 次 | `startWatchdog` |
 | 进度停滞（5s 巡检无推进） | 分级：先重读，再重建，最后放弃并上报 | `TTSWatchdog.checkProgress` |
-| 网络类错误（切网/断网/超时，含 -2） | 保持朗读中，退避 2→3→5→8→13→21→30s 重发**同一段**；30 分钟才放弃并告知用户。等网期间起播看门狗只顺延、不判哑死（此时没有在途请求，但那不是「没出声」） | `TtsNetworkWait` / `startExtensionMs` |
+| 网络类错误（切网/断网/超时，含 -2） | 保持朗读中，退避 2→3→5→8→13→21→30s 重发**同一段**，每次重发主备交替；3 分钟才放弃并告知用户。等网期间起播看门狗只顺延、不判哑死（此时没有在途请求，但那不是「没出声」） | `TtsNetworkWait` / `startExtensionMs` |
 
 | 常量 | 值 | 含义 |
 |---|---|---|
@@ -205,7 +205,7 @@ UI(pages/) → 业务(common/*Manager) → 纯函数(*Flow/*Parser/*Sort) → �
 | `PROGRESS_CHECK_MS` | 5000 | 推进巡检周期 |
 | `PROGRESS_MIN_BUDGET_MS` | 60000 | 推进预算下限 |
 | `MAX_ERROR_RETRY` | 2 | 单段合成失败重试上限（网络类错误不消耗该预算，走 `TtsNetworkWait`） |
-| `NET_WAIT_MAX_MS` | 1800000 | 等网恢复总预算，超时才暂停并告知用户 |
+| `NET_WAIT_MAX_MS` | 180000 | 等网恢复总预算（3 分钟），超时才暂停并告知用户 |
 | `NET_WAIT_RECHECK_MS` | 15000 | 等网期间起播看门狗的复查间隔（只顺延，不消耗重建预算） |
 | `ENDPOINT_FAILOVER_THRESHOLD` | 3 | 主/备地址切换阈值：同一端点连续失败 3 次换另一个，成功一次清零 |
 

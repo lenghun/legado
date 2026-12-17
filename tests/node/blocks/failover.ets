@@ -40,7 +40,8 @@ describe('EndpointFailoverTest', () => {
     expect(true).assertEqual(isEndpointFailureCode(2300056)); // 对端无数据
     expect(true).assertEqual(isEndpointFailureCode(-2));      // 看门狗哨兵
     expect(true).assertEqual(isEndpointFailureCode(503));     // Worker/上游挂了
-    // 4xx 是我们的问题（路径/参数/鉴权），换个地址一模一样，不切换
+    // 4xx 不进「连续失败 3 次」这套记账。401/403 例外：引擎层单独立即 flip
+    // （主备密码各设各的，换一端有可能就对），不走这里的阈值。
     expect(false).assertEqual(isEndpointFailureCode(404));
     expect(false).assertEqual(isEndpointFailureCode(400));
     expect(false).assertEqual(isEndpointFailureCode(-5));     // 不是音频
@@ -56,6 +57,18 @@ describe('EndpointFailoverTest', () => {
     expect('switch_backup').assertEqual(f.recordFailure());
     expect(true).assertEqual(f.isBackup());
     // 切过之后计数从 0 重新开始，否则下一条失败会立刻又切回去
+    expect(0).assertEqual(f.consecutiveFails());
+  });
+
+  it('flip_switches_immediately_without_waiting_for_threshold', 0, () => {
+    // 401/403 与等网重发要的是「换一端立刻试」，不是攒够 3 次失败再切。
+    const f = new EndpointFailover();
+    expect('switch_backup').assertEqual(f.flip());
+    expect(true).assertEqual(f.isBackup());
+    expect(0).assertEqual(f.consecutiveFails());
+    f.recordFailure();
+    expect('switch_primary').assertEqual(f.flip());
+    expect(false).assertEqual(f.isBackup());
     expect(0).assertEqual(f.consecutiveFails());
   });
 

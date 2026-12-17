@@ -75,7 +75,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <body><div class="layout">
 <nav class="side">
   <div class="brand">澄阅 · 文档</div>
-  <div class="sub">v2.3.24 · Markdown 可视化</div>
+  <div class="sub">v2.3.25 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="../../docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
@@ -514,7 +514,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>网络类错误（切网/断网/超时，含 -2）</td>
-<td>保持朗读中，退避 2→3→5→8→13→21→30s 重发<strong>同一段</strong>；30 分钟才放弃并告知用户。等网期间起播看门狗只顺延、不判哑死（此时没有在途请求，但那不是「没出声」）</td>
+<td>保持朗读中，退避 2→3→5→8→13→21→30s 重发<strong>同一段</strong>，每次重发主备交替；3 分钟才放弃并告知用户。等网期间起播看门狗只顺延、不判哑死（此时没有在途请求，但那不是「没出声」）</td>
 <td><code>TtsNetworkWait</code> / <code>startExtensionMs</code></td>
 </tr>
 </tbody>
@@ -565,8 +565,8 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td><code>NET_WAIT_MAX_MS</code></td>
-<td>1800000</td>
-<td>等网恢复总预算，超时才暂停并告知用户</td>
+<td>180000</td>
+<td>等网恢复总预算（3 分钟），超时才暂停并告知用户</td>
 </tr>
 <tr>
 <td><code>NET_WAIT_RECHECK_MS</code></td>

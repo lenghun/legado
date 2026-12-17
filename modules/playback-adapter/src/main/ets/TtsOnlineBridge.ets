@@ -63,7 +63,10 @@ export class TtsOnlineBridge {
 
   /** 切网/断网：掐掉在途合成，由 TtsNetworkWait 用新网络重发同一段。 */
   cancelInflight(reason: string): void {
-    if (this.engine) { this.engine.cancelInflight(reason); }
+    if (!this.engine) { return; }
+    this.engine.cancelInflight(reason);
+    // 等网重发必经此路：每次都换到另一端再试（主备地址/密码各自独立），不等 3 次阈值。
+    if (reason === 'netRetry') { this.engine.flipEndpointForRetry('netRetry'); }
   }
 
   getConfig(): OnlineTtsConfig { return this.cfg; }

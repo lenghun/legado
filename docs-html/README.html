@@ -75,7 +75,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <body><div class="layout">
 <nav class="side">
   <div class="brand">澄阅 · 文档</div>
-  <div class="sub">v2.3.24 · Markdown 可视化</div>
+  <div class="sub">v2.3.25 · Markdown 可视化</div>
   <input type="search" placeholder="过滤文档…" aria-label="过滤文档">
   <h4>图示</h4><a data-nav href="docs/architecture/architecture.html">系统架构图（交互）</a>
 <h4>项目总览<span class='count'>3</span></h4>
@@ -147,7 +147,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <li><a href="#_7">从源码跑起来</a></li>
 <li><a href="#_8">文档</a></li>
 <li><a href="#_9">隐私</a></li>
-<li><a href="#v2324">当前版本：v2.3.24</a></li>
+<li><a href="#v2325">当前版本：v2.3.25</a></li>
 </ul>
 </li>
 </ul></div>
@@ -175,7 +175,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>版本</td>
-<td>2.3.24（versionCode 1002133）</td>
+<td>2.3.25（versionCode 1002134）</td>
 </tr>
 <tr>
 <td>许可</td>
@@ -212,11 +212,11 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 <p>设置 → 在线语音，填服务地址后启用。协议对齐开源项目 <a href="https://github.com/wangwangit/tts">wangwangit/tts</a> 的 <code>/v1/audio/speech</code>，自建一个 Worker 就能用。</p>
 <ul>
 <li><strong>访问密码（可选）</strong>：服务端开了 <code>ACCESS_PASSWORD</code> 校验就填上，按 OpenAI 兼容方式走请求头 <code>Authorization: Bearer &lt;密码&gt;</code>；
-  留空 = 不校验。密码不进 URL、不进日志（只写 <code>auth=on/off</code>），401/403 直接提示密码不对，不白重试也不切备用。</li>
+  留空 = 不校验。密码不进 URL、不进日志（只写 <code>auth=on/off</code>）；401/403 不原地重试，但立即换另一端（主备密码各填各的）。</li>
 <li><strong>主备两个地址</strong>：主地址连续 3 次「连不上 / 5xx」自动切备用；备用连续失败 3 次会回头探主地址。4xx 与「我们自己掐断的请求」不计入失败。</li>
 <li><strong>请求留痕</strong>：每次合成写 <code>[req#N] start</code> 与 <code>[req#N] done ok|fail cost=&lt;ms&gt;</code>；设置页「接口请求记录」看最近 12 次。</li>
 <li><strong>请求超时可调</strong>：连接与读取共用，默认 10 秒（3~120 秒），设置页改；超时按网络问题处理，不白重试也不跳段。</li>
-<li><strong>网络错误不算失败</strong>：切网、断网、超时只当「此刻发不出去」，保持朗读中，按 2→3→5→8→13→21→30 秒退避重发同一段，30 分钟拿不到才暂停并告知。</li>
+<li><strong>网络错误不算失败</strong>：切网、断网、超时只当「此刻发不出去」，保持朗读中，按 2→3→5→8→13→21→30 秒退避重发同一段、每次主备交替，3 分钟拿不到才暂停并告知。</li>
 <li><strong>只发朗读文本</strong>：请求内容是当前段正文与你填的参数，发往你自己填的地址，不经过任何第三方服务器。</li>
 </ul>
 <h2 id="_5">技术栈</h2>
@@ -254,7 +254,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 </tr>
 <tr>
 <td>测试</td>
-<td>node UT 1107 用例全绿（离线，无需设备）+ 设备 ohosTest 857 项</td>
+<td>node UT 1110 用例全绿（离线，无需设备）+ 设备 ohosTest 857 项</td>
 </tr>
 </tbody>
 </table>
@@ -341,7 +341,7 @@ npx depcruise &quot;entry/src/main/ets/**/*.ets&quot; &quot;modules/*/src/main/e
 </table>
 <h2 id="_9">隐私</h2>
 <p>不收集、不上传、不出售个人数据：书架、书源、进度、设置、日志都在设备上。离开设备的只有两类——你主动发起的书源请求，和开启在线语音后的朗读文本（发往你自己填的地址）。不申请相机、麦克风、通讯录、位置、相册权限。完整条款见 <code>PRIVACY.md</code>，与应用内「设置 → 关于 → 隐私政策」同源。</p>
-<h2 id="v2324">当前版本：v2.3.24</h2>
+<h2 id="v2325">当前版本：v2.3.25</h2>
 <table>
 <thead>
 <tr>
@@ -351,12 +351,12 @@ npx depcruise &quot;entry/src/main/ets/**/*.ets&quot; &quot;modules/*/src/main/e
 </thead>
 <tbody>
 <tr>
-<td>v2.3.23</td>
-<td>主备服务各自设置访问密码，按当前端点取 Bearer</td>
-</tr>
-<tr>
 <td>v2.3.24</td>
 <td>请求超时改为可设置（默认 10 秒）</td>
+</tr>
+<tr>
+<td>v2.3.25</td>
+<td>401/403 换端不重试；等网重发主备交替，3 分钟放弃</td>
 </tr>
 </tbody>
 </table>

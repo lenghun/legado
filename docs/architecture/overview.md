@@ -14,7 +14,7 @@
 | App 名 / Bundle | 澄阅 / `net.coldsoul.legado` | `AppScope/app.json5`（bundleName） |
 | 平台 | HarmonyOS NEXT，API 24 | `entry/src/main/module.json5`（deviceTypes + compileSdkVersion） |
 | 语言 | ArkTS 严格模式（禁 any/unknown/delete/Set） | `docs/architecture/constraints.md` §二 |
-| 版本号 | **2.3.24 / versionCode 1002133** | `grep -E "versionName\|versionCode" AppScope/app.json5` |
+| 版本号 | **2.3.25 / versionCode 1002134** | `grep -E "versionName\|versionCode" AppScope/app.json5` |
 | 当前 HEAD | 现取 | `git rev-parse --short HEAD` |
 | 工程根 | 仓库根 = DevEco 工程根（`build-profile.json5`、`hvigorfile.ts`、`AppScope/`、`entry/`） | `ls` 根目录 |
 
@@ -128,9 +128,9 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
 | 指标 | 值 | 取法（可复跑） |
 |------|----|----------------|
 | 源码文件 | **138** 个 `.ets` | `find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" \| wc -l` |
-| 源码行数 | **21587** 行 | `find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + \| wc -l` |
+| 源码行数 | **21621** 行 | `find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + \| wc -l` |
 | 最大文件 | `common/source/ArkBookSourceEngine.ets` **592** 行（编排层 600 上限内） | 见 `line-counts.md` §4 |
-| node UT | **1107 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
+| node UT | **1111 PASS / 0 FAIL**（唯一权威） | `npm run test:node \| tail -1` |
 | 设备 UT | **857** 个 `it()` / **67** 个 `describe()`（单列，永不与 node UT 混称） | `grep -c "^\s*it(" entry/src/ohosTest/ets/test/Ability.test.ets` |
 | 用例 | **176** 项 / 11 模块（M01 22 · M02 30 · M03 32 · M04 10 · M05 13 · M06 10 · M07 10 · M08 10 · M09 22 · M10 5 · M11 12） | `for f in docs/usecases/M*.md; do grep -oE '^## [A-Z][0-9]{2}' $f; done \| wc -l` |
 | 文档 | `find docs -name "*.md" \| wc -l`（随收敛变动，不写死） | 同上命令 |
@@ -210,7 +210,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
   系统 TTS 模式仍保留语速行。
 - **失败语义（网络 ≠ 失败）**：网络类错误（切网/断网/读超时，含看门狗给的 `-2`）不算「这段读不出来」，
   只算「此刻发不出去」→ 保持朗读中、按 2→3→5→8→13→21→30s 退避重发**同一段**，系统报网络可用时立刻掐掉在途请求重发，
-  30 分钟拿不到才暂停并告知用户（`TtsNetworkWait`）。服务端明确回错（非 200、不是音频、参数问题）才按
+  3 分钟拿不到才暂停并告知用户；每次重发主备交替（`TtsNetworkWait`）。服务端明确回错（非 200、不是音频、参数问题）才按
   `MAX_ERROR_RETRY=2` 重试后暂停上报。用户已暂停/清场后迟到的错误直接丢弃，不消耗重试预算。
 - **调度**：总并发 2、预取只占 1，当前段永远优先；两个槽都被预取/上一代请求占住时踢掉一条腾位。
   掐断在途请求必须同时把任务从 `inflight` 摘掉作废 —— 等网编排是「先掐断、同一次调用里紧接着重发同一段」，
@@ -218,7 +218,7 @@ UI 层        entry/src/main/ets/pages/*.ets + pages/components/*.ets          �
   在途的当前段请求与已合成字节留下给续读复用。预取失败只写日志、绝不影响当前段。细则见 `constraints.md` §六点五。
 - **主备端点**：配置里的 `backupUrl` 可空。同一端点连续失败 `ENDPOINT_FAILOVER_THRESHOLD=3` 次就换另一个
   （只数通路类错误与 5xx，客户端掐断和 4xx 不计），备用连续失败同样次数再回头探主地址；用户在设置页改地址即
-  `reset()` 从头计数。真机 2026-12-10：主地址 `tts.coldsoul.net` 连续 `2300028`，没配备用地址时只能干等 30 分钟。
+  `reset()` 从头计数。真机 2026-12-10：主地址 `tts.coldsoul.net` 连续 `2300028`，没配备用地址时只能干等。
 - **请求记录**：每次 `POST /v1/audio/speech` 都留一行开始与一行结束——`[req#N] start host= endpoint= chars= prefetch=`
   与 `[req#N] done ok|fail cost=<ms> code= host= chars=`；客户端主动掐断记 `[req#N] cancelled cost=`，不进成功率。
   同一份记录进 `OnlineRequestTrace` 环形缓冲（24 条），设置页「接口请求记录」直接看最近 12 次。

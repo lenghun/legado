@@ -545,11 +545,11 @@ export class OnlineTtsEngine {
     // 通路类失败原地再打一次同一条路毫无意义：地址不可用要记账（可能切备用），
     // 由宿主走等网恢复；只有服务端明确回错才值得 350ms 后原地重试。
     if (isNetworkErrorCode(r.code)) { return r; }
-    // 401/403 = 密码不对或没填：同一条请求再打一次还是 401，纯浪费一次往返与一个日志序号，
-    // 直接交给宿主提示「访问密码不对」。也正因为不原地重试，这里的失败不会被误当成端点故障去切备用。
+    // 401/403 = 这一端的密码不对：原地再打一次还是 401，纯浪费往返；
+    // 但主备各设各的密码，换另一端有可能就对（noteEndpoint 里立即 flip）。
     if (isAuthErrorCode(r.code)) {
       FileLogger.getInstance().logCritical(TAG,
-        `[http] auth rejected code=${r.code} chars=${task.text.length} → ask user to check password`);
+        `[http] auth rejected code=${r.code} chars=${task.text.length} → flip endpoint, no in-place retry`);
       return r;
     }
     FileLogger.getInstance().log(TAG,
@@ -567,6 +567,11 @@ export class OnlineTtsEngine {
   private noteEndpoint(r: RequestResult): void {
     if (r.cancelled === true) { return; }
     if (r.bytes !== null) { this.endpoint.recordSuccess(); return; }
+    // 401/403：这一端密码不对，原地重试没意义；主备密码各自独立，立刻换另一端试。
+    if (isAuthErrorCode(r.code)) {
+      this.flipEndpointForRetry('auth');
+      return;
+    }
     if (!isEndpointFailureCode(r.code)) { return; }
     const event: string = this.endpoint.recordFailure();
     if (event === 'switch_backup') {
@@ -586,6 +591,20 @@ export class OnlineTtsEngine {
       FileLogger.getInstance().logCritical(TAG,
         `[endpoint] backup failed ${ENDPOINT_FAILOVER_THRESHOLD}x code=${r.code} → back to primary host=${hostOf(normalizeBaseUrl(this.cfg.baseUrl))}`);
     }
+  }
+
+  /**
+   * 立即换到另一端：401/403（密码按端点不同）与等网重发（换条路试）都走这里。
+   * 没配备用地址就摆回主地址，免得状态停在「备用」却仍打主地址。
+   */
+  flipEndpointForRetry(reason: string): void {
+    if (!hasBackupUrl(this.cfg)) {
+      this.endpoint.reset();
+      return;
+    }
+    const event: string = this.endpoint.flip();
+    FileLogger.getInstance().logCritical(TAG,
+      `[endpoint] ${reason} → ${event} host=${hostOf(endpointBaseUrl(this.cfg, this.endpoint.isBackup()))}`);
   }
 
   private delay(ms: number): Promise<void> {
