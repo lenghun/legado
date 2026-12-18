@@ -5,12 +5,11 @@ export interface ParsedChapter {
   content: string;
 }
 
-const CHAPTER_HEADING_REGEX =
-  /^(第[一二三四五六七八九十百千零\d]+[章节回]\s*.+|第[一二三四五六七八九十百千零\d]+卷\s+.+|(?:序章|楔子|前言|引言|序言)(?=\s|$)|Chapter\s+\d+|卷[一二三四五六七八九十百千零\d]+\s*.+)/gim;
-
-// 匹配包含"第X章"的任意行（如"大雄的性事上卷第001章标题"）
-const EXTENDED_HEADING_REGEX =
-  /^(.*第[\d一二三四五六七八九十百千零]+[章节回].*|[上下]卷[\d]+.*|(?:序章|楔子|前言|引言|序言)(?:\s|$)|Chapter\s+\d+)/im;
+// 真机反馈「多章并一章」的根因是旧规则要求数字紧贴「第X章」，且只认半角数字与小写中文数字；
+// 「第 1 章」「第１章」「第壹章」「第廿一章」「第〇一章」「001 标题」全部认不出，正文一路累加并成一章。
+// 章节序号字符集：半角/全角数字、〇、中文小写/大写、廿卅；「第」与序号、序号与「章节回」之间都允许空格。
+const CHAPTER_HEADING_REGEX: RegExp =
+  /^(第\s*[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+\s*[章节回部篇集]\s*.+|第\s*[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+\s*卷\s+.+|(?:序章|楔子|前言|引言|序言|尾声|后记|番外)(?=\s|$)|Chapter\s+[0-9０-９]+|卷[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+\s*.+|[0-9０-９]{1,5}\s*[.．、:：]\s*.+|[0-9０-９]{1,5}\s+\S)/gim;
 
 // 从"为了方便下次阅读...正文<TITLE>的阅读记录..."提取章节标题
 const SPAM_TITLE_REGEX = /为了方便下次阅读.*?正文(.+?)的阅读记录/;
@@ -42,15 +41,20 @@ function isJunkLine(line: string): boolean {
 function isHeading(line: string): boolean {
   const trimmed = line.trim();
   if (trimmed.length === 0) return false;
-  // 标准格式：第X章标题
-  if (/^第[\d一二三四五六七八九十百千零]+[章节回]/.test(trimmed)) return true;
+  // 标准格式：第X章/节/回/部/篇/集，数字可为半角/全角/〇/中文大小写/廿卅，「第」与序号、序号与后缀之间都允许空格
+  if (/^第\s*[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+\s*[章节回部篇集]/.test(trimmed)) return true;
   // 扩展格式：任意前缀+第X章（如"大雄的性事上卷第001章标题"）
-  if (/^.*第[\d一二三四五六七八九十百千零]+[章节回]/.test(trimmed)) return true;
-  // 扩展格式：上下卷+数字（如"大雄的性事下卷796标题"）
-  if (/^.*[上下]卷[\d]+/.test(trimmed)) return true;
-  // 序章/楔子等
-  if (/^(序章|楔子|前言|引言|序言)(\s|$)/.test(trimmed)) return true;
-  if (/^Chapter\s+\d+/i.test(trimmed)) return true;
+  if (/^.*第\s*[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+\s*[章节回]/.test(trimmed)) return true;
+  // 卷：卷X / 第X卷 / 上卷X / 下卷X，数字字符集同上
+  if (/^(?:第\s*)?[上下]?卷\s*[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+/.test(trimmed)) return true;
+  // 序章/楔子/尾声等无编号标题
+  if (/^(序章|楔子|前言|引言|序言|尾声|后记|番外)(\s|$)/.test(trimmed)) return true;
+  if (/^Chapter\s+[0-9０-９]+/i.test(trimmed)) return true;
+  // 纯数字编号：001 标题 / 1. 标题 / 1、标题 / 裸编号。
+  // 必须有空白或标点分隔才认，避免把「2023年…」这类正文误判为标题。
+  if (trimmed.length <= 50 && /^[0-9０-９]{1,5}\s+\S/.test(trimmed)) return true;
+  if (/^[0-9０-９]{1,5}\s*[.．、:：]\s*\S/.test(trimmed)) return true;
+  if (/^[0-9０-９]{1,5}\s*[.．、:：]?$/.test(trimmed)) return true;
   return false;
 }
 

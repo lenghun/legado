@@ -2,14 +2,13 @@
 
 HarmonyOS NEXT 上的小说听书应用：导入 Legado 书源，搜到书就能听，锁屏和后台不断。数据只有一个去处——你自己的设备。
 
-> **来源声明**：本项目是 [AtomGit 上的 read-listen](https://atomgit.com/gcw_9HtxXGlJ/read-listen) 的**个人修改版**——按自己的需求改造增补，
-> 非上游官方发布；上游与本仓库同为 MIT，两边版本各自演进。维护副本在 <https://github.com/lenghun/legado>，问题以本仓库为准。
+> **来源声明**：本项目是 [AtomGit 上的 read-listen](https://atomgit.com/gcw_9HtxXGlJ/read-listen) 的**个人修改版**——按自己需求改造增补，非上游官方发布；同为 MIT，版本各自演进。维护副本在 <https://github.com/lenghun/legado>，问题以本仓库为准。
 
 | 项 | 值 |
 |---|---|
 | 平台 | HarmonyOS NEXT（API 24），ArkTS 严格模式 |
 | Bundle | `net.coldsoul.legado` |
-| 版本 | 2.3.25（versionCode 1002134） |
+| 版本 | 2.3.26（versionCode 1002135） |
 | 许可 | MIT |
 
 ## 它能做什么
@@ -65,7 +64,7 @@ HarmonyOS NEXT 上的小说听书应用：导入 Legado 书源，搜到书就能
 | 书源规则 | Legado 格式，纯 ArkTS 规则引擎 + 白名单表达式求值（无 WebView、无 eval） |
 | 后台播放 | AVSession + `audioPlayback` 长时任务 + 静音混流保活 + 15s 心跳 |
 | 存储 | preferences + 应用沙箱文件（日志按天轮转，单文件 8MB 上限） |
-| 测试 | node UT 1111 用例全绿（离线，无需设备）+ 设备 ohosTest 857 项 |
+| 测试 | node UT 1116 用例全绿（离线，无需设备）+ 设备 ohosTest 857 项 |
 
 ## 目录结构
 
@@ -140,11 +139,12 @@ npx depcruise "entry/src/main/ets/**/*.ets" "modules/*/src/main/ets/**/*.ets" --
 
 不收集、不上传、不出售个人数据：书架、书源、进度、设置、日志都在设备上。离开设备的只有两类——你主动发起的书源请求，和开启在线语音后的朗读文本（发往你自己填的地址）。不申请相机、麦克风、通讯录、位置、相册权限。完整条款见 `PRIVACY.md`，与应用内「设置 → 关于 → 隐私政策」同源。
 
-## 当前版本：v2.3.25
+## 当前版本：v2.3.26
 
 | 版本 | 主题 |
 |---|---|
 | v2.3.24 | 请求超时改为可设置（默认 10 秒） |
 | v2.3.25 | 401/403 换端不重试；等网重发主备交替，3 分钟放弃 |
+| v2.3.26 | 本地 TXT 章节识别支持带空格数字/全角/大写/纯编号，修复多章并一章 |
 
 MIT License · © 2026 澄阅 · 更早的版本历史见 `git log --oneline`

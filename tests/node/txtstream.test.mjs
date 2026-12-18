@@ -55,14 +55,20 @@ function refIsJunkLine(line) {
   return false;
 }
 
+// 章节序号：半角/全角数字、〇、中文小写/大写、廿卅；「第」与序号、序号与「章节回」之间都允许空格
+const REF_NUM = '[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]';
 function refIsHeading(line) {
   const trimmed = line.trim();
   if (trimmed.length === 0) return false;
-  if (/^第[\d一二三四五六七八九十百千零]+[章节回]/.test(trimmed)) return true;
-  if (/^.*第[\d一二三四五六七八九十百千零]+[章节回]/.test(trimmed)) return true;
-  if (/^.*[上下]卷[\d]+/.test(trimmed)) return true;
-  if (/^(序章|楔子|前言|引言|序言)(\s|$)/.test(trimmed)) return true;
-  if (/^Chapter\s+\d+/i.test(trimmed)) return true;
+  if (new RegExp(`^第\\s*${REF_NUM}+\\s*[章节回部篇集]`).test(trimmed)) return true;
+  if (new RegExp(`^.*第\\s*${REF_NUM}+\\s*[章节回]`).test(trimmed)) return true;
+  if (new RegExp(`^(?:第\\s*)?[上下]?卷\\s*${REF_NUM}+`).test(trimmed)) return true;
+  if (/^(序章|楔子|前言|引言|序言|尾声|后记|番外)(\s|$)/.test(trimmed)) return true;
+  if (/^Chapter\s+[0-9０-９]+/i.test(trimmed)) return true;
+  // 纯数字编号：必须有空白或标点分隔，避免把「2023年…」正文误判为标题
+  if (trimmed.length <= 50 && /^[0-9０-９]{1,5}\s+\S/.test(trimmed)) return true;
+  if (/^[0-9０-９]{1,5}\s*[.．、:：]\s*\S/.test(trimmed)) return true;
+  if (/^[0-9０-９]{1,5}\s*[.．、:：]?$/.test(trimmed)) return true;
   return false;
 }
 
@@ -156,7 +162,7 @@ function refParseChapters(content) {
 // 旧实现兜底分支（正则方案）照抄：只有状态机切不出章节时才会走到
 function refParseChaptersByRegex(content, lines) {
   const CHAPTER_HEADING_REGEX =
-    /^(第[一二三四五六七八九十百千零\d]+[章节回]\s*.+|第[一二三四五六七八九十百千零\d]+卷\s+.+|(?:序章|楔子|前言|引言|序言)(?=\s|$)|Chapter\s+\d+|卷[一二三四五六七八九十百千零\d]+\s*.+)/gim;
+    /^(第\s*[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+\s*[章节回部篇集]\s*.+|第\s*[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+\s*卷\s+.+|(?:序章|楔子|前言|引言|序言|尾声|后记|番外)(?=\s|$)|Chapter\s+[0-9０-９]+|卷[0-9０-９〇零一二两三四五六七八九十百千壹贰叁肆伍陆柒捌玖拾佰仟廿卅]+\s*.+|[0-9０-９]{1,5}\s*[.．、:：]\s*.+|[0-9０-９]{1,5}\s+\S)/gim;
   const indices = [];
   let match;
   CHAPTER_HEADING_REGEX.lastIndex = 0;
@@ -203,6 +209,9 @@ const HEADINGS = [
   'Chapter 1 Begin', 'chapter 2 next', '大雄的性事上卷第001章标题',
   '大雄的性事下卷796标题', '第001章', '第一百二十三章 大结局', '第一封信',
   '卷心菜做法', '第一卷心菜的做法', '第一章 第一章 第二章', 'Chapter12',
+  // 真机反馈「多章并一章」的格式变体，纳入 fuzz 差分
+  '第 1 章 标题', '第 2 卷 起', '第１２３章 大结局', '第壹章 开端',
+  '第廿一章 风云', '第〇一章 序', '001 标题', '42. 新篇', '尾声', '番外 一',
 ];
 const JUNK_LINES = [
   '为了方便下次阅读', 'txt下载地址', 'https://a.example.com/x', '手机阅读',
@@ -469,6 +478,50 @@ describe('TxtParserStreamTest', () => {
     // 硬约束：不允许再出现对整篇 content 的 split('\n')（会造出几十万行的中间数组）
     const src = fs.readFileSync(path.join(COMMON, 'TxtParser.ets'), 'utf8');
     expect(false).assertEqual(/\.split\('\\n'\)/.test(src));
+  });
+
+  it('parse_spaced_arabic_number_headings', 0, () => {
+    // 真机反馈的「多章并一章」主因：数字两侧带空格，旧规则要求紧贴「第X章」→ 认不出
+    const chapters = parser.parseChapters('第 1 章 标题\n内容1\n第 2 章 发展\n内容2');
+    expect(2).assertEqual(chapters.length);
+    expect('第 1 章 标题').assertEqual(chapters[0].name);
+  });
+
+  it('parse_fullwidth_and_chinese_uppercase_number_headings', 0, () => {
+    expect(3).assertEqual(parser.parseChapters('第１章 标题\n内容\n第２章 发展\n内容\n第３章 结局\n内容').length);
+    expect(3).assertEqual(parser.parseChapters('第壹章 标题\n内容\n第贰章 发展\n内容\n第叁章 结局\n内容').length);
+    expect(2).assertEqual(parser.parseChapters('第廿一章 标题\n内容\n第廿二章 发展\n内容').length);
+    expect(2).assertEqual(parser.parseChapters('第〇一章 标题\n内容\n第〇二章 发展\n内容').length);
+  });
+
+  it('parse_chinese_two_in_large_chapter_number', 0, () => {
+    // 真机样本：3260 用「三千二百六十」，3261~3276 用「三千两百六十一」（「两」字），
+    // 3277 又用回「三千二百七十七」。旧字符集没有「两」，中间 16 章全被并掉，
+    // 表现为「只认出 3260，下一章直接跳到 3277」。
+    const body = '正文内容'.repeat(20);
+    const text = [
+      '第三千二百六十章 照面', body,
+      '第三千两百六十一章 当场打爆', body,
+      '第三千两百七十六章 分胜负', body,
+      '第三千二百七十七章 结局', body,
+    ].join('\n');
+    const chapters = parser.parseChapters(text);
+    expect(4).assertEqual(chapters.length);
+    expect('第三千两百六十一章 当场打爆').assertEqual(chapters[1].name);
+    expect('第三千两百七十六章 分胜负').assertEqual(chapters[2].name);
+  });
+
+  it('parse_pure_numeric_numbered_headings', 0, () => {
+    expect(3).assertEqual(parser.parseChapters('001 标题\n内容1\n002 发展\n内容2\n003 结局\n内容3').length);
+    expect(3).assertEqual(parser.parseChapters('1. 标题\n内容1\n2. 发展\n内容2\n3. 结局\n内容3').length);
+  });
+
+  it('extended_headings_do_not_misread_body_lines', 0, () => {
+    // 「2023年…」是正文，不能因为以数字开头就被纯数字编号规则吃掉
+    const body = '2023年他终于明白，第三章里埋下的伏笔。'.repeat(6);
+    const chapters = parser.parseChapters('第一章 开始\n' + body + '\n第二章 继续\n内容');
+    expect(2).assertEqual(chapters.length);
+    expect(true).assertEqual(chapters[0].content.includes('2023年'));
   });
 
   it('parse_matches_legacy_implementation_on_fixed_cases', 0, () => {

@@ -64,7 +64,7 @@
 | `common/source/BookSourceEngine.ets` | WebView 桥 + HTTP + 书源 JS 执行 | 1000 | 55 ✅ |
 | `modules/shared-infra/src/main/ets/FileLogger.ets` | 文件日志（分天轮转 + 批量落盘 + 目录查询 + 占用统计与清空） | 1000 | 369 ✅ |
 | `common/platform/CrashForensics.ets` | 崩溃取证：心跳、现场快照与恢复日志 | 1000 | 89 ✅ |
-| `modules/source-core/src/main/ets/TxtParser.ets` | TXT 章节解析（组合正则） | 1000 | 260 ✅ |
+| `modules/source-core/src/main/ets/TxtParser.ets` | TXT 章节解析（组合正则；标题识别支持空格/全角/大写/纯数字编号） | 1000 | 264 ✅ |
 | `common/bookshelf/BookshelfManager.ets` | 书架 CRUD + 多源映射 + 位置记忆 | 1000 | 230 ✅ |
 | `common/reader/ContentCache.ets` | LRU 章节/目录缓存 + 防抖落盘 | 1000 | 186 ✅ |
 | `modules/shared-infra/src/main/ets/Storage.ets` | preferences + 文件 IO 唯一入口 | 1000 | 170 ✅ |
@@ -165,7 +165,7 @@
 | `pages/FeedbackPage.ets` | 问题反馈页：脱敏诊断卡 + 复制/导出日志/跳转 Issues | 800 | 192 ✅ |
 <!-- END:LINE-TABLE -->
 
-**合计**：138 个 `.ets` / 21621 行（`find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l`）。
+**合计**：138 个 `.ets` / 21625 行（`find entry/src/main/ets modules -name "*.ets" -not -name "BuildProfile.ets" -exec cat {} + | wc -l`）。
 
 ---
 
